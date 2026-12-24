@@ -1,0 +1,7 @@
+MathGenome\Internal\ExponentialMapsRigidity\YeChenExp\LSameEntry.lean:371:32: warning: This simp argument is unused:
+  LAut.planeMap
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [F, LAut.toPlaneMap, hvA]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`

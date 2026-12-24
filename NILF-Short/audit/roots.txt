@@ -1,0 +1,6 @@
+MathGenome.ExponentialMapsRigidity
+MathGenome.Internal.ExponentialMapsRigidity.Formalized
+MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.JuliaPlane
+MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MRadiusStep
+MathGenome.RationalMapsRigidity
+MathGenome.Internal.RationalMapsRigidity.Formalized

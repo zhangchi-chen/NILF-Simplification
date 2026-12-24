@@ -1,0 +1,278 @@
+Kernel checked 1775 types and 533 values, mismatches 0
+Rejected coefficient/geometric swap
+Rejected swap main targets
+Rejected drop openness
+Rejected drop density
+theorem YeChenExp.no_invariant_line_fields : Specs.YeChenExp.NoInvariantLineFields.no_invariant_line_fields_type :=
+YeChenExp.no_invariant_line_fields_conditional YeChenExp.no_standing
+theorem YeChenExp.no_invariant_geometric_line_fields : Specs.YeChenExp.NoInvariantLineFields.no_invariant_geometric_line_fields_type :=
+YeChenExp.no_invariant_geometric_line_fields_conditional YeChenExp.no_standing
+theorem YeChenExp.isOpen_dense_hyperbolic : Specs.YeChenExp.OpenDenseHyperbolic.isOpen_dense_hyperbolic_type :=
+YeChenExp.isOpen_dense_hyperbolic_conditional YeChenExp.dense_hyperbolic
+theorem YeChenExp.stability_components_hyperbolic : Specs.YeChenExp.StabilityComponents.stability_components_hyperbolic_type :=
+YeChenExp.stability_components_hyperbolic_conditional YeChenExp.stable_fatou_zero_iff_nearby
+  YeChenExp.fatou_zero_orbit_limit YeChenExp.attraction_of_orbit_limit YeChenExp.iUnion_additivePeriodLocus
+  YeChenExp.isOpen_additivePeriodLocus YeChenExp.pairwiseDisjoint_additivePeriodLocus
+theorem YeChenExp.no_standing : Specs.YeChenExp.LContradiction.no_standing_type :=
+YeChenExp.no_standing_conditional YeChenExp.exists_compact_first_entry_source @YeChenExp.competitionAreaBound
+theorem YeChenExp.dense_hyperbolic : Specs.YeChenExp.DenseHyperbolic.dense_hyperbolic_type :=
+YeChenExp.dense_hyperbolic_conditional YeChenExp.no_standing
+theorem YeChenExp.disjoint_relative_inverse_branches : Specs.YeChenExp.M134.disjoint_relative_inverse_branches_type :=
+fun b hb =>
+  let B := b / 2;
+  have hB :=
+    div_pos hb
+      (Mathlib.Meta.Positivity.pos_of_isNat (Mathlib.Meta.NormNum.isNat_ofNat ℝ (Eq.refl 2)) (Eq.refl (Nat.ble 1 2)));
+  let S := Real.exp (-(4 * Real.pi / YeChenExp.cutoffStripWidth B / B));
+  Exists.casesOn (YeChenExp.relativeChart_disk✝ (Real.exp_pos (-(4 * Real.pi / YeChenExp.cutoffStripWidth B / B))))
+    fun δ h =>
+    And.casesOn h fun hδ right =>
+      And.casesOn right fun hslit hchart =>
+        have herr := YeChenExp.relativeLagMap_deriv_error;
+        Exists.casesOn herr fun C h =>
+          And.casesOn h fun hC herror =>
+            Exists.intro δ
+              (Exists.intro (δ / (2 + C))
+                (Exists.intro (Real.exp (-b))
+                  ⟨hδ,
+                    ⟨div_pos hδ
+                        (add_pos'
+                          (Mathlib.Meta.Positivity.pos_of_isNat (Mathlib.Meta.NormNum.isNat_ofNat ℝ (Eq.refl 2))
+                            (Eq.refl (Nat.ble 1 2)))
+                          hC),
+                      ⟨Real.exp_pos (-b), fun c hc =>
+                        let R := fun Γ m =>
+                          if H : YeChenExp.PuzzleBoundary (↑c) Γ ∧ 0 ∉ YeChenExp.puzzleBoundaryAt (↑c) Γ m then
+                            Classical.choose (YeChenExp.central_small_disk✝ H.left H.right)
+                          else 1;
+                        have hR := fun Γ m =>
+                          id
+                            (if h : YeChenExp.PuzzleBoundary (↑c) Γ ∧ 0 ∉ YeChenExp.puzzleBoundaryAt (↑c) Γ m then
+                              Eq.mpr (id (congrArg (LT.lt 0) (dite_eq_left h)))
+                                (Classical.choose_spec (YeChenExp.central_small_disk✝ h.left h.right)).left
+                            else
+                              Eq.mpr (id (congrArg (LT.lt 0) (dite_eq_right h)))
+                                (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℝ Nat.cast_zero)
+                                  (Mathlib.Meta.NormNum.isNat_ofNat ℝ Nat.cast_one) (Eq.refl false)));
+                        Exists.intro (fun Γ m => R Γ m / (1 + δ))
+                          ⟨fun Γ m =>
+                            div_pos (hR Γ m)
+                              (add_pos'
+                                (Mathlib.Meta.Positivity.pos_of_isNat (Mathlib.Meta.NormNum.isNat_ofNat ℝ Nat.cast_one)
+                                  (Eq.refl (Nat.ble 1 1)))
+                                hδ),
+                            fun x q =>
+                            id fun hr hrs hgap =>
+                              if hq : 0 < q then
+                                have hbEq :=
+                                  id
+                                    (Mathlib.Tactic.Ring.of_eq
+                                      (Mathlib.Tactic.Ring.Common.mul_congr
+                                        (Mathlib.Tactic.Ring.cast_pos (Mathlib.Meta.NormNum.isNat_ofNat ℝ (Eq.refl 2)))
+                                        (Mathlib.Tactic.Ring.Common.div_congr
+                                          (Mathlib.Tactic.Ring.Common.atom_pf b rfl
+                                            (Eq.mpr
+                                              (id
+                                                (congrArg
+                                                  (fun _a => b ^ Nat.rawCast 1 * Nat.rawCast 1 = b ^ Nat.rawCast 1 * _a)
+                                                  (Eq.symm rfl)))
+                                              (Eq.refl (b ^ Nat.rawCast 1 * Nat.rawCast 1))))
+                                          (Mathlib.Tactic.Ring.cast_pos
+                                            (Mathlib.Meta.NormNum.isNat_ofNat ℝ (Eq.refl 2)))
+                                          (Mathlib.Tactic.Ring.Common.div_pf
+                                            (Mathlib.Tactic.Ring.Common.inv_single
+                                              (Mathlib.Meta.NormNum.IsNNRat.to_raw_eq
+                                                (Mathlib.Meta.NormNum.isNNRat_inv_pos
+                                                  (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                    (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 2)))))
+                                            (Mathlib.Tactic.Ring.Common.add_mul
+                                              (Mathlib.Tactic.Ring.Common.mul_add
+                                                (Mathlib.Tactic.Ring.Common.mul_pf_left b (Nat.rawCast 1)
+                                                  (Mathlib.Meta.NormNum.IsNNRat.to_raw_eq
+                                                    (Mathlib.Meta.NormNum.isNNRat_mul (Eq.refl HMul.hMul)
+                                                      (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                        (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 1))
+                                                      (Mathlib.Meta.NormNum.IsNNRat.of_raw ℝ 1 2
+                                                        (Mathlib.Meta.NormNum.IsNNRat.den_nz
+                                                          (Mathlib.Meta.NormNum.isNNRat_inv_pos
+                                                            (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                              (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 2)))))
+                                                      (Eq.refl (Nat.mul 1 1)) (Eq.refl 2))))
+                                                (Mathlib.Tactic.Ring.Common.mul_zero
+                                                  (b ^ Nat.rawCast 1 * Nat.rawCast 1))
+                                                (Mathlib.Tactic.Ring.Common.add_pf_add_zero
+                                                  (b ^ Nat.rawCast 1 * NNRat.rawCast 1 2 + 0)))
+                                              (Mathlib.Tactic.Ring.Common.zero_mul (NNRat.rawCast 1 2 + 0))
+                                              (Mathlib.Tactic.Ring.Common.add_pf_add_zero
+                                                (b ^ Nat.rawCast 1 * NNRat.rawCast 1 2 + 0)))))
+                                        (Mathlib.Tactic.Ring.Common.add_mul
+                                          (Mathlib.Tactic.Ring.Common.mul_add
+                                            (Mathlib.Tactic.Ring.Common.mul_pf_right b (Nat.rawCast 1)
+                                              (Mathlib.Meta.NormNum.IsNat.to_raw_eq
+                                                (Mathlib.Meta.NormNum.IsNNRat.to_isNat
+                                                  (Mathlib.Meta.NormNum.isNNRat_mul (Eq.refl HMul.hMul)
+                                                    (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                      (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 2))
+                                                    (Mathlib.Meta.NormNum.IsNNRat.of_raw ℝ 1 2
+                                                      (Mathlib.Meta.NormNum.IsNNRat.den_nz
+                                                        (Mathlib.Meta.NormNum.isNNRat_mul (Eq.refl HMul.hMul)
+                                                          (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                            (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 1))
+                                                          (Mathlib.Meta.NormNum.IsNNRat.of_raw ℝ 1 2
+                                                            (Mathlib.Meta.NormNum.IsNNRat.den_nz
+                                                              (Mathlib.Meta.NormNum.isNNRat_inv_pos
+                                                                (Mathlib.Meta.NormNum.IsNat.to_isNNRat
+                                                                  (Mathlib.Meta.NormNum.IsNat.of_raw ℝ 2)))))
+                                                          (Eq.refl (Nat.mul 1 1)) (Eq.refl 2))))
+                                                    (Eq.refl (Nat.mul 2 1)) (Eq.refl 2)))))
+                                            (Mathlib.Tactic.Ring.Common.mul_zero (Nat.rawCast 2))
+                                            (Mathlib.Tactic.Ring.Common.add_pf_add_zero
+                                              (b ^ Nat.rawCast 1 * Nat.rawCast 1 + 0)))
+                                          (Mathlib.Tactic.Ring.Common.zero_mul
+                                            (b ^ Nat.rawCast 1 * NNRat.rawCast 1 2 + 0))
+                                          (Mathlib.Tactic.Ring.Common.add_pf_add_zero
+                                            (b ^ Nat.rawCast 1 * Nat.rawCast 1 + 0))))
+                                      (Mathlib.Tactic.Ring.Common.atom_pf b rfl
+                                        (Eq.mpr
+                                          (id
+                                            (congrArg
+                                              (fun _a => b ^ Nat.rawCast 1 * Nat.rawCast 1 = b ^ Nat.rawCast 1 * _a)
+                                              (Eq.symm rfl)))
+                                          (Eq.refl (b ^ Nat.rawCast 1 * Nat.rawCast 1)))));
+                                Exists.casesOn
+                                  (YeChenExp.chart_branches✝ hB hslit hchart hc hq hr
+                                    (Eq.mpr
+                                      (id (congrArg (fun _a => ‖YeChenExp.lagPoint (↑c) x q 0‖ < Real.exp (-_a)) hbEq))
+                                      hrs)
+                                    (Eq.mpr
+                                      (id
+                                        (congrArg
+                                          (fun _a =>
+                                            ∀ (i : ℕ),
+                                              1 ≤ i →
+                                                i ≤ q →
+                                                  Real.exp _a * ‖YeChenExp.lagPoint (↑c) x q 0‖ ≤
+                                                    ‖YeChenExp.lagPoint (↑c) x q i‖)
+                                          hbEq))
+                                      hgap)
+                                    rfl)
+                                  fun h h_1 =>
+                                  And.casesOn h_1 fun hh hd =>
+                                    Exists.intro h
+                                      ⟨hh,
+                                        ⟨hd, fun Γ m hΓ h0 hadm hp i hip hi =>
+                                          have hspec := Classical.choose_spec (YeChenExp.central_small_disk✝ hΓ h0);
+                                          have hR' := dite_eq_left ⟨hΓ, h0⟩;
+                                          have hy :=
+                                            mem_ball_zero_iff.mpr
+                                              (LT.lt.trans_le hp
+                                                (div_le_self (LT.lt.le (hR Γ m))
+                                                  (le_of_not_gt fun a =>
+                                                    Mathlib.Tactic.Linarith.lt_irrefl
+                                                      (Eq.mp
+                                                        (congrArg (fun _a => _a < 0)
+                                                          (Mathlib.Tactic.Ring.of_eq ⋯
+                                                            (Mathlib.Tactic.Ring.cast_zero
+                                                              (Mathlib.Meta.NormNum.isNat_ofNat ℝ Nat.cast_zero))))
+                                                        (Mathlib.Tactic.Linarith.add_neg
+                                                          (Mathlib.Tactic.Linarith.sub_neg_of_lt hδ)
+                                                          (Mathlib.Tactic.Linarith.sub_neg_of_lt a))))));
+                                          have hcent :=
+                                            id
+                                              (Eq.mpr
+                                                (id
+                                                  (congrArg
+                                                    (fun _a =>
+                                                      YeChenExp.puzzlePiece (↑c) Γ _a (YeChenExp.lagPoint (↑c) x q 0) =
+                                                        YeChenExp.centralPiece (↑c) Γ m)
+                                                    (Nat.add_zero m)))
+                                                (Eq.symm
+                                                  (connectedComponentIn_eq
+                                                    ((Eq.mp (congrArg ⋯ ⋯) hspec).right.left hy))));
+                                          have hτ :=
+                                            Eq.mpr
+                                              (id
+                                                (congrArg
+                                                  (fun _a =>
+                                                    Set.MapsTo
+                                                      (YeChenExp.relativeTerminal (YeChenExp.lagPoint (↑c) x q 0))
+                                                      (YeChenExp.disk 0 δ) _a)
+                                                  hcent))
+                                              fun ⦃v⦄ hv =>
+                                              (Eq.mp (congrArg (fun _a => ⋯) (Eq.symm hR')) hspec).right.left
+                                                (mem_ball_zero_iff.mpr
+                                                  (id
+                                                    (Eq.mpr (id ⋯)
+                                                      (have hnorm := ⋯;
+                                                      ⋯))));
+                                          And.casesOn (hh i hip hi) fun hh0 right =>
+                                            And.casesOn right fun hhu hhe =>
+                                              have hm :=
+                                                (YeChenExp.relativeBranch_mapsTo_lagPiece_iff hadm hip hi hδ hh0 hhu
+                                                      hhe).mpr
+                                                  hτ;
+                                              have ht := id ⋯;
+                                              ⟨hm, ⋯⟩⟩⟩
+                              else
+                                Exists.intro (fun x x_1 => 0)
+                                  ⟨fun x_1 hip hi =>
+                                    Decidable.byContradiction fun a =>
+                                      YeChenExp.disjoint_relative_inverse_branches._proof_1_1 q hq x_1 hip hi,
+                                    ⟨fun x hip hi j a a_1 a_2 =>
+                                      Decidable.byContradiction fun a =>
+                                        YeChenExp.disjoint_relative_inverse_branches._proof_1_1 q hq x hip hi,
+                                      fun x_1 x_2 x_3 x_4 x_5 x_6 x_7 hip hi =>
+                                      Decidable.byContradiction fun a =>
+                                        YeChenExp.disjoint_relative_inverse_branches._proof_1_1 q hq x_7 hip hi⟩⟩⟩⟩⟩⟩))
+def Specs.YeChenExp.M134.disjoint_relative_inverse_branches_type : Prop :=
+∀ (b : ℝ),
+  0 < b →
+    ∃ δ a ε,
+      0 < δ ∧
+        0 < a ∧
+          0 < ε ∧
+            ∀ (c : Specs.YeChenExp.Exp.Parameter),
+              ¬Specs.YeChenExp.Exp.Hyperbolic c →
+                ∃ εp,
+                  (∀ (Γ : Set ℂ) (m : ℕ), 0 < εp Γ m) ∧
+                    ∀ (x : ℂ) (q : ℕ),
+                      have y := Specs.YeChenExp.CPuzzleDef.lagPoint (↑c) x q;
+                      have r := ‖y 0‖;
+                      0 < r →
+                        r < ε →
+                          (∀ (i : ℕ), 1 ≤ i → i ≤ q → Real.exp b * r ≤ ‖y i‖) →
+                            ∃ h,
+                              (∀ (i : ℕ),
+                                  1 ≤ i →
+                                    i ≤ q →
+                                      h i 0 = y i ∧
+                                        Specs.YeChenExp.Base.UnivalentOn (Specs.YeChenExp.Base.disk 0 δ) (h i) ∧
+                                          Set.EqOn ((Specs.YeChenExp.Exp.f ↑c)^[i] ∘ h i)
+                                            (Specs.YeChenExp.CWidthDef.relativeTerminal (y 0))
+                                            (Specs.YeChenExp.Base.disk 0 δ)) ∧
+                                (∀ (i : ℕ),
+                                    1 ≤ i →
+                                      i ≤ q →
+                                        ∀ (j : ℕ),
+                                          1 ≤ j →
+                                            j ≤ q →
+                                              i ≠ j →
+                                                Disjoint (h i '' Specs.YeChenExp.Base.disk 0 δ)
+                                                  (h j '' Specs.YeChenExp.Base.disk 0 δ)) ∧
+                                  ∀ (Γ : Set ℂ) (m : ℕ),
+                                    Specs.YeChenExp.CPuzzleDef.PuzzleBoundary (↑c) Γ →
+                                      0 ∉ Specs.YeChenExp.CPuzzleDef.puzzleBoundaryAt (↑c) Γ m →
+                                        Specs.YeChenExp.CPuzzleDef.PuzzleAdmissible (↑c) Γ x q m →
+                                          r < εp Γ m →
+                                            ∀ (i : ℕ),
+                                              1 ≤ i →
+                                                i ≤ q →
+                                                  Set.MapsTo (h i) (Specs.YeChenExp.Base.disk 0 δ)
+                                                      (Specs.YeChenExp.CPuzzleDef.lagPiece (↑c) Γ x q m i) ∧
+                                                    a ≤ Specs.YeChenExp.CWidthDef.relativeWidth (↑c) Γ x q m i
+'YeChenExp.no_standing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.disjoint_relative_inverse_branches' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.hyperbolic_iff_omittedValue_attracted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.invariant_line_field_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.additiveHyperbolic_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.no_invariant_line_fields_iff_dense_hyperbolic' depends on axioms: [propext, Classical.choice, Quot.sound]

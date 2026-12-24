@@ -1,0 +1,33 @@
+{
+  "mode": "offline archive replay; no remote write or new Lean run",
+  "baseline": "NILF-Short/alternative",
+  "base_score": {
+    "own": 410144,
+    "total": 752785,
+    "checked_own": 411109
+  },
+  "candidates": 3,
+  "archived_candidates": 1,
+  "selected": [
+    "GenExp",
+    "RtCriticalTargets"
+  ],
+  "resulting_score": {
+    "own": 410057,
+    "total": 752698,
+    "checked_own": 411022
+  },
+  "own_saved": 87,
+  "total_saved": 87,
+  "sources_verified": 3411,
+  "archive_match": true,
+  "pending_without_bundle_receipts": [
+    [
+      "GenExp"
+    ],
+    [
+      "RtCriticalTargets"
+    ]
+  ],
+  "best_in_all_combinations_proved": false
+}

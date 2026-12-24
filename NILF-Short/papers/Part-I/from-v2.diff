@@ -1,0 +1,257 @@
+--- v2/main.tex
++++ draft/main.tex
+@@ -142,7 +142,7 @@
+ \email[Zhangchi Chen]{\href{mailto:zcchen@math.ecnu.edu.cn}{zcchen@math.ecnu.edu.cn}}
+ \address[Xuanxuan Zhao]{School of Mathematical Sciences, Fudan University,\newline 220 Handan Road, Shanghai 200433, China}
+ \email[Xuanxuan Zhao]{\href{mailto:xuanxuanzhao455@gmail.com}{xuanxuanzhao455@gmail.com}}
+-\date{}
++\date{Internal working copy. AI-assisted proof revisions for author review.}
+ \subjclass[2020]{Primary 37F10, 37F15. Secondary 37F31, 37F46, 30C62}
+ \keywords{Invariant line fields, density of hyperbolicity, exponential maps,
+ first entry, Green function}
+@@ -566,7 +566,7 @@
+ steps without shrinking the disk at each step.
+ 
+ \begin{lemma}[Propagation of a second lag]\label{ene:propagation}
+-Suppose that $I_0,\ldots,I_{I+D}$ are defined on a disk $B=D(x_0,r)$
++Let $D>0$. Suppose that $I_0,\ldots,I_{I+D}$ are defined on a disk $B=D(x_0,r)$
+ and that $I_{j+D}=I_j I_D$ for $0\le j\le I$ near $x_0$.
+ Let $1\le h\le I$.  If $|I_h-\id|,|I_D-\id|\le r/100$ on $B$,
+ then on the concentric half disk
+@@ -575,26 +575,21 @@
+ \]
+ \end{lemma}
+ \begin{proof}
+-The maps $P^h,P^D$ are the inverses of the indicated branches on
+-the concentric disk of radius $7r/8$, where they differ from the
+-identity by at most $r/100$.  This follows by the inclusion of that
+-disk in both images.  Thus $P^{h+D}$ is univalent on the concentric
+-disk of radius $3r/4$.  Both $I_D I_h$ and $I_h I_D$ take the half
+-disk into this disk and invert the same iterate there.  They agree.
+-All given identities for lag $D$ hold on the disk of radius $7r/8$
+-by the identity theorem.
+-
+-At $j=h$ the given identity gives $I_{h+D}=I_h I_D=I_D I_h$.
+-Apply $P^{D-j}$ for $0\le j\le D$.  For $D<j\le I+D-h$
+-use induction in the form
+-\[
+- I_{j+h}=I_{j-D+h} I_D
+-        =I_{j-D} I_h I_D
++Write $sB$ for the concentric disk of radius $sr$. The lag-$D$
++identities extend to $\frac12 B$. On $\frac14 B$,
++$I_{h+D}=I_h I_D$ takes values in $\frac78 B\subset I_D(B)$
++by the displacement bounds and Rouch\'e's theorem. Thus
++\[
++ I_h I_D=I_{h+D}=I_D P^D I_{h+D}=I_D I_h.
++\]
++Applying $P^{D-j}$ gives the claim for $j\le D$. For larger $j$
++the induction step on $\frac14 B$ is
++\[
++ I_{j+h}=I_{j-D+h} I_D=I_{j-D} I_h I_D
+         =I_{j-D} I_D I_h=I_j I_h .
+ \]
+-This computation can be made on the concentric disk of radius $r/4$
+-at every step.  Both ends are defined on the half disk, so the
+-identity theorem restores that disk before the next step.
++Here $I_h,I_D$ send $\frac14 B$ into $\frac12 B$. At each step
++the identity theorem restores the conclusion on $\frac12 B$.
+ \end{proof}
+ \begin{corollary}[Identification by a forward return]\label{com:forward}
+ Keep the lag-$D$ identity and suppose, after rescaling the disk
+@@ -604,11 +599,12 @@
+ a fixed smaller disk and the preceding lemma applies there.
+ \end{corollary}
+ \begin{proof}
+-The inverse $J$ of $P^h$ close to the identity commutes with $I_D$
+-on a smaller disk by the same univalence argument. Thus
+-$P^h I_D J=P^h J I_D=I_D$. Applying $P^{D-h}$ gives
+-$J=P^{D-h}I_D=I_h$ there. The restriction $h\le D$ ensures that
+-the last projection follows the given history.
++Eventually $P^h I_D(\frac14 B)\subset I_D(\frac12 B)$ by
++Rouch\'e's theorem. Write $P^h I_D(z)=I_D(w)$ there. Applying
++$P^{D-h}$ gives $z=I_h(w)$, hence $w=P^h(z)$. Since
++$P^h(\frac14 B)\supset\frac18 B$ eventually, the inverse on
++$\frac18 B$ is $I_h$, with displacement bounded by that of
++$P^h$ on $\frac14 B$.
+ \end{proof}
+ 
+ Section~\ref{sec:5} takes $A=0$ and counts the lags at which
+@@ -874,24 +870,18 @@
+ \end{proposition}
+ 
+ \begin{proof}
+-Choose $\eps>0$ with $x+\sigma\eps\in I$.
+-Let $z=\Phi(x,y)$ on $\Gamma(x)$ and work in a wider
+-annulus. Since $f^p\Xi_j=\Xi_j M_p$, Lemma~\ref{thm:6.3}(ii) shows that the coordinates of
+-$f^pz$ are
+-\[
+- (x+o(1),y+a+o(1)).
+-\]
+-Since $H\to\infty$ and $a>0$ is fixed, the change in the second coordinate has a unique lift
+-close to $a$ and is bounded away from zero. We may thus deform $f^pz$ to $\Phi(x,y+a)$ by
+-linear interpolation in these coordinates without meeting $z$. Next move to
+-$\Phi(x+\sigma\eps,y+a)$ and contract the resulting curve to a point of $D(x)$ within that
+-disk. As $z$ traverses $\Gamma(x)$ positively, $f^pz-z$ therefore winds once about zero. The
+-argument principle gives exactly one fixed point $c$, which is simple.
+-
+-Nesting gives the same point in any fixed finite family of disks.
+-In particular $c\in D(x+\sigma\eps)$. By \eqref{eq:6.6}
+-we have $f^gc\in D(x)$. Since this point is also fixed by $f^p$,
+-it equals $c$.
++Fix $x'=x+\sigma\eps\in I$ with $\eps>0$. In a wider annulus write
++$z=\Phi(x,y)$ and $f^pz=\Phi(X,Y)$. Since $f^p\Xi_j=\Xi_j M_p$,
++Lemma~\ref{thm:6.3}(ii) gives $Y-y=a+o(1)$ modulo $H$.
++Thus $Y\ne y$ for large $H$. Keeping $Y$ fixed, move $X$ linearly
++to $x'$. This avoids $z$ and leaves a loop in $D(x)$, which
++contracts there. Hence $f^pz-z$ winds once about zero as $z$
++traverses $\Gamma(x)$ positively. The argument principle gives
++one simple fixed point $c$.
++
++By nesting, any fixed finite family of disks has the same fixed point.
++In particular $c\in D(x')$, so $f^gc\in D(x)$ by \eqref{eq:6.6}.
++Since $f^gc$ is also fixed by $f^p$, it equals $c$.
+ \end{proof}
+ 
+ \par\Needspace{4.5\baselineskip}
+@@ -1979,31 +1969,28 @@
+ The estimates in Appendix~\ref{app:1641} quantify the number of shifts.
+ 
+ \begin{proof}[Proof of Corollary~\ref{thm:4.3}]
+-Write $s=R_{m+a}/r_*$. By \eqref{eq:2.2} we have
+-$u_t^2\le R_{m+t}/r_*$ at every lag under consideration.
+-First suppose $E\le2$ and $s\le1$. Group the lags according to
+-\[
+- nj_0\le\log(R_{m+a}/R_{m+t})<(n+1)j_0,\qquad n=0,1,\ldots,
+-\]
+-omitting empty groups. Since $R_{m+t}$ is nonincreasing, each group is an interval on which
+-the logarithmic radius drops by at most $j_0$, even if one step skips several groups. In
+-group $n$ the maximum height is at most $\sqrt{s e^{-nj_0}}$, and the initial conformal
+-radius divided by $r_*$ is at most $s e^{-nj_0}$. Thus $\sigma$ for this interval is at most
+-$2\sqrt{s e^{-nj_0}}$. The multiplicity bound passes to subintervals.
+-Write $\gamma$ for the exponent in \eqref{eq:4.2}.
+-Applying Theorem~\ref{thm:4.2} to each group with $E_0=2$ gives
+-\[
+- E\le C\sum_{n\ge0}(s e^{-nj_0})^{\gamma/2}\le C's^{\gamma/2}.
+-\]
+-Passing from radius to height halves the exponent. The stated
+-$\gamma=1/200$ gives $1/400$. Appendix~C proves the stronger
+-bound with $\gamma=1/32$, which gives $1/64$ here.
+-
+-To remove the energy bound, suppose $E\ge1$ and take the shortest
+-initial interval starting at $a$ with energy at least one.
+-Each step adds at most $s$, so its energy is at most $1+s\le2$.
+-The preceding estimate would give $1\le C's^{\gamma/2}$, impossible
+-for sufficiently small $s$. Thus the estimate applies to the whole interval.
++Put $s_t=R_{m+t}/r_*$ wherever the central piece exists, and
++assume $s_a\le1$. At every active lag, \eqref{eq:2.2} gives $u_t^2\le s_t\le s_a$.
++Write $p=\gamma/2$ for half the exponent in \eqref{eq:4.2}.
++
++First take a prefix $[a,d]$ ending at an active lag, with energy
++at most two. All its central pieces exist. On any subinterval
++$[i,b]$ with $\log(s_i/s_b)\le j_0$, the multiplicity bound
++persists and $\sigma\le 2\sqrt{s_i}$. Theorem~\ref{thm:4.2}
++therefore bounds its energy by $A s_i^p$.
++Put $Q=e^{-pj_0}$ and $K=A/(1-Q)$. By backward induction the
++energy of $[i,d]$ is at most $K s_i^p$. Indeed, take the last
++$b\le d$ with $s_b^p\ge Q s_i^p$. The remaining tail, if nonempty,
++has energy at most $K s_{b+1}^p$, giving
++\[
++  \sum_{t=i}^d u_t^2\le (A+KQ)s_i^p=K s_i^p.
++\]
++
++Choose $s_a$ so small that $K s_a^p<1$. Inductively every
++prefix has energy at most $K s_a^p$. An inactive lag adds zero.
++An active lag adds at most $s_a$, keeping the energy below two,
++so the prefix estimate applies again. This gives $p=1/400$
++and, using Appendix~C, $p=1/64$.
+ \end{proof}
+ 
+ % ----------------------------------------------------------------------------
+@@ -6502,42 +6489,39 @@
+ 
+ \subsection{Comparison of least periods}\label{app:736}
+ \begin{proof}[Proof of Lemma~\ref{thm:2.1}]
+-If $s$ is a period at depth $n$, it remains a period at every depth strictly between $s$ and
+-$n$. This proves monotonicity. Moreover, $f^sV_n\subset V_{n-s}$. Repeating this inclusion at
+-the shallower depths gives $a_{js}\in V_{n-js}$ whenever $js<n$.
+-
+-We prove \eqref{eq:2.1} by induction on $n$. Suppose $d=p(n-1)<s=p(n)$ and $d+s\le n$. Then
+-$d$ and $s$ are periods at their respective depths, and $n\ge3$. Write $s=kd+u$, $0\le u<d$.
+-If $u>0$, then
+-\[
+- L=n-1-kd\ge d+u-1>u,\qquad a_{kd}\in V_L,\qquad a_s\in V_{L-u}.
+-\]
+-Since $f^uV_L$ contains both $a_u$ and $a_s$, it lies in $V_{L-u}$. Thus $p(L)\le
+-u<d=p(n-1)$. At the first jump $\ell\in[L+1,n-1]$ we have $p(\ell-1)+p(\ell)\le u+d\le\ell$,
+-contrary to induction.
+-
+-It remains to rule out $s=kd$ with $k\ge2$. Set $L_j=n-1-jd\ge2d-1$ for $1\le j<k$. We have
+-$p(L_j)=d$ for every such $j$. Otherwise the first jump after $L_j$ up to $n-1$ would occur
+-at some $\ell\ge2d$, again contradicting induction. We shall lift the return at time $kd$ one
+-block of $d$ steps at a time. By minimality of $d$ and the inclusion $a_d\in V_{n-1-d}\subset
+-V_{L_j+1-d}$,
+-\[
+- f^d\colon V_{L_j}\longrightarrow V_{L_j-d}\setminus\{0\}
+-\]
+-is a universal covering. Indeed, none of the first $d-1$ target pieces contains zero, so
+-these steps are conformal isomorphisms. The last target contains zero by the inclusion for
+-$a_d$, even when $L_j=d=1$.
+-
+-The full preimage in $V_{L_j}$ of $V_{L_j+1-d}\setminus\{0\}$ is connected, since the
+-inclusion of this punctured domain into the target induces a surjection on fundamental
+-groups. The preimage contains zero, so it is exactly $V_{L_j+1}$ by the definition of the
+-pieces. Now $a_{kd}\in V_{n-kd}$ and $a_{jd}\in V_{L_j}$ for $1\le j<k$. Applying the
+-preimage identity successively for $j=k-1,\ldots,1$ gives $a_{jd}\in V_{L_j+1}$. In
+-particular $a_d\in V_{n-d}$, contradicting $p(n)>d$.
+-
+-For divisibility take $d=p(n)$ and write $s=kd+u$, $0\le u<d$. If $u>0$, set $L=n-kd\ge
+-d+u-1>u$. As above $p(L)\le u$, so the first jump $\ell\in[L+1,n]$ satisfies
+-$p(\ell-1)+p(\ell)\le u+d\le\ell$, contradicting \eqref{eq:2.1}.
++A period $s$ at depth $n$ persists at every depth strictly between $s$ and $n$.
++This gives monotonicity. Iterating the inclusion $f^sV_n\subset V_{n-s}$
++at shallower depths gives $a_{js}\in V_{n-js}$ for $js<n$.
++
++We prove the two remaining assertions together by induction on $n$.
++Suppose $d=p(n-1)<s=p(n)$ and $d+s\le n$. Then $d$ divides $s$.
++Indeed, if $d>1$, then $s<n-1$ is a period at depth $n-1$ and
++divisibility follows by induction. Put
++\[
++ t=s-d,\qquad L=n-1-t\ge2d-1.
++\]
++Since $t$ is a positive multiple of $d$, we have $a_t\in V_L$.
++Also $p(L)=d$. Otherwise a jump at some $\ell\in[L+1,n-1]$ would give
++$p(\ell-1)+p(\ell)\le2d\le\ell$, contrary to induction.
++
++We need only lift the return at time $s$ back to time $t$. The map
++\[
++ f^d\colon V_L\longrightarrow V_{L-d}\setminus\{0\}
++\]
++is a universal covering. Indeed, by minimality of $d$ the first $d-1$
++steps are conformal isomorphisms, and the last target contains zero since
++$a_d\in V_{n-1-d}\subset V_{L+1-d}$, even when $L=d=1$.
++The full preimage in $V_L$ of $V_{L+1-d}\setminus\{0\}$ is connected
++because inclusion into the punctured target induces a surjection on
++fundamental groups. It contains zero and hence equals $V_{L+1}$.
++Now $f^d(a_t)=a_s\in V_{n-s}=V_{L+1-d}$, so $a_t\in V_{n-t}$.
++This contradicts $t<p(n)$ and proves \eqref{eq:2.1}.
++
++For divisibility let $d=p(n)$, and write the given period as $s=kd+u$
++with $0\le u<d$. If $u>0$, then $L=n-kd\ge d+u-1>u$.
++Since $a_{kd}\in V_L$, the image $f^uV_L$ contains both $a_u$ and
++$a_s\in V_{L-u}$. Thus $p(L)\le u<d$. At the first jump $\ell\in[L+1,n]$
++we have $p(\ell-1)+p(\ell)\le u+d\le\ell$, contradicting \eqref{eq:2.1}.
+ \end{proof}
+ 
+ \subsection{Loss at a puncture}\label{app:867}
+@@ -8723,9 +8707,9 @@
+ 
+ \section*{Formal verification}
+ 
+-Xuanxuan Zhao formalized the proofs of Theorems~\ref{thm:1.1}
++For the original manuscript, Xuanxuan Zhao formalized the proofs of Theorems~\ref{thm:1.1}
+ and~\ref{exp:density} in Lean~4. The Lean kernel checked both proofs.
+-A separate AI-assisted review confirmed that the formal statements
++A separate AI-assisted review of that version confirmed that the formal statements
+ faithfully capture the hypotheses and conclusions of both theorems.
+ 
+ \section*{Use of generative AI}

@@ -1,0 +1,40 @@
+Try this:
+  [apply] abel_nf
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:309:39: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:309:39: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:376:61: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:376:75: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:376:61: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:376:75: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:437:14: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:437:14: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+Try this:
+  [apply] abel_nf
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:527:42: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:527:42: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:972:25: warning: Unused tactic linter: `<;>` should be replaced with `;` or be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+MathGenome\Internal\RationalMapsRigidity\YeChenII\Returns\RtImprovement.lean:972:25: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`

@@ -1,0 +1,31 @@
+{
+ "pages": 106,
+ "messages": [],
+ "links": 977,
+ "labels": 361,
+ "old": "7388e2dbdd70a8abe63e3148e0e785d3f02c13b5d34dc187c3e26cc3f71d8c52",
+ "src": "f045b80af598675c7c9b53a4ee5608206b57e92f5addf8867442e24657aa9b71",
+ "pdf": "15ac58ced6f03dfcb8538d24a7247dfe4acd81784a0913aedcbed5878af893db",
+ "locations": {
+  "ene:propagation": [
+   "3.3",
+   7
+  ],
+  "com:forward": [
+   "3.4",
+   7
+  ],
+  "thm:6.5": [
+   "4.5",
+   10
+  ],
+  "thm:4.3": [
+   "9.3",
+   23
+  ],
+  "thm:2.1": [
+   "7.1",
+   18
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+YeChenII.main_rigidity, reachable constants 113695, project 12451 (theorems 8434), axioms [Quot.sound,
+ Classical.choice,
+ propext]
+YeChenII.main_rigidity reaches YeChenII.cl_forward = true
+YeChenII.main_rigidity reaches YeChenII.flexiblePresentation_juliaFields = true
+YeChenII.main_rigidity reaches YeChenII.regularJuliaField = true
+YeChenII.main_rigidity reaches YeChenII.hi_active_return = true
+YeChenII.main_rigidity reaches YeChenII.hi_active_scales = true
+YeChenII.main_rigidity reaches YeChenII.criticalFlightTransfer = true
+YeChenII.main_rigidity reaches YeChenII.parameterReduction = false
+YeChenII.main_rigidity reaches YeChenII.four = true
+YeChenII.main_rigidity reaches YeChenII.hyperbolic_open_and_expanding = false
+YeChenII.main_rigidity reaches YeChenII.termNoidentity = true
+YeChenII.hyperbolic_open_and_dense, reachable constants 115618, project 14340 (theorems 9826), axioms [Quot.sound,
+ Classical.choice,
+ propext]
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.cl_forward = false
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.flexiblePresentation_juliaFields = false
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.regularJuliaField = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.hi_active_return = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.hi_active_scales = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.criticalFlightTransfer = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.parameterReduction = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.four = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.hyperbolic_open_and_expanding = true
+YeChenII.hyperbolic_open_and_dense reaches YeChenII.termNoidentity = true

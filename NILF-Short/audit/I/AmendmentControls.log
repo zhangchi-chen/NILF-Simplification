@@ -1,0 +1,8 @@
+'PartIAmendments.relativeOmissions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIAmendments.rayBoundary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIAmendments.zeroOnCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIAmendments.oneNotHyperbolic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIAmendments.obstruction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIControl.vanishing_width' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIControl.false_without_boundary_guard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.puzzlePiece_iterate_image_compl_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,23 @@
+{
+ "pages": 96,
+ "messages": [],
+ "links": 770,
+ "labels": 280,
+ "old": "a2f33fbaf31147303ee0907192c7624713ada6349d2d64bc7fbfa5ce764da19e",
+ "src": "d44bcd441d4613ef2bd0bf5c55a127892c44e5f599fcd7fc088e43c65086902a",
+ "pdf": "312fcd022cfecdb17baaef284f3ee38b0d7e029f402602cca84a17bcd94d30d9",
+ "locations": {
+  "lat:nearest": [
+   "5.1",
+   19
+  ],
+  "gen:exp": [
+   "10.1",
+   42
+  ],
+  "rb:energy": [
+   "13.4",
+   51
+  ]
+ }
+}

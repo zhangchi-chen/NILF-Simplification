@@ -1,0 +1,41 @@
+[
+ {
+  "label": "lat:nearest",
+  "first": 1723,
+  "last": 1828,
+  "chars": [
+   4293,
+   1994
+  ],
+  "lines": [
+   106,
+   53
+  ]
+ },
+ {
+  "label": "gen:exp",
+  "first": 3948,
+  "last": 3999,
+  "chars": [
+   2022,
+   1191
+  ],
+  "lines": [
+   52,
+   28
+  ]
+ },
+ {
+  "label": "rb:energy",
+  "first": 4877,
+  "last": 4909,
+  "chars": [
+   1048,
+   927
+  ],
+  "lines": [
+   33,
+   24
+  ]
+ }
+]

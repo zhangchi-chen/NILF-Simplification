@@ -1,0 +1,8 @@
+'IndependentAudit.membership' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentAudit.everyDegree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentAudit.rigidity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentAudit.lineField' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentAudit.openDense' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentAudit.approximation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenII.main_rigidity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenII.hyperbolic_open_and_dense' depends on axioms: [propext, Classical.choice, Quot.sound]

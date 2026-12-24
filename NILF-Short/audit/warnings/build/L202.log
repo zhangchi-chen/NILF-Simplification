@@ -1,0 +1,7 @@
+MathGenome\Internal\ExponentialMapsRigidity\YeChenExp\L202.lean:719:36: warning: This simp argument is unused:
+  mem_ball_zero_iff
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Base.unitDisk, Base.disk] at hm
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`

@@ -1,0 +1,4 @@
+'YeChenExp.no_invariant_line_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenExp.isOpen_dense_hyperbolic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenII.main_rigidity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'YeChenII.hyperbolic_open_and_dense' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,10 @@
+ROOT YeChenExp.no_invariant_line_fields 107428 18294 11520 8432 false false
+ROOT YeChenExp.isOpen_dense_hyperbolic 106270 17607 10843 7934 false false
+ROOT YeChenII.main_rigidity 114019 20807 12556 8530 true true
+ROOT YeChenII.hyperbolic_open_and_dense 115890 22708 14445 9922 true true
+ROOT YeChenII.latNearest 98919 10948 3233 2123 true true
+ROOT YeChenII.criticalTargets 84295 5972 474 284 false false
+ROOT YeChenExp.exists_small_effective_germ 98008 13057 6537 4644 false false
+ROOT PartI 107439 18305 11531 8439 false false
+ROOT PartII 117321 23474 15211 10378 true true
+ROOT Combined 132944 35631 26741 18816 true true

@@ -1,0 +1,7 @@
+'PartIConsumer.explicitExample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.persistence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.approximation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.translate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.additiveApproximation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.geometric' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PartIConsumer.uniqueComponentPeriod' depends on axioms: [propext, Classical.choice, Quot.sound]

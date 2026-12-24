@@ -1,0 +1,315 @@
+--- v2/main.tex
++++ draft/main.tex
+@@ -109,7 +109,7 @@
+ \email[Zhangchi Chen]{\href{mailto:zcchen@math.ecnu.edu.cn}{zcchen@math.ecnu.edu.cn}}
+ \address[Xuanxuan Zhao]{School of Mathematical Sciences, Fudan University,\newline 220 Handan Road, Shanghai 200433, China}
+ \email[Xuanxuan Zhao]{\href{mailto:xuanxuanzhao455@gmail.com}{xuanxuanzhao455@gmail.com}}
+-\date{}
++\date{Internal working copy. AI-assisted proof revisions for author review.}
+ \keywords{Rational dynamics, measurable rigidity, invariant line fields,
+ Lattès maps, density of hyperbolicity}
+ \subjclass[2020]{Primary 37F10, 37F15. Secondary 37F12, 37F31, 37F44}
+@@ -1720,112 +1720,59 @@
+ attracting fixed point, by the fixed point theorem for holomorphic
+ maps with relatively compact image in a disk.
+ 
+-If $0<a<h$, $v\to0$ and $w=M_a(v)\to0$, then
+-\[
+-                M_{h-a}'(w)M_a'(v)=M_h'(v)\to1 .
+-\]
+-Neither derivative can tend to zero. Indeed both maps are univalent
+-on the unit disk, and the respective images of $v,w$ are $w,M_h(v)$,
+-both tending to zero. A derivative tending to zero would give a
+-strictly invariant closed subdisk about zero by distortion. Thus
+-the derivatives are bounded above and away from zero, and
+-$M_a(0)\to0$.
+-
+-Fix $\gamma>0$. There is a disk about zero of fixed positive
+-radius whose first $t$ images, starting at time zero, are
+-pairwise disjoint whenever
+-\[
+-           1\le t\le h,\qquad |M_a(0)|\ge\gamma\quad(0<a<t)
+-\]
+-at sufficiently late indices. Otherwise take failing radii
+-tending to zero. For some $0\le b<b'<t$ and $v,w\to0$ we would
+-have $M_b(v)=M_{b'}(w)$. Applying $M_{h-b}$ on the sphere gives
+-$M_h(v)=M_{b'-b}(M_h(w))$. The preceding observation implies
+-$M_{b'-b}(0)\to0$, a contradiction.
+-
+-For $t=h$ such disjointness is impossible, even on a fixed
+-off-center disk compactly contained in $D(0,r)$. Indeed
+-Lemma~\ref{base:joint} applied at the center of this disk with
+-scale $R$ extends the identity convergence to the plane. Since
+-the change back to the original $R$-chart is a bounded translation,
+-the convergence holds on every compact disk in that chart too. By Cauchy's estimate on a slightly larger disk, $F$ would
+-then be holomorphic and univalent on $D(p,2R)$, contrary to the
+-choice of $R$. Applying this to the centered disk proves
+-$|d_0|=o(R)$.
+-
+-In the $d_0$-chart, $F\to\id$ on compact subsets of $\C$ by
+-\eqref{lat:closest} and the convergence of $M_h'$ near zero.
+-All proper prefixes $f^a$, $0<a<h$, are univalent on disks exhausting
+-the plane in this chart. If a prefix takes a bounded point to a bounded
+-point, its derivative there is bounded above and away from zero.
+-Indeed the complementary prefix returns the output to a bounded
+-point, and the derivative product tends to one. A derivative
+-tending to zero would contract a fixed large disk containing all
+-three points into itself with strict margin, by distortion. Each
+-such disk lies eventually in the preceding $r$-neighborhood in
+-$R$-units. By distortion on expanding disks, the limiting maps
+-are affine. The complementary power tends to the inverse affine
+-map, by inverting on compact disks and using convergence of $F$.
+-If the slope of the affine map had modulus different from one, one
+-of the two maps would send a sufficiently large fixed closed disk
+-strictly inside itself, again impossible. We have therefore obtained
+-Euclidean isometries.
+-
+-Write $N_a$ for the powers in the $d_0$-chart. We rule out
+-a nontrivial rotation by keeping track of a finite set of times
+-at each index. Suppose that
+-$N_k\to 1+\kappa z$ with $\kappa\ne1$. Whenever $N_a(0)$ is
+-bounded, the limiting isometry $z\mapsto\alpha z+\nu$ commutes
+-with $z\mapsto\kappa z+1$, so
+-\[
+-                   (1-\kappa)\nu=1-\alpha .
+-\]
+-This includes $a=0,h$. Fix $C>2/|1-\kappa|$ and at each index put
+-\[
+-             T=\{0\le a\le h:|N_a(0)|\le C\}.
+-\]
+-Every sequence $0\le a\le h$ with bounded $N_a(0)$ therefore
+-belongs to $T$ eventually. In particular $0,k,h\in T$.
+-
+-If $a<b$ belong to $T$, then $N_{b-a}$ takes $N_a(0)$ to
+-$N_b(0)$. By the preceding argument for bounded inputs and outputs,
+-$N_{b-a}(0)$ is bounded. Hence $b-a\in T$ eventually, uniformly
+-over such pairs by testing a violating pair. Also, for $b<h$,
+-\[
+-   |N_b(0)-N_a(0)|
+-       =|N_a(N_{b-a}(0))-N_a(0)|\ge 1-o(1)
+-\]
+-by minimality and the isometry limit of $N_a$. Thus $T$ has
+-bounded cardinality by packing. Let $t$ be its least positive
+-element. Repeated subtraction of $t$ from $h$ and from every
+-member of $T$ gives $T=\{0,t,\ldots,st=h\}$. We may take $s>1$
+-fixed. If $\lambda$ is the limiting slope of $N_t$, then
+-the slopes $\lambda^b$ for $0\le b<s$ are distinct, by the
+-separation of the values at zero and the displayed commutation
+-relation. Also $\lambda^s=1$ since $N_t^s=N_h$.
+-
+-In the $R$-chart put $X_j=M_j(0)$, so $X_k=d_0/R$. If $0<a<t$
+-and $X_a\to0$, the derivative bounds for small returns give
+-\[
+- X_k+(\kappa+o(1))X_a=M_k(X_a)=M_a(X_k)=X_a+O(|X_k|).
+-\]
+-Since $\kappa\ne1$, this gives $X_a=O(|d_0|/R)$, so $N_a(0)$
+-is bounded and $a\in T$ eventually, a contradiction.
+-Thus the first $t$ images, starting at time zero, of a fixed small
+-disk about zero are disjoint. The finitely many maps
+-$M_{bt}$, $0\le b<s$, have local univalent limits fixing zero
+-with distinct derivatives $\lambda^b$. A point sufficiently close
+-to zero and different from zero has all these limiting images
+-distinct and in the small disk. Taking a fixed little disk about
+-that point, the $s$ images under $M_{bt}$ are disjoint and lie
+-inside the disk with the first $t$ images disjoint. Applying now
+-$M_a$, $0\le a<t$, using univalence, gives $h$ disjoint images of
+-the off-center disk. This contradicts Lemma~\ref{base:joint} as above.
+-Thus $G$ has a translation limit in the $d_0$-chart.
+-Its value at zero is one by definition of $d_0$. Finally
+-$G^q=F^{k/\gcd(h,k)}$ and $k/\gcd(h,k)<q$ imply $q\to\infty$,
+-since a bounded subsequence would equate a nonzero translation
+-with the identity.
++There are $\delta,C>0$ such that, for all sufficiently late
++indices, $0<a<h$ and $|v|,|M_a(v)|<\delta$ imply
++\[
++       |M_a'(v)|\le C,\qquad |M_a(0)|\le |M_a(v)|+C|v|.
++\]
++Indeed, if $v\to0$ and $w=M_a(v)\to0$, then
++$M_{h-a}'(w)M_a'(v)=M_h'(v)\to1$. Neither factor can tend
++to zero along a subsequence. By univalence on the unit disk and
++distortion, the corresponding map would send a fixed closed
++subdisk about zero strictly inside itself, since its input and
++output tend to zero. This gives the first bound by contradiction,
++and distortion gives the second after increasing $C$.
++
++For any fixed disk compactly contained in $D(0,r)$, two of its
++first $h$ images, starting at time zero, eventually intersect.
++Otherwise repeat a subsequence with disjoint images at every
++outer index in Lemma~\ref{base:joint}. In the affine chart of
++scale $R$ centered at the disk center, the identity limit would
++then extend to plane compacta.
++Translating back in the $R$-chart and applying Cauchy's
++estimate would give univalence on $D(p,2R)$, contrary to the
++definition of $R$.
++
++Fix a small $t>0$ and use the disk $D(t,t^2)$. Choose $v,w$ in it
++with $M_b(v)=M_{b+a}(w)$, $0\le b<b+a<h$. Applying $M_{h-b}$
++on the sphere gives
++\[
++      M_a(W)=V,\qquad W=M_h(w),\quad V=M_h(v).
++\]
++At sufficiently late indices $|W-t|,|V-t|\le 2t^2$. Write
++$X_j=M_j(0)$. The bounds above give
++$0<|X_k|\le |X_a|\le 2(1+C)t$. Since $t$ is arbitrary,
++$X_k=d_0/R\to0$. For the same fixed $t$ we may thus assume
++$|X_k|\le t^2$ by taking the index sufficiently large.
++
++Put $x=X_k$, $y=X_a$. For $j=a,k$ the derivative bound at
++zero and distortion give $M_j(z)=X_j+\lambda_j z+O(|z|^2)$
++on the half disk, uniformly, with $\lambda_j=M_j'(0)$.
++As $M_a(W)=V$ and $|W|\ge t/2$, we have
++$\lambda_a-1=-y/W+O(t)$. The identity $M_k(y)=M_a(x)$ gives
++\[
++ (\lambda_k-1)y=(\lambda_a-1)x+O(|y|^2)
++              =-xy/W+O(t|y|),
++\]
++since $0<|x|\le|y|=O(t)$. Thus $|\lambda_k-1|=O(t)$ by
++$|x|\le t^2$. Letting $t$ decrease gives $M_k'(0)\to1$.
++
++In the $d_0$-chart, $M_k(X_kz)/X_k\to1+z$ on plane compacta
++by the same distortion bound. The limit for $F$ is the identity
++by \eqref{lat:closest} and $M_h'\to1$ near zero. Finally, writing
++$m=k/\gcd(h,k)<q$, we have $G^q=F^m$. For each fixed pair
++$0\le m<q$ the limiting powers disagree at zero. This excludes
++all pairs with bounded $q$ and proves $q\to\infty$.
+ \end{proof}
+ 
+ \section{A cylinder for two return times}\label{cyl:section}
+@@ -3945,44 +3892,27 @@
+                 1\le t\le p\lfloor 2/\eps\rfloor .
+ \end{equation}
+ 
+-Suppose this fails on a subsequence and put $a=a_j$, $D=D_j$.
+-The values of $M^\ell$ on its critical set all lie outside $D$ for
+-$1\le\ell\le\lfloor2/\eps\rfloor$, by the chain rule. Every inverse
+-germ of $M^\ell$ at $a$ extends over $D$ as a univalent branch,
+-by the covering property over a disk without critical values.
+-These branches omit infinity, since infinity is critical for each
+-positive iterate in the affine charts.
+-
+-Use the branch $S$ of $M^{-1}$ near the identity, available on a
+-neighborhood of $\ov D$ by \eqref{gen:expcase} and local inversion.
+-It satisfies $S(a)=a+O(\eps)$ and $S'(a)=1+O(\eps)$.
+-Starting with $K_0=\id$, extend the germ $K_\ell S$ at $a$ over
+-$D$ as $K_{\ell+1}$ for $\ell+1\le\lfloor2/\eps\rfloor$.
+-This is legitimate since $S(a)\in D$ and the germ is an inverse
+-of $M^{\ell+1}$. Koebe distortion on $D$ gives
+-\[
+- \begin{split}
+- |K_{\ell+1}'(a)|&\le(1+C\eps)|K_\ell'(a)|,\\
+- |K_{\ell+1}(a)-K_\ell(a)|&\le C\eps|K_\ell'(a)|.
+- \end{split}
+-\]
+-Consequently $|K_\ell(a)-a|$ stays bounded throughout this range.
+-
+-The points $z_\ell=K_\ell(a)$ form a backward orbit. In fact
+-$M K_{\ell+1}=K_\ell$ on $D$. This holds for $\ell=0$, and
+-inductively near $a$ we have
+-$M K_{\ell+1}=M K_\ell S=K_{\ell-1}S=K_\ell$,
+-so the identity theorem applies. On the common bounded set
+-containing the orbit we have uniformly
+-\[
+-                 e^{-M(z)}=e^{-z}-\eps v+o(\eps).
+-\]
+-Summing through $L=\lfloor1/\eps\rfloor$ gives
+-\[
+-              e^{-z_L}=e^{-a}+L\eps v+o(1)
+-                       =-v+L\eps v+o(1)\to0 ,
+-\]
+-contrary to boundedness. This proves the claim about critical images.
++Suppose this fails on a subsequence. Put $a=a_j$, $D=D_j$ and
++$H=M^{\lfloor1/\eps\rfloor}$. Since $v e^a=-1$, the flow of
++$\dot z=v e^z$ from $a+x$ is $a-\log(e^{-x}+t)$ at time $t\ge0$.
++For fixed $B>10$ the trajectories with $0\le x\le B$ and
++$0\le t\le1$ stay in $D(a,B+1)$, where $M$ is eventually
++holomorphic. The iteration estimate of Section~\ref{base:sec} gives
++\[
++       H(a+x)=a-\log(1+e^{-x})+o(1)\qquad(0\le x\le B)
++\]
++uniformly. Hence $H(a)\notin D$ while the segment
++$T=a+[10,B]$ maps into $D(a,1/100)$.
++
++Put $w=H(a+10)$. Our assumption up to \eqref{gen:horizon}
++and the chain rule exclude critical values of $H$ in $D$.
++Take the inverse branch $K$
++on $D(w,1/20)\subset D$ with $K(w)=a+10$. It omits infinity,
++a critical point of $H$, and also $a$. By the quarter theorem
++$|K'(w)|\le800$. Since $H(T)\subset D(w,1/40)$, uniqueness of
++lifts along $T$ gives $T\subset K(D(w,1/40))$. Distortion on
++the half disk now yields $B-10\le C|K'(w)|/40\le20C$ with an
++absolute $C$, impossible for $B>10+20C$. This proves the claim.
+ 
+ Now fix any finite list of distinct $j$'s. There is an absolute
+ $c_0>0$, independent of the list, such that for all sufficiently
+@@ -4874,37 +4804,28 @@
+  \langle p_i,p_j\rangle
+        =\frac1{2\pi}\int_{\mathcal V_i} p_j\,d(-\Delta p_i)\le0.
+ \]
+-Split the indices into consecutive blocks $J'$ of $q$ terms,
+-allowing a shorter last block. Nonadjacent blocks have nonpositive
+-pairing, and Cauchy--Schwarz on adjacent blocks gives
+-\[
+-         \left\|\sum_i v_i p_i\right\|^2
+-           \le3\sum_{J'}\left\|\sum_{i\in J'}v_i p_i\right\|^2 .
+-\]
+-
+-For either $X=D$ or $X=Y$ set $h_i^X=G_{X_i}-G_{A_i}$.
+-These are nonnegative with uniformly bounded energy by
+-\eqref{rb:chargesdiff} and the regular part estimate. If
+-$\langle h_i^X,h_j^X\rangle>0$, testing the charges of each
+-function against the other gives both intersections in
+-\eqref{rb:contact}. Thus within a block each index has at most
+-$2P$ positive partners. By Cauchy--Schwarz and
+-$2v_i v_j\le v_i^2+v_j^2$,
+-\[
+-         \left\|\sum_{i\in J'}v_i h_i^X\right\|^2
+-                   \le C(1+P)\sum_{i\in J'}v_i^2 .
+-\]
+-Since $p_i=h_i^D-h_i^Y$, we have
+-\[
+- \left\|\sum_{i\in J'}v_i p_i\right\|^2\le
+-       2\sum_{X\in\{D,Y\}}\left\|\sum_{i\in J'}v_i h_i^X\right\|^2 .
+-\]
+-This avoids any sign assumption on the mixed pairings. Combining
+-the block estimates with \eqref{rb:lowerpair}, we obtain
+-\[
+- S^2/4\le\left\langle\sum_i v_i p_i,g\right\rangle^2
+-        \le4\gamma\left\|\sum_i v_i p_i\right\|^2
+-        \le C\gamma(1+P)S ,
++Split the indices into consecutive blocks $J_k$ of length $q$,
++allowing a shorter last block. Put $W_k=\sum_{i\in J_k}v_i p_i$
++and $w=\sum_k W_k$. Alternating signs cancel adjacent cross terms.
++Nonadjacent blocks pair nonpositively, so
++\[
++   \|w\|^2+\Big\|\sum_k(-1)^k W_k\Big\|^2\le 2\sum_k\|W_k\|^2.
++\]
++For $X=D,Y$ set $h_i^X=G_{X_i}-G_{A_i}$. By \eqref{rb:chargesdiff}
++and the regular part estimate, $h_i^X\ge0$ and $\|h_i^X\|^2\le H$
++uniformly. Testing each charge against the other potential shows
++that positive pairings require both contacts in \eqref{rb:contact}.
++Within a block each index thus has at most $1+2P$ positive partners,
++including itself. Bounding each positive term by $H(v_i^2+v_j^2)/2$ gives
++\[
++ \Big\|\sum_{i\in J_k}v_i h_i^X\Big\|^2
++        \le H(1+2P)\sum_{i\in J_k} v_i^2 .
++\]
++Since $p_i=h_i^D-h_i^Y$, $\|W_k\|^2$ is at most four times this bound.
++Hence $\|w\|^2\le KS$ with $K=C_0(1+P)$ for some $C_0>0$.
++By \eqref{rb:lowerpair}, $\langle w,g\rangle\ge S/2$. Thus
++\[
++  0\le\|w-2Kg\|^2\le KS-2KS+16K^2\gamma ,
+ \]
+ which proves \eqref{rb:energysum}.
+ \end{proof}
+@@ -8781,9 +8702,9 @@
+ \phantomsection
+ \addcontentsline{toc}{section}{Formal verification}
+ \noindent\textbf{Formal verification.}\enspace
+-Xuanxuan Zhao formalized the proofs of Theorems~\ref{main:rigidity}
++For the original manuscript, Xuanxuan Zhao formalized the proofs of Theorems~\ref{main:rigidity}
+ and~\ref{en:main} in Lean~4. The Lean kernel checked both proofs.
+-A separate AI-assisted review confirmed that the formal statements
++A separate AI-assisted review of that version confirmed that the formal statements
+ faithfully capture the hypotheses and conclusions of both theorems.
+ \par\medskip
+ \phantomsection

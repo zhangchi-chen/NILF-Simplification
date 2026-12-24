@@ -1,0 +1,3 @@
+'IndependentEM.noField' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentEM.density' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndependentEM.uniformPeriod' depends on axioms: [propext, Classical.choice, Quot.sound]

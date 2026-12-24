@@ -1,0 +1,67 @@
+[
+ {
+  "label": "ene:propagation",
+  "first": 578,
+  "last": 597,
+  "chars": [
+   734,
+   481
+  ],
+  "lines": [
+   20,
+   15
+  ]
+ },
+ {
+  "label": "com:forward",
+  "first": 607,
+  "last": 611,
+  "chars": [
+   241,
+   271
+  ],
+  "lines": [
+   5,
+   6
+  ]
+ },
+ {
+  "label": "thm:6.5",
+  "first": 877,
+  "last": 894,
+  "chars": [
+   795,
+   553
+  ],
+  "lines": [
+   18,
+   12
+  ]
+ },
+ {
+  "label": "thm:4.3",
+  "first": 1982,
+  "last": 2006,
+  "chars": [
+   1162,
+   892
+  ],
+  "lines": [
+   25,
+   22
+  ]
+ },
+ {
+  "label": "thm:2.1",
+  "first": 6505,
+  "last": 6540,
+  "chars": [
+   1796,
+   1413
+  ],
+  "lines": [
+   36,
+   33
+  ]
+ }
+]

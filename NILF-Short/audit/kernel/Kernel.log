@@ -1,0 +1,36 @@
+External roots 986, no prior MathGenome. Checking 3411 modules.
+checked 100, safe entries 2856, latest MathGenome.Internal.ComplexAnalysis.D12Complex.Ch11.CompactExhaustion
+checked 200, safe entries 5619, latest MathGenome.Internal.TopologyRiemannianGeometry.P202Specs.Topology.SingularDegreeZero
+checked 300, safe entries 7549, latest MathGenome.Internal.FourierSobolev.P102.U2.Young
+checked 400, safe entries 10174, latest MathGenome.Internal.ComplexAnalysis.Specs.D12Complex.Ch13.HarmonicReflection
+checked 500, safe entries 12123, latest MathGenome.Internal.RealAnalysis.Specs.D11.Ch14.Hahn
+checked 600, safe entries 14523, latest MathGenome.Internal.ODEDynamics.Specs.D13Unified.Ch03.LocalExistenceUniqueness
+checked 700, safe entries 17873, latest MathGenome.Internal.ComplexAnalysis.Specs.D12Complex.Ch09.LogarithmicDerivative
+checked 800, safe entries 20331, latest MathGenome.Internal.ComplexAnalysis.D12Complex.Ch10.ElementaryMaps
+checked 900, safe entries 23153, latest MathGenome.Internal.ComplexAnalysis.D12Complex.Ch19.HomotopyInvariance
+checked 1000, safe entries 25657, latest MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.CHistoryDef
+checked 1100, safe entries 27893, latest MathGenome.Internal.ODEDynamics.D13Unified.Ch21.SmoothJordan
+checked 1200, safe entries 29347, latest MathGenome.Internal.RealAnalysis.Specs.D11.Ch10.C0pBoundary
+checked 1300, safe entries 30601, latest MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.CEdgeExample
+checked 1400, safe entries 32486, latest MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldLaws
+checked 1500, safe entries 34025, latest MathGenome.Internal.MultivariableAnalysis.Specs.D04.C14.SmoothApproximationInC1
+checked 1600, safe entries 35821, latest MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.M134
+checked 1700, safe entries 37842, latest MathGenome.Internal.ODEDynamics.D13Unified.Ch06.CkDependence
+checked 1800, safe entries 40355, latest MathGenome.Internal.MultivariableAnalysis.D04.C09.GradientIntegral
+checked 1900, safe entries 42262, latest MathGenome.Internal.ComplexAnalysis.D12Complex.Ch23.OmittedValuesTransform
+checked 2000, safe entries 47253, latest MathGenome.Internal.ComplexAnalysis.D12Complex.Ch08.ResidueCycle
+checked 2100, safe entries 54652, latest MathGenome.Internal.ComplexAnalysis.Specs.D12Complex.Ch09.PerturbationZeros
+checked 2200, safe entries 59981, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtRadiusDef
+checked 2300, safe entries 62503, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClMulti
+checked 2400, safe entries 64802, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.History
+checked 2500, safe entries 67249, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.EnReduction
+checked 2600, safe entries 69753, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.BaseTransport
+checked 2700, safe entries 71930, latest MathGenome.Internal.RationalMapsRigidity.YeChenII.WeakAnalysis.QcPass
+checked 2800, safe entries 74258, latest MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ParamClosure
+checked 2900, safe entries 76313, latest MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Relation
+checked 3000, safe entries 78334, latest MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.WeakAnalysis.QcIntegration
+checked 3100, safe entries 81152, latest MathGenome.RationalMapsRigidity.Topics.YeChenII.WeakAnalysis
+checked 3200, safe entries 84280, latest MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtIsometries
+checked 3300, safe entries 86784, latest MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusChoice
+checked 3400, safe entries 89119, latest MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveScales
+PASS modules 3411, safe entries 89224 (including 396 renamed duplicates), excluded 50 unsafe or partial entries, no links from safe declarations.

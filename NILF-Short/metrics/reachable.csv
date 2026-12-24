@@ -1,0 +1,11 @@
+root,all_before,mathgenome_before,project_before,project_theorems_before,rotation_before,prefix_isometries_before,all_after,mathgenome_after,project_after,project_theorems_after,rotation_after,prefix_isometries_after
+YeChenExp.no_invariant_line_fields,107428,18294,11520,8432,false,false,107328,18196,11422,8344,false,false
+YeChenExp.isOpen_dense_hyperbolic,106270,17607,10843,7934,false,false,106170,17509,10745,7846,false,false
+YeChenII.main_rigidity,114019,20807,12556,8530,true,true,113695,20579,12451,8434,false,false
+YeChenII.hyperbolic_open_and_dense,115890,22708,14445,9922,true,true,115618,22481,14341,9827,false,false
+YeChenII.latNearest,98919,10948,3233,2123,true,true,98817,10872,3157,2056,false,false
+YeChenII.criticalTargets,84295,5972,474,284,false,false,84215,5921,423,242,false,false
+YeChenExp.exists_small_effective_germ,98008,13057,6537,4644,false,false,97956,13011,6491,4607,false,false
+PartI,107439,18305,11531,8439,false,false,107339,18207,11433,8351,false,false
+PartII,117321,23474,15211,10378,true,true,116998,23247,15107,10283,false,false
+Combined,132944,35631,26741,18816,true,true,132554,35306,26539,18633,false,false
