@@ -191,5 +191,75 @@
       "strip": "7c49758794a748c3a758f9bb5745c9861e6d673e3be97be34bd4fa0a8ac869a4",
       "score": "9ecb980b9ff73dce05a8a8328e5a095fbe2f55636a072ee63704fcbf7b5aabf4"
     }
+  },
+  {
+    "commit": "5ebe76370254eb47c08a9f542c755ebbe7ac49c5",
+    "date": "2026-12-26T16:21:45+08:00",
+    "i": 188160,
+    "ii": 221373,
+    "p": 409533,
+    "t": 748547,
+    "a": 410498,
+    "reachable": 18608,
+    "unused_imports": {
+      "files": 14,
+      "score": 3627,
+      "code_lines": 3601
+    },
+    "lines_i": 186059,
+    "lines_ii": 218050,
+    "lines": 404109,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8237,
+      "YeChenExp.isOpen_dense_hyperbolic": 7829,
+      "YeChenII.main_rigidity": 8433,
+      "YeChenII.hyperbolic_open_and_dense": 9820,
+      "Combined": 18608
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "e836e3848e82c7d66fc72b44ab236dd7bfb278e09470a860bad8a1c6bb075524",
+    "core": 16670,
+    "core_sha256": "9d8c27054f5fa20eb5298ed605cb32f6ebd7ae8746bf3ab7ec4da38b6b931d97",
+    "replay": 165,
+    "entries": 3742,
+    "notes": [
+      "Part I · 在紧的不变集上最小化双曲位移。若极小位移为正，Schwarz–Pick 等号迫使满射，与像相对紧矛盾。省去 Brouwer 和迭代收敛，净减自有源码 79 行，NILF 少依赖 4 个项目定理。",
+      "Part II · 直接搬运角模型与几乎处处不变性，不再对共轭映射重证 Fatou 集为空及第二次调用正则性。净减 55 行。多了可达的辅助声明，本轮刚性入口的可达定理总数增加 3 个。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DenseHyperbolic": "54bbcd9978da2b9d9f5741f0a8efe63826fd47aa24d571a13bb79a5165d9ef68",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldConsequences": "111462baa08056649d9646e47fa3e0b435b8ebd8a57aceae9812fb32a0c689ac",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence": "b31a516aef066c6349dfcee9c4970c85ee6d99608ba2cfbe534d19b7932ef170",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M123": "bb2544a9d8656924fc31074ec6c03a86d30f53b837a43ceaa27970308729b035",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": "87c6fb7cff925f64aa01892b3e05452bbbe504a8797842dc923e4fc4fe7dd113",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": "69f68157be3ae569234a03e21e5f203d9b23dae6747945fe3195408c5558ae7d",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": "4698c69e97159888a178f608adfed3528d5e1d9fed3676070ad4711faa680dfe",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": "899a1cc634c94e396bdcbb1f68e3e3fe9dce0d0f81283799ce126125929eca97",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+    },
+    "evidence_sha256": {
+      "audit": "31f357f2ecb52111c470bd7ff86062ccb16101fb7b592081bcfe8d0334dea4d3",
+      "kernel": "06dae56ef5f94c53be1303730f97add31afad8f6e4dd57c6559fee99bcde9c6a",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "3b901dc09ac614a3ad7f66110b75990641db978cb80323c122be2098660807bf",
+      "I-AllTerms": "bc5f3aa9ed8f09e90dc0f9c19e6ce3edcab8db23aa2ada259d35fc8d38606ddc",
+      "II-AllTerms": "eb12d5f86bf2868aba2dc96ab130087c3150d70ebed2906c7311a3043068b2dd",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "ac87e9d926f2cfcff5d10ba1bc0ed225e6ff576773e91bc6061e3b1fee37698f",
+      "strip": "917cfa0b38e14a31ea24344c708560337ab4a3e9d6cc51b65812a96da3d8cad7",
+      "score": "8dd56f627905cc4558488e8594add1fb0bcda0ef9bfa9f7933b2c866f387ce74",
+      "scope": "dc6b60848547ebf0b03ad2376e20c5e00d8373d83b0fb4adafbf4e07499682de"
+    }
   }
 ]

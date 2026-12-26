@@ -42,3 +42,13 @@ git commit -m "Record verified NILF simplification"
 审核目录沿用第二、三轮的格式，包含 audit.log、score.log、strip.log、kernel.log、kernel/queue.txt 和相应的联合与分篇检查日志。编译记录默认取同级 logs/next2.模块名.json。可用 --logs 指定目录。检查失败先查构建记录，不要手改分数或跳过检查。仅运行 `python -B board.py` 可由本地台账重新渲染。
 
 若候选尚未推送，在共享的 Git 克隆中用一次 `git push --atomic origin try/codex/short-N:refs/heads/try/codex/short-N progress:refs/heads/progress` 同步两个分支。已在私库的候选只需单独推送 progress。发布前检查远端仍为原私库，核对两条分支的远端提交与本地一致。不要强推。
+
+## 复核不再需要的公共导入
+
+自第 5 轮起，M123 通过 Schwarz–Pick 等号条件取得不动点。原来的 BrouwerConvex 导入以及它单独引入的其他拓扑模块已无用途。原仓库的 score.py 会对这一变化报停，保留该检查。对仍具有这项改变的后续候选，在 progress 完整工作树运行下列专门复核，再照常追加。
+
+```sh
+python -B review_scope.py <候选完整SHA> --audit ../simp/core/roundN
+```
+
+此命令只读取 Git 中的源码，以锁定的基线计数器分别遍历两篇和六个审计入口。先核对 3,411 个模块的文件清单和旧指标，要求两篇的自有模块集合、Part II 全部导入和所有未改动文件保持一致。仅容许 PointSetTopology 第 17 章指定的 7 对实现与规格脱离传递导入。把 BrouwerConvex 这条边补回图中，须精确恢复旧版各组导入。详细结果保存在本轮 scope.json，计数写入 score.log。board.py 在追加时会从 Git 独立重算，任何其他范围变化仍须另行审阅。六个审计入口和公开结论不变，继续核对未变对象指纹并对受影响模块执行内核重放。不要修改基线、候选计数器或审计清单。

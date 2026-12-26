@@ -25,7 +25,7 @@ def chain_stats(path):
     paths=lengths.path_data(data)
     return dict(depth={n:len(p) for n,p in paths.items()},edges_sha256=sha(data))
 
-def measure(ref,report,metrics=None,c=None,files=None):
+def measure(ref,report,metrics=None,c=None,files=None,shared_i=0):
     score=json.loads(blob(BASE,"NILF-Short/metrics/scores.json"))
     totals={k:score['own-'+k]['code_lines'][1] for k in ('I','II')}
     if ref!=BASE:
@@ -37,7 +37,7 @@ def measure(ref,report,metrics=None,c=None,files=None):
             raise ValueError("Missing line counts")
         for k,label in [('I','ExponentialMapsRigidity'),('II','RationalMapsRigidity')]:
             hit=re.search(r"MathGenome\."+label+r" .*?'code_lines': (\d+)",metrics)
-            require(hit and int(hit[1])-score[k]['code_lines'][1]==totals[k]-score['own-'+k]['code_lines'][1],"Line mismatch "+k)
+            require(hit and int(hit[1])-score[k]['code_lines'][1]+(shared_i if k=='I' else 0)==totals[k]-score['own-'+k]['code_lines'][1],"Line mismatch "+k)
     return dict(lines_i=totals['I'],lines_ii=totals['II'],lines=sum(totals.values()),
                 roots=lengths.counts(report))
 
@@ -138,10 +138,20 @@ def collect(prev,ref,d,notes,build_logs):
         key="i" if ".YeChenExp." in name else "ii"
         parts[key]+=cost(data)-cost(blob(BASE,path))
     p,t,a=map(metric,["own-union","union","checked-union"])
-    require(parts["i"]+parts["ii"]==p and base["p"]-p==base["t"]-t==base["a"]-a,"Scope changed, review separately")
+    extra={}
+    shared=lines=0
+    if (d/"scope.json").exists():
+        import review_scope
+        result=review_scope.review(ref)
+        require(json.loads(read(d/"scope.json"))==result and metrics==review_scope.log(result),"Scope mismatch")
+        report["scope"]=sha((d/"scope.json").read_bytes())
+        shared=result["reduction"]["score"]
+        lines=result["reduction"]["code_lines"]
+        extra["unused_imports"]=result["reduction"]
+    require(parts["i"]+parts["ii"]==p and base["p"]-p==base["t"]-t-shared==base["a"]-a,"Scope changed, review separately")
     require(p<prev["p"] and t<=prev["t"] and a<=prev["a"],"Not a verified improvement for this series")
     return dict(commit=ref,date=stamp(ref),**parts,p=p,t=t,a=a,reachable=int(reach[1]),
-        **measure(ref,reach_log,metrics,c,all_files),**chain_stats(d/"theorem-edges.tsv"),
+        **extra,**measure(ref,reach_log,metrics,c,all_files,lines),**chain_stats(d/"theorem-edges.tsv"),
         **core_stats(d/"Core.log",lengths.counts(reach_log)),
         replay=count,entries=int(m[2]),notes=notes,source_sha256=sources,evidence_sha256=report)
 
@@ -161,12 +171,17 @@ def render(rows):
         "![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)", "",
         "## 最新简化",""]
     lines.extend("- "+s for s in r["notes"])
+    lines+=["","[独立研究稿与尚未形式化的证明路线](research/README.md) · 研究稿不计入已核验成绩。"]
+    if r.get("unused_imports"):
+        removed=r["unused_imports"]
+        lines+=["",f"另有 **{removed['files']} 个公共拓扑模块**退出导入范围，共 {removed['code_lines']:,} 行。文件及指纹仍保留。两篇连同所需公共依赖相对基线共减少 **{delta+removed['code_lines']:,} 行**。折线图仅展示自有代码。"]
     lines+=["", "## 逐轮核验", "",
-        "| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 四项可达定理数 | 重放模块数 |",
+        "| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 双核心可达定理数 | 重放模块数 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for j,x in reversed(list(enumerate(rows,1))):
+        core=f"{x['core']:,}" if 'core' in x else '未测'
         step=rows[max(j-2,0)]['lines']-x['lines']
-        lines.append(f"| {j} · [{x['commit'][:7]}]({URL}/commit/{x['commit']}) | {x['lines_i']:,} | {x['lines_ii']:,} | {x['lines']:,} | {step:,} | **{b['lines']-x['lines']:,}** | {x['reachable']:,} | {x['replay']:,} |")
+        lines.append(f"| {j} · [{x['commit'][:7]}]({URL}/commit/{x['commit']}) | {x['lines_i']:,} | {x['lines_ii']:,} | {x['lines']:,} | {step:,} | **{b['lines']-x['lines']:,}** | {core} | {x['replay']:,} |")
     lines+=["","## 证明依赖与论文篇幅","",
         "| 主定理 | 基线可达定理数 | 当前可达定理数 | 基线最长链 | 当前最长链 |",
         "|---|---:|---:|---:|---:|"]
@@ -183,7 +198,7 @@ def render(rows):
         "## 改动记录",""]
     for j in range(len(rows)-1,0,-1):
         x,old=rows[j],rows[j-1]
-        lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净减 {old['lines']-x['lines']:,} 行、{old['reachable']-x['reachable']:,} 个可达定理声明　[查看改动及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
+        lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净减 {old['lines']-x['lines']:,} 行、{old['reachable']-x['reachable']:,} 个四项合并可达定理声明　[查看改动及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
         for source in x.get("sources",[]):
             s=live.source(live.stamp(source))
             lines.append(f"- 来源 [PR #{s['pr']}]({URL}/pull/{s['pr']}) · 提交人 [{s['login']}](https://github.com/{s['login']}) · [原始版本 {s['sha'][:10]}]({URL}/commit/{s['sha']})")

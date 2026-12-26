@@ -1,0 +1,253 @@
+--- a/Part-I/main.tex
++++ b/Part-I/main.tex
+@@ -142,7 +142,7 @@
+ \email[Zhangchi Chen]{\href{mailto:zcchen@math.ecnu.edu.cn}{zcchen@math.ecnu.edu.cn}}
+ \address[Xuanxuan Zhao]{School of Mathematical Sciences, Fudan University,\newline 220 Handan Road, Shanghai 200433, China}
+ \email[Xuanxuan Zhao]{\href{mailto:xuanxuanzhao455@gmail.com}{xuanxuanzhao455@gmail.com}}
+-\date{Internal working copy. AI-assisted proof revisions for author review.}
++\date{Research draft 5. AI-assisted alternatives for review. New arguments await verification.}
+ \subjclass[2020]{Primary 37F10, 37F15. Secondary 37F31, 37F46, 30C62}
+ \keywords{Invariant line fields, density of hyperbolicity, exponential maps,
+ first entry, Green function}
+@@ -1309,11 +1309,12 @@
+ If the parameter were constant, every periodic point would be
+ fixed, contradicting the deformation on the Julia set. See Appendix~\ref{app:344}.
+ 
+-If $J(f_\lambda)$ supports an invariant line field,
+-Lemma~\ref{thm:1.2} gives a neighborhood of $\lambda$ free of
+-hyperbolic parameters. Conversely, on any such disk the holomorphic
+-motion gives an invariant line field for each parameter, and all
+-periodic points are repelling. It therefore suffices to rule out
++Given a field, apply Lemma~\ref{thm:1.2} and take a disk about
++$\lambda$ in the resulting neighborhood. All cycles are repelling
++and the Julia set is the plane. We keep the original field.
++Conversely, if hyperbolicity fails to be dense, moving the periodic
++points on a nonhyperbolic disk supplies a field. For both conclusions
++it therefore suffices to exclude
+ \begin{equation}\label{eq:1.1}
+  J(f)=\C,\quad \text{all periodic points are repelling, and $f$ carries an invariant line field.}
+ \end{equation}
+@@ -2702,12 +2703,11 @@
+ back along the orbit. Section~\ref{sec:16} uses the same construction
+ in a logarithmic coordinate on an inner disk.
+ 
+-The same area estimate, Lemma~\ref{thm:8.2}, is used twice.
+-For the first large gap between successive minima, the stretched
+-point determines the time and leaves at most two possible levels
+-of the stretch (Proposition~\ref{thm:8.5}). With the three marked
+-orbits of Proposition~\ref{thm:8.6} we can choose one common level
+-and recover the source uniquely.
++We use the area estimate of Lemma~\ref{thm:8.2} in two ways.
++For the separate bound on successive minima we recover the time
++and at most two levels of a grid. For the three marked orbits
++we work directly at two fixed levels. The depth of the first
++crossing selects the inverse branch.
+ We use sequential limits in this section. The normalization lemma
+ also applies to the limits in Section~\ref{sub:1.2}.
+ 
+@@ -2924,31 +2924,16 @@
+ large $N$ contradicts the positive area of $E$.
+ \end{proof}
+ 
+-For the rest of this section suppose that the field is nonzero on a
+-set of positive area in $J(f)$ whose orbits accumulate at zero, as in
+-Proposition~\ref{thm:7.1}. By Proposition~\ref{thm:8.5} and
+-a countable exhaustion we may fix a bounded set $E$ of positive area
+-consisting of such Lebesgue points with nonzero field, with $\inf_{x\in E}|x|>0$,
+-and a constant $C<\infty$ such that $L_n(x)\le C$ for all $x\in E$ and
+-$n\ge1$. For all sufficiently small $s>0$, if $j$ is the first time the
+-orbit of $x\in E$ enters $\D_s$, then
+-\begin{equation}\label{eq:8.5}
+- e^{-C}s\le |f^j x|<s .
+-\end{equation}
+-Indeed, $M_j(x)\le-\log s$.
+-
+ \par\Needspace{4.5\baselineskip}
+ \subsection{Three marked orbits}\label{sub:8.4}
+-To recover a first entry time after stretching, we will keep every
+-earlier lift away from a small circle and a vertical line. Two
+-points control the circle. The logarithms of the third control the
+-line. We choose the distance to this line large on the scale of the
+-period $2\pi i$, yet small compared with the available logarithmic
+-gap. Thus even a long stretch has vanishing hyperbolic length in
+-the punctured target.
++For the next argument, accumulation at zero suffices in place of a uniform bound on record gaps. An entry just beyond the
++chosen line admits a lift in a wide strip. A deeper entry provides
++its own inverse branch by Lemma~\ref{thm:8.3}.
+ 
+ \begin{proposition}[Three marked orbits]\label{thm:8.6}
+-Let $E$ be as above, of positive area and satisfying \eqref{eq:8.5}.
++Suppose $f$ has no attracting cycle and a measurable set $E$ of positive area
++in $J(f)$ consists of Lebesgue points of an invariant line field $\mu$
++with $|\mu(x)|=1$ and $0\in\overline{\{f^j x:j\ge1\}}$ for every $x\in E$.
+ Suppose $b\to0$ and $0<a=o(b)$. Put
+ \[
+  Q=\sqrt{ab},\qquad d=\sqrt{aQ}.
+@@ -2960,7 +2945,9 @@
+  |f^jz_i|\ge b\ (1\le j<n_i),\quad |f^{n_i}z_i|\le a
+  \quad(1\le i\le3).
+ \end{equation}
+-The durations may differ and all data except $E$ may vary with the scale.
++The map $f$, the field $\mu$ and the set $E$ are fixed.
++The points and their durations may vary with the scale, and the
++durations need not agree.
+ \end{proposition}
+ The two geometric means simply bisect intervals in the logarithm
+ of the radius. All we shall use is the separation
+@@ -2969,8 +2956,8 @@
+ Remove the intermediate orbit points and use the covering over
+ the remaining plane. The two marks at scale $d$ and the mark at
+ scale $Q$ constrain the metric in the intervening annuli. The
+-resulting lifts contradict the area estimate for a horizontal
+-stretch. Appendix~\ref{app:4134} carries out the metric comparison.
++stretched point determines the crossing time and leaves two
++possible levels. Lemma~\ref{thm:8.2} then gives the contradiction. Appendix~\ref{app:4134} carries out the metric comparison.
+ 
+ % ----------------------------------------------------------------------------
+ 
+@@ -2979,7 +2966,7 @@
+ \running{THE SCALE OF THE SINGULAR ORBIT}
+ 
+ We return to the assumptions of Section~\ref{sec:7}. In particular,
+-Proposition~\ref{thm:7.1} and Proposition~\ref{thm:8.5} give a set $E$
++Proposition~\ref{thm:7.1} gives a set $E$
+ of positive area as in Proposition~\ref{thm:8.6}. We use this set to
+ control the singular orbit. If a point and one of its first $N$
+ positive iterates were both arbitrarily close to zero compared with
+@@ -7679,11 +7666,12 @@
+ 
+ Let $\Omega$ be the interior of $\gamma$. We have shown that $g^P$ or
+ $f^P$ maps $\Omega$ into a relatively compact subdomain of itself.
+-Iteration sends a point of $\Omega\cap K$ to a limit that is periodic
+-and belongs to $K$. Indeed, a holomorphic self-map with relatively compact
+-image contracts the hyperbolic metric by a factor strictly less than one,
+-as is seen in a disk coordinate by Schwarz--Pick. This contradicts the
+-absence of periodic points in $K$.
++Write $H$ for this map. The nonempty compact set
++$K\cap\overline{H(\Omega)}$ is forward invariant under $H$.
++On it minimize the hyperbolic displacement $d_\Omega(z,Hz)$.
++If the minimum were positive, Schwarz--Pick would strictly
++decrease it at $Hz$, since $H$ is not onto. Thus $H$ fixes a
++point of $K$, contrary to the absence of periodic points there.
+ \end{proof}
+ 
+ \subsection{Area under horizontal stretching}\label{app:3856}
+@@ -7809,7 +7797,8 @@
+ 
+ \subsection{The three punctured orbits}\label{app:4134}
+ \begin{proof}[Proof of Proposition~\ref{thm:8.6}]
+-Assume such a sequence exists. Set
++Assume such a sequence exists. Restrict $E$ to a measurable
++subset of positive area in a fixed annulus $0<r_*\le|x|<R$. Set
+ \[
+  \mathcal Q=\{0,z_3\}\cup\bigcup_{i=1}^3\{f^jz_i:1\le j<n_i\},
+  \quad X=\C\setminus\mathcal Q,\quad Y=f^{-1}X .
+@@ -7873,28 +7862,34 @@
+ plane. On the line use the free strip in $X$ and the vertical array
+ in \eqref{eq:8.7}. Thus $\rho_X\le\rho_Y$ on both boundaries in $Y$.
+ 
+-For clarity, consider $u=\log(\rho_X/\rho_Y)$ at a fixed scale.
+-At infinity $u\to-\infty$ by \eqref{eq:8.7} and comparison of $X$
+-with the exterior of a large disk. At punctures of $Y$ alone
+-$u\to-\infty$, and at common punctures it is bounded above.
+-Indeed at an isolated puncture, in a translated coordinate $\zeta$,
+-the density is comparable to $1/(|\zeta|\log(1/|\zeta|))$. The
+-upper bound follows from a punctured disk and the lower by comparison
+-with a twice-punctured plane, pulling back under the exponential
+-and using \eqref{eq:8.7}. Since $\Delta u=\rho_X^2-\rho_Y^2$,
+-$\max(u,0)$ is subharmonic, with removable singularities at the
+-common punctures. Its boundary values are zero, proving \eqref{eq:8.8}.
++Write $W$ for the closed region cut out by the two inequalities
++in \eqref{eq:8.8}. For $z\in Y\cap W$ take a universal covering
++$p:\D\to Y$ with $p(0)=z$, using the component of $z$. Put $g(w)=p(rw)$ for $0<r<1$.
++On the compact set $\{|w|\le1,\ g(w)\in W\}$ consider
++\[
++ H(w)=\rho_X(g(w))\,|g'(w)|(1-|w|^2)/2.
++\]
++It vanishes on the circle, and where $g(w)\in\partial W$ the
++boundary estimates give $H(w)\le r(1-|w|^2)/(1-r^2|w|^2)\le1$.
++At an interior maximum above one, $\log H$ would have positive
++Laplacian, since the curvature equation gives
++$\Delta\log H=\rho_{\D}^2(H^2-1)$ there. Hence
++$r\rho_X(z)/\rho_Y(z)=H(0)\le1$. Letting $r$ tend to one
++proves \eqref{eq:8.8}.
+ 
+ \stage{Lifting short paths}
+ Remove the backward orbits of all punctures of $X$ at all scales
+ from $E$, a countable exception. For $x\in E$ let $\ell$ be the first
+ time $\Re f^\ell x<h-A$, and set $\sigma=f^\ell x$, $T=h-\Re\sigma$.
+ Then $\ell+1$ is the first entry time into $\D_{|z_3|e^{-A}}$.
+-By \eqref{eq:8.5},
++Write $m=-\log |z_3|$. Then
+ \begin{equation}\label{eq:8.9}
+- A<T\le A+C,\qquad
+- \Re f^jx\ge h-A,\qquad |f^jx|\ge|z_3|e^{-A}\quad(0\le j<\ell).
+-\end{equation}
++ T>A,\qquad M_{\ell+1}(x)\le m+A,\qquad t_{\ell+1}(x)=m+T .
++\end{equation}
++For $j<\ell$ we have $\Re f^j x\ge h-A$ and
++$|f^j x|\ge|z_3|e^{-A}$, using $r_*$ for $j=0$.
++
++\stage{Entries with $T\le3A$}
+ Every earlier point stays a fixed positive hyperbolic distance in
+ $Y$ from both barriers in \eqref{eq:8.8}. For the line, integrate
+ \eqref{eq:8.7} to get at least $c\log((1+2A)/(1+A))$. For the
+@@ -7903,31 +7898,33 @@
+ circle stays bounded. Completeness of the twice-punctured metric
+ gives the assertion.
+ 
+-What makes the length comparison useful is its direction. A lift
+-through $f$ preserves length when we pass from $X$ to $Y$. To lift
+-once more we have to read the new path in $X$. Inequality
+-\eqref{eq:8.8} permits this change of metric at every step with no
+-accumulation of error.
+-Fix $S>0$. In the half-plane $\mathcal H=\{\Re z<h\}$ the ball
+-$B_{\mathcal H}(\sigma,S)$ is a Euclidean disk of radius $T\sinh S$.
+-It lies within $O_S(A)$ of the line $\Re z=h$. Throughout this ball
+-$\rho_X=O(1/J)$ by the strip inclusion. Thus every straight segment
+-from its center has $X$-length $O_S(A/J)=o(1)$. Lift the ball through
+-$f:Y\to X$ with the prescribed preimage of the center. Lengths in
+-$Y$ equal the original lengths in $X$, so no lifted segment can
+-reach either barrier. By \eqref{eq:8.8}, switching back to $X$
+-does not increase length. This proves the same assertion inductively
+-for all $\ell$ lifts. The ball is simply connected, so the resulting
+-inverse is univalent. We may let $S\to\infty$ slowly, uniformly in $x$.
+-
+-Substituting $h+T\zeta+i\Im\sigma$ into this inverse gives $P$ in
+-Lemma~\ref{thm:8.2}, with $k=\ell$ and $B=T\to\infty$.
+-For fixed $N>2$, the point $x'=P(-N)$ satisfies
+-$\Re f^\ell x'=h-NT<h-2A$, whereas every earlier iterate stays
+-to the right of this line by the lifting argument. Thus $x'$
+-determines $\ell$. Reversing the stretch and lifting back recovers
+-$x$ uniquely. With multiplicity one, \eqref{eq:8.2} for arbitrarily
+-large $N$ contradicts positive area.
++For fixed $S$ the hyperbolic ball of radius $S$ about $\sigma$
++in $\{\Re z<h\}$ lies within $O_S(A)$ of $\sigma$. Straight segments
++from $\sigma$ in this disk have $X$-length $O_S(A/J)=o(1)$ by the free
++strip. Lift this disk along the orbit. Each lift preserves length
++from $X$ to $Y$, so no lifted segment from $\sigma$ reaches a barrier. By
++\eqref{eq:8.8} its length in $X$ does not increase. Iteration gives
++a univalent inverse of $f^\ell$ on the disk, taking $\sigma$ to
++$x$. Precompose with $\zeta\mapsto h+T\zeta+i\Im\sigma$ to get
++$P$ in Lemma~\ref{thm:8.2}. All earlier images of $P$ lie to the
++right of $\Re z=h-2A$.
++
++\stage{Entries with $T>3A$}
++Apply Lemma~\ref{thm:8.3} at $n=\ell+1$ with $\kappa=m+2A$.
++Both gaps in that lemma are at least $A$ by \eqref{eq:8.9}.
++It gives $f^\ell P(\zeta)=h-2A+(T-2A)\zeta+i\Im\sigma$.
++For $j<\ell$, $|f^{j+1}P|>e^{-\kappa}$, so again
++$\Re f^jP>h-2A$.
++
++\stage{Recovery}
++In both cases $S$ can tend to infinity uniformly. For fixed $N>2$
++the orbit of $P(-N)$ first crosses to the left of $h-2A$ at
++time $\ell$. The two possible levels $h$ and $h-2A$ and the time
++are chosen measurably. For each level, reversing the stretch
++determines $\sigma$, and lifting the reversed segment from $P(-N)$
++recovers $x$ uniquely. Take $E_{\nu,N}=E$ on a tail and
++$\varnothing$ otherwise. Thus \eqref{eq:8.2} gives
++$N|E|\le2\pi(R+1)^2$ for arbitrarily large $N$, a contradiction.
+ \end{proof}
+ 
+ \subsection{An obstruction to continuation}\label{app:4560}

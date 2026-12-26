@@ -1,0 +1,5 @@
+*.pdf binary
+*.png binary
+*.tex text eol=lf
+# In a unified diff an empty context line is a single space.
+*.diff text eol=lf whitespace=-blank-at-eol

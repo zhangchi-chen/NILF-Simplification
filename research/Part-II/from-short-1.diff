@@ -1,0 +1,293 @@
+--- a/Part-II/main.tex
++++ b/Part-II/main.tex
+@@ -109,7 +109,7 @@
+ \email[Zhangchi Chen]{\href{mailto:zcchen@math.ecnu.edu.cn}{zcchen@math.ecnu.edu.cn}}
+ \address[Xuanxuan Zhao]{School of Mathematical Sciences, Fudan University,\newline 220 Handan Road, Shanghai 200433, China}
+ \email[Xuanxuan Zhao]{\href{mailto:xuanxuanzhao455@gmail.com}{xuanxuanzhao455@gmail.com}}
+-\date{Internal working copy. AI-assisted proof revisions for author review.}
++\date{Research draft 5. AI-assisted alternatives for review. New arguments await verification.}
+ \keywords{Rational dynamics, measurable rigidity, invariant line fields,
+ Lattès maps, density of hyperbolicity}
+ \subjclass[2020]{Primary 37F10, 37F15. Secondary 37F12, 37F31, 37F44}
+@@ -221,9 +221,9 @@
+ As $w$ goes once around zero, the image line turns through half a turn,
+ so its coefficient turns through a full one. At a critical value
+ this winding prevents a regular limit from extending across the center
+-of a disk. Once we find an open set of regularity, the same calculation
+-counts exactly four singularities on the sphere. The double cover
+-branched over them recovers the torus in \eqref{main:torus}.
++of a disk. Once we find an open set of regularity, rescaling gives a plane
++parametrization. Its fibers are the orbits of translations and a
++half-turn, giving the torus in \eqref{main:torus}.
+ 
+ \par\medskip\noindent\maphead{What density requires}\par\smallskip
+ The count of four suffices for Theorem~\ref{en:main}.
+@@ -417,7 +417,7 @@
+ must then reach one of these scales, a contradiction unless a
+ regular open set already exists.
+ Section~\ref{cl:sec} classifies the field and the map by passing
+-to the double cover branched over its four singularities.
++to a plane parametrization with a constant pulled-back field.
+ 
+ \sub{Passage to parameter space}
+ Section~\ref{en:parameter} proves the density assertion. If
+@@ -428,8 +428,8 @@
+ transverse to Möbius conjugacy. A holomorphic motion
+ gives an infinitesimal conjugacy whose Beltrami differential
+ is supported on the Julia set and is nonzero. To contradict
+-this, only the open set of regularity and the winding calculation
+-\eqref{cl:index} are needed. Together they force every critical
++this, we use regularity on an open set and the quotient formula
++\eqref{cl:index}. Together they force every critical
+ value to have finite orbit.
+ 
+ \subsection{Related work}\label{intro:related}
+@@ -7188,10 +7188,10 @@
+ For the classification starting from a holomorphic line field
+ on an open set, see~\cite[Lemma~3.16]{McM}. Here we start with a
+ continuous, nowhere vanishing representative on a nonempty open
+-set. The winding calculation below determines the branch values
+-of the torus quotient described in~\cite{MilL}.
+-
+-\subsection{Propagation and winding}
++set. We construct the torus quotient of~\cite{MilL} from a
++single rescaling.
++
++\subsection{A plane parametrization}
+ 
+ By Theorem~\ref{ind:regular} a nonzero normalized Julia field $\mu$
+ is regular on a nonempty open set $U$. Shrink $U$ to a coordinate
+@@ -7208,124 +7208,76 @@
+ It contains its entire inverse image, so, if nonempty, surjectivity
+ makes it a finite completely invariant set contained in $F$.
+ 
+-Given $y$, write $y=f^n x$ with $x\in U$ and choose local coordinates
+-$u,t$ centered at $x,y$ in which $t=u^e$. If the source field in
+-these coordinates is $\nu(u)$, then almost everywhere
+-\[
+-             \nu(u)=\mu(u^e)(\bar u/u)^{e-1}.
+-\]
+-It follows that $\nu(\xi u)=\xi^2\nu(u)$ for every $\xi^e=1$,
+-first almost everywhere and then everywhere by continuity.
+-At zero this forces $e\le2$. If $e=1$ there is a
+-continuous representative at $y$. If $e=2$, in the target coordinate
+-\[
+-             \mu(t)=\frac{t}{|t|}\,\tau(t),\qquad
+-             \tau(u^2)=\nu(u)
+-                   \quad(0<|t|<\epsilon).
+-\]
+-The evenness of $\nu$ gives a continuous nonzero extension of
+-$\tau$ across zero.
+-
+-As in Figure~\ref{fig:fold}, the winding numbers are zero and one, respectively,
+-on a sufficiently small positively oriented circle. The winding
+-is independent of the coordinate, since a coordinate change has
+-nonvanishing derivative on the whole disk. It is also independent
+-of the chosen preimage, by uniqueness of a continuous representative
+-on the punctured disk. Write $k(y)$ for the winding and let
+-$S=\{y:k(y)=1\}$. Each point has a neighborhood containing no
+-point of $S$ other than possibly itself, so $S$ is finite.
+-Off $S$ the local continuous representatives agree pointwise
+-on overlaps. They define a representative there, as is seen by
+-taking a countable subcover. In the invariance equation on a
+-small punctured disk about $x$, the derivative quotient contributes
+-$-2(e_x-1)$ turns, whence
++Use the rescaling in the proof of Lemma~\ref{base:repelling}
++at $a\in U$. For $z_j\to a$, $t_j>0$ tending to zero and
++suitable iterates we have
++\[
++ f^{n_j}(z_j+t_j u)\longrightarrow P(u)
++\]
++locally uniformly in the spherical metric on $\C$, with $P$
++nonconstant. By invariance the pulled-back coefficients agree
++almost everywhere with $\mu(z_j+t_j u)$. Continuity on $U$
++and Lemma~\ref{base:transport} in local coordinates therefore give
++$P^*\mu=\mu(a)$ almost everywhere.
++
++\subsection{The fibers}
++Suppose $G=P$ or $G=f\circ P$, and $G(u)=P(v)$. We claim
++that $G=P\circ A$ for a real-affine map $A$ with $A(u)=v$.
++In a common target coordinate the two germs are powers of local
++coordinates, of degrees $e,k$. Substituting $t^k,t^e$ in the
++respective inverse coordinates gives germs $U_1,U_2$ with
++$U_1(0)=u$, $U_2(0)=v$ and $G\circ U_1=P\circ U_2$.
++Since $G^*\mu=P^*\mu=\mu(a)\ne0$, the holomorphic quotient
++$U_2'/U_1'$ on a small punctured disk is real almost everywhere.
++It is therefore a nonzero real constant. Thus $U_2=A\circ U_1$,
++and openness and the identity theorem give the claim.
++
++The image of $P$ is dense by Liouville's theorem, so it meets
++the open image of $f\circ P$. Hence $f\circ P=P\circ A$ for
++some such $A$. Now $P(\C)$ is forward invariant and
++\eqref{cl:onto} makes $P$ surjective. Taking $G=P$ shows that
++the real-affine symmetries act transitively on each fiber.
++Their slopes are $\pm1$, since otherwise iteration of a symmetry
++or its inverse would contract the plane to a point and make $P$
++constant.
++
++The translation periods form a discrete subgroup $\Lambda$ by
++local univalence at a regular point. There is a symmetry of slope
++$-1$. In fact, above a critical point of $f$, the identity
++$f\circ P=P\circ A$ gives a critical point of $P$ at the image under
++$A$. There are pairs $u_j\ne v_j$ tending to
++this critical point with $P(u_j)=P(v_j)$. For large $j$ their
++difference cannot be a period, so the symmetry taking $u_j$
++to $v_j$ has slope $-1$.
++Center the plane at the fixed point of such a half-turn. Then
++the fibers are precisely $\{\pm u+\lambda:\lambda\in\Lambda\}$.
++Some bounded disk maps onto the sphere by openness and compactness.
++Thus every point is a bounded distance from $\Lambda$, which
++is consequently a lattice. The induced map $\pi$ on the torus
++identifies exactly the pairs $u,-u$.
++
++Write $A(u)=\alpha u+\beta$ in these coordinates. Periodicity
++and evenness of $P\circ A$ give $\alpha\Lambda\subset\Lambda$
++and $2\beta\in\Lambda$. Since $\alpha$ is real, its matrix in
++a lattice basis is $\alpha I$, so $\alpha$ is an integer.
++Replacing $A$ by $-A$ if necessary, we have $\alpha=m>0$.
++The generic fiber of $\pi$ has two points, so $\deg\pi=2$.
++Comparing degrees gives $d=m^2$, hence $m\ge2$ and
++\eqref{main:torus} holds.
++
++Let $S$ be the four images of the points of order dividing two.
++The quotient has local degree $r(y)=2$ above $y\in S$ and one
++elsewhere. Since the affine map is unramified, local degrees give
+ \begin{equation}\label{cl:index}
+-     k(x)=e_x k(fx)-2(e_x-1),\qquad
+-     r(fx)=e_xr(x),\qquad r(x)=\frac{2}{2-k(x)}\in\{1,2\}.
+-\end{equation}
+-Thus every critical point is simple,
+-$fS\subset S$ and $f^{-1}S=S\sqcup\CC$. Counting multiplicities
+-and using the total ramification in Section~\ref{param:basics}
+-gives
+-\[
+-                       d|S|=|S|+2(2d-2),\qquad |S|=4 .
+-\]
+-These are the four branch values of the double cover constructed
+-below. The inclusion $f(\CC)\subset S$ can be strict.
+-In \eqref{main:torus} with $m=2$ the four points of order dividing
+-two all map to $\beta$ on the torus. Their projections are regular
+-for $f$ by local degree and exhaust the fiber of $\pi(\beta)$.
+-The local degree formula for $f\pi=\pi T$, with $T(u)=2u+\beta$,
+-gives degree two above each of the other three branch values of
+-$\pi$ and degree one elsewhere.
+-
+-\subsection{Determination of the multiplier}
+-
+-Choose a coordinate with $\infty\notin S$. Put
+-\[
+-              Q(z)=\prod_{s\in S}(z-s),\qquad q=\frac{dz^2}{Q(z)} .
+-\]
+-The quadratic differential $q$ has four simple poles and no other
+-zeros or poles. Equation \eqref{cl:index} gives the same divisor
+-for $f^*q$. Thus $f^*q=a q$ for some nonzero constant $a$.
+-Integrating the finite positive area $|q|$ and counting sheets gives
+-$|a|=d$. In a coordinate with $q=\phi\,dz^2$ let
+-$\nu_q=\ov\phi/|\phi|$. It transforms as a line field. At a simple
+-pole it has the same angular factor as $\mu$, so $H=\mu/\nu_q$
+-extends to a continuous nonvanishing function everywhere. We have
+-\[
+-        f^*\nu_q=\frac{\ov a}{|a|}\nu_q,\qquad
+-        H=\frac{\ov a}{|a|}\,H\circ f .
+-\]
+-The second equality holds everywhere by continuity. Evaluating at
+-a fixed point gives $a=d$. Now $H$ is constant by \eqref{cl:onto},
+-since a sufficiently small open set could otherwise omit one of
+-its values throughout its forward orbit.
+-
+-\subsection{A torus and its involution}
+-
+-Let $X$ be the compact double cover $w^2=Q(z)$, with projection
+-$\pi$ to the $z$-sphere. At infinity use $t=1/z$ and $v=w/z^2$,
+-adding two points $v=\pm1$ at $t=0$. At a simple root, $w$ is a
+-coordinate and the sheets are interchanged around the root. Thus
+-$X$ is smooth and connected. The form $\omega=dz/w$ is holomorphic
+-and nowhere zero, with $\omega^2=\pi^*q$. The identity $f^*q=dq$
+-lifts $f$ to the map
+-\[
+-              T(z,w)=\left(f(z),\,f'(z)w/\sqrt d\right).
+-\]
+-The second coordinate $B=f'(z)w/\sqrt d$ is meromorphic on
+-$X$ and satisfies $B^2=Q(f(z))$. Wherever $f(z)$ is finite,
+-$B$ therefore has no pole, including at the two points over
+-source infinity if $f(\infty)$ is finite. At a pole of $f$ the
+-target coordinate $B/f(z)^2$ has square
+-$\prod_{s\in S}(1-s/f(z))$, which is holomorphic and nonzero
+-there. This proves that $T$ extends holomorphically everywhere.
+-On the open set where the displayed formula is regular we
+-obtain $T^*\omega=\sqrt d\,\omega$ by cancellation, hence on
+-all of $X$ by continuation.
+-
+-Use local primitives of $\omega$ as translation coordinates. The
+-constant vectors $1,i$ in them give two commuting real vector fields,
+-complete by compactness. Their flows define a holomorphic action of
+-$\C$ with open orbits, hence a transitive action. With a branch
+-point as origin the orbit map pulls $\omega$ back to $du$. Its
+-stabilizer $\Lambda$ is discrete and identifies $X$ with
+-$\C/\Lambda$. Compactness makes $\Lambda$ a lattice. Indeed its
+-real span must be the plane, and the parallelogram of two independent
+-vectors of $\Lambda$ contains only finitely many elements of this
+-discrete subgroup.
+-
+-The deck involution fixes the origin and negates $\omega$, so is
+-$u\mapsto-u$. The map $T$ commutes with it and has constant
+-derivative $\sqrt d$. Consequently
+-\[
+-        T(u)=\sqrt d\,u+\beta,\qquad 2\beta=0\pmod{\Lambda},
+-                       \qquad \sqrt d\,\Lambda\subset\Lambda .
+-\]
+-In a lattice basis the scalar real multiplication is represented by
+-an integer matrix, so $\sqrt d=m$ is an integer. We obtain
+-\eqref{main:torus}.
++                    r(fy)=e_y r(y).
++\end{equation}
++Thus $fS\subset S$ and every critical value lies in $S$.
++The field is regular off $S$ by local inversion. At a branch
++value the projection is locally a square. If there were a continuous nonzero
++representative there, its pullback would agree with the continuous
++field upstairs everywhere on the punctured disk by continuity.
++Yet the derivative factor has opposite limits along the real and
++imaginary axes.
+ 
+ \subsection{The converse and the full space of fields}
+ 
+@@ -7343,10 +7295,15 @@
+ the involution and by $T$. It therefore descends off the four
+ branch values to an invariant Julia field. Conversely, the lift
+ $h$ of any bounded invariant coefficient satisfies
+-$h(u)=h(mu+\beta)$ almost everywhere. In real lattice coordinates
+-the Fourier support of $h\circ T^n$ is contained in $m^n\Z^2$,
+-by approximation by trigonometric polynomials and preservation of
+-normalized area. Intersecting these subgroups leaves only zero.
++$h(u)=h(mu+\beta)$ almost everywhere. At a Lebesgue point $x$ of the periodic lift of $h$ take
++$D_n=x+m^{-n}Q$ for a fundamental parallelogram $Q$
++centered at zero and contained in $D(0,R)$. The iterate $T^n$ sends normalized area on $D_n$
++to normalized torus area $d\sigma$. Hence
++\[
++ \int |h-h(x)|\,d\sigma
++ =\frac{1}{|D_n|}\int_{D_n}|h(u)-h(x)|\,dA(u)\longrightarrow0 ,
++\]
++since $D_n$ occupies a fixed fraction of $D(x,m^{-n}R)$.
+ Thus $h$ is constant almost everywhere. Pullback by $\pi$ is
+ injective on almost everywhere classes by local inversion off the
+ finite branch set. Since this argument applies before normalization,
+@@ -7359,7 +7316,7 @@
+ We seek an infinitesimal conjugacy whose Beltrami derivative
+ is nonzero and supported on the Julia set. We give the argument
+ in the setting of \cite{MSS,Ly83} and \cite[\S9]{MS}. Theorem~\ref{ind:regular}
+-and the winding calculation in Section~\ref{cl:sec} will then
++and the quotient construction in Section~\ref{cl:sec} will then
+ suffice for density.
+ 
+ \begin{theorem}\label{en:reduction}
+@@ -7943,8 +7900,8 @@
+ Openness and expansion are given by Proposition~\ref{en:expansion}.
+ If density failed, take the map in Theorem~\ref{en:reduction}.
+ Normalize the nonzero Julia field. By Theorem~\ref{ind:regular}
+-it is regular on an open set. The finite singular set and the
+-count following \eqref{cl:index} put all critical values and
++it is regular on an open set. The quotient construction and
++\eqref{cl:index} put all critical values and
+ their forward images in a set of four points. Thus every critical
+ orbit repeats, contrary to the choice of the map.
+ \end{proof}

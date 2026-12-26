@@ -1,0 +1,22 @@
+{
+  "Part-I": {
+    "original": "f045b80af598675c7c9b53a4ee5608206b57e92f5addf8867442e24657aa9b71",
+    "draft": "16c0bfef9178a0332d087f1397dfc67e4d3d42a6d3a0f23274190486f86ca880",
+    "pdf": "c1592b7629a16202093aa8c83f2dca482656d2af11026deccad1019d9cb1ca38",
+    "labels": 360,
+    "pages": 105,
+    "baseline_pages": 106,
+    "baseline_text_tokens": 57523,
+    "draft_text_tokens": 57452
+  },
+  "Part-II": {
+    "original": "d44bcd441d4613ef2bd0bf5c55a127892c44e5f599fcd7fc088e43c65086902a",
+    "draft": "d58f1581d4fc71fa83074ce59eff3aa1d015c698351ae8ec4d0b980532bf7b4d",
+    "pdf": "30cd7e1f0541a80e8f1ae5d8223769b05a5ffd15d5fc0f73621ac66123749fb7",
+    "labels": 280,
+    "pages": 96,
+    "baseline_pages": 96,
+    "baseline_text_tokens": 55068,
+    "draft_text_tokens": 54839
+  }
+}
