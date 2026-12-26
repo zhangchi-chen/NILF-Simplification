@@ -155,6 +155,18 @@ def collect(prev,ref,d,notes,build_logs):
         **core_stats(d/"Core.log",lengths.counts(reach_log)),
         replay=count,entries=int(m[2]),notes=notes,source_sha256=sources,evidence_sha256=report)
 
+def core_chains(start,end):
+    def change(idx):
+        root=lengths.ROOTS[idx]
+        old=start.get("depth",{}).get(root)
+        new=end.get("depth",{}).get(root)
+        if new is None:
+            return "未测"
+        if old is None or old==new:
+            return str(new)
+        return f"{old} → {new}"
+    return f"Part I **{change(0)}**，Part II **{change(2)}**"
+
 def render(rows):
     b,r=rows[0],rows[-1]
     delta=b["lines"]-r["lines"]
@@ -166,6 +178,7 @@ def render(rows):
         f"[**合作者启动提示**](START.md)　·　[研究任务]({URL}/issues)　·　[待整合 PR]({URL}/pulls)　·　[实时队列与署名规则](INTEGRATE.md)", "",
         f"**第 {len(rows)} 轮已核验**　{r['date'][:16].replace('T',' ')} UTC{r['date'][19:]}　[候选源码]({latest})　[与入库基线对比]({URL}/compare/{BASE}...{r['commit']})　[主分支]({URL}/tree/main)", "",
         "**研究目标为 Part I 无不变线场和 Part II 可测刚性。** 两个双曲开稠密结论继续接受回归检查。","",
+        f"核心证明的最长直接依赖链按定理节点计。相对入库基线，{core_chains(b,r)}。","",
         f"两个核心结论可达的项目定理声明合并去重后，基线为 **{b['core']:,}**，"+(f"当前为 **{r['core']:,}**，净减 **{b['core']-r['core']:,}**。" if 'core' in r else "本轮未独立复测。"),"",
         f"两篇全部自有 Lean 代码从 **{b['lines']:,} 行**减至 **{r['lines']:,} 行**，净减 **{delta:,} 行**（{delta/b['lines']:.3%}）。四项回归合计可达定理数净减 {drop:,}。","",
         "![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)", "",
@@ -199,6 +212,10 @@ def render(rows):
     for j in range(len(rows)-1,0,-1):
         x,old=rows[j],rows[j-1]
         lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净减 {old['lines']-x['lines']:,} 行、{old['reachable']-x['reachable']:,} 个四项合并可达定理声明　[查看改动及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
+        if "depth" in x:
+            chains=core_chains(old,x)
+            caption="箭头表示相对上轮的变化。" if "→" in chains else ""
+            lines.append(f"- 本轮核心最长链为 {chains}。{caption}")
         for source in x.get("sources",[]):
             s=live.source(live.stamp(source))
             lines.append(f"- 来源 [PR #{s['pr']}]({URL}/pull/{s['pr']}) · 提交人 [{s['login']}](https://github.com/{s['login']}) · [原始版本 {s['sha'][:10]}]({URL}/commit/{s['sha']})")

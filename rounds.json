@@ -334,5 +334,93 @@
       "score": "43141d71a08c52745edd163e2c079ea07e60365ce47ec0e953bd20bcb0cbef0d",
       "scope": "b7c0454614d267687d94b29517a36f2dcbdd198013aa31cc8ef6f553c8036909"
     }
+  },
+  {
+    "commit": "4ed8030abe6d2f8a2ad34216b016164dbc537a01",
+    "date": "2026-12-26T20:59:49+08:00",
+    "i": 187387,
+    "ii": 220135,
+    "p": 407522,
+    "t": 746536,
+    "a": 408487,
+    "reachable": 18503,
+    "unused_imports": {
+      "files": 14,
+      "score": 3627,
+      "code_lines": 3601
+    },
+    "lines_i": 185296,
+    "lines_ii": 216820,
+    "lines": 402116,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8185,
+      "YeChenExp.isOpen_dense_hyperbolic": 7777,
+      "YeChenII.main_rigidity": 8380,
+      "YeChenII.hyperbolic_open_and_dense": 9767,
+      "Combined": 18503
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 89,
+      "YeChenExp.isOpen_dense_hyperbolic": 90,
+      "YeChenII.main_rigidity": 73,
+      "YeChenII.hyperbolic_open_and_dense": 72
+    },
+    "edges_sha256": "c17f43b9fe3d3000d26c337ed4e60cba5f1162f66b9e7a1e4fb4742e67f2ee96",
+    "core": 16565,
+    "core_sha256": "b3723725803a5159a4de9c155649db0171016ec0cd31ca982adf0d044e30c7c0",
+    "replay": 457,
+    "entries": 12349,
+    "notes": [
+      "Part I · 用闭奇异集在零点的聚性直接选出遗漏值。用补集面积控制亏损，对不再命中的前向不变集直接证明复归。半盘导数界和紧支撑积分替代了两点估计与局部可积性证明。最长链 97 → 89，少依赖 18 个项目定理，净减 83 行。",
+      "Part II · 用 Cauchy 估计直接控制导数，按需取 Green 函数的存在性与正则点损失界。首入测试按落点选择第二个尺度，合并圆内和圆周两种转移。最长链 85 → 73，少依赖 7 个项目定理，增加 19 行。",
+      "本轮重编 451 个模块。9 个未改文件的警告日志均由上一版复现。重放排除 treeCenter._unsafe_rec，与第 6 轮的名称、类型和定义体一致，无安全声明引用。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.AreaDefect": "a1d1185965b319bc736a98a098c2868f4782b149309bb3710229c1da393aafbc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DenseHyperbolic": "54bbcd9978da2b9d9f5741f0a8efe63826fd47aa24d571a13bb79a5165d9ef68",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExteriorArea": "f947b5d960f7f37873bbca4eec093d138e3f517223cd2b8f6d6d9494299f16c7",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldConsequences": "111462baa08056649d9646e47fa3e0b435b8ebd8a57aceae9812fb32a0c689ac",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FiniteArea": "bc5216b28d63c9c4a70c4996a96ec3364c793784147d1f0927e079d4bb310e0c",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.GreenIntegral": "4cbaf9505ec20cc282ce726bdeb5012677bb8b29f4ad311526abd0a4816f1a83",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.KoebeLimit": "f00d9acbb21d4e91f0cf82605aeef84ddf5ef62a88fe8c4023f8208afa92a27b",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L221": "934ba3a155a4a3e38c984eb30d3fa870b26dfc8f4e28cb896ebefcbbb52b4f2a",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence": "b31a516aef066c6349dfcee9c4970c85ee6d99608ba2cfbe534d19b7932ef170",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M123": "bb2544a9d8656924fc31074ec6c03a86d30f53b837a43ceaa27970308729b035",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MNoClusterOmittedWitness": "4a4f7b0d6ca6514d66c5987f1e0925f157df21089b1a4629b667173a30bc98e9",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": "87c6fb7cff925f64aa01892b3e05452bbbe504a8797842dc923e4fc4fe7dd113",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Branch": "b32b857b9fd8e8815425de3114d17fc157315ecc870c1b8e486142d5b3471414",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.DiskWeight": "4e7b40bb7e7df94bc7be1575129d759f5c0b3650f1135af94bd5466b8550af39",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossOne": "1f18fc618981e609989522ea481bf36ad4634fe79743cc793540e3f5a5a9c110",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Embedding": "a294c6e1e32703b536e50ac0a7b4a0cebbe5b628d39a277b4b8840aeffd5dbe6",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.EnPower": "4984ae5e87786de15e9db0274e13528d431ed2e47a02744d497f1b8c8beebb5b",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.GreenBounds": "e222ae67fe2b67a157cb87ea36f7dab20a6420f94f1861a8969fd2a15a7fa6c8",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness": "adc605a52a58c5e7dcca4161f0489b2d87caf0271a5c761f241a0fbd33657d6d",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiDouble": "db469a048a9afefbd7b547f08ad28ccecc629c8f1470f0aa6980a7eef86cfd3f",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner": "5efb41a6ceb45af5fc50498c9ef290ab84cf890e3e59ad852c81c217fc381bcc",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrSmall": "a1ebf5884a73fe48a67f70894d30dde0a3f52f14a72fbd8802414684b5ea87e2",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": "69f68157be3ae569234a03e21e5f203d9b23dae6747945fe3195408c5558ae7d",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": "4698c69e97159888a178f608adfed3528d5e1d9fed3676070ad4711faa680dfe",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": "899a1cc634c94e396bdcbb1f68e3e3fe9dce0d0f81283799ce126125929eca97",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+    },
+    "evidence_sha256": {
+      "audit": "d751a4839380c3b8cf2a1fa72753afabaadaac597f42bec217ecdd46c1259d77",
+      "kernel": "33835571fd9b8eb8b2beba153bbb24fe8a2979734ab0f0f168300ce53fb09ac2",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "8c0591f3713c476115625761e9cfb9da6545d959ecb8f447f9118e4f411f96f0",
+      "I-AllTerms": "b83495e7823abc2053fd98cde5657164fc421cc8c6d0b2183a362d6812ab1948",
+      "II-AllTerms": "9e6fb3f22c8a8752845d7a26d2703db871a43ef4faade3c4fe66bb962e5799c7",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "641b6f479ad3910fcbed33730e0587a12525f6e1b255ed3e089edf575283febc",
+      "strip": "9c62f57d8b247e20ed712a0eb1801df99056f4e6a3c174b44439c198e0fa122d",
+      "score": "e92951a8b57454ab5918f4c182d6570cc963e050ac3e42c85d9d1afad45543f5",
+      "scope": "c4d8ef3782f411a0c359b54a36c5db0592acd7f7f4d604321fe01ae88b832ea3"
+    }
   }
 ]
