@@ -2,6 +2,7 @@ import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.Records
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClRecorddefs
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Maps
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 import Mathlib.Analysis.Real.Cardinality
 import Mathlib.Topology.OpenPartialHomeomorph.IsImage
@@ -135,47 +136,6 @@ private theorem iterate_charted {d : ℕ} (B : ParameterBall d) (b : B.ball)
       (Eventually.of_forall fun _ => differentiableAt_id)) n he'
   simpa only [f, family_eq B b b.property, comp_id] using h
 
-private theorem family_holomorphic {d : ℕ} (B : ParameterBall d) (b : B.ball) :
-    GermSpec.Holomorphic (M := .sphere) (N := .sphere) univ (B.rat b).val := by
-  apply (Germs.holomorphic_iff _ _).mpr
-  refine ⟨isOpen_univ, fun x _ => ⟨?_, ?_⟩⟩
-  · let c := degreeCoordinate x
-    have hc := degree_chart_source x
-    have h := ChartedAt.continuousAt
-      (iterate_charted B b 1 x c _ hc (degree_chart_source ((B.rat b).val x)))
-    have h' := h.comp (chart_continuous (M := .sphere) c hc)
-    refine h'.congr_of_eventuallyEq ?_
-    filter_upwards [(chart_source_open c).mem_nhds hc] with y hy
-    change (B.rat b).val y = RatdefsSpec.ratIterate (B.rat b) 1 ((χ c).symm (χ c y))
-    rw [(χ c).left_inv hy]
-    rfl
-  · intro c e hc he
-    apply (D12Complex.holomorphicGermAt_iff_eventually _ _).mpr
-    exact (iterate_charted B b 1 x c e hc he).mono fun _ hy => hy.2
-
-private theorem family_nonconstant {d : ℕ} {B : ParameterBall d} (b : B.ball)
-    (hg : Generic (B.rat b)) :
-    GermSpec.ComponentwiseNonconstant univ (B.rat b).val := by
-  intro x _ h
-  rw [connectedComponentIn_univ, PreconnectedSpace.connectedComponent_eq_univ] at h
-  let i : Fin (2 * d - 2) := ⟨0, by have := B.degree_ge_two; omega⟩
-  let c := B.criticalPoint i b.val
-  have hc : c ∈ criticalSet univ (B.rat b).val := by
-    exact (B.critical_exhaustive b).subset ⟨i, rfl⟩
-  have hl := hg.1 c hc
-  have he : (B.rat b).val = fun _ => (B.rat b).val x :=
-    funext fun y => h (mem_univ y)
-  change DegreeDefsSpec.localDegree (B.rat b).val c = 2 at hl
-  rw [he] at hl
-  simp only [DegreeDefsSpec.localDegree, DegreeDefsSpec.localDegreeIn, sub_self] at hl
-  change analyticOrderNatAt (fun _ : ℂ => (0 : ℂ))
-    (χ (DegreeDefsSpec.degreeCoordinate c) c) = 2 at hl
-  have ht : analyticOrderAt (fun _ : ℂ => (0 : ℂ))
-      (χ (DegreeDefsSpec.degreeCoordinate c) c) = ⊤ :=
-    analyticOrderAt_eq_top.mpr (Eventually.of_forall fun _ => rfl)
-  simp only [analyticOrderNatAt, ht, ENat.toNat_top] at hl
-  omega
-
 private theorem iterate_chart_deriv_mul {d : ℕ} (B : ParameterBall d) (b : B.ball)
     (m n : ℕ) (x : S) (c e g : SphereCoordinate)
     (hc : x ∈ (χ c).source)
@@ -203,7 +163,7 @@ private theorem iterate_chart_deriv_mul {d : ℕ} (B : ParameterBall d) (b : B.b
     congrArg (fun w => χ g (f.val^[m] w)) hinv.symm
 
 private theorem iterate_deriv_ne_zero {d : ℕ} (B : ParameterBall d) (b : B.ball)
-    (hg : Generic (B.rat b)) (n : ℕ) (x : S)
+    (n : ℕ) (x : S)
     (h : ∀ k < n, RatdefsSpec.ratIterate (B.rat b) k x ∉ criticalSet univ (B.rat b).val) :
     deriv (fun z => χ (degreeCoordinate (RatdefsSpec.ratIterate (B.rat b) n x))
       (RatdefsSpec.ratIterate (B.rat b) n ((χ (degreeCoordinate x)).symm z)))
@@ -226,7 +186,8 @@ private theorem iterate_deriv_ne_zero {d : ℕ} (B : ParameterBall d) (b : B.bal
           (χ (degreeCoordinate y) y) ≠ 0 := by
       have hcrit := (Germs.derivative_order (M := .sphere) (N := .sphere)
         (degreeCoordinate y) (degreeCoordinate (f.val y))
-        (family_holomorphic B b) (family_nonconstant b hg) (mem_univ y)
+        (rat_holomorphic f) (fun a _ h => rat_nonconstant f
+          ⟨f.val a, funext fun w => h (by simp [connectedComponentIn_univ])⟩) (mem_univ y)
         (degree_chart_source y) (degree_chart_source (f.val y))).2
       have hnot : y ∉ GermSpec.criticalPoints (M := .sphere) (N := .sphere) univ f.val :=
         h n (Nat.lt_succ_self n)
@@ -392,60 +353,22 @@ private theorem exists_radius_avoiding {ι : Type*} [Countable ι] (ρ : ℝ) (h
 private abbrev derivativeIn {d : ℕ} (f : Rat d) (n : ℕ) (x : S) (c e : SphereCoordinate) :=
   deriv (fun z => χ e (RatdefsSpec.ratIterate f n ((χ c).symm z))) (χ c x)
 
-private theorem multiplier_change_chart {d : ℕ} (B : ParameterBall d) (b : B.ball)
-    {n : ℕ} {x : S} {c e : SphereCoordinate}
-    (hfix : RatdefsSpec.ratIterate (B.rat b) n x = x)
-    (hc : x ∈ (χ c).source) (he : x ∈ (χ e).source) :
-    derivativeIn (B.rat b) n x c c = derivativeIn (B.rat b) n x e e := by
-  let f := B.rat b
-  have hmul (m k : ℕ) (c e g : SphereCoordinate)
-      (h₁ : x ∈ (χ c).source) (h₂ : RatdefsSpec.ratIterate f k x ∈ (χ e).source)
-      (h₃ : RatdefsSpec.ratIterate f (m + k) x ∈ (χ g).source) :
-      derivativeIn f (m + k) x c g =
-        derivativeIn f m (RatdefsSpec.ratIterate f k x) e g * derivativeIn f k x c e :=
-    iterate_chart_deriv_mul B b m k x c e g h₁ h₂ h₃
-  have h0 : RatdefsSpec.ratIterate f 0 x = x := rfl
-  have hc' : RatdefsSpec.ratIterate f n x ∈ (χ c).source := by
-    change RatdefsSpec.ratIterate (B.rat b) n x ∈ (χ c).source
-    rwa [hfix]
-  have he' : RatdefsSpec.ratIterate f n x ∈ (χ e).source := by
-    change RatdefsSpec.ratIterate (B.rat b) n x ∈ (χ e).source
-    rwa [hfix]
-  have hn0 := hmul n 0 c e e hc (h0 ▸ he) (by simpa only [Nat.add_zero] using he')
-  have h0n := hmul 0 n c c e hc hc' (by simpa only [Nat.zero_add] using he')
-  rw [Nat.add_zero, h0] at hn0
-  rw [Nat.zero_add, hfix] at h0n
-  have h00 := hmul 0 0 c e c hc (h0 ▸ he) (h0 ▸ hc)
-  change derivativeIn f 0 x c c = derivativeIn f 0 x e c * derivativeIn f 0 x c e at h00
-  have hid : (fun z => χ c (RatdefsSpec.ratIterate f 0 ((χ c).symm z))) = id :=
-    funext fun z => (χ c).right_inv (chart_target c z)
-  have h1 : derivativeIn f 0 x c c = 1 := by
-    dsimp only [derivativeIn]
-    rw [hid, deriv_id]
-  have hne : derivativeIn f 0 x c e ≠ 0 := by
-    intro hz
-    rw [h1, hz, mul_zero] at h00
-    exact one_ne_zero h00
-  apply mul_right_cancel₀ hne
-  rw [← hn0, h0n, mul_comm]
-
-private theorem multiplier_along_orbit {d : ℕ} (B : ParameterBall d) (b : B.ball)
-    {p k : ℕ} (hk : k ≤ p) {x : S}
-    (hfix : RatdefsSpec.ratIterate (B.rat b) p x = x) :
-    CyclesSpec.returnMultiplier (B.rat b) x p =
-      CyclesSpec.returnMultiplier (B.rat b) (RatdefsSpec.ratIterate (B.rat b) k x) p := by
+-- Cutting a cycle at a second marked chart interchanges the two scalar
+-- derivatives. At k = 0 this also proves invariance under coordinate change.
+private theorem cycle_derivative {d : ℕ} (B : ParameterBall d) (b : B.ball)
+    {p k : ℕ} (hk : k ≤ p) {x : S} {c e : SphereCoordinate}
+    (hfix : RatdefsSpec.ratIterate (B.rat b) p x = x)
+    (hc : x ∈ (χ c).source) (he : RatdefsSpec.ratIterate (B.rat b) k x ∈ (χ e).source) :
+    derivativeIn (B.rat b) p x c c =
+      derivativeIn (B.rat b) p (RatdefsSpec.ratIterate (B.rat b) k x) e e := by
   let f := B.rat b
   let y := RatdefsSpec.ratIterate f k x
-  let c := degreeCoordinate x
-  let e := degreeCoordinate y
   have ht : RatdefsSpec.ratIterate f (p - k) y = x :=
     (iterate_add_apply f.val (p - k) k x).symm.trans (by rwa [Nat.sub_add_cancel hk])
   have hy : RatdefsSpec.ratIterate f p y = y := by
     change f.val^[p] (f.val^[k] x) = f.val^[k] x
     rw [(Function.Commute.iterate_iterate (Function.Commute.refl f.val) p k).eq]
     exact congrArg (RatdefsSpec.ratIterate f k) hfix
-  have hc : x ∈ (χ c).source := degree_chart_source x
-  have he : y ∈ (χ e).source := degree_chart_source y
   have hl := iterate_chart_deriv_mul B b (p - k) k x c e c hc he
     (by rwa [Nat.sub_add_cancel hk, hfix])
   have hr := iterate_chart_deriv_mul B b k (p - k) y e c e he (ht ▸ hc)
@@ -458,6 +381,20 @@ private theorem multiplier_along_orbit {d : ℕ} (B : ParameterBall d) (b : B.ba
   rw [Nat.sub_add_cancel hk] at hl
   rw [Nat.add_sub_of_le hk, ht] at hr
   exact hl.trans ((mul_comm _ _).trans hr.symm)
+
+private theorem multiplier_change_chart {d : ℕ} (B : ParameterBall d) (b : B.ball)
+    {n : ℕ} {x : S} {c e : SphereCoordinate}
+    (hfix : RatdefsSpec.ratIterate (B.rat b) n x = x)
+    (hc : x ∈ (χ c).source) (he : x ∈ (χ e).source) :
+    derivativeIn (B.rat b) n x c c = derivativeIn (B.rat b) n x e e :=
+  cycle_derivative B b (Nat.zero_le n) hfix hc he
+
+private theorem multiplier_along_orbit {d : ℕ} (B : ParameterBall d) (b : B.ball)
+    {p k : ℕ} (hk : k ≤ p) {x : S}
+    (hfix : RatdefsSpec.ratIterate (B.rat b) p x = x) :
+    CyclesSpec.returnMultiplier (B.rat b) x p =
+      CyclesSpec.returnMultiplier (B.rat b) (RatdefsSpec.ratIterate (B.rat b) k x) p :=
+  cycle_derivative B b hk hfix (degree_chart_source _) (degree_chart_source _)
 
 private theorem cyclePoint_iterate {d : ℕ} (B : ParameterBall d) (b : B.ball)
     (j : Fin B.cycleCount) (k : Fin (B.period j)) :
@@ -1672,7 +1609,7 @@ theorem periodicMultiplier_ne_zero : periodicMultiplier_ne_zero_type := by
     change f.val^[p] (f.val^[k] x) = f.val^[k] x
     rw [(Function.Commute.iterate_iterate (Function.Commute.refl f.val) p k).eq]
     exact congrArg (RatdefsSpec.ratIterate f k) hfix
-  have h := Records.iterate_deriv_ne_zero B b hg p x hreg
+  have h := Records.iterate_deriv_ne_zero B b p x hreg
   rw [hfix] at h
   exact h
 
