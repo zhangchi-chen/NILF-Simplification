@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse, hashlib, json, re, subprocess, sys, tempfile, importlib.util
 from chart import plot
+import live
 import lengths
 
 HERE = Path(__file__).resolve().parent
@@ -40,6 +41,15 @@ def measure(ref,report,metrics=None,c=None,files=None):
     return dict(lines_i=totals['I'],lines_ii=totals['II'],lines=sum(totals.values()),
                 roots=lengths.counts(report))
 
+def core_stats(path,roots):
+    if not path.exists():return {}
+    hits=re.findall(r"^ROOT Core \d+ \d+ \d+ (\d+) false false$",read(path),re.M)
+    require(len(hits)==1,"Missing or ambiguous core audit")
+    n=int(hits[0])
+    a,b=(roots[lengths.ROOTS[i]] for i in (0,2))
+    require(max(a,b)<=n<=min(a+b,roots["Combined"]),"Invalid core union")
+    return dict(core=n,core_sha256=sha(path.read_bytes()))
+
 def baseline():
     score=json.loads(blob(BASE,"NILF-Short/metrics/scores.json"))
     def value(key):return score[key]["score"][1]
@@ -48,6 +58,7 @@ def baseline():
         **measure(BASE,blob(BASE,"NILF-Short/audit/joint/Reach.log").decode()),
         depth=dict(zip(lengths.ROOTS,[97,98,85,84])),
         edges_sha256="0402470d05bb2c47461b6bbe631679dfe75d1a24f00dbd5c0d9e8481581cd3a0",
+        core=16778,core_sha256="5dc7cbb5f8b87fb3aa50b1d8015f2aa37ab7c082948173f93ae30a4cf95a8af5",
         reachable=18633, replay=3411, notes=["入库基线。两篇论文共用一套依赖，四个主定理和六个核验入口均已检查。"])
 
 def load_counter():
@@ -131,6 +142,7 @@ def collect(prev,ref,d,notes,build_logs):
     require(p<prev["p"] and t<=prev["t"] and a<=prev["a"],"Not a verified improvement for this series")
     return dict(commit=ref,date=stamp(ref),**parts,p=p,t=t,a=a,reachable=int(reach[1]),
         **measure(ref,reach_log,metrics,c,all_files),**chain_stats(d/"theorem-edges.tsv"),
+        **core_stats(d/"Core.log",lengths.counts(reach_log)),
         replay=count,entries=int(m[2]),notes=notes,source_sha256=sources,evidence_sha256=report)
 
 def render(rows):
@@ -141,13 +153,16 @@ def render(rows):
         require(x['lines']==x['lines_i']+x['lines_ii'] and x['reachable']==x['roots']['Combined'],"Bad totals")
     latest=f"{URL}/tree/{r['commit']}"
     lines=["# NILF 证明简化进度", "",
+        f"[**合作者启动提示**](START.md)　·　[研究任务]({URL}/issues)　·　[待整合 PR]({URL}/pulls)　·　[实时队列与署名规则](INTEGRATE.md)", "",
         f"**第 {len(rows)} 轮已核验**　{r['date'][:16].replace('T',' ')} UTC{r['date'][19:]}　[候选源码]({latest})　[与入库基线对比]({URL}/compare/{BASE}...{r['commit']})　[主分支]({URL}/tree/main)", "",
-        f"自有 Lean 代码从 **{b['lines']:,} 行**减至 **{r['lines']:,} 行**，净减 **{delta:,} 行**（{delta/b['lines']:.3%}）。四个主定理可达的项目定理声明合并去重后从 **{b['reachable']:,}** 减至 **{r['reachable']:,}**，净减 **{drop:,}**。","",
+        "**研究目标为 Part I 无不变线场和 Part II 可测刚性。** 两个双曲开稠密结论继续接受回归检查。","",
+        f"两个核心结论可达的项目定理声明合并去重后，基线为 **{b['core']:,}**，"+(f"当前为 **{r['core']:,}**，净减 **{b['core']-r['core']:,}**。" if 'core' in r else "本轮未独立复测。"),"",
+        f"两篇全部自有 Lean 代码从 **{b['lines']:,} 行**减至 **{r['lines']:,} 行**，净减 **{delta:,} 行**（{delta/b['lines']:.3%}）。四项回归合计可达定理数净减 {drop:,}。","",
         "![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)", "",
         "## 最新简化",""]
     lines.extend("- "+s for s in r["notes"])
     lines+=["", "## 逐轮核验", "",
-        "| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 可达定理数 | 重放模块数 |",
+        "| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 四项可达定理数 | 重放模块数 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for j,x in reversed(list(enumerate(rows,1))):
         step=rows[max(j-2,0)]['lines']-x['lines']
@@ -155,7 +170,9 @@ def render(rows):
     lines+=["","## 证明依赖与论文篇幅","",
         "| 主定理 | 基线可达定理数 | 当前可达定理数 | 基线最长链 | 当前最长链 |",
         "|---|---:|---:|---:|---:|"]
-    for name,title in zip(lengths.ROOTS,lengths.TITLES):
+    for idx in [0,2,1,3]:
+        name,title=lengths.ROOTS[idx],lengths.TITLES[idx]
+        title=("核心 · " if idx in [0,2] else "回归 · ")+title
         lines.append(f"| {title} | {b['roots'][name]:,} | {r['roots'][name]:,} | {b['depth'][name]} | {r.get('depth',{}).get(name,'未测')} |")
     lines+=["","可达定理数按联合审计统计，含 Lean 自动生成的辅助定理。各主定理共用部分结果，不能直接相加。最长链只沿项目定理的类型或证明项对其他项目定理的直接引用计数，包括两端，遇到定义或外部库即止。它能反映部分证明结构，无法衡量所有数学推理步骤。","",
         "| 论文 | 全文页数 | 正文引理数 | Lean 累计净减行数 |","|---|---:|---:|---:|"]
@@ -167,6 +184,9 @@ def render(rows):
     for j in range(len(rows)-1,0,-1):
         x,old=rows[j],rows[j-1]
         lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净减 {old['lines']-x['lines']:,} 行、{old['reachable']-x['reachable']:,} 个可达定理声明　[查看改动及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
+        for source in x.get("sources",[]):
+            s=live.source(live.stamp(source))
+            lines.append(f"- 来源 [PR #{s['pr']}]({URL}/pull/{s['pr']}) · 提交人 [{s['login']}](https://github.com/{s['login']}) · [原始版本 {s['sha'][:10]}]({URL}/commit/{s['sha']})")
         if j!=len(rows)-1:lines.extend("- "+s for s in x["notes"])
         lines+=[f"- 相对基线重放 {x['replay']:,} 个受影响模块，检查 {x['entries']:,} 个安全条目。",""]
     lines+=[f"[第 1 轮 · 基线中的八段证明改写]({URL}/blob/{BASE}/NILF-Short/proofs.md)　·　[原始核验记录]({URL}/tree/{BASE}/NILF-Short/audit)","",
@@ -183,14 +203,20 @@ def main():
     parser.add_argument("--audit",type=Path)
     parser.add_argument("--logs",type=Path)
     parser.add_argument("--note",action="append")
+    parser.add_argument("--source",action="append",metavar="PR:login:SHA")
     parser.add_argument("--check",action="store_true")
     args=parser.parse_args()
     require(git("branch","--show-current").strip()==b"progress","Use the progress worktree")
     rows=json.loads(read(DATA)) if DATA.exists() else [baseline()]
     require(rows[0]==baseline(),"Wrong baseline")
+    require(not args.source or args.append,"Use --source with --append")
     if args.append:
         require(args.audit and not args.check,"Provide an audit directory")
         rows.append(collect(rows[-1],args.append,args.audit,args.note,args.logs or args.audit.parent/"logs"))
+        if args.source:
+            previous={live.stamp(s) for row in rows[:-1] for s in row.get("sources",[])}
+            require(not previous.intersection(args.source),"Already credited this PR revision")
+            rows[-1]["sources"]=live.reviewed(args.source,live.open_prs())
     md=render(rows)
     if args.check:
         from PIL import Image, ImageChops

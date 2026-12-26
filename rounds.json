@@ -28,7 +28,9 @@
     "replay": 3411,
     "notes": [
       "入库基线。两篇论文共用一套依赖，四个主定理和六个核验入口均已检查。"
-    ]
+    ],
+    "core": 16778,
+    "core_sha256": "5dc7cbb5f8b87fb3aa50b1d8015f2aa37ab7c082948173f93ae30a4cf95a8af5"
   },
   {
     "commit": "41313043269562e2c2c01bef09eebcc60e4e9801",
@@ -126,6 +128,8 @@
       "YeChenII.main_rigidity": 85,
       "YeChenII.hyperbolic_open_and_dense": 84
     },
-    "edges_sha256": "9e823bc72275265be5da5cf0123b3337c3e5ac91969873ea6b963948ffeacb84"
+    "edges_sha256": "9e823bc72275265be5da5cf0123b3337c3e5ac91969873ea6b963948ffeacb84",
+    "core": 16758,
+    "core_sha256": "757446b6280ecc045634bc8cbf82ae4d93f045268e4ca4b769f471260a1fe0c0"
   }
 ]

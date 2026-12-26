@@ -2,6 +2,17 @@
 
 进度分支只保存可复核的简化记录和渲染工具。维护者在受信的本地环境更新，GitHub 负责私库展示。已打开的页面需要刷新。候选提交通过本地检查并同步时才加入一条记录，不监听合作者的日常推送。
 
+[合作者启动提示](START.md) · [进度与整合](INTEGRATE.md)
+
+在同一套核准对象上，将 Core.lean 与 Chain.lean 拷贝至本轮独立审计目录。以同版本 Lean 和正确的 LEAN_PATH 执行以下命令。两条命令都应成功，Core.log 中只有一个 ROOT Core 结果。示例使用 Python 将输出直接保存为字节，避免旧版 PowerShell 的 UTF-16 重定向。缺失时核心合并计数标为未测，不能用两个入口各自的定理数相加替代。
+
+```sh
+python -c "import subprocess, pathlib; pathlib.Path('Core.log').write_bytes(subprocess.check_output(['lean','-j2','Core.lean']))"
+lean -j2 Chain.lean
+```
+
+请使用新目录，失败时不要沿用历史结果。第 1、3 轮分别用核对过的基线及候选对象复测。第 2 轮没有独立的合并计数。若本批采纳合作者 PR，请在 --append 时按 [整合说明](INTEGRATE.md) 传入 --source 并在数学说明中区分贡献。运行 `python -B -m unittest test_live` 可离线测试队列与来源核对。
+
 ## 数据与边界
 
 1. 只追加与上一点有祖先关系的已验证提交。各轮从同一个固定基线计算，平行方案不能相加。独立备选需先在新的整合候选上重跑检查。
