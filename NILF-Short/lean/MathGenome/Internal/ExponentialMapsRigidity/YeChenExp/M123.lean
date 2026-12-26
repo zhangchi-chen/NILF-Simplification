@@ -3,7 +3,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MTransverseSides
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MFullness
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Jordan
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
-import MathGenome.Internal.PointSetTopology.D10Topology.Ch17.BrouwerConvex
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.PeriodicFatou
 
 open Filter Function Set Metric D12Complex
 open scoped Topology
@@ -18,138 +18,71 @@ open Specs.YeChenExp.JordanSides (RegularJordanLoop IsJordanSides)
 open Specs.YeChenExp.Geometry (normalizedRiemannPair)
 open Specs.YeChenExp.M123
 
-open private image_jordanSides_of_inversePair closure_eq_inside_union_trace
+open private image_jordanSides_of_inversePair
   from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MFullness
 
-private theorem riemannPair {D : Set ℂ} {x : ℂ}
-    (hD : IsOpen D) (hs : IsSimplyConnected D) (hp : D ≠ univ) (hx : x ∈ D) :
-    ∃ ψ φ : ℂ → ℂ, BiholomorphicPair unitDisk D ψ φ ∧ ψ 0 = x := by
-  have hc := isRiemannComponent_of_domain hD hs hp hx
-  obtain ⟨_, hpair, hzero, _⟩ := normalized_riemann_pair hc
-  rw [hs.isPathConnected.isConnected.isPreconnected.connectedComponentIn hx] at hpair
-  exact ⟨_, _, hpair, hzero⟩
+open private tendsto_diskDistance from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.PeriodicFatou
+open private IsJordanSides.compl_inside from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.JordanSides
+open private signed_fixed_periodic from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAffineTimes
+open private exterior_boundary_side from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Jordan
 
-private theorem diskCoordinate {D L : Set ℂ} {H ψ φ : ℂ → ℂ}
-    (hp : BiholomorphicPair unitDisk D ψ φ)
-    (hH : HolomorphicOn D H) (hmap : MapsTo H D L) (hLD : L ⊆ D) :
-    DifferentiableOn ℂ (φ ∘ H ∘ ψ) unitDisk ∧
-    MapsTo (φ ∘ H ∘ ψ) unitDisk (φ '' L) := by
-  constructor
-  · intro z hz
-    have hz' := hp.2.2.1 hz
-    exact ((hp.2.1.2 _ (hLD (hmap hz'))).comp z
-      ((hH.2 _ hz').comp z (hp.1.2 _ hz))).differentiableWithinAt
-  · intro z hz
-    exact mem_image_of_mem φ (hmap (hp.2.2.1 hz))
+/-- Minimize the hyperbolic displacement on the compact invariant part of the image. -/
+private theorem compact_invariant_fixed {D L K : Set ℂ} {H : ℂ → ℂ}
+    (hH : HolomorphicOn D H) (hs : IsSimplyConnected D) (hp : D ≠ univ)
+    (hL : IsCompact L) (hLD : L ⊆ D) (hm : MapsTo H D L)
+    (hK : IsClosed K) (hHK : MapsTo H K K) (hne : (D ∩ K).Nonempty) :
+    ∃ y ∈ K, H y = y := by
+  obtain ⟨x, hx, hxK⟩ := hne
+  have hD := hm.mono_right hLD
+  have hr {z : ℂ} (hz : z ∈ D) := isRiemannComponent_of_domain hH.1 hs hp hz
+  have hc {z : ℂ} (hz : z ∈ D) := hs.isPathConnected.isConnected.isPreconnected.connectedComponentIn hz
+  let φ := (normalizedRiemannPair D x).2
+  have hφ : BiholomorphicPair unitDisk D (normalizedRiemannPair D x).1 φ := by
+    have h := (normalized_riemann_pair (hr hx)).2.1
+    rwa [hc hx] at h
+  have hcont : ContinuousOn (fun z => riemannDistance D z (H z)) D := by
+    have heq : EqOn (fun z => riemannDistance D z (H z))
+        (fun z => diskDistance (φ z) (φ (H z))) D := by
+      intro z hz
+      exact riemannDistance_chart (hr hz) (by rw [hc hz]; exact hD hz)
+        (by rw [hc hz]; exact hφ)
+    refine ContinuousOn.congr ?_ heq
+    intro z hz
+    apply ContinuousAt.continuousWithinAt
+    exact tendsto_diskDistance (hφ.2.2.2.1 hz) (hφ.2.2.2.1 (hD hz))
+        (hφ.2.1.2 _ hz).continuousAt.tendsto
+        ((hφ.2.1.2 _ (hD hz)).continuousAt.tendsto.comp (hH.2 _ hz).continuousAt.tendsto)
+  obtain ⟨y, hy, hmin⟩ := (hL.inter_right hK).exists_isMinOn
+    ⟨H x, hm hx, hHK hxK⟩ (hcont.mono (inter_subset_left.trans hLD))
+  refine ⟨y, hy.2, ?_⟩
+  by_contra hne'
+  have hyD := hLD hy.1
+  have hy' := hD hyD
+  have hle := schwarzPick_riemann_distance (f := H) (z := H y) (hr hyD) (hr hy')
+    (by rwa [hc hyD]) (by rwa [hc hyD, hc hy']) (by rwa [hc hyD])
+  have hbij := (schwarzPick_riemann_distance_eq (f := H) (z := H y) (hr hyD) (hr hy')
+    (by rwa [hc hyD]) (by rwa [hc hyD, hc hy']) (by rwa [hc hyD]) hne').mp
+    (hle.antisymm (hmin (show H y ∈ L ∩ K from ⟨hm hyD, hHK hy.2⟩)))
+  rw [hc hyD, hc hy'] at hbij
+  obtain ⟨G, hG⟩ := hbij
+  have heq : D = L := by
+    refine Subset.antisymm (fun z hz => ?_) hLD
+    simpa only [hG.2.2.2.2.2 hz] using hm (hG.2.2.2.1 hz)
+  exact hp (IsClopen.eq_univ ⟨by rw [heq]; exact hL.isClosed, hH.1⟩ ⟨x, hx⟩)
 
-private theorem disk_image_bound {S : Set ℂ} (hS : IsCompact S) (hsub : S ⊆ unitDisk) :
-    ∃ r : ℝ, 0 ≤ r ∧ r < 1 ∧ S ⊆ closedBall 0 r := by
-  by_cases hn : S.Nonempty
-  · obtain ⟨z, hz, hmax⟩ := hS.exists_isMaxOn hn continuous_norm.continuousOn
-    refine ⟨‖z‖, norm_nonneg _, ?_, fun w hw => mem_closedBall_zero_iff.mpr (hmax hw)⟩
-    exact mem_ball_zero_iff.mp (hsub hz)
-  · exact ⟨0, le_rfl, zero_lt_one, fun z hz => (hn ⟨z, hz⟩).elim⟩
-
-/-- Brouwer gives a fixed point in an invariant closed subdisk. In a chart centered
-at that point the compact image gives a uniform Schwarz bound on the radii. -/
-private theorem compact_self_map_converges {D L : Set ℂ} {H : ℂ → ℂ} {x : ℂ}
-    (hH : HolomorphicOn D H) (hs : IsSimplyConnected D) (hproper : D ≠ univ)
-    (hx : x ∈ D) (hL : IsCompact L) (hLD : L ⊆ D) (hmap : MapsTo H D L) :
-    ∃ y ∈ D, H y = y ∧ Tendsto (fun n : ℕ => (H^[n]) x) atTop (𝓝 y) := by
-  obtain ⟨ψ, φ, hp, _⟩ := riemannPair hH.1 hs hproper hx
-  have hcompact (φ : ℂ → ℂ) (hφ : HolomorphicOn D φ) : IsCompact (φ '' L) :=
-    hL.image_of_continuousOn fun z hz => (hφ.2 _ (hLD hz)).continuousAt.continuousWithinAt
-  obtain ⟨r, hr, hr1, hrb⟩ :=
-    disk_image_bound (hcompact φ hp.2.1) (image_subset_iff.mpr (hp.2.2.2.1.mono_left hLD))
-  obtain ⟨hd, hm⟩ := diskCoordinate hp hH hmap hLD
-  let S := closedBall (0 : ℂ) r
-  let F := φ ∘ H ∘ ψ
-  have hS : S ⊆ unitDisk := closedBall_subset_ball hr1
-  have hFS : MapsTo F S S := (hm.mono_right hrb).mono_left hS
-  let G : S → S := fun z => ⟨F z, hFS z.property⟩
-  have hG : Continuous G :=
-    (continuousOn_iff_continuous_domRestrict.mp (hd.continuousOn.mono hS)).subtype_mk _
-  obtain ⟨w, hw⟩ := D10Topology.Ch17.brouwer_finiteDimensional ℂ S
-    ⟨0, mem_closedBall_self hr⟩ (isCompact_closedBall _ _) (convex_closedBall _ _) G hG
-  have hwD := hp.2.2.1 (hS w.property)
-  have hyfix : H (ψ w) = ψ w := by
-    have he := congrArg Subtype.val hw
-    change φ (H (ψ w)) = (w : ℂ) at he
-    rw [← hp.2.2.2.2.2 (hLD (hmap hwD)), he]
-  obtain ⟨u, v, huv, hu0⟩ := riemannPair hH.1 hs hproper hwD
-  obtain ⟨R, hR, hR1, hRb⟩ :=
-    disk_image_bound (hcompact v huv.2.1)
-      (image_subset_iff.mpr (huv.2.2.2.1.mono_left hLD))
-  obtain ⟨hFd, hFm⟩ := diskCoordinate huv hH hmap hLD
-  let Q := v ∘ H ∘ u
-  have h0 : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
-  have hQ0 : Q 0 = 0 := by
-    change v (H (u 0)) = 0
-    rw [hu0, hyfix, ← hu0]
-    exact huv.2.2.2.2.1 h0
-  have hQnorm (z : ℂ) (hz : z ∈ unitDisk) : ‖Q z‖ ≤ R * ‖z‖ := by
-    have hmaps : MapsTo Q unitDisk (closedBall (Q 0) R) := by
-      rw [hQ0]
-      exact hFm.mono_right hRb
-    have h := Complex.dist_le_div_mul_dist_of_mapsTo_ball (c := (0 : ℂ)) (R₁ := 1)
-      hFd hmaps hz
-    change dist (Q z) (Q 0) ≤ R / 1 * dist z 0 at h
-    simpa only [hQ0, dist_zero_right, div_one] using h
-  have horbit : ∀ n : ℕ, (H^[n]) x ∈ D := fun n => (hmap.mono_right hLD).iterate n hx
-  have hbound (n : ℕ) : ‖v ((H^[n]) x)‖ ≤ R ^ n * ‖v x‖ := by
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      have h := hQnorm _ (huv.2.2.2.1 (horbit n))
-      change ‖v (H (u (v ((H^[n]) x))))‖ ≤ _ at h
-      rw [huv.2.2.2.2.2 (horbit n)] at h
-      rw [iterate_succ_apply', pow_succ]
-      exact h.trans (by nlinarith [mul_le_mul_of_nonneg_left ih hR])
-  have hlim : Tendsto (fun n => v ((H^[n]) x)) atTop (𝓝 0) := by
-    apply tendsto_iff_norm_sub_tendsto_zero.mpr
-    simp only [sub_zero]
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
-      (by simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one hR hR1).mul_const ‖v x‖)
-      (fun _ => norm_nonneg _) hbound
-  refine ⟨ψ w, hwD, hyfix, ?_⟩
-  have hc := (huv.1.2 _ h0).continuousAt.tendsto.comp hlim
-  have he (n : ℕ) : u (v ((H^[n]) x)) = (H^[n]) x := huv.2.2.2.2.2 (horbit n)
-  change Tendsto (fun n => u (v ((H^[n]) x))) atTop (𝓝 (u 0)) at hc
-  simpa only [hu0, he] using hc
-
-private theorem nested_closure {C D E C' D' E' : Set ℂ}
-    (hs : JordanBoundarySides C D E) (ht : JordanBoundarySides C' D' E')
+private theorem nested_closure {γ : RegularJordanLoop} {D E C' D' E' : Set ℂ}
+    (hs : IsJordanSides γ D E) (ht : JordanBoundarySides C' D' E')
     (hin : C' ⊆ D) : closure D' ⊆ D := by
-  have hcompl : Dᶜ = closure E := by
-    have hclE : closure E = E ∪ C := by
-      rw [← hs.frontier_outside, frontier, hs.open_outside.interior_eq]
-      exact (union_sdiff_cancel subset_closure).symm
-    rw [hclE]
-    ext z
-    constructor
-    · intro hz
-      by_cases hzC : z ∈ C
-      · exact Or.inr hzC
-      · have hm : z ∈ D ∪ E := hs.union_eq.symm ▸ hzC
-        exact Or.inl (hm.resolve_left hz)
-    · rintro (hz | hz) hd
-      · exact disjoint_left.mp hs.disjoint hd hz
-      · have hm : z ∈ D ∪ E := Or.inl hd
-        exact (hs.union_eq ▸ hm) hz
+  have hcompl := IsJordanSides.compl_inside hs
   have hav : closure E ⊆ D' ∪ E' := by
     rw [ht.union_eq, ← hcompl]
     exact compl_subset_compl.mpr hin
+  apply compl_subset_compl.mp
+  rw [hcompl, exterior_boundary_side ht]
   rcases hs.connected_outside.closure.isPreconnected.subset_or_subset
       ht.open_inside ht.open_outside ht.disjoint hav with h | h
   · exact (hs.unbounded_outside (ht.bounded_inside.subset (subset_closure.trans h))).elim
-  · intro z hz
-    by_contra hzD
-    have hzE := h (hcompl ▸ (show z ∈ Dᶜ from hzD))
-    rw [closure_eq_inside_union_trace ht] at hz
-    rcases hz with hz | hz
-    · exact disjoint_left.mp ht.disjoint hz hzE
-    · have he : z ∈ D' ∪ E' := Or.inr hzE
-      exact (ht.union_eq ▸ he) hz
+  · exact h
 
 /-- Fullness makes each successive iterate holomorphic and injective on the closed
 interior, allowing its boundary to be used for the next application of fullness. -/
@@ -215,7 +148,7 @@ private theorem inward_return_fixed {U V W : Set ℂ} {h g : ℂ → ℂ}
       hs.frontier_inside, hs.frontier_outside⟩
   obtain ⟨B, T, hBT, hcl, _, hdiff⟩ :=
     iterate_inside hp hWU γ rfl hs' hfill P le_rfl
-  have hnest := nested_closure hs' hBT hin
+  have hnest := nested_closure hs hBT hin
   have hmap : MapsTo (h^[P]) D (closure B) := by
     intro z hz
     rw [← hcl]
@@ -224,23 +157,10 @@ private theorem inward_return_fixed {U V W : Set ℂ} {h g : ℂ → ℂ}
     intro he
     obtain ⟨z, hz⟩ := hs.connected_outside.nonempty
     exact disjoint_left.mp hs.disjoint (by rw [he]; trivial) hz
-  obtain ⟨x, hxD, hxK⟩ := hne
-  obtain ⟨y, _, hy, hlim⟩ := compact_self_map_converges
+  exact compact_invariant_fixed
     ⟨hs.open_inside, fun z hz => hdiff z (subset_closure hz)⟩
-    (show IsSimplyConnected D from hsc) hproper hxD
-    (isCompact_iff_isClosed_bounded.mpr ⟨isClosed_closure, hBT.bounded_inside.closure⟩) hnest hmap
-  exact ⟨y, hK.mem_of_tendsto hlim (Eventually.of_forall fun n => ((hKh.iterate P).iterate n) hxK), hy⟩
-
-private theorem inverse_iterate_on_K {c : ℂ} {μ : ℂ → ℂ}
-    (d : CompactData c μ) (hback : MapsTo d.g d.K d.K) (p : ℕ) {z : ℂ} (hz : z ∈ d.K) :
-    ((Specs.YeChenExp.Exp.f c)^[p]) ((d.g^[p]) z) = z := by
-  induction p with
-  | zero => rfl
-  | succ p ih =>
-    rw [iterate_succ_apply (f := Specs.YeChenExp.Exp.f c), iterate_succ_apply' (f := d.g),
-      d.inversePair.2.2.2.2.2
-        (MCompactSetup.CompactData.subset_stepDomain d (hback.iterate p hz)).2]
-    exact ih
+    (show IsSimplyConnected D from hsc) hproper hBT.bounded_inside.isCompact_closure
+    hnest hmap hK (hKh.iterate P) hne
 
 private theorem positive_returns_dependent {c : ℂ} {μ : ℂ → ℂ} {ultra : FreeUltrafilter}
     (d : CompactData c μ) (s : Rescaling ultra) (p q : ℕ → ℤ) (a b : ℂ)
@@ -298,16 +218,13 @@ private theorem positive_returns_dependent {c : ℂ} {μ : ℂ → ℂ} {ultra :
   have hnegEq : signedIterate f d.g (-J) = f^[P] := by
     rw [signedIterate, ite_eq_right (show ¬ 0 ≤ -J by omega), neg_neg]
   rw [hposEq, hnegEq] at hin
-  obtain ⟨y, hyK, hy⟩ : ∃ y ∈ d.K, ((f^[P]) y) = y := by
-    rcases hin with ⟨hi, _⟩ | ⟨hi, _⟩
-    · obtain ⟨y, hyK, hy⟩ := inward_return_fixed hgf inter_subset_right
-        d.isCompact_K.isClosed hback γ D E hs hsc hne hi (hfill' d.g (Or.inl rfl))
-      have hperiod := inverse_iterate_on_K d hback P hyK
-      rw [hy] at hperiod
-      exact ⟨y, hyK, hperiod⟩
-    · exact inward_return_fixed d.inversePair inter_subset_left
-        d.isCompact_K.isClosed hfwd γ D E hs hsc hne hi (hfill' f (Or.inr rfl))
-  exact d.no_periodic P y hyK ⟨hP, hy⟩
+  rcases hin with ⟨hi, _⟩ | ⟨hi, _⟩
+  · obtain ⟨y, hyK, hy⟩ := inward_return_fixed hgf inter_subset_right
+      d.isCompact_K.isClosed hback γ D E hs hsc hne hi (hfill' d.g (Or.inl rfl))
+    exact signed_fixed_periodic d J hJ.ne' y hyK (by rw [hposEq]; exact hy)
+  · obtain ⟨y, hyK, hy⟩ := inward_return_fixed d.inversePair inter_subset_left
+      d.isCompact_K.isClosed hfwd γ D E hs hsc hne hi (hfill' f (Or.inr rfl))
+    exact d.no_periodic P y hyK ⟨hP, hy⟩
 
 theorem translation_vectors_collinear : translation_vectors_collinear_type := by
   intro c μ ultra d s j k a b hj hk hind

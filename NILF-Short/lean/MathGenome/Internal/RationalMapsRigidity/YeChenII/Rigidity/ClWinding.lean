@@ -609,6 +609,33 @@ private theorem model_regular_near_other_point {μ : ℂ → ℂ} {c z : ℂ} {r
   exact ⟨s, hs, model_zero_of_representative (hg.mono hsub) (fun w hw => hn w (hsub hw))
     (restrictAE hsub he)⟩
 
+private def AngularCharts (v : S → ℂ) (k : S → ℤ) : Prop :=
+  ∀ x : S, ∃ (b : ℂ → S) (r : ℝ), 0 < r ∧ b 0 = x ∧
+    PlaneSphereUnivalentOn (disk 0 r) b ∧
+    AngularModel (coefficientPull (M := .plane) (N := .sphere) b v) 0 r (k x)
+
+private theorem angular_index {d : ℕ} (f : Rat d) {v : S → ℂ} {k : S → ℤ}
+    (charts : AngularCharts v k)
+    (hinv : coefficientPull (M := .sphere) (N := .sphere) f.val v
+      =ᵐ[(ChangeSpec.area .sphere).restrict univ] v) (x : S) :
+      k x = (degree (M := .sphere) (N := .sphere) f.val x : ℤ) * k (f.val x) -
+        2 * ((degree (M := .sphere) (N := .sphere) f.val x : ℤ) - 1) := by
+  obtain ⟨a, r, hr, hax, ha, hm⟩ := charts x
+  obtain ⟨b, R, hR, hb0, hb, hn⟩ := charts (f.val x)
+  have hf : Holomorphic (M := .sphere) (N := .sphere) univ f.val := rat_holomorphic f
+  have hfn : ComponentwiseNonconstant univ f.val := by
+    intro z _ h
+    exact rat_nonconstant f ⟨f.val z, funext fun w => h (by simp [connectedComponentIn_univ])⟩
+  have haH : Holomorphic (M := .plane) (N := .sphere) (disk 0 r) a := ha.1
+  have han := disk_inj_nonconstant ha.2
+  obtain ⟨s, hs, hsub, hsM⟩ := angularModel_sphere_pull (v := v) haH ha.2
+    (Metric.mem_ball_self hr) hf hfn hb hR (by rw [hax, hb0]) hn
+  have hae := (coefficientPull_comp v haH han hf (mapsTo_univ _ _)).trans
+    (coefficientPull_ae haH han isOpen_univ (mapsTo_univ _ _) hinv)
+  rw [hax] at hsM
+  exact angularModel_unique hr hs hm
+    (angularModel_congr hsM (restrictAE (sdiff_subset.trans hsub) hae.symm))
+
 set_option maxHeartbeats 800000 in
 theorem cl_winding : cl_winding_type := by
   classical
@@ -685,30 +712,11 @@ theorem cl_winding : cl_winding_type := by
     · exact heq.symm ▸ hz.2
     · rw [h0 w ⟨hw, heq⟩]
       decide
-  have hf : Holomorphic (M := .sphere) (N := .sphere) univ f.val := rat_holomorphic f
-  have hfn : ComponentwiseNonconstant univ f.val := by
-    intro z _ h
-    exact rat_nonconstant f ⟨f.val z, funext fun w => h (by simp [connectedComponentIn_univ])⟩
-  have hindex (x : S) :
-      k x = (degree (M := .sphere) (N := .sphere) f.val x : ℤ) * k (f.val x) -
-        2 * ((degree (M := .sphere) (N := .sphere) f.val x : ℤ) - 1) := by
-    let a := b x
-    have hax : a 0 = x := hb0 x
-    have hap : (0 : ℂ) ∈ disk 0 (r x) := Metric.mem_ball_self (hr x)
-    have ha : Holomorphic (M := .plane) (N := .sphere) (disk 0 (r x)) a := (hb x).1
-    have han := disk_inj_nonconstant (hb x).2
-    obtain ⟨s, hs, hsub, hsM⟩ := angularModel_sphere_pull (v := v) ha (hb x).2 hap hf hfn
-      (hb (f.val x)) (hr (f.val x)) (by rw [hax, hb0 (f.val x)]) (hm (f.val x))
-    have hinv : coefficientPull (M := .sphere) (N := .sphere) f.val v
-        =ᵐ[(ChangeSpec.area .sphere).restrict univ] v := by
-      change CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) f.val v =ᵐ[_] v
-      rw [coefficientPull_coordinates.2.2]
-      exact hv.2.1
-    have hae := (coefficientPull_comp v ha han hf (mapsTo_univ _ _)).trans
-      (coefficientPull_ae ha han isOpen_univ (mapsTo_univ _ _) hinv)
-    rw [hax] at hsM
-    exact angularModel_unique (hr x) hs (hm x)
-      (angularModel_congr hsM (restrictAE (sdiff_subset.trans hsub) hae.symm))
+  have charts : AngularCharts v k := fun x => ⟨b x, r x, hr x, hb0 x, hb x, hm x⟩
+  have hindex := angular_index f charts (by
+    change CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) f.val v =ᵐ[_] v
+    rw [coefficientPull_coordinates.2.2]
+    exact hv.2.1)
   refine ⟨k, hk, ?_, hfinite, hregular, hindex, ?_⟩
   · intro x a R hR hx ha
     obtain ⟨s, hs, hsub, hM⟩ := hchange ha.1 ha.2 (Metric.mem_ball_self hR)

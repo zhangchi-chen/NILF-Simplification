@@ -171,7 +171,7 @@ open private branchPolynomial_analytic branch_reciprocal reciprocalPolynomial
 open private homeChart homeChart_equiv from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 open private standard_conformal inverse_chart_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Null
 open private chart_target_univ from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Change
-open private angularModel_change angularModel_unique exists_angular_chart standard_pull
+open private angularModel_change AngularCharts angular_index exists_angular_chart standard_pull
   representative_of_model_zero nonconstant_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding
 open private finite_chart_ae_of_spherical_ae from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClOnto
 
@@ -324,10 +324,8 @@ private theorem spherical_area_openPos : Measure.IsOpenPosMeasure sphericalArea 
     (Measure.IsOpenPosMeasure (volume : Measure ℂ))
   exact ho.measure_ne_zero planeArea hW hzero'
 
-private theorem ratio_representative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
-    {v : SphereCoefficient univ} {U : Set S} (hv : JuliaField hd f v)
-    (hU : IsOpen U) (hUn : U.Nonempty) (hrep : ClOntoSpec.HasContinuousNonvanishingRepresentative v U)
-    {B : Finset ℂ} (hB : B.card = 4) (hwind : IsWindingSet B v) :
+private theorem ratio_representative {v : S → ℂ} {B : Finset ℂ}
+    (hB : B.card = 4) (charts : AngularCharts v (windingOf B)) :
     ∃ H : S → ℂ, Continuous H ∧ (∀ x, H x ≠ 0) ∧
       H =ᵐ[sphericalArea] (fun x => v x / sphereQuadraticPhase (branchQuadratic B) x) := by
   classical
@@ -356,14 +354,10 @@ private theorem ratio_representative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
       change e.toPartialEquiv x = 0
       rw [he, hc, hi]
       rfl
-    obtain ⟨b, R, k, hR, hb0, hb, _, _⟩ := exists_angular_chart hv hU hUn hrep x
-    obtain ⟨s, hs, hsR, hm⟩ := hwind x b R hR hb0 hb
-    change AngularModel _ 0 s (windingOf B x) at hm
+    obtain ⟨b, s, hs, hb0, hb, hm⟩ := charts x
     have hhol := inverse_chart_holomorphic e (fun _ hp => standard_conformal (M := .sphere) c hp)
     obtain ⟨r, hr, -, hμ⟩ := angularModel_change hhol e.symm.injOn (e.map_source hx)
-      ⟨⟨Metric.isOpen_ball, fun w hw => hb.1.2 w (Metric.ball_subset_ball hsR hw)⟩,
-        hb.2.mono (Metric.ball_subset_ball hsR)⟩
-      hs (hz.trans hb0.symm) hm
+      hb hs (hz.trans hb0.symm) hm
     rw [show e = homeChart c from rfl, standard_pull c] at hμ
     obtain ⟨t, ht', hν⟩ := branch_phase_model B hB c z hc
     have hzx : (sphereCoordinate c).symm z = x := by
@@ -434,26 +428,24 @@ private theorem ratio_representative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
   exact (hae i).trans ((ae_restrict_mem (hVo i).measurableSet).mono fun x hx => (hH i hx).symm)
 
 set_option maxHeartbeats 800000 in
-theorem cl_multiplier : cl_multiplier_type := by
+private theorem multiplier_of_charts {d : ℕ} (f : Rat d) {v : S → ℂ} {B : Finset ℂ}
+    (hB : B.card = 4) (charts : AngularCharts v (windingOf B))
+    (hpull : CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) f.val v
+      =ᵐ[sphericalArea.restrict univ] v) :
+    ∃ (a : ℂ) (H : S → ℂ), a ≠ 0 ∧ ‖a‖ = (d : ℝ) ∧
+      sphereQuadraticGermEq (sphereQuadraticPull (U := univ) f.val (branchQuadratic B))
+        ⟨fun x => a * (branchQuadratic B).coefficient x⟩ ∧
+      Continuous H ∧ (∀ x, H x ≠ 0) ∧
+      (H =ᵐ[sphericalArea] fun x => v x / sphereQuadraticPhase (branchQuadratic B) x) ∧
+      (∀ x, H x = conjugatePhase a * H (f.val x)) ∧ a = (d : ℂ) ∧ conjugatePhase a = 1 := by
   classical
-  intro d hd f v U B hv hU hUn hrep hB hwind
-  obtain ⟨k, -, hk, -, -, -, hidx⟩ := cl_winding hd f v U hv hU hUn hrep
-  have hkB (x : S) : k x = windingOf B x := by
-    obtain ⟨b, R, _, hR, hb0, hb, _, _⟩ := exists_angular_chart hv hU hUn hrep x
-    obtain ⟨s, hs, -, hm⟩ := hk x b R hR hb0 hb
-    obtain ⟨t, ht, -, hn⟩ := hwind x b R hR hb0 hb
-    exact angularModel_unique hs ht hm hn
-  have hr (x : S) : (branchIndex B x : ℚ) = 2 / (2 - (k x : ℚ)) := by
-    rw [hkB]
-    simp only [ClQratioSpec.branchIndex, windingOf]
-    split <;> norm_num
   have hidx' (x : S) : branchIndex B (f.val x) = localDegree f.val x * branchIndex B x := by
-    have hh := hidx x
-    dsimp only at hh
-    rw [← hr, ← hr] at hh
-    exact_mod_cast hh
+    have hh : windingOf B x = (localDegree f.val x : ℤ) * windingOf B (f.val x) -
+        2 * ((localDegree f.val x : ℤ) - 1) := angular_index f charts hpull x
+    simp only [ClQratioSpec.branchIndex, windingOf] at hh ⊢
+    split_ifs at hh ⊢ <;> norm_num at hh ⊢ <;> omega
   obtain ⟨a, ha, hnorm, hmult⟩ := branchQuadratic_multiplier f B hB hidx'
-  obtain ⟨H, hH, hHn, hHae⟩ := ratio_representative hv hU hUn hrep hB hwind
+  obtain ⟨H, hH, hHn, hHae⟩ := ratio_representative hB charts
   let ν := sphereQuadraticPhase (branchQuadratic B)
   have hνn : ∀ᵐ x ∂sphericalArea, ν x ≠ 0 := phase_finite_ne_ae B
   have hvH : (v : S → ℂ) =ᵐ[sphericalArea] fun x => H x * ν x := by
@@ -465,7 +457,8 @@ theorem cl_multiplier : cl_multiplier_type := by
         (rat_nonconstant_component f) sphereInfty)
   have hvHf := hqmp.ae hvH
   have hinv : CoefficientSpec.sphereBeltramiPull f.val v =ᵐ[sphericalArea] (v : S → ℂ) := by
-    simpa only [CoefficientSpec.sphereCoefficientInvariant, Measure.restrict_univ] using hv.2.1
+    rw [coefficientPull_coordinates.2.2, Measure.restrict_univ] at hpull
+    exact hpull
   have hphase := branchQuadratic_phase_pull f B a hB ha hmult
   have ht : H =ᵐ[sphericalArea] fun x => conjugatePhase a * H (f.val x) := by
     filter_upwards [hvH, hvHf, hνn, hinv, hphase] with x hx hxf hn hi hp
@@ -489,6 +482,22 @@ theorem cl_multiplier : cl_multiplier_type := by
     change star a / (‖a‖ : ℂ) = 1 at hunit
     have h := (div_eq_iff (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr ha))).mp hunit
     simpa [hnorm] using congrArg star h
+  exact ⟨a, H, ha, hnorm, hmult, hH, hHn, hHae, ht', had, hunit⟩
+
+set_option maxHeartbeats 800000 in
+theorem cl_multiplier : cl_multiplier_type := by
+  classical
+  intro d hd f v U B hv hU hUn hrep hB hwind
+  have charts : AngularCharts v (windingOf B) := by
+    intro x
+    obtain ⟨b, R, _, hR, hb0, hb, _, _⟩ := exists_angular_chart hv hU hUn hrep x
+    obtain ⟨s, hs, hsR, hm⟩ := hwind x b R hR hb0 hb
+    exact ⟨b, s, hs, hb0,
+      ⟨⟨Metric.isOpen_ball, fun w hw => hb.1.2 w (Metric.ball_subset_ball hsR hw)⟩,
+        hb.2.mono (Metric.ball_subset_ball hsR)⟩, hm⟩
+  obtain ⟨a, H, ha, hnorm, hmult, hH, hHn, hHae, ht', had, hunit⟩ :=
+    multiplier_of_charts f hB charts (by rw [coefficientPull_coordinates.2.2]; exact hv.2.1)
+  let p := sphereInfty
   have hiff (x : S) : H x = H (f.val x) := by simpa [hunit] using ht' x
   have hit (n : ℕ) (x : S) : H (ratIterate f n x) = H x := by
     induction n with

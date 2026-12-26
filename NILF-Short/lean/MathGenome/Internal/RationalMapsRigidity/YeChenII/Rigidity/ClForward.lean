@@ -20,9 +20,11 @@ open D12Complex.Mobius
 open private homeChart homeChart_equiv from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 open private standard_conformal inverse_chart_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Null
 open private standard_pull angularModel_congr nonconstant_of_injOn injective_degree_one
+  AngularCharts angularModel_unique exists_angular_chart
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClFold
 open private rat_nonconstant_component from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQuadCalc
+open private windingOf multiplier_of_charts from MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier
 
 private theorem regular_field_patch {v : SphereCoefficient univ} {U : Set S}
     {ν : SphereCoefficient U} (hUn : U.Nonempty) (hreg : SphereCoefficientRegular ν)
@@ -120,33 +122,6 @@ private theorem conjugate_rational {d : ℕ} (f : Rat d) (M : Coefficients) (hM 
   subst e
   exact ⟨g', fun x => by rw [h]; exact (mobiusMap_inverse M hM).2 _⟩
 
-private theorem conjugate_fatou_empty {d : ℕ} (hd : 2 ≤ d) {f g : Rat d}
-    {m : S → S} (hm : Continuous m) (hb : Bijective m) (hc : Semiconj m g.val f.val)
-    (honto : ∀ V : Set S, IsOpen V → V.Nonempty → (⋃ n : ℕ, ratIterate f n '' V) = univ) :
-    DynSpec.fatouSet g = ∅ := by
-  by_contra hne
-  have hF : (DynSpec.fatouSet g).Nonempty := nonempty_iff_ne_empty.mpr hne
-  have hpre : ∀ n : ℕ, (ratIterate g n) ⁻¹' DynSpec.fatouSet g = DynSpec.fatouSet g := by
-    intro n
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-      change (g.val^[n + 1]) ⁻¹' DynSpec.fatouSet g = _
-      rw [iterate_succ']
-      change (ratIterate g n) ⁻¹' (g.val ⁻¹' DynSpec.fatouSet g) = _
-      rw [fatouSet_preimage g, ih]
-  obtain ⟨y, hy⟩ := juliaSet_nonempty g hd
-  have hopen : IsOpenMap m := by
-    let e : S ≃ S := Equiv.ofBijective m hb
-    exact (Continuous.homeoOfEquivCompactToT2 (f := e) hm).isOpenMap
-  have h := honto (m '' DynSpec.fatouSet g) (hopen _ (fatouSet_open g)) (hF.image m)
-  obtain ⟨n, z, ⟨x, hx, rfl⟩, hz⟩ := mem_iUnion.mp (show m y ∈ ⋃ n : ℕ,
-    ratIterate f n '' (m '' DynSpec.fatouSet g) by rw [h]; exact mem_univ _)
-  have hxy : ratIterate g n x = y := hb.1 ((hc.iterate_right n x).trans hz)
-  exact hy (hxy ▸ (show ratIterate g n x ∈ DynSpec.fatouSet g by
-    change x ∈ (ratIterate g n) ⁻¹' DynSpec.fatouSet g
-    rwa [hpre]))
-
 private theorem finite_branch_set (A : Finset S) (M : Coefficients) (hM : Regular M)
     (hInfty : mobiusMap M sphereInfty ∉ A) :
     ∃ B : Finset ℂ, B.card = A.card ∧
@@ -194,76 +169,6 @@ private theorem quartic_of_finset (B : Finset ℂ) (hB : B.card = 4) :
     rw [← hs, Finset.prod_map]
   simp only [ClLiftSpec.quarticDifferential, ClQratioSpec.branchQuadratic, hp, one_div]
 
-set_option maxHeartbeats 600000 in
-private theorem pull_conjugate_field {d : ℕ} (hd : 2 ≤ d) {f g : Rat d}
-    (M : Coefficients) (hM : Regular M) (hconj : Semiconj (mobiusMap M) g.val f.val)
-    (hF : DynSpec.fatouSet g = ∅) {v : SphereCoefficient univ}
-    (hv : NormalizedJuliaField hd f v) (hvne : v ≠ 0) :
-    ∃ w : SphereCoefficient univ, NormalizedJuliaField hd g w ∧ w ≠ 0 ∧
-      (w : S → ℂ) =ᵐ[sphericalArea.restrict univ]
-        CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) (mobiusMap M) v := by
-  let m := mobiusMap M
-  let mi := mobiusMap (inverseCoefficients M)
-  have hm : Holomorphic (M := .sphere) (N := .sphere) univ m := mobiusMap_holomorphic M hM
-  have hmi : Holomorphic (M := .sphere) (N := .sphere) univ mi :=
-    mobiusMap_holomorphic _ (regular_inverseCoefficients M hM)
-  have hnc {q : S → S} (hq : Injective q) : ComponentwiseNonconstant univ q := by
-    intro x _ h
-    obtain ⟨y, hy⟩ := exists_ne x
-    exact hy (hq (h (by simp [connectedComponentIn_univ])))
-  have hmn := hnc (mobiusMap_bijective M hM).1
-  have hmin := hnc (mobiusMap_inverse M hM).2.injective
-  have hmeas := coefficientPull_measurable hm
-  let w : SphereCoefficient univ := weightedCoefficientPull m _ hmeas.1 hmeas.2 v
-  have hw : (w : S → ℂ) =ᵐ[sphericalArea.restrict univ]
-      CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) m v :=
-    coefficientClassPull_ae hmeas.1 hmeas.2 v v hm hmn isOpen_univ (mapsTo_univ _ _) EventuallyEq.rfl
-  refine ⟨w, (normalizedJuliaField_iff hd g w).mpr ⟨?_, ?_, ?_⟩, ?_, hw⟩
-  · have hQ := Null.pullback_area hm hmn sphereInfty
-    simp only [piecewise_univ, Measure.restrict_univ] at hQ
-    have hvn : ∀ᵐ x ∂sphericalArea, ‖v x‖ = 0 ∨ ‖v x‖ = 1 := by
-      simpa only [CoefficientSpec.CoefficientNormalized, Measure.restrict_univ] using hv.2
-    have hn := hQ.ae hvn
-    have hnorm := (coefficientPull_norm (V := univ) v hm hmn isOpen_univ (mapsTo_univ _ _)).1
-    change ∀ᵐ z ∂sphericalArea.restrict univ, ‖w z‖ = 0 ∨ ‖w z‖ = 1
-    filter_upwards [hw, hnorm, ae_restrict_of_ae hn] with z hz hzn hzv
-    rw [hz, hzn]
-    exact hzv
-  · have hi := hv.1.2.1
-    change CoefficientSpec.sphereBeltramiPull f.val v =ᵐ[sphericalArea.restrict univ] (v : S → ℂ) at hi
-    rw [← coefficientPull_coordinates.2.2] at hi
-    change CoefficientSpec.sphereBeltramiPull g.val w =ᵐ[sphericalArea.restrict univ] (w : S → ℂ)
-    rw [← coefficientPull_coordinates.2.2]
-    have hfH : Holomorphic (M := .sphere) (N := .sphere) univ f.val := rat_holomorphic f
-    have hgH : Holomorphic (M := .sphere) (N := .sphere) univ g.val := rat_holomorphic g
-    refine (coefficientPull_ae hgH (rat_nonconstant_component g) isOpen_univ
-      (mapsTo_univ _ _) hw).trans ?_
-    refine (coefficientPull_comp v hgH (rat_nonconstant_component g) hm
-      (mapsTo_univ _ _)).symm.trans ?_
-    rw [show m ∘ g.val = f.val ∘ m from funext hconj]
-    have hcomp := coefficientPull_comp v hm hmn hfH (mapsTo_univ _ _)
-    have hpull := coefficientPull_ae (M := .sphere) (N := .sphere)
-      hm hmn isOpen_univ (mapsTo_univ _ _) hi
-    exact hcomp.trans (hpull.trans hw.symm)
-  · simp [hF]
-  · intro hzero
-    have hz : (w : S → ℂ) =ᵐ[sphericalArea.restrict univ] (fun _ => 0) := by
-      rw [hzero]
-      exact AEEqFun.coeFn_zero
-    have hp := coefficientPull_ae hmi hmin isOpen_univ (mapsTo_univ _ _) (hw.symm.trans hz)
-    have hback := coefficientPull_inverse v hm hmi (mapsTo_univ _ _)
-      (fun x _ => (mobiusMap_inverse M hM).2 x)
-    apply hvne
-    apply AEEqFun.ext
-    exact (hback.symm.trans hp).trans (by
-      have hz' : CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) mi (fun _ => 0) =
-          (fun _ => 0) := by
-        rw [coefficientPull_coordinates.2.2]
-        funext x
-        exact zero_mul _
-      rw [hz']
-      exact AEEqFun.coeFn_zero.symm)
-
 set_option maxHeartbeats 800000 in
 theorem cl_forward_conditional :
     IndRegularSpec.regularJuliaField_type → ClForwardSpec.cl_forward_type := by
@@ -283,46 +188,70 @@ theorem cl_forward_conditional :
     exact hnorm.1.mp h0
   obtain ⟨U, ν, hUn, hreg, hμν⟩ := regular hd f μ hμ hμne
   obtain ⟨V, hVo, hVn, hrep⟩ := regular_field_patch hUn hreg hμν
-  obtain ⟨_, _, honto, A, k, hk, hAk, hmodel, _, _, _, _, _, _, _, _, hA, _⟩ :=
+  obtain ⟨_, _, _, A, k, hk, hAk, hmodel, _, _, _, _, _, _, _, _, hA, _⟩ :=
     four hd f μ V hμ.1 hVo hVn hrep
   obtain ⟨M, hM, hinfty⟩ := movable_infinity A
   obtain ⟨g, hconj⟩ := conjugate_rational f M hM
-  have hm : Holomorphic (M := .sphere) (N := .sphere) univ (mobiusMap M) :=
-    mobiusMap_holomorphic M hM
-  have hmC : Continuous (mobiusMap M) :=
-    continuous_iff_continuousAt.mpr fun x =>
-      (((Germs.holomorphic_iff (M := .sphere) (N := .sphere) _ _).mp hm).2 x (mem_univ x)).1
-  have hbij := mobiusMap_bijective M hM
-  have hF := conjugate_fatou_empty hd hmC hbij hconj honto
-  obtain ⟨w, hw, hwne, hwe⟩ := pull_conjugate_field hd M hM hconj hF hμ hμne
+  let m := mobiusMap M
+  let mi := mobiusMap (inverseCoefficients M)
+  have hm : Holomorphic (M := .sphere) (N := .sphere) univ m := mobiusMap_holomorphic M hM
+  have hmi : Holomorphic (M := .sphere) (N := .sphere) univ mi :=
+    mobiusMap_holomorphic _ (regular_inverseCoefficients M hM)
+  have hnc {q : S → S} (hq : Injective q) : ComponentwiseNonconstant univ q := by
+    intro x _ h
+    obtain ⟨y, hy⟩ := exists_ne x
+    exact hy (hq (h (by simp [connectedComponentIn_univ])))
+  have hmn := hnc (mobiusMap_bijective M hM).1
   obtain ⟨B, hBA, hB⟩ := finite_branch_set A M hM hinfty
   have hB4 := hBA.trans hA
-  have hwind : MultiplierSpec.IsWindingSet B w := by
-    intro x a R hR hax ha
-    have haH : Holomorphic (M := .plane) (N := .sphere) (disk 0 R) a := ha.1
-    have hab : PlaneSphereUnivalentOn (disk 0 R) (mobiusMap M ∘ a) :=
-      ⟨Germs.holomorphic_comp haH hm (mapsTo_univ _ _), hbij.1.comp_injOn ha.2⟩
-    obtain ⟨r, hr, hrR, hmod⟩ := hmodel (mobiusMap M x) (mobiusMap M ∘ a) R hR
-      (congrArg (mobiusMap M) hax) hab
+  let w := CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) m μ
+  have hw : CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) g.val w
+      =ᵐ[sphericalArea.restrict univ] w := by
+    have hi : CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) f.val μ
+        =ᵐ[(ChangeSpec.area .sphere).restrict univ] (μ : S → ℂ) := by
+      rw [coefficientPull_coordinates.2.2]
+      exact hμ.1.2.1
+    have hfH : Holomorphic (M := .sphere) (N := .sphere) univ f.val := rat_holomorphic f
+    have hgH : Holomorphic (M := .sphere) (N := .sphere) univ g.val := rat_holomorphic g
+    refine (coefficientPull_comp μ hgH (rat_nonconstant_component g) hm
+      (mapsTo_univ _ _)).symm.trans ?_
+    rw [show m ∘ g.val = f.val ∘ m from funext hconj]
+    exact (coefficientPull_comp μ hm hmn hfH (mapsTo_univ _ _)).trans
+      (coefficientPull_ae hm hmn isOpen_univ (mapsTo_univ _ _) hi)
+  have charts : AngularCharts w (windingOf B) := by
+    intro x
+    obtain ⟨b, R, j, hR, hb0, hb, _, hj⟩ :=
+      exists_angular_chart hμ.1 hVo hVn hrep (m x)
+    obtain ⟨r, hr, _, hmod⟩ := hmodel (m x) b R hR hb0 hb
+    have hjk := angularModel_unique hR hr hj hmod
+    let a := mi ∘ b
+    have hbH : Holomorphic (M := .plane) (N := .sphere) (disk 0 R) b := hb.1
+    have haH : Holomorphic (M := .plane) (N := .sphere) (disk 0 R) a :=
+      Germs.holomorphic_comp hbH hmi (mapsTo_univ _ _)
+    have ha : PlaneSphereUnivalentOn (disk 0 R) a :=
+      ⟨haH, (mobiusMap_inverse M hM).2.injective.comp_injOn hb.2⟩
+    have hax : a 0 = x := (congrArg mi hb0).trans ((mobiusMap_inverse M hM).1 x)
+    refine ⟨a, R, hR, hax, ha, ?_⟩
     have hna := nonconstant_of_injOn (Metric.isOpen_ball : IsOpen (disk 0 R))
       (fun z : ℂ => not_isOpen_singleton z) ha.2
-    have he := (coefficientPull_ae haH hna isOpen_univ (mapsTo_univ _ _) hwe).trans
-      (coefficientPull_comp μ haH hna hm (mapsTo_univ _ _)).symm
-    have hincl : disk 0 r \ {0} ⊆ disk 0 R :=
-      sdiff_subset.trans (Metric.ball_subset_ball hrR)
-    have herr := he.filter_mono (ae_mono (Measure.restrict_mono hincl le_rfl))
-    have hindex : k (mobiusMap M x) = if x ∈ sphereFinite '' (B : Set ℂ) then 1 else 0 := by
+    have he := (coefficientPull_comp μ haH hna hm (mapsTo_univ _ _)).symm
+    change CoefficientLawsSpec.coefficientPull (M := .plane) (N := .sphere) a w
+      =ᵐ[planeArea.restrict (disk 0 R)]
+      CoefficientLawsSpec.coefficientPull (M := .plane) (N := .sphere) (m ∘ a) μ at he
+    rw [show m ∘ a = b from funext fun z => (mobiusMap_inverse M hM).2 (b z)] at he
+    have hindex : k (m x) = windingOf B x := by
+      unfold windingOf
       by_cases hx : x ∈ sphereFinite '' (B : Set ℂ)
       · rw [ite_eq_left hx]
         exact (hAk _).mp ((hB _).mp hx)
       · rw [ite_eq_right hx]
         exact (hk _).resolve_right (fun h => hx ((hB _).mpr ((hAk _).mpr h)))
-    exact ⟨r, hr, hrR, hindex ▸ angularModel_congr hmod herr⟩
-  obtain ⟨W, ω, hWn, hωreg, hwω⟩ := regular hd g w hw hwne
-  obtain ⟨Z, hZo, hZn, hZrep⟩ := regular_field_patch hWn hωreg hwω
+    rw [← hindex, ← hjk]
+    exact angularModel_congr hj (he.filter_mono (ae_mono (Measure.restrict_mono sdiff_subset le_rfl)))
   obtain ⟨a, H, _, _, hq, _, _, _, _, ha, _⟩ :=
-    cl_multiplier hd g w Z B hw.1 hZo hZn hZrep hB4 hwind
+    multiplier_of_charts g hB4 charts hw
   obtain ⟨s, hs⟩ := quartic_of_finset B hB4
+  unfold branchQuadratic at hq
   rw [ha, ← hs] at hq
   obtain ⟨T, F, o, Q, b, P, _⟩ := quartic_flexible_presentation s d hd g hq
   obtain ⟨P', _⟩ := flexible_presentation_change_coordinate g f M hM hconj P
