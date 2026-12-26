@@ -171,7 +171,7 @@ def render(rows):
         "![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)", "",
         "## 最新简化",""]
     lines.extend("- "+s for s in r["notes"])
-    lines+=["","[独立研究稿与尚未形式化的证明路线](research/README.md) · 研究稿不计入已核验成绩。"]
+    lines+=["","[独立研究稿](research/README.md) · [Part II §17 已核验的另一条证明](research/Part-II/affine/README.md) 相对第 5 轮，刚性证明少依赖 377 个项目定理，增加 528 行自有代码，独立记录，不计入折线图。"]
     if r.get("unused_imports"):
         removed=r["unused_imports"]
         lines+=["",f"另有 **{removed['files']} 个公共拓扑模块**退出导入范围，共 {removed['code_lines']:,} 行。文件及指纹仍保留。两篇连同所需公共依赖相对基线共减少 **{delta+removed['code_lines']:,} 行**。折线图仅展示自有代码。"]

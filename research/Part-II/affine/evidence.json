@@ -1,0 +1,358 @@
+{
+  "base": {
+    "commit": "83d743aa50654fe62cfe37ae260fd33ab77c4896",
+    "lines_i": 186359,
+    "lines_ii": 218282,
+    "lines": 404641,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8344,
+      "YeChenExp.isOpen_dense_hyperbolic": 7846,
+      "YeChenII.main_rigidity": 8434,
+      "YeChenII.hyperbolic_open_and_dense": 9827,
+      "Combined": 18633
+    },
+    "core": 16778,
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    }
+  },
+  "parent": {
+    "commit": "5ebe76370254eb47c08a9f542c755ebbe7ac49c5",
+    "lines_i": 186059,
+    "lines_ii": 218050,
+    "lines": 404109,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8237,
+      "YeChenExp.isOpen_dense_hyperbolic": 7829,
+      "YeChenII.main_rigidity": 8433,
+      "YeChenII.hyperbolic_open_and_dense": 9820,
+      "Combined": 18608
+    },
+    "core": 16670,
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    }
+  },
+  "research": {
+    "lines_i": 186059,
+    "lines_ii": 218578,
+    "lines": 404637,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8237,
+      "YeChenExp.isOpen_dense_hyperbolic": 7829,
+      "YeChenII.main_rigidity": 8056,
+      "YeChenII.hyperbolic_open_and_dense": 9820,
+      "Combined": 18338
+    },
+    "core": 16293,
+    "core_sha256": "c409437efc162d43ab5b71899fa04531d75998753abf2c67ee109e9ff83f74dc",
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "fd4f7ef1bcda1761ff302b0fddbf2a396b3d138d7f22cc68e5d2e5df8669f6be",
+    "commit": "7f28d78a12f22fdd96d02a2ef277ca3767317f84",
+    "own_score": 410054
+  },
+  "candidate_source_sha256": {
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DenseHyperbolic": "54bbcd9978da2b9d9f5741f0a8efe63826fd47aa24d571a13bb79a5165d9ef68",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldConsequences": "111462baa08056649d9646e47fa3e0b435b8ebd8a57aceae9812fb32a0c689ac",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence": "b31a516aef066c6349dfcee9c4970c85ee6d99608ba2cfbe534d19b7932ef170",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M123": "bb2544a9d8656924fc31074ec6c03a86d30f53b837a43ceaa27970308729b035",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": "87c6fb7cff925f64aa01892b3e05452bbbe504a8797842dc923e4fc4fe7dd113",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": "b94a408e49171e4500d59c07dcd922b2e48d63767d6356aa1645014d85ce92fc",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": "4698c69e97159888a178f608adfed3528d5e1d9fed3676070ad4711faa680dfe",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": "899a1cc634c94e396bdcbb1f68e3e3fe9dce0d0f81283799ce126125929eca97",
+    "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+  },
+  "replay": "PASS modules 165, safe entries 3761 (including 27 renamed duplicates), excluded 0 unsafe or partial entries, no links from safe declarations.",
+  "logs_sha256": {
+    "affine-forward.log": "2a732b657c09763e6a13206f46443a5f2d9722f20c7bcd857231bf36c0ac8bf3",
+    "audit.log": "a76727ac68b81f8ff7c72870b03cd78eaf467b14d7854f8ced1083ed22efe40f",
+    "axioms.log": "c0c359f03968389948df2a2514111b43b3e6e1978cf784d221a84feea815edfb",
+    "Chain.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Core.log": "c409437efc162d43ab5b71899fa04531d75998753abf2c67ee109e9ff83f74dc",
+    "I-AllTerms.log": "bc5f3aa9ed8f09e90dc0f9c19e6ce3edcab8db23aa2ada259d35fc8d38606ddc",
+    "I-Consumer.log": "fa40f8ea7f4fb027035d03a8239dd54b22c0afde3ca50494c6fbee2e705d38d0",
+    "I-Routes.log": "b534367bb875190c663bdce11ee0b34606deaa9d46e3b2ffd96a017c515b12b6",
+    "I-Strict.log": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+    "II-AllTerms.log": "4993c9a90e0fdee58410c4668c3e8425e91ac20882e7fb57746738c6c4979970",
+    "II-Consumer.log": "713bca5f181766c4f87d42c19ece36b6acf7c2d73d842c801e5ec1be769fdf00",
+    "II-FullCheck.log": "df82cf3b84c37f096593a438d7c422751a60fb6b3dfa46f08414aac567178063",
+    "II-Routes.log": "893c3acd3e1fca714cf9dd0cd4b7709e0fe06c8ab64551e7596937bb5c070f8f",
+    "joint-Joint.log": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+    "joint-Reach.log": "649aba1ed7e2ef68b0551bc5a2fb9cd66fb7201ff9392c48f14bb5d6997853d9",
+    "kernel.log": "0208d7655ff55c3aabb2022845dee463b4b4b71304276d6eeec6ab6dd90c0120",
+    "score.log": "7755e65b1f344163831c3c055ebd96dc56df1f3220424a97121f1763c6cb1887",
+    "short5-forward.log": "54c0e64b61a90b32a5b34e1a603510e25b80c98924995082cab9d6bb65d7a322",
+    "strip.log": "c7300048faef0aa9253f7096e5850a4db0e18af48c088c67f0f6bd56a14c44ff"
+  },
+  "replay_queue_sha256": "74bfce0e3ce57cd6c035a493bb6682d3446e350b4e39b9d944787bd26fad41a6",
+  "scope_sha256": "bff1afed136c9b4482c1274937e513fe590d41d834d1e890578a781d0c6a8fae",
+  "source_partition": {
+    "verified_baseline_objects": 3246,
+    "independently_replayed": 165,
+    "recompiled_relative_to_parent": 6
+  },
+  "Forward": {
+    "parent": 8286,
+    "research": 7948,
+    "changed_modules_parent_then_research": {
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.Winding": [
+        23,
+        18
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClCurve": [
+        14,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClFlat": [
+        4,
+        16
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClLattes": [
+        7,
+        3
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClQuadCalc": [
+        2,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClSign": [
+        0,
+        1
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClStabilizer": [
+        4,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClTorsion": [
+        0,
+        3
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClTranslation": [
+        4,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.Quotient": [
+        3,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Change": [
+        39,
+        38
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CoefficientLaws": [
+        30,
+        28
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Null": [
+        14,
+        13
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Winding": [
+        26,
+        19
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mark": [
+        32,
+        31
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClCover": [
+        49,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClCurve": [
+        43,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClFlat": [
+        0,
+        1
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClFold": [
+        16,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": [
+        11,
+        30
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClInduced": [
+        0,
+        10
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClLift": [
+        50,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClOnto": [
+        4,
+        1
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQratio": [
+        26,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQuad": [
+        1,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQuadCalc": [
+        33,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClSign": [
+        0,
+        9
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClStabilizer": [
+        10,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClTorsion": [
+        0,
+        9
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClTranslation": [
+        31,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": [
+        39,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Four": [
+        10,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": [
+        32,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Quotient": [
+        11,
+        0
+      ]
+    }
+  },
+  "Rigidity": {
+    "parent": 8433,
+    "research": 8056,
+    "changed_modules_parent_then_research": {
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.Winding": [
+        23,
+        18
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClCurve": [
+        14,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClQuadCalc": [
+        2,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClStabilizer": [
+        4,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClTranslation": [
+        4,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.Quotient": [
+        3,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CoefficientLaws": [
+        31,
+        29
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Winding": [
+        26,
+        19
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mark": [
+        32,
+        31
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClCover": [
+        49,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClCurve": [
+        43,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClFold": [
+        16,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": [
+        11,
+        30
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClLift": [
+        50,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClOnto": [
+        4,
+        1
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQratio": [
+        26,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQuad": [
+        1,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClQuadCalc": [
+        33,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClStabilizer": [
+        10,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClTranslation": [
+        31,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": [
+        39,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Four": [
+        10,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": [
+        32,
+        0
+      ],
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Quotient": [
+        11,
+        0
+      ]
+    }
+  },
+  "reach_script_sha256": "9e7e6f9ba4df80728f66df9565fbf1c4aaebf5ac87a9f6d6246b536e4f07fa0b",
+  "parent_module_lines": 251,
+  "new_module_lines": 779
+}
