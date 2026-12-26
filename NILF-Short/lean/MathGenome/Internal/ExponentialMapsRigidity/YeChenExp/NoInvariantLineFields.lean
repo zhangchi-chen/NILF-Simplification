@@ -8,13 +8,12 @@ open Specs.YeChenExp
 
 namespace YeChenExp
 
+open private standing_of_line_field from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence
+
 theorem no_invariant_line_fields_conditional (noStanding : LContradiction.no_standing_type) :
     NoInvariantLineFields.no_invariant_line_fields_type := by
   intro c hc μ hμ
-  let parameter : Exp.Parameter := ⟨c, hc⟩
-  have hinterior := (invariant_line_field_iff_interior_nonhyperbolic parameter).mp ⟨μ, hμ⟩
-  obtain ⟨ν, hstanding⟩ := standing_of_interior_nonhyperbolic parameter hinterior
-  exact noStanding c ν hstanding
+  exact noStanding c μ (standing_of_line_field ⟨c, hc⟩ μ hμ)
 
 theorem no_invariant_geometric_line_fields_conditional
     (noStanding : LContradiction.no_standing_type) :

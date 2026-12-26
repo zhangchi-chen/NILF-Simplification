@@ -13,14 +13,13 @@ open Specs.YeChenExp
 
 namespace YeChenExp
 
+open private standing_of_line_field from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence
+
 theorem field_consequences_conditional
     (hNonsummable : MNonsummability.reciprocalDerivative_diverges_type) :
     FieldConsequences.field_consequences_type := by
   intro c hc μ hμ
-  let p : Exp.Parameter := ⟨c, hc⟩
-  have hp := (invariant_line_field_iff_interior_nonhyperbolic p).mp ⟨μ, hμ⟩
-  obtain ⟨ν, hν⟩ := standing_of_interior_nonhyperbolic p hp
-  have hStanding : Standing.Standing_value c μ := ⟨hc, hν.2.1, hν.2.2.1, hμ⟩
+  have hStanding := standing_of_line_field ⟨c, hc⟩ μ hμ
   have hRegime : MRegime.MRegime c μ := ⟨hStanding, singular_recurrence c μ hStanding⟩
   obtain ⟨_, _, _, _, _, _, k, _, hBoundary, _, _⟩ :=
     two_bands hc ({0} : Set ℂ) isCompact_singleton

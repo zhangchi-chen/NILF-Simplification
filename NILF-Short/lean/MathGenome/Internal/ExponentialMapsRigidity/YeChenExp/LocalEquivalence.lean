@@ -9,10 +9,10 @@ open Specs.YeChenExp
 
 namespace YeChenExp
 
-theorem standing_of_interior_nonhyperbolic_conditional
-    (disk : ParameterDisk.standing_on_relatively_compact_disk_type) :
-    LocalEquivalence.standing_of_interior_nonhyperbolic_type := by
-  intro c hc
+private theorem nonhyperbolic_disk (c : Exp.Parameter)
+    (hc : c ∈ interior {d : Exp.Parameter | ¬ Exp.Hyperbolic d}) :
+    ∃ r : ℝ, 0 < r ∧ closedBall (c : ℂ) r ⊆ ({0} : Set ℂ)ᶜ ∧
+      ∀ d : Exp.Parameter, (d : ℂ) ∈ ball (c : ℂ) r → ¬ Exp.Hyperbolic d := by
   let U := interior {d : Exp.Parameter | ¬ Exp.Hyperbolic d}
   have hU : IsOpen U := isOpen_interior
   obtain ⟨V, hV, hpre⟩ := (isOpen_induced_iff (f := Subtype.val)).mp hU
@@ -25,13 +25,29 @@ theorem standing_of_interior_nonhyperbolic_conditional
     Metric.isOpen_iff.mp (hV.inter isOpen_compl_singleton) (c : ℂ) ⟨hcV, hc₀⟩
   obtain ⟨r, hr, hrR⟩ := exists_between hR
   have hclosed := (closedBall_subset_ball hrR).trans hball
-  apply disk (c : ℂ) r hr (fun _ hz => (hclosed hz).2) _ (c : ℂ)
-    (mem_ball_self hr)
+  refine ⟨r, hr, fun _ hz => (hclosed hz).2, ?_⟩
   intro d hd
   have hdU : d ∈ U := by
     rw [← hpre]
     exact (hclosed (ball_subset_closedBall hd)).1
   exact interior_subset hdU
+
+-- In the forward direction we already have the coefficient. Only the
+-- repelling-cycle and full-Julia conclusions of the disk argument are needed.
+private theorem standing_of_line_field (c : Exp.Parameter) (μ : ℂ → ℂ)
+    (hμ : Field.InvariantLineFieldOn (Exp.f c) (Julia.J c) μ) :
+    Standing.Standing_value (c : ℂ) μ := by
+  obtain ⟨U, hU, hc, hfree⟩ := deforming_invariant_line_field c μ hμ
+  obtain ⟨r, hr, hclosed, hno⟩ := nonhyperbolic_disk c (interior_maximal hfree hU hc)
+  have hrep := periodicPoints_repelling_on_disk c r hr hclosed hno c (mem_ball_self hr)
+  exact ⟨c.property, julia_eq_univ_of_all_periodic_repelling c c.property hrep, hrep, hμ⟩
+
+theorem standing_of_interior_nonhyperbolic_conditional
+    (disk : ParameterDisk.standing_on_relatively_compact_disk_type) :
+    LocalEquivalence.standing_of_interior_nonhyperbolic_type := by
+  intro c hc
+  obtain ⟨r, hr, hclosed, hno⟩ := nonhyperbolic_disk c hc
+  exact disk c r hr hclosed hno c (mem_ball_self hr)
 
 theorem invariant_line_field_iff_interior_nonhyperbolic_conditional
     (deform : Deformation.deforming_invariant_line_field_type)
