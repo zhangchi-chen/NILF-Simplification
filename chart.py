@@ -22,9 +22,9 @@ def plot(rows):
         draw.line([(x*scale,y*scale) for x,y in coords],fill=color,width=width*scale,joint="curve")
     def dot(x,y,r,color,inside):
         draw.ellipse(((x-r)*scale,(y-r)*scale,(x+r)*scale,(y+r)*scale), fill=inside,outline=color,width=3*scale)
-    series = [[rows[0][key]-r[key] for r in rows] for key in ('p','i','ii')]
-    label(38,41,"累计净省分数",27,NAVY,True)
-    label(38,82,"相对入库基线  ·  Lean 自有源码",17,MUTED)
+    series = [[rows[0][key]-r[key] for r in rows] for key in ('lines','lines_i','lines_ii')]
+    label(38,41,"累计减少的 Lean 有效行数",27,NAVY,True)
+    label(38,82,"相对入库基线  ·  排除注释、空行及公共依赖",17,MUTED)
     for j,(color,title) in enumerate([(NAVY,'合计'),(BLUE,'Part I'),(GOLD,'Part II')]):
         x=493+231*j
         line([(x,35),(x+30,35)],color,4)

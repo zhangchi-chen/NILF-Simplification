@@ -7,6 +7,23 @@
     "p": 410057,
     "t": 752698,
     "a": 411022,
+    "lines_i": 186359,
+    "lines_ii": 218282,
+    "lines": 404641,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8344,
+      "YeChenExp.isOpen_dense_hyperbolic": 7846,
+      "YeChenII.main_rigidity": 8434,
+      "YeChenII.hyperbolic_open_and_dense": 9827,
+      "Combined": 18633
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "0402470d05bb2c47461b6bbe631679dfe75d1a24f00dbd5c0d9e8481581cd3a0",
     "reachable": 18633,
     "replay": 3411,
     "notes": [
@@ -44,6 +61,16 @@
       "joint-Reach": "d142ad027d2a381a4b60cad678254bd3376c88e60511f7dd35cc83e9d7e3495a",
       "strip": "8408b7b124cdea777ea313ddf69e807ddee7480d0225ffdee5c7dcc1404001fc",
       "score": "a1f8deb0ebed93751a5c659383faeeda00a9672d5831cd31e9ce718c2f8dce4d"
+    },
+    "lines_i": 186220,
+    "lines_ii": 218225,
+    "lines": 404445,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8334,
+      "YeChenExp.isOpen_dense_hyperbolic": 7836,
+      "YeChenII.main_rigidity": 8430,
+      "YeChenII.hyperbolic_open_and_dense": 9823,
+      "Combined": 18619
     }
   },
   {
@@ -82,6 +109,23 @@
       "joint-Reach": "e7401977d07f4d71aa6a4df8ac663adedc6d4b73067b22d8470425c239cb98fa",
       "strip": "c1926b6402256d1683d5167d4a585fe4b876c7921307d86ed712368a0e5ec84c",
       "score": "7423cda6cb357430eff35f1b2e52b3722b47a00b55407aa38aeb4f178f05278e"
-    }
+    },
+    "lines_i": 186151,
+    "lines_ii": 218105,
+    "lines": 404256,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8328,
+      "YeChenExp.isOpen_dense_hyperbolic": 7830,
+      "YeChenII.main_rigidity": 8430,
+      "YeChenII.hyperbolic_open_and_dense": 9819,
+      "Combined": 18609
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "9e823bc72275265be5da5cf0123b3337c3e5ac91969873ea6b963948ffeacb84"
   }
 ]

@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse, hashlib, json, re, subprocess, sys, tempfile, importlib.util
 from chart import plot
+import lengths
 
 HERE = Path(__file__).resolve().parent
 BASE = "83d743aa50654fe62cfe37ae260fd33ab77c4896"
@@ -17,11 +18,36 @@ def read(p):return p.read_text(encoding="utf-8-sig")
 def blob(ref,path):return git("show",ref+":"+path)
 def stamp(ref):return git("log","-1","--format=%cI",ref).decode().strip()
 
+def chain_stats(path):
+    if not path.exists():return {}
+    data=path.read_bytes()
+    paths=lengths.path_data(data)
+    return dict(depth={n:len(p) for n,p in paths.items()},edges_sha256=sha(data))
+
+def measure(ref,report,metrics=None,c=None,files=None):
+    score=json.loads(blob(BASE,"NILF-Short/metrics/scores.json"))
+    totals={k:score['own-'+k]['code_lines'][1] for k in ('I','II')}
+    if ref!=BASE:
+        if c is None:c=load_counter()
+        for name,path in (changes(BASE,ref) if files is None else files).items():
+            key="I" if ".YeChenExp." in name else "II"
+            totals[key]+=lengths.line_stats(c,blob(ref,path))[1]-lengths.line_stats(c,blob(BASE,path))[1]
+        if metrics is None:
+            raise ValueError("Missing line counts")
+        for k,label in [('I','ExponentialMapsRigidity'),('II','RationalMapsRigidity')]:
+            hit=re.search(r"MathGenome\."+label+r" .*?'code_lines': (\d+)",metrics)
+            require(hit and int(hit[1])-score[k]['code_lines'][1]==totals[k]-score['own-'+k]['code_lines'][1],"Line mismatch "+k)
+    return dict(lines_i=totals['I'],lines_ii=totals['II'],lines=sum(totals.values()),
+                roots=lengths.counts(report))
+
 def baseline():
     score=json.loads(blob(BASE,"NILF-Short/metrics/scores.json"))
     def value(key):return score[key]["score"][1]
     return dict(commit=BASE, date=stamp(BASE), i=value("own-I"), ii=value("own-II"),
         p=value("own-union"), t=value("union"), a=value("checked-union"),
+        **measure(BASE,blob(BASE,"NILF-Short/audit/joint/Reach.log").decode()),
+        depth=dict(zip(lengths.ROOTS,[97,98,85,84])),
+        edges_sha256="0402470d05bb2c47461b6bbe631679dfe75d1a24f00dbd5c0d9e8481581cd3a0",
         reachable=18633, replay=3411, notes=["入库基线。两篇论文共用一套依赖，四个主定理和六个核验入口均已检查。"])
 
 def load_counter():
@@ -78,7 +104,8 @@ def collect(prev,ref,d,notes,build_logs):
     for root in ["YeChenExp.no_invariant_line_fields","YeChenExp.isOpen_dense_hyperbolic",
                  "YeChenII.main_rigidity","YeChenII.hyperbolic_open_and_dense"]:
         require(f"'{root}' depends on axioms: [propext, Classical.choice, Quot.sound]" in joint,"Check "+root)
-    reach=re.search(r"^ROOT Combined \d+ \d+ \d+ (\d+) ", log("joint-Reach"),re.M)
+    reach_log=log("joint-Reach")
+    reach=re.search(r"^ROOT Combined \d+ \d+ \d+ (\d+) ", reach_log,re.M)
     require(reach,"Missing reachability check")
     stripped=set(log("strip").splitlines())
     require(all("PASS "+key in stripped for key in new_files),"Stripped checks missing")
@@ -103,36 +130,50 @@ def collect(prev,ref,d,notes,build_logs):
     require(parts["i"]+parts["ii"]==p and base["p"]-p==base["t"]-t==base["a"]-a,"Scope changed, review separately")
     require(p<prev["p"] and t<=prev["t"] and a<=prev["a"],"Not a verified improvement for this series")
     return dict(commit=ref,date=stamp(ref),**parts,p=p,t=t,a=a,reachable=int(reach[1]),
+        **measure(ref,reach_log,metrics,c,all_files),**chain_stats(d/"theorem-edges.tsv"),
         replay=count,entries=int(m[2]),notes=notes,source_sha256=sources,evidence_sha256=report)
 
 def render(rows):
     b,r=rows[0],rows[-1]
-    delta=b["p"]-r["p"]
+    delta=b["lines"]-r["lines"]
+    drop=b["reachable"]-r["reachable"]
+    for x in rows:
+        require(x['lines']==x['lines_i']+x['lines_ii'] and x['reachable']==x['roots']['Combined'],"Bad totals")
     latest=f"{URL}/tree/{r['commit']}"
     lines=["# NILF 证明简化进度", "",
-        f"**已验证候选 · 第 {len(rows)} 轮**　{r['date'][:16].replace('T',' ')} UTC{r['date'][19:]}　[查看源码]({latest})　[与基线对比]({URL}/compare/{BASE}...{r['commit']})　[主分支]({URL}/tree/main)", "",
-        "![各轮相对入库基线的累计净省分数。下表提供完整数据。](trend.png)", "",
-        f"两篇自有源码从 **{b['p']:,}** 降至 **{r['p']:,}**，净省 **{delta:,} 分**（{delta/b['p']:.4%}）。四个主定理合并去重后，可达的项目定理声明从 {b['reachable']:,} 降至 {r['reachable']:,}，含自动生成的辅助定理。", "",
-        "## 最新简化", ""]
+        f"**第 {len(rows)} 轮已核验**　{r['date'][:16].replace('T',' ')} UTC{r['date'][19:]}　[候选源码]({latest})　[与入库基线对比]({URL}/compare/{BASE}...{r['commit']})　[主分支]({URL}/tree/main)", "",
+        f"自有 Lean 代码从 **{b['lines']:,} 行**减至 **{r['lines']:,} 行**，净减 **{delta:,} 行**（{delta/b['lines']:.3%}）。四个主定理可达的项目定理声明合并去重后从 **{b['reachable']:,}** 减至 **{r['reachable']:,}**，净减 **{drop:,}**。","",
+        "![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)", "",
+        "## 最新简化",""]
     lines.extend("- "+s for s in r["notes"])
     lines+=["", "## 逐轮核验", "",
-        "每个点对应一次完整候选的本地核验。下表的净省分数均相对于入库基线。同一条路线的后续修改按最新整库净值计算。", "",
-        "| 轮次 · 提交 | Part I 净省 | Part II 净省 | 总净省 | 自有分 | 含依赖分 | 审计分 | 可达定理 | 重放模块 |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        "| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 可达定理数 | 重放模块数 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for j,x in reversed(list(enumerate(rows,1))):
-        lines.append(f"| {j} · [{x['commit'][:7]}]({URL}/commit/{x['commit']}) | {b['i']-x['i']:,} | {b['ii']-x['ii']:,} | **{b['p']-x['p']:,}** | {x['p']:,} | {x['t']:,} | {x['a']:,} | {x['reachable']:,} | {x['replay']:,} |")
-    lines+=["","## 改动记录",""]
+        step=rows[max(j-2,0)]['lines']-x['lines']
+        lines.append(f"| {j} · [{x['commit'][:7]}]({URL}/commit/{x['commit']}) | {x['lines_i']:,} | {x['lines_ii']:,} | {x['lines']:,} | {step:,} | **{b['lines']-x['lines']:,}** | {x['reachable']:,} | {x['replay']:,} |")
+    lines+=["","## 证明依赖与论文篇幅","",
+        "| 主定理 | 基线可达定理数 | 当前可达定理数 | 基线最长链 | 当前最长链 |",
+        "|---|---:|---:|---:|---:|"]
+    for name,title in zip(lengths.ROOTS,lengths.TITLES):
+        lines.append(f"| {title} | {b['roots'][name]:,} | {r['roots'][name]:,} | {b['depth'][name]} | {r.get('depth',{}).get(name,'未测')} |")
+    lines+=["","可达定理数按联合审计统计，含 Lean 自动生成的辅助定理。各主定理共用部分结果，不能直接相加。最长链只沿项目定理的类型或证明项对其他项目定理的直接引用计数，包括两端，遇到定义或外部库即止。它能反映部分证明结构，无法衡量所有数学推理步骤。","",
+        "| 论文 | 全文页数 | 正文引理数 | Lean 累计净减行数 |","|---|---:|---:|---:|"]
+    for k,paper in zip(['i','ii'],lengths.papers(lambda path:blob(BASE,path))):
+        key="lines_"+k
+        lines.append(f"| [Part {k.upper()}]({latest}/NILF-Short/papers/Part-{k.upper()}) | {paper['pages']} | {paper['lemmas']} | {b[key]-r[key]:,} |")
+    lines+=["","本系列只修改 Lean 文件。PDF 页数含参考文献，引理数按 main.tex 中未注释的 lemma 环境统计。两项均与入库基线相同。","",
+        "## 改动记录",""]
     for j in range(len(rows)-1,0,-1):
         x,old=rows[j],rows[j-1]
-        lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净省 {old['p']-x['p']:,} 分　[逐项查看提交及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
+        lines+=[f"**第 {j+1} 轮**　{x['date'][:10]}　净减 {old['lines']-x['lines']:,} 行、{old['reachable']-x['reachable']:,} 个可达定理声明　[查看改动及作者]({URL}/compare/{old['commit']}...{x['commit']})",""]
         if j!=len(rows)-1:lines.extend("- "+s for s in x["notes"])
-        lines+=[f"- 相对基线累计重放 {x['replay']:,} 个模块，检查 {x['entries']:,} 个安全条目。",""]
+        lines+=[f"- 相对基线重放 {x['replay']:,} 个受影响模块，检查 {x['entries']:,} 个安全条目。",""]
     lines+=[f"[第 1 轮 · 基线中的八段证明改写]({URL}/blob/{BASE}/NILF-Short/proofs.md)　·　[原始核验记录]({URL}/tree/{BASE}/NILF-Short/audit)","",
-        "## 如何解读", "",
-        "- 图中曲线向上表示相对基线节省的分数增加。横坐标按核验轮次等距排列。每行去注释和行尾空白后，每 100 个字符或不足 100 个字符计 1 分。",
-        "- 自有分按两个公开入口去重。含依赖分计入本地公共模块。审计分覆盖六个核验入口的自有源码。百分比只衡量 Lean 源码规模。",
-        "- 基线全量重放 3,411 个模块。后续轮次重放受影响模块，其余缓存核对指纹。展示已验证的候选链，是否正式合并请查主分支。",
-        "- 维护者在本地审核后同步。刷新本页即可看到新一轮。未核验的推送、平行备选和失败的尝试不入图。","",
+        "## 统计口径", "",
+        "- 两篇按公开入口统计自有 Lean 源码，包含规格与实现。去掉注释、空行和共享库，每个剩余物理行只计一次。压行也会影响行数，需要结合上面的数学改动判断。",
+        "- 基线全量重放 3,411 个模块。后续轮次重放受影响模块，其余缓存核对指纹。原始计分数据保留在 JSON 中用于复核。",
+        "- 这里只列经本地审核并同步的候选。刷新页面可查看更新。未核验的推送、平行备选和失败的尝试不入图。正式合并情况请查主分支。","",
         "[机器可读记录与校验摘要](rounds.json)　·　[维护说明](UPDATE.md)",""]
     return "\n".join(lines)
 
@@ -159,5 +200,5 @@ def main():
         plot(rows).save(HERE/"trend.png")
         (HERE/"README.md").write_bytes(md.encode())
         DATA.write_bytes((json.dumps(rows,ensure_ascii=False,indent=2)+"\n").encode())
-    print(len(rows),rows[-1]['commit'],rows[-1]['p'])
+    print(len(rows),rows[-1]['commit'],rows[-1]['lines'],rows[-1]['reachable'])
 if __name__=="__main__":main()

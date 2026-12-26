@@ -1,10 +1,10 @@
 # NILF 证明简化进度
 
-**已验证候选 · 第 3 轮**　2026-12-26 14:35 UTC+08:00　[查看源码](https://github.com/zhangchi-chen/NILF-Simplification/tree/9a8731b80886d507250cc6b3a69d5240b9a95e7c)　[与基线对比](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...9a8731b80886d507250cc6b3a69d5240b9a95e7c)　[主分支](https://github.com/zhangchi-chen/NILF-Simplification/tree/main)
+**第 3 轮已核验**　2026-12-26 14:35 UTC+08:00　[候选源码](https://github.com/zhangchi-chen/NILF-Simplification/tree/9a8731b80886d507250cc6b3a69d5240b9a95e7c)　[与入库基线对比](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...9a8731b80886d507250cc6b3a69d5240b9a95e7c)　[主分支](https://github.com/zhangchi-chen/NILF-Simplification/tree/main)
 
-![各轮相对入库基线的累计净省分数。下表提供完整数据。](trend.png)
+自有 Lean 代码从 **404,641 行**减至 **404,256 行**，净减 **385 行**（0.095%）。四个主定理可达的项目定理声明合并去重后从 **18,633** 减至 **18,609**，净减 **24**。
 
-两篇自有源码从 **410,057** 降至 **409,675**，净省 **382 分**（0.0932%）。四个主定理合并去重后，可达的项目定理声明从 18,633 降至 18,609，含自动生成的辅助定理。
+![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)
 
 ## 最新简化
 
@@ -14,33 +14,48 @@
 
 ## 逐轮核验
 
-每个点对应一次完整候选的本地核验。下表的净省分数均相对于入库基线。同一条路线的后续修改按最新整库净值计算。
+| 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 可达定理数 | 重放模块数 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 3 · [9a8731b](https://github.com/zhangchi-chen/NILF-Simplification/commit/9a8731b80886d507250cc6b3a69d5240b9a95e7c) | 186,151 | 218,105 | 404,256 | 189 | **385** | 18,609 | 58 |
+| 2 · [4131304](https://github.com/zhangchi-chen/NILF-Simplification/commit/41313043269562e2c2c01bef09eebcc60e4e9801) | 186,220 | 218,225 | 404,445 | 196 | **196** | 18,619 | 55 |
+| 1 · [83d743a](https://github.com/zhangchi-chen/NILF-Simplification/commit/83d743aa50654fe62cfe37ae260fd33ab77c4896) | 186,359 | 218,282 | 404,641 | 0 | **0** | 18,633 | 3,411 |
 
-| 轮次 · 提交 | Part I 净省 | Part II 净省 | 总净省 | 自有分 | 含依赖分 | 审计分 | 可达定理 | 重放模块 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 3 · [9a8731b](https://github.com/zhangchi-chen/NILF-Simplification/commit/9a8731b80886d507250cc6b3a69d5240b9a95e7c) | 205 | 177 | **382** | 409,675 | 752,316 | 410,640 | 18,609 | 58 |
-| 2 · [4131304](https://github.com/zhangchi-chen/NILF-Simplification/commit/41313043269562e2c2c01bef09eebcc60e4e9801) | 138 | 55 | **193** | 409,864 | 752,505 | 410,829 | 18,619 | 55 |
-| 1 · [83d743a](https://github.com/zhangchi-chen/NILF-Simplification/commit/83d743aa50654fe62cfe37ae260fd33ab77c4896) | 0 | 0 | **0** | 410,057 | 752,698 | 411,022 | 18,633 | 3,411 |
+## 证明依赖与论文篇幅
+
+| 主定理 | 基线可达定理数 | 当前可达定理数 | 基线最长链 | 当前最长链 |
+|---|---:|---:|---:|---:|
+| I · NILF | 8,344 | 8,328 | 97 | 97 |
+| I · 双曲性开稠密 | 7,846 | 7,830 | 98 | 98 |
+| II · 刚性 | 8,434 | 8,430 | 85 | 85 |
+| II · 双曲性开稠密 | 9,827 | 9,819 | 84 | 84 |
+
+可达定理数按联合审计统计，含 Lean 自动生成的辅助定理。各主定理共用部分结果，不能直接相加。最长链只沿项目定理的类型或证明项对其他项目定理的直接引用计数，包括两端，遇到定义或外部库即止。它能反映部分证明结构，无法衡量所有数学推理步骤。
+
+| 论文 | 全文页数 | 正文引理数 | Lean 累计净减行数 |
+|---|---:|---:|---:|
+| [Part I](https://github.com/zhangchi-chen/NILF-Simplification/tree/9a8731b80886d507250cc6b3a69d5240b9a95e7c/NILF-Short/papers/Part-I) | 106 | 42 | 208 |
+| [Part II](https://github.com/zhangchi-chen/NILF-Simplification/tree/9a8731b80886d507250cc6b3a69d5240b9a95e7c/NILF-Short/papers/Part-II) | 96 | 47 | 177 |
+
+本系列只修改 Lean 文件。PDF 页数含参考文献，引理数按 main.tex 中未注释的 lemma 环境统计。两项均与入库基线相同。
 
 ## 改动记录
 
-**第 3 轮**　2026-12-26　净省 189 分　[逐项查看提交及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/41313043269562e2c2c01bef09eebcc60e4e9801...9a8731b80886d507250cc6b3a69d5240b9a95e7c)
+**第 3 轮**　2026-12-26　净减 189 行、10 个可达定理声明　[查看改动及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/41313043269562e2c2c01bef09eebcc60e4e9801...9a8731b80886d507250cc6b3a69d5240b9a95e7c)
 
-- 相对基线累计重放 58 个模块，检查 1,348 个安全条目。
+- 相对基线重放 58 个受影响模块，检查 1,348 个安全条目。
 
-**第 2 轮**　2026-12-26　净省 193 分　[逐项查看提交及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...41313043269562e2c2c01bef09eebcc60e4e9801)
+**第 2 轮**　2026-12-26　净减 196 行、14 个可达定理声明　[查看改动及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...41313043269562e2c2c01bef09eebcc60e4e9801)
 
 - Part I · 推论 11.2　用统一的共形半径上界控制相对位移，省去按终点是否向左逃逸的分类讨论。
 - Part II · 分离历史　用完整带的宽度估计直接排除零时刻，省去重新构造两个端点。
-- 相对基线累计重放 55 个模块，检查 1,135 个安全条目。
+- 相对基线重放 55 个受影响模块，检查 1,135 个安全条目。
 
 [第 1 轮 · 基线中的八段证明改写](https://github.com/zhangchi-chen/NILF-Simplification/blob/83d743aa50654fe62cfe37ae260fd33ab77c4896/NILF-Short/proofs.md)　·　[原始核验记录](https://github.com/zhangchi-chen/NILF-Simplification/tree/83d743aa50654fe62cfe37ae260fd33ab77c4896/NILF-Short/audit)
 
-## 如何解读
+## 统计口径
 
-- 图中曲线向上表示相对基线节省的分数增加。横坐标按核验轮次等距排列。每行去注释和行尾空白后，每 100 个字符或不足 100 个字符计 1 分。
-- 自有分按两个公开入口去重。含依赖分计入本地公共模块。审计分覆盖六个核验入口的自有源码。百分比只衡量 Lean 源码规模。
-- 基线全量重放 3,411 个模块。后续轮次重放受影响模块，其余缓存核对指纹。展示已验证的候选链，是否正式合并请查主分支。
-- 维护者在本地审核后同步。刷新本页即可看到新一轮。未核验的推送、平行备选和失败的尝试不入图。
+- 两篇按公开入口统计自有 Lean 源码，包含规格与实现。去掉注释、空行和共享库，每个剩余物理行只计一次。压行也会影响行数，需要结合上面的数学改动判断。
+- 基线全量重放 3,411 个模块。后续轮次重放受影响模块，其余缓存核对指纹。原始计分数据保留在 JSON 中用于复核。
+- 这里只列经本地审核并同步的候选。刷新页面可查看更新。未核验的推送、平行备选和失败的尝试不入图。正式合并情况请查主分支。
 
 [机器可读记录与校验摘要](rounds.json)　·　[维护说明](UPDATE.md)
