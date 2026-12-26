@@ -2,32 +2,33 @@
 
 [**合作者启动提示**](START.md)　·　[研究任务](https://github.com/zhangchi-chen/NILF-Simplification/issues)　·　[待整合 PR](https://github.com/zhangchi-chen/NILF-Simplification/pulls)　·　[实时队列与署名规则](INTEGRATE.md)
 
-**第 7 轮已核验**　2026-12-26 20:59 UTC+08:00　[候选源码](https://github.com/zhangchi-chen/NILF-Simplification/tree/4ed8030abe6d2f8a2ad34216b016164dbc537a01)　[与入库基线对比](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...4ed8030abe6d2f8a2ad34216b016164dbc537a01)　[主分支](https://github.com/zhangchi-chen/NILF-Simplification/tree/main)
+**第 8 轮已核验**　2026-12-26 22:18 UTC+08:00　[候选源码](https://github.com/zhangchi-chen/NILF-Simplification/tree/bb66ca94a7dc71a15028eeabec827a1a4cc5366a)　[与入库基线对比](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...bb66ca94a7dc71a15028eeabec827a1a4cc5366a)　[主分支](https://github.com/zhangchi-chen/NILF-Simplification/tree/main)
 
 **研究目标为 Part I 无不变线场和 Part II 可测刚性。** 两个双曲开稠密结论继续接受回归检查。
 
-核心证明的最长直接依赖链按定理节点计。相对入库基线，Part I **97 → 89**，Part II **85 → 73**。
+核心证明的最长直接依赖链按定理节点计。相对入库基线，Part I **97 → 86**，Part II **85 → 69**。
 
-两个核心结论可达的项目定理声明合并去重后，基线为 **16,778**，当前为 **16,565**，净减 **213**。
+两个核心结论可达的项目定理声明合并去重后，基线为 **16,778**，当前为 **16,497**，净减 **281**。
 
-两篇全部自有 Lean 代码从 **404,641 行**减至 **402,116 行**，净减 **2,525 行**（0.624%）。四项回归合计可达定理数净减 130。
+两篇全部自有 Lean 代码从 **404,641 行**减至 **401,595 行**，净减 **3,046 行**（0.753%）。四项回归合计可达定理数净减 198。
 
 ![相对基线累计减少的 Lean 有效行数。逐轮数据见下表。](trend.png)
 
 ## 最新简化
 
-- Part I · 用闭奇异集在零点的聚性直接选出遗漏值。用补集面积控制亏损，对不再命中的前向不变集直接证明复归。半盘导数界和紧支撑积分替代了两点估计与局部可积性证明。最长链 97 → 89，少依赖 18 个项目定理，净减 83 行。
-- Part II · 用 Cauchy 估计直接控制导数，按需取 Green 函数的存在性与正则点损失界。首入测试按落点选择第二个尺度，合并圆内和圆周两种转移。最长链 85 → 73，少依赖 7 个项目定理，增加 19 行。
-- 本轮重编 451 个模块。9 个未改文件的警告日志均由上一版复现。重放排除 treeCenter._unsafe_rec，与第 6 轮的名称、类型和定义体一致，无安全声明引用。
+- Part I · 用末端导数估计直接控制小宽度对应的回归尺度。在同一深度比较避盘下界和拼图半径上界，省去陷获论证。可数性只在需要的截断层使用。最长链 89 → 86，少依赖 60 个项目定理，净减 597 行。
+- Part II · 从两个开集的像相交直接取得局部仿射对应，用一次可数弧覆盖同时控制非切向极限和模长。穿孔论证只需同轨性。最长链 73 → 69，少依赖 8 个项目定理，增加 76 行。
+- 与第 6 轮相比，两篇最长链分别缩短 11.34% 和 18.82%。当前有 1,200 条和 72 条并列最长路径，其中分别有 45 和 54 个定理出现在该篇每条最长路径上。
 
 [独立研究稿](research/README.md) · [Part II §17 已核验的另一条证明](research/Part-II/affine/README.md) 相对第 5 轮，刚性证明少依赖 377 个项目定理，增加 528 行自有代码，独立记录，不计入折线图。
 
-另有 **14 个公共拓扑模块**退出导入范围，共 3,601 行。文件及指纹仍保留。两篇连同所需公共依赖相对基线共减少 **6,126 行**。折线图仅展示自有代码。
+另有 **14 个公共拓扑模块**退出导入范围，共 3,601 行。文件及指纹仍保留。两篇连同所需公共依赖相对基线共减少 **6,647 行**。折线图仅展示自有代码。
 
 ## 逐轮核验
 
 | 轮次 · 提交 | Part I 行数 | Part II 行数 | 合计行数 | 本轮净减行数 | 累计净减行数 | 双核心可达定理数 | 重放模块数 |
 |---|---:|---:|---:|---:|---:|---:|---:|
+| 8 · [bb66ca9](https://github.com/zhangchi-chen/NILF-Simplification/commit/bb66ca94a7dc71a15028eeabec827a1a4cc5366a) | 184,699 | 216,896 | 401,595 | 521 | **3,046** | 16,497 | 457 |
 | 7 · [4ed8030](https://github.com/zhangchi-chen/NILF-Simplification/commit/4ed8030abe6d2f8a2ad34216b016164dbc537a01) | 185,296 | 216,820 | 402,116 | 64 | **2,525** | 16,565 | 457 |
 | 6 · [2673fd5](https://github.com/zhangchi-chen/NILF-Simplification/commit/2673fd5ee299c4baadd51c9484bc9e2f8de7ba45) | 185,379 | 216,801 | 402,180 | 1,929 | **2,461** | 16,590 | 178 |
 | 5 · [5ebe763](https://github.com/zhangchi-chen/NILF-Simplification/commit/5ebe76370254eb47c08a9f542c755ebbe7ac49c5) | 186,059 | 218,050 | 404,109 | 134 | **532** | 16,670 | 165 |
@@ -40,25 +41,33 @@
 
 | 主定理 | 基线可达定理数 | 当前可达定理数 | 基线最长链 | 当前最长链 |
 |---|---:|---:|---:|---:|
-| 核心 · I · NILF | 8,344 | 8,185 | 97 | 89 |
-| 核心 · II · 刚性 | 8,434 | 8,380 | 85 | 73 |
-| 回归 · I · 双曲性开稠密 | 7,846 | 7,777 | 98 | 90 |
-| 回归 · II · 双曲性开稠密 | 9,827 | 9,767 | 84 | 72 |
+| 核心 · I · NILF | 8,344 | 8,125 | 97 | 86 |
+| 核心 · II · 刚性 | 8,434 | 8,372 | 85 | 69 |
+| 回归 · I · 双曲性开稠密 | 7,846 | 7,717 | 98 | 87 |
+| 回归 · II · 双曲性开稠密 | 9,827 | 9,759 | 84 | 68 |
 
 可达定理数按联合审计统计，含 Lean 自动生成的辅助定理。各主定理共用部分结果，不能直接相加。最长链只沿项目定理的类型或证明项对其他项目定理的直接引用计数，包括两端，遇到定义或外部库即止。它能反映部分证明结构，无法衡量所有数学推理步骤。
 
 | 论文 | 全文页数 | 正文引理数 | Lean 累计净减行数 |
 |---|---:|---:|---:|
-| [Part I](https://github.com/zhangchi-chen/NILF-Simplification/tree/4ed8030abe6d2f8a2ad34216b016164dbc537a01/NILF-Short/papers/Part-I) | 106 | 42 | 1,063 |
-| [Part II](https://github.com/zhangchi-chen/NILF-Simplification/tree/4ed8030abe6d2f8a2ad34216b016164dbc537a01/NILF-Short/papers/Part-II) | 96 | 47 | 1,462 |
+| [Part I](https://github.com/zhangchi-chen/NILF-Simplification/tree/bb66ca94a7dc71a15028eeabec827a1a4cc5366a/NILF-Short/papers/Part-I) | 106 | 42 | 1,660 |
+| [Part II](https://github.com/zhangchi-chen/NILF-Simplification/tree/bb66ca94a7dc71a15028eeabec827a1a4cc5366a/NILF-Short/papers/Part-II) | 96 | 47 | 1,386 |
 
 本系列只修改 Lean 文件。PDF 页数含参考文献，引理数按 main.tex 中未注释的 lemma 环境统计。两项均与入库基线相同。
 
 ## 改动记录
 
+**第 8 轮**　2026-12-26　净减 521 行、68 个四项合并可达定理声明　[查看改动及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/4ed8030abe6d2f8a2ad34216b016164dbc537a01...bb66ca94a7dc71a15028eeabec827a1a4cc5366a)
+
+- 本轮核心最长链为 Part I **89 → 86**，Part II **73 → 69**。箭头表示相对上轮的变化。
+- 相对基线重放 457 个受影响模块，检查 12,297 个安全条目。
+
 **第 7 轮**　2026-12-26　净减 64 行、25 个四项合并可达定理声明　[查看改动及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/2673fd5ee299c4baadd51c9484bc9e2f8de7ba45...4ed8030abe6d2f8a2ad34216b016164dbc537a01)
 
 - 本轮核心最长链为 Part I **97 → 89**，Part II **85 → 73**。箭头表示相对上轮的变化。
+- Part I · 用闭奇异集在零点的聚性直接选出遗漏值。用补集面积控制亏损，对不再命中的前向不变集直接证明复归。半盘导数界和紧支撑积分替代了两点估计与局部可积性证明。最长链 97 → 89，少依赖 18 个项目定理，净减 83 行。
+- Part II · 用 Cauchy 估计直接控制导数，按需取 Green 函数的存在性与正则点损失界。首入测试按落点选择第二个尺度，合并圆内和圆周两种转移。最长链 85 → 73，少依赖 7 个项目定理，增加 19 行。
+- 本轮重编 451 个模块。9 个未改文件的警告日志均由上一版复现。重放排除 treeCenter._unsafe_rec，与第 6 轮的名称、类型和定义体一致，无安全声明引用。
 - 相对基线重放 457 个受影响模块，检查 12,349 个安全条目。
 
 **第 6 轮**　2026-12-26　净减 1,929 行、80 个四项合并可达定理声明　[查看改动及作者](https://github.com/zhangchi-chen/NILF-Simplification/compare/5ebe76370254eb47c08a9f542c755ebbe7ac49c5...2673fd5ee299c4baadd51c9484bc9e2f8de7ba45)
