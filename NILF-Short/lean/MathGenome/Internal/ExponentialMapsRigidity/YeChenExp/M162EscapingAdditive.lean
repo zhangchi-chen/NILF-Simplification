@@ -750,24 +750,34 @@ private theorem extend_effective_lag_on_bounded_disk
     (hsn'.trans_le (mul_le_mul_of_nonneg_right (min_le_right _ _) (hr.1 n).le))
   exact (not_lt_of_ge (hreg.1.2.2.1 _ _ hp.1).2.le) hp.2
 
-open Specs.YeChenExp.M162EscapingAdditive (continuation_escaping_additive_tail_type)
-
-/-- The escaping additive case, proved from the standing dynamics and the
-fixed-history width and branch hypotheses. -/
-theorem continuation_escaping_additive_tail_conditional :
-    continuation_escaping_additive_tail_type := by
-  intro c μ Γ U r e x q m V hreg hΓ hr l y u W had M κ C hM hκ hC
-    hheight hV hAdd hJ _hNoReturn _hEscape _hBound hstable hW K hK
+/-- The chart bound is relative to the mark. No control of its real part
+is needed, and the width coordinate enters only through tail stability. -/
+private theorem continue_on_bounded_charts
+    {c : ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {x : ℕ → ℂ} {q m : ℕ → ℕ} {relative : Bool} {V : ℕ → Set ℂ}
+    {K : ℝ} (hΓ : PuzzleBoundary c Γ) (hr : IsScale U r) (hK : 0 < K)
+    (had : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n))
+    (hV : ∀ᶠ n in freeFilter U, IsOpen (V n) ∧ IsSimplyConnected (V n) ∧
+      lagPoint c (x n) (q n) 0 ∈ V n ∧ V n ⊆ lagPiece c Γ (x n) (q n) (m n) 0)
+    (hW : ∀ i : ℕ → ℕ, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
+      ∀ᶠ n in freeFilter U, 0 < terminalWidth relative c Γ (x n) (q n) (m n) (i n))
+    (hstable : WidthTailStable U c Γ relative x q m r)
+    {μ : ℂ → ℂ} (hreg : Specs.YeChenExp.MRegime.MRegime c μ)
+    {κ C : ℝ} (hκ : 0 < κ) (hC : 0 < C) :
+    let y n := lagPoint c (x n) (q n)
+    (∀ᶠ n in freeFilter U, ∀ i ∈ Finset.Ico 1 (q n), κ * r n ≤ ‖y n i‖) →
+    (∀ᶠ n in freeFilter U, conformalRadius (V n) (y n 0) ≤ C) →
+    (∀ i ∈ effectiveTimes c U r, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
+      ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (i n) (V n) (y n 0) (y n (i n)) J) →
+    ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (q n)
+      (hyperbolicBall (V n) (y n 0) (ENNReal.ofReal K)) (y n 0) (y n (q n)) J := by
+  intro y hmarks hbound hJ
   let t := Real.tanh (K / 2)
+  obtain ⟨s, hts, hs₁⟩ := exists_between (show t < 1 from Real.tanh_lt_one _)
   have ht : 0 < t := by
-    dsimp [t]
-    rw [Real.tanh_eq_sinh_div_cosh]
+    rw [show t = _ from Real.tanh_eq_sinh_div_cosh (K / 2)]
     exact div_pos (Real.sinh_pos_iff.mpr (by linarith)) (Real.cosh_pos _)
-  have ht₁ : t < 1 := Real.tanh_lt_one _
-  let s := (t + 1) / 2
-  have hts : t < s := by dsimp [s]; linarith
   have hs := ht.trans hts
-  have hs₁ : s < 1 := by dsimp [s]; linarith
   let K' := 2 * Real.artanh (t / s)
   have hK' : 0 < K' := mul_pos (by norm_num)
     (Real.artanh_pos ⟨div_pos ht hs, (div_lt_one hs).2 hts⟩)
@@ -790,15 +800,14 @@ theorem continuation_escaping_additive_tail_conditional :
     exact ⟨ho, hsc, hy, hsub.trans hVn.2.2.2⟩
   have hdist : ∀ᶠ n in freeFilter U, IsSimplyConnected (V' n) ∧
       y n 0 ∈ V' n ∧ ∀ z ∈ V' n, dist z (y n 0) ≤ B * C := by
-    filter_upwards [hp, hV', hAdd] with n hpn hVn hbn
+    filter_upwards [hp, hV', hbound] with n hpn hVn hbn
     refine ⟨hVn.2.1, hVn.2.2.1, ?_⟩
     rintro _ ⟨w, hw, rfl⟩
     have hd := hb hpn.1 w hw
     rw [hpn.2.1, hpn.2.2] at hd
     change ‖(p n).1 w - y n 0‖ ≤ B * Specs.YeChenExp.Geometry.conformalRadius (V n) (y n 0) at hd
-    rw [← hbn.2.1] at hd
     rw [dist_eq_norm]
-    exact hd.trans (mul_le_mul_of_nonneg_left hbn.2.2 hB.le)
+    exact hd.trans (mul_le_mul_of_nonneg_left hbn hB.le)
   have hJ' (i : ℕ → ℕ) (he : i ∈ effectiveTimes c U r)
       (hi : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) :
       ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (i n) (V' n) (y n 0) (y n (i n)) J := by
@@ -806,16 +815,24 @@ theorem continuation_escaping_additive_tail_conditional :
     obtain ⟨J, hJn⟩ := hJn
     exact ⟨J, inverse_restrict hJn (chart_subdisk hpn.1 hpn.2.1 hs hs₁).2.2.2.1 hVn.1⟩
   have hsucc := extend_effective_lag_on_bounded_disk hreg hr hκ (mul_pos hB hC)
-    hdist (hheight.mono fun _ h => h.2) hJ'
+    hdist hmarks hJ'
   have hh := continue_of_tail_stable hΓ hr hK' had hV' hW hstable hJ' hsucc
   filter_upwards [hp, hV, hh] with n hpn hVn hJn
   have heq := (chart_subdisk hpn.1 hpn.2.1 hs hs₁).2.2.2.2 ht hts
-  change ∃ J, IsMarkedInverse c (q n) (hyperbolicBall (V n) (y n 0) (ENNReal.ofReal K))
-    (y n 0) (y n (q n)) J
-  change ∃ J, IsMarkedInverse c (q n) (hyperbolicBall (V' n) (y n 0) (ENNReal.ofReal K'))
-    (y n 0) (y n (q n)) J at hJn
   rw [hyperbolicBall_eq_riemann_image hVn.2.1 hVn.2.2.1 hpn.1 hpn.2.1]
   rwa [heq] at hJn
+
+open Specs.YeChenExp.M162EscapingAdditive (continuation_escaping_additive_tail_type)
+
+/-- The escaping additive case, proved from the standing dynamics and the
+fixed-history width and branch hypotheses. -/
+theorem continuation_escaping_additive_tail_conditional :
+    continuation_escaping_additive_tail_type := by
+  intro c μ Γ U r e x q m V hreg hΓ hr l y u W had M κ C hM hκ hC
+    hheight hV hAdd hJ _hNoReturn _hEscape _hBound hstable hW K hK
+  refine continue_on_bounded_charts hΓ hr hK had hV hW hstable hreg hκ hC
+    (hheight.mono fun _ h => h.2) ?_ hJ
+  exact hAdd.mono fun _ h => h.2.1.ge.trans h.2.2
 
 end YeChenExp
 

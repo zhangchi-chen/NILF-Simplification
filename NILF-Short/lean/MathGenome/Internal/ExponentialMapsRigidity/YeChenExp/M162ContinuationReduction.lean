@@ -32,8 +32,8 @@ open private exists_marked_chart markedPiece_component markedPiece_eq_component 
   from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CInverse
 -- Both continuation arguments use the same charts and transition maps.
 open private inverse_restrict inverse_mapsTo_lagPiece hyperbolicBall_eq_riemann_image
-  hyperbolicBall_open_subset additive_target_bound exists_riemann_chart b_succ_min
-  choose_eventually chart_subdisk from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
+  hyperbolicBall_open_subset additive_target_bound exists_riemann_chart abrupt_successor_bound
+  continue_on_bounded_charts from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 private theorem marked_inverse_deriv_mul {c : ℂ} {i : ℕ} {V : Set ℂ} {y₀ yᵢ : ℂ}
     {J : ℂ → ℂ} (hy : y₀ ∈ V) (hJ : IsMarkedInverse c i V y₀ yᵢ J) :
     deriv ((f c)^[i]) yᵢ * deriv J y₀ = 1 := by
@@ -311,19 +311,10 @@ theorem predecessor_escapes_of_ineffective_succ {c : ℂ}
     (hr : IsScale U r) (hi : i ∈ effectiveTimes c U r)
     (hsucc : (fun n => i n + 1) ∉ effectiveTimes c U r) :
     Tendsto (fun n => (a c (i n)).re) (freeFilter U) atBot := by
-  obtain ⟨δ, hδ, he⟩ := hi
-  have hn : ∀ᶠ n in U.1, ¬ ENNReal.ofReal (δ * r n) ≤ b c (i n + 1) :=
-    Ultrafilter.eventually_not.2 fun h => hsucc ⟨δ, hδ, h⟩
-  have hrecord : ∀ᶠ n in freeFilter U,
-      ‖a c (i n + 1)‖ < δ * r n := by
-    filter_upwards [he, hn] with n hle hlt
-    rw [b_succ_min, le_min_iff] at hlt
-    apply (ENNReal.ofReal_lt_ofReal_iff (mul_pos hδ (hr.1 n))).mp
-    exact lt_of_not_ge fun hge => hlt ⟨hge, hle⟩
   have hnorm : Tendsto (fun n => ‖a c (i n + 1)‖) (freeFilter U) (𝓝 0) := by
     apply squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _)
-      (hrecord.mono fun _ h => h.le)
-    simpa only [mul_zero] using hr.2.const_mul δ
+      ((abrupt_successor_bound hr hi hsucc 1 zero_lt_one).mono fun _ h => h.le)
+    simpa using hr.2.const_mul (1 : ℝ)
   have hsmall : Tendsto (fun n => ‖a c (i n + 1) / c‖) (freeFilter U) (𝓝 0) := by
     simpa only [norm_div, zero_div] using hnorm.div_const ‖c‖
   have hpos : ∀ᶠ n in freeFilter U, ‖a c (i n + 1) / c‖ ∈ Ioi (0 : ℝ) :=
@@ -350,34 +341,6 @@ theorem last_available_lag {c : ℂ} {U : FreeUltrafilter}
     ∃ i : ℕ → ℕ, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n < q n ∧ P n (i n)) ∧
       Tendsto (fun n => b c (i n) / ENNReal.ofReal (r n)) (freeFilter U) (𝓝 0) := by
   exact last_available_of_step P hc hr hq hP hsucc hn
-/-- A uniform lower bound on the real parts in the continuation domains
-keeps the preceding singular value outside them at an abrupt new record. -/
-private theorem extend_effective_lag_of_left_bound {c : ℂ} {U : FreeUltrafilter}
-    {r : ℕ → ℝ} {q : ℕ → ℕ} {x : ℕ → ℂ} {V : ℕ → Set ℂ}
-    (hc : c ≠ 0) (hr : IsScale U r) (L : ℝ)
-    (hV : ∀ᶠ n in freeFilter U, IsSimplyConnected (V n) ∧
-      lagPoint c (x n) (q n) 0 ∈ V n ∧ ∀ z ∈ V n, L ≤ z.re) :
-    let y n := lagPoint c (x n) (q n)
-    let P n i := ∃ J, IsMarkedInverse c i (V n) (y n 0) (y n i) J
-    (∀ j ∈ effectiveTimes c U r, (∀ᶠ n in freeFilter U, 1 ≤ j n ∧ j n ≤ q n) →
-      ∀ᶠ n in freeFilter U, P n (j n)) →
-    ∀ i ∈ effectiveTimes c U r,
-      (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n < q n ∧ P n (i n)) →
-      ∀ᶠ n in freeFilter U, P n (i n + 1) := by
-  intro y P hP i he hi
-  by_cases hnext : (fun n => i n + 1) ∈ effectiveTimes c U r
-  · exact hP _ hnext (hi.mono fun _ hn => ⟨by omega, by omega⟩)
-  have hescape : ∀ᶠ n in freeFilter U, (a c (i n)).re < L :=
-    (tendsto_atBot.1 (predecessor_escapes_of_ineffective_succ hc hr he hnext) (L - 1)).mono
-      fun _ h => lt_of_le_of_lt h (sub_lt_self _ zero_lt_one)
-  filter_upwards [hV, hi, hescape] with n hv hin hlt
-  obtain ⟨J, hJ⟩ := hin.2.2
-  have hmark : f c (y n (i n + 1)) = y n (i n) := by
-    have hm := iterate_mark (c := c) (x := x n) (q := q n)
-      (show i n ≤ i n + 1 by omega) (show i n + 1 ≤ q n by omega)
-    simpa only [Nat.add_sub_cancel_left, iterate_one] using hm
-  exact extend_marked_inverse hc hv.1 hv.2.1 hJ hmark
-    (fun ha => (not_le_of_gt hlt) (hv.2.2 _ ha))
 
 open private continuation_from_width_ratio from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive in
 private alias continue_of_ratio_one := continuation_from_width_ratio
@@ -424,97 +387,8 @@ theorem continue_of_tail_stable {c : ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
     ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (q n)
       (hyperbolicBall (V n) (y n 0) (ENNReal.ofReal K)) (y n 0) (y n (q n)) J := by
   exact continue_of_stable_width hΓ hr hK had hV hW hstable
-private theorem continue_of_tail_stable_of_left_bound {c : ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
-    {r : ℕ → ℝ} {x : ℕ → ℂ} {q m : ℕ → ℕ} {relative : Bool} {V : ℕ → Set ℂ}
-    {K : ℝ} (hΓ : PuzzleBoundary c Γ) (hr : IsScale U r) (hK : 0 < K)
-    (had : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n))
-    (hV : ∀ᶠ n in freeFilter U, IsOpen (V n) ∧ IsSimplyConnected (V n) ∧
-      lagPoint c (x n) (q n) 0 ∈ V n ∧ V n ⊆ lagPiece c Γ (x n) (q n) (m n) 0)
-    (hW : ∀ i : ℕ → ℕ, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
-      ∀ᶠ n in freeFilter U, 0 < terminalWidth relative c Γ (x n) (q n) (m n) (i n))
-    (hstable : WidthTailStable U c Γ relative x q m r)
-    (L : ℝ) (hleft : ∀ᶠ n in freeFilter U, ∀ z ∈ V n, L ≤ z.re) :
-    let y n := lagPoint c (x n) (q n)
-    (∀ i ∈ effectiveTimes c U r, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
-      ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (i n) (V n) (y n 0) (y n (i n)) J) →
-    ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (q n)
-      (hyperbolicBall (V n) (y n 0) (ENNReal.ofReal K)) (y n 0) (y n (q n)) J := by
-  intro y hJ
-  have hdom : ∀ᶠ n in freeFilter U, IsSimplyConnected (V n) ∧
-      y n 0 ∈ V n ∧ ∀ z ∈ V n, L ≤ z.re := by
-    filter_upwards [hV, hleft] with n hv hl
-    exact ⟨hv.2.1, hv.2.2.1, hl⟩
-  exact continue_of_tail_stable hΓ hr hK had hV hW hstable hJ
-    (extend_effective_lag_of_left_bound hΓ.1 hr L hdom hJ)
 
-private theorem continue_of_tail_stable_on_compact_balls
-    {c : ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
-    {r : ℕ → ℝ} {x : ℕ → ℂ} {q m : ℕ → ℕ} {relative : Bool} {V : ℕ → Set ℂ}
-    {K : ℝ} (hΓ : PuzzleBoundary c Γ) (hr : IsScale U r) (hK : 0 < K)
-    (had : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n))
-    (hV : ∀ᶠ n in freeFilter U, IsOpen (V n) ∧ IsSimplyConnected (V n) ∧
-      lagPoint c (x n) (q n) 0 ∈ V n ∧ V n ⊆ lagPiece c Γ (x n) (q n) (m n) 0)
-    (hW : ∀ i : ℕ → ℕ, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
-      ∀ᶠ n in freeFilter U, 0 < terminalWidth relative c Γ (x n) (q n) (m n) (i n))
-    (hstable : WidthTailStable U c Γ relative x q m r)
-    (L C : ℝ) :
-    let y n := lagPoint c (x n) (q n)
-    (∀ᶠ n in freeFilter U, L ≤ (y n 0).re ∧ conformalRadius (V n) (y n 0) ≤ C) →
-    (∀ i ∈ effectiveTimes c U r, (∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) →
-      ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (i n) (V n) (y n 0) (y n (i n)) J) →
-    ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (q n)
-      (hyperbolicBall (V n) (y n 0) (ENNReal.ofReal K)) (y n 0) (y n (q n)) J := by
-  intro y hbound hJ
-  let t := Real.tanh (K / 2)
-  have ht : 0 < t := by
-    dsimp [t]
-    rw [Real.tanh_eq_sinh_div_cosh]
-    exact div_pos (Real.sinh_pos_iff.mpr (by linarith)) (Real.cosh_pos _)
-  have ht₁ : t < 1 := Real.tanh_lt_one _
-  let s := (t + 1) / 2
-  have hts : t < s := by dsimp [s]; linarith
-  have hs := ht.trans hts
-  have hs₁ : s < 1 := by dsimp [s]; linarith
-  let K' := 2 * Real.artanh (t / s)
-  have hK' : 0 < K' := mul_pos (by norm_num)
-    (Real.artanh_pos ⟨div_pos ht hs, (div_lt_one hs).2 hts⟩)
-  obtain ⟨B, hB, hb⟩ := additive_target_bound hs.le hs₁
-  have hcharts : ∀ᶠ n in freeFilter U, ∃ p : (ℂ → ℂ) × (ℂ → ℂ),
-      BiholomorphicPair unitDisk (V n) p.1 p.2 ∧ p.1 0 = y n 0 ∧
-        ‖deriv p.1 0‖ = conformalRadius (V n) (y n 0) := by
-    filter_upwards [hV, had] with n hVn hn
-    have hp : V n ≠ univ := fun h =>
-      (puzzlePiece_domain hΓ (hn.2 0 (Nat.zero_le _))).2.2
-        (univ_subset_iff.mp (h ▸ hVn.2.2.2))
-    obtain ⟨χ, ψ, hp, hχ, hρ⟩ := exists_riemann_chart hVn.1 hVn.2.1 hp hVn.2.2.1
-    exact ⟨⟨χ, ψ⟩, hp, hχ, hρ⟩
-  obtain ⟨p, hp⟩ := choose_eventually hcharts
-  let V' n := (p n).1 '' disk 0 s
-  have hV' : ∀ᶠ n in freeFilter U, IsOpen (V' n) ∧ IsSimplyConnected (V' n) ∧
-      y n 0 ∈ V' n ∧ V' n ⊆ lagPiece c Γ (x n) (q n) (m n) 0 := by
-    filter_upwards [hp, hV] with n hpn hVn
-    obtain ⟨ho, hsc, hy, hsub, _⟩ := chart_subdisk hpn.1 hpn.2.1 hs hs₁
-    exact ⟨ho, hsc, hy, hsub.trans hVn.2.2.2⟩
-  have hleft : ∀ᶠ n in freeFilter U, ∀ z ∈ V' n, L - B * C ≤ z.re := by
-    filter_upwards [hp, hbound] with n hpn hbn z hz
-    obtain ⟨w, hw, rfl⟩ := hz
-    have hd := hb hpn.1 w hw
-    rw [hpn.2.1, hpn.2.2] at hd
-    have hz := (neg_le_abs (((p n).1 w - y n 0).re)).trans
-      (Complex.abs_re_le_norm ((p n).1 w - y n 0))
-    rw [Complex.sub_re] at hz
-    linarith [mul_le_mul_of_nonneg_left hbn.2 hB.le]
-  have hJ' (i : ℕ → ℕ) (he : i ∈ effectiveTimes c U r)
-      (hi : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ q n) :
-      ∀ᶠ n in freeFilter U, ∃ J, IsMarkedInverse c (i n) (V' n) (y n 0) (y n (i n)) J := by
-    filter_upwards [hp, hV', hJ i he hi] with n hpn hVn hJn
-    obtain ⟨J, hJn⟩ := hJn
-    exact ⟨J, inverse_restrict hJn (chart_subdisk hpn.1 hpn.2.1 hs hs₁).2.2.2.1 hVn.1⟩
-  have hh := continue_of_tail_stable_of_left_bound hΓ hr hK' had hV' hW hstable _ hleft hJ'
-  filter_upwards [hp, hV, hh] with n hpn hVn hJn
-  have heq := (chart_subdisk hpn.1 hpn.2.1 hs hs₁).2.2.2.2 ht hts
-  rw [hyperbolicBall_eq_riemann_image hVn.2.1 hVn.2.2.1 hpn.1 hpn.2.1]
-  rwa [heq] at hJn
+open private central_radius_positive central_radius_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CEnergySmall
 
 private theorem relative_centers_norm_bound {c : ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
     {x : ℕ → ℂ} {q m : ℕ → ℕ}
@@ -524,25 +398,8 @@ private theorem relative_centers_norm_bound {c : ℂ} {Γ : Set ℂ} {U : FreeUl
       (freeFilter U) atTop)
     (hy : ∀ᶠ n in freeFilter U, lagPoint c (x n) (q n) 0 ≠ 0) :
     ∃ A : ℝ, 0 < A ∧ ∀ᶠ n in freeFilter U, ‖lagPoint c (x n) (q n) 0‖ ≤ A := by
-  obtain ⟨w, hw⟩ := hΓ.2.1
-  have hwne : w ≠ 0 := fun he => hΓ.2.2.2.2.1 (he ▸ hw)
-  refine ⟨4 * ‖w‖, by positivity, ?_⟩
-  have hR (k : ℕ) : centralRadius c Γ k ≤ 4 * ‖w‖ := by
-    have hd : PuzzlePieceDefined c Γ k 0 := recurs_centralOrbitAvoids hΓ hrec k
-    obtain ⟨hdom, hsc, hpr⟩ := puzzlePiece_domain hΓ hd
-    obtain ⟨χ, ψ, hχ, hχ0, hrad⟩ :=
-      exists_riemann_chart hdom.2.1 hsc hpr (mem_connectedComponentIn hd)
-    have hquarter := quarter χ 0 1 zero_lt_one
-      ⟨hχ.1, hχ.2.2.2.2.1.injOn⟩
-    rw [hχ0, one_mul, hrad] at hquarter
-    refine le_of_not_gt fun hgt => ?_
-    have hwin : w ∈ disk 0 (centralRadius c Γ k / 4) := by
-      apply mem_ball_zero_iff.mpr
-      linarith
-    have hwV := hχ.2.2.1.image_subset (hquarter hwin)
-    have hwB := puzzleBoundaryAt_mono hΓ (Nat.zero_le k)
-      (show w ∈ puzzleBoundaryAt c Γ 0 from hw)
-    exact connectedComponentIn_subset _ _ hwV hwB
+  have hd := recurs_centralOrbitAvoids hΓ hrec
+  refine ⟨centralRadius c Γ 0, central_radius_positive hΓ (hd 0), ?_⟩
   filter_upwards [had, tendsto_atTop.1 hu 1, hy] with n hdn hun hyn
   have hpos : 0 < ‖lagPoint c (x n) (q n) 0‖ := norm_pos_iff.mpr hyn
   have hdom : PuzzlePieceDefined c Γ (m n + 0) 0 :=
@@ -553,7 +410,8 @@ private theorem relative_centers_norm_bound {c : ℂ} {Γ : Set ℂ} {U : FreeUl
     have hsq := (Real.le_sqrt' zero_lt_one).mp hlow
     simpa only [one_pow] using hsq
   have hsize := (le_div_iff₀ hpos).mp hratio
-  exact (by simpa only [one_mul] using hsize : ‖lagPoint c (x n) (q n) 0‖ ≤ _).trans (hR _)
+  exact (by simpa only [one_mul] using hsize : ‖lagPoint c (x n) (q n) 0‖ ≤ _).trans
+    (central_radius_antitone hΓ (Nat.zero_le _) hdom)
 
 private theorem derivative_additive_terminal (y : ℂ) :
     ‖deriv (additiveTerminal y) 0‖ = 1 := by
@@ -569,7 +427,7 @@ and continuation in the escaping additive case. -/
 theorem continuation_from_escaping_additive_tail_conditional (hreturn : width_drop_return_type) :
     continuation_from_escaping_additive_tail_type := by
   classical
-  intro hEscaping c μ Γ U r e x q m relative V hreg hΓ hr l y u R had M κ C hM hκ hC
+  intro _hEscaping c μ Γ U r e x q m relative V hreg hΓ hr l y u R had M κ C hM hκ hC
     hheight hV hterminal hJ hnoret K hK
   let Q n i := lagPiece c Γ (x n) (q n) (m n) i
   let W n i := terminalWidth relative c Γ (x n) (q n) (m n) i
@@ -646,33 +504,22 @@ theorem continuation_from_escaping_additive_tail_conditional (hreturn : width_dr
       (by filter_upwards [hheight, hdata] with n hh hdata
           exact ⟨hh.1, hh.2, hdata.1, hdata.2.1⟩)
       hterminal' hbig (mul_pos hA ha) hlow hnoret
-    cases relative
-    · by_cases hbounded : ∃ L : ℝ, ∀ᶠ n in l, L ≤ (y n 0).re
-      · obtain ⟨L, hL⟩ := hbounded
-        refine continue_of_tail_stable_on_compact_balls hΓ hr hK had hV hWpos hstable L C ?_ hJ
-        filter_upwards [hL, hterminal] with n hl ht
-        refine ⟨hl, ?_⟩
-        change R n ≤ C
-        rw [← ht.2.1]
-        exact ht.2.2
-      · have hescape : Tendsto (fun n => (y n 0).re) l atBot := by
-          refine tendsto_atBot.2 fun L => ?_
-          have hn : ∀ᶠ n in U.1, ¬ L ≤ (y n 0).re :=
-            Ultrafilter.eventually_not.2 fun h => hbounded ⟨L, h⟩
-          exact hn.mono fun _ h => (lt_of_not_ge h).le
-        exact hEscaping c μ Γ U r e x q m V hreg hΓ hr had M κ C hM hκ hC
-          hheight hV hterminal hJ hnoret hescape hbig hstable hWpos K hK
-    · obtain ⟨hu, a, b, ha, hb, ht⟩ := hterminal
-      have hny : ∀ᶠ n in l, y n 0 ≠ 0 := by
-        filter_upwards [ht, hV] with n htn hv
-        exact fun he => htn.2.1 (he ▸ hv.2.2.1)
-      obtain ⟨B, hB, hBnd⟩ := relative_centers_norm_bound hΓ hreg.2
-        (had.mono fun _ h => h.2) hu hny
-      refine continue_of_tail_stable_on_compact_balls hΓ hr hK had hV hWpos hstable (-B) (b * B)
-        ?_ hJ
-      filter_upwards [hBnd, ht] with n hn htn
-      exact ⟨by linarith [(abs_le.mp (Complex.abs_re_le_norm (y n 0))).1],
-        htn.2.2.2.trans (mul_le_mul_of_nonneg_left hn hb.le)⟩
+    -- Both coordinates give bounded conformal radius. A fixed chart subdisk
+    -- then has bounded displacement even if the mark itself escapes.
+    have hrad : ∃ D : ℝ, 0 < D ∧ ∀ᶠ n in l, R n ≤ D := by
+      cases relative
+      · exact ⟨C, hC, hterminal.mono fun _ h => h.2.1.ge.trans h.2.2⟩
+      · obtain ⟨hu, _, b, _, hb, ht⟩ := hterminal
+        obtain ⟨B, hB, hBnd⟩ := relative_centers_norm_bound hΓ hreg.2
+          (had.mono fun _ h => h.2) hu (by
+            filter_upwards [ht, hV] with n h v
+            exact fun he => h.2.1 (he ▸ v.2.2.1))
+        refine ⟨b * B, mul_pos hb hB, ?_⟩
+        filter_upwards [hBnd, ht] with n hn h
+        exact h.2.2.2.trans (mul_le_mul_of_nonneg_left hn hb.le)
+    obtain ⟨D, hD, hbound⟩ := hrad
+    exact continue_on_bounded_charts hΓ hr hK had hV hWpos hstable hreg hκ hD
+      (hheight.mono fun _ h => h.2) hbound hJ
   · cases relative
     · obtain ⟨B, hB, hwide⟩ := wide_additive_inverse K hK
       have hlarge := tendsto_atTop.1 htop (B / δ + 1)
