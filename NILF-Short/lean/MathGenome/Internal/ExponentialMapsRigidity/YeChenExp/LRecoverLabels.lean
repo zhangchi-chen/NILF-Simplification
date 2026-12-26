@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecoverLabels
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L252
 import Mathlib.Analysis.Normed.Module.Connected
@@ -12,57 +13,19 @@ namespace YeChenExp
 open Specs.YeChenExp
 open Limits LCompetition L213 LRecoverLabels
 
+open private stretchExhaustion stretchExhaustion_data from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSelectedStretch
+
 private theorem stretchDomain {N : ℝ} (hN : 1 < N) :
     ∃ R : Set ℂ, StretchNeighborhood R ∧ D12Complex.IsDomain R ∧
       Complex.ofReal '' Icc 1 N ⊆ R := by
-  let m := (1 + N) / 2
-  let R := Metric.ball (m : ℂ) (N / 2)
-  have hsegment : Complex.ofReal '' Icc 1 N ⊆ R := by
-    rintro _ ⟨t, ht, rfl⟩
-    change dist (t : ℂ) (m : ℂ) < N / 2
-    rw [dist_eq_norm, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs, abs_lt]
-    constructor <;> dsimp [m] <;> linarith [ht.1, ht.2]
-  have h1 : (1 : ℂ) ∈ R := by
-    simpa only [Complex.ofReal_one] using
-      hsegment (mem_image_of_mem Complex.ofReal (left_mem_Icc.mpr hN.le))
-  have hclosure : closure R ⊆ Metric.closedBall (m : ℂ) (N / 2) :=
-    Metric.closure_ball_subset_closedBall
-  refine ⟨R, ⟨Metric.isOpen_ball, h1,
-    (isCompact_closedBall _ _).of_isClosed_subset isClosed_closure hclosure, ?_⟩,
-    ⟨⟨1, h1⟩, Metric.isOpen_ball, (convex_ball _ _).isPreconnected⟩, hsegment⟩
-  intro z hz
-  have hdist : ‖z - (m : ℂ)‖ ≤ N / 2 := by
-    simpa only [Metric.mem_closedBall, dist_eq_norm] using hclosure hz
-  have hre := neg_abs_le ((z - (m : ℂ)).re)
-  have habs := Complex.abs_re_le_norm (z - (m : ℂ))
-  simp only [Complex.sub_re, Complex.ofReal_re] at hre habs
-  change 0 < z.re
-  dsimp [m] at hre habs
-  linarith
+  obtain ⟨hR, hconv, hEnd⟩ := stretchExhaustion_data hN 0
+  refine ⟨stretchExhaustion N 0, hR, ⟨⟨1, hR.2.1⟩, hR.1, hconv.isPreconnected⟩, ?_⟩
+  have hc := (hconv.linear_preimage Complex.ofRealCLM.toLinearMap).ordConnected
+  have hstart : ((1 : ℝ) : ℂ) ∈ stretchExhaustion N 0 := by simpa using hR.2.1
+  refine image_subset_iff.mpr ?_
+  exact hc.out (x := (1 : ℝ)) (y := N) hstart hEnd
 
-private theorem selectedEntry {m : ℕ} {f : ℂ → ℂ} {D : Fin m → Set ℂ}
-    {T : Fin m → ℕ} {x : ℂ} {a : ℕ × Fin m}
-    (h : _root_.«Specs».«YeChenExp».«LCompetition».«selectCompetitionEntry» f D T x = some a) :
-    _root_.«Specs».«YeChenExp».«LCompetition».«IsCompetitionEntry» f D T x a := by
-  classical
-  unfold _root_.«Specs».«YeChenExp».«LCompetition».«selectCompetitionEntry» at h
-  split at h
-  · rename_i hex
-    have e := Option.some.inj h
-    exact e ▸ Classical.choose_spec hex
-  · contradiction
-
-private theorem entryKeyInjective {m : ℕ} (T : Fin m → ℕ) :
-    Injective (_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T) := by
-  intro a b h
-  have he := congrArg ofLex h
-  change (a.1 + T a.2, a.2) = (b.1 + T b.2, b.2) at he
-  have hi := congrArg Prod.snd he
-  have hk := congrArg Prod.fst he
-  change a.2 = b.2 at hi
-  change a.1 + T a.2 = b.1 + T b.2 at hk
-  rw [hi] at hk
-  exact Prod.ext (Nat.add_right_cancel hk) hi
+open private competitionEntryKey_injective from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCompetition
 
 private theorem recoverSource {N : ℝ} (hN : 1 < N) {U : Set ℂ}
     {G Jx Jy P : ℂ → ℂ} {x y : ℂ}
@@ -122,7 +85,7 @@ theorem competitionRecoversLabels_conditional
       (heq : endpoint x = endpoint y) (hlt : _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T a < _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T b) :
       False := by
     have hmiss : (f^[a.1]) y ∉ D a.2 :=
-      fun hm => (not_le_of_gt hlt) ((selectedEntry hb).2 a hm)
+      fun hm => (not_le_of_gt hlt) ((YeChenExp.selectCompetitionEntry_eq_some.mp hb).2 a hm)
     have hend : a.1 + T a.2 ≤ b.1 + T b.2 := by
       rw [_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey», _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey», Prod.Lex.toLex_lt_toLex'] at hlt
       exact hlt.1
@@ -142,7 +105,7 @@ theorem competitionRecoversLabels_conditional
   have hab : a = b := by
     rcases lt_trichotomy (_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T a) (_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T b) with h | h | h
     · exact (noEarlierCollision hx hy ha hb heq h).elim
-    · exact entryKeyInjective T h
+    · exact competitionEntryKey_injective T h
     · exact (noEarlierCollision hy hx hb ha heq.symm h).elim
   subst b
   refine ⟨ha.trans hb.symm, ?_⟩

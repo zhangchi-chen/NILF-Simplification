@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LAreaBound
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLift
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCompetition
@@ -16,29 +17,7 @@ open Specs.YeChenExp.Base (disk planeArea unitDisk)
 open Specs.YeChenExp.LCompetition Specs.YeChenExp.Limits Specs.YeChenExp.L213
 open Specs.YeChenExp.CLiftDef
 
-private theorem stretch_domain {N : ℝ} (hN : 1 < N) :
-    ∃ H, StretchNeighborhood H ∧ Complex.ofReal '' Icc (1 : ℝ) N ⊆ H := by
-  let c : ℝ := (N + 1) / 2
-  let H := Metric.ball (c : ℂ) (N / 2)
-  have hseg : Complex.ofReal '' Icc (1 : ℝ) N ⊆ H := by
-    rintro _ ⟨t, ht, rfl⟩
-    change dist (t : ℂ) (c : ℂ) < N / 2
-    rw [dist_eq_norm, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs, abs_lt]
-    exact ⟨by dsimp [c]; linarith [ht.1], by dsimp [c]; linarith [ht.2]⟩
-  have hcl : closure H ⊆ Metric.closedBall (c : ℂ) (N / 2) :=
-    closure_minimal Metric.ball_subset_closedBall Metric.isClosed_closedBall
-  refine ⟨H, ⟨Metric.isOpen_ball, ?_, (isCompact_closedBall _ _).of_isClosed_subset
-    isClosed_closure hcl, ?_⟩, hseg⟩
-  · simpa only [Complex.ofReal_one] using hseg ⟨1, left_mem_Icc.mpr hN.le, rfl⟩
-  · intro z hz
-    have hnorm : ‖z - (c : ℂ)‖ ≤ N / 2 := by
-      simpa only [Metric.mem_closedBall, dist_eq_norm] using hcl hz
-    have hre := (neg_abs_le (z - (c : ℂ)).re).trans' (neg_le_neg
-      ((Complex.abs_re_le_norm _).trans hnorm))
-    change 0 < z.re
-    simp only [Complex.sub_re, Complex.ofReal_re] at hre
-    dsimp [c] at hre
-    linarith
+open private stretchDomain from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels
 
 private theorem measurable_entry_fiber {M : ℕ} {S : Set ℂ} {f : ℂ → ℂ}
     {D : Fin M → Set ℂ} {T : Fin M → ℕ} (hS : MeasurableSet S)
@@ -48,29 +27,19 @@ private theorem measurable_entry_fiber {M : ℕ} {S : Set ℂ} {f : ℂ → ℂ}
   let hit (b : ℕ × Fin M) := (f^[b.1]) ⁻¹' (D b.2)
   have hm (b : ℕ × Fin M) : MeasurableSet (hit b) :=
     ((hD b.2).preimage (hf.iterate b.1)).measurableSet
-  let preceding (b : ℕ × Fin M) :=
-    if competitionEntryKey T b < competitionEntryKey T a then (hit b)ᶜ else univ
-  have hp (b : ℕ × Fin M) : MeasurableSet (preceding b) := by
-    unfold preceding
-    split
-    · exact (hm b).compl
-    · exact MeasurableSet.univ
-  convert (hS.inter (hm a)).inter (MeasurableSet.iInter hp) using 1
+  -- Only strictly earlier labels can exclude a point from this fiber.
+  let earlier := {b : ℕ × Fin M // competitionEntryKey T b < competitionEntryKey T a}
+  convert (hS.inter (hm a)).diff (MeasurableSet.iUnion (fun b : earlier => hm b.val)) using 1
   ext x
   change (x ∈ S ∧ selectCompetitionEntry f D T x = some a) ↔ _
-  rw [YeChenExp.selectCompetitionEntry_eq_some]
+  rw [YeChenExp.selectCompetitionEntry_eq_some, Set.mem_sdiff]
   constructor
   · rintro ⟨hx, ha, hmin⟩
-    refine ⟨⟨hx, ha⟩, mem_iInter.mpr fun b => ?_⟩
-    by_cases hb : competitionEntryKey T b < competitionEntryKey T a
-    · simpa only [preceding, ite_eq_left hb, mem_compl_iff] using
-        fun h : x ∈ hit b => (not_le_of_gt hb) (hmin b h)
-    · simp [preceding, hb]
-  · rintro ⟨⟨hx, ha⟩, hall⟩
-    refine ⟨hx, ha, fun b hb => le_of_not_gt fun hlt => ?_⟩
-    have h := mem_iInter.mp hall b
-    simp only [preceding, ite_eq_left hlt, mem_compl_iff] at h
-    exact h hb
+    refine ⟨⟨hx, ha⟩, fun h => ?_⟩
+    obtain ⟨b, hb⟩ := Set.mem_iUnion.mp h
+    exact b.property.not_ge (hmin b.val hb)
+  · rintro ⟨⟨hx, ha⟩, hno⟩
+    exact ⟨hx, ha, fun b hb => le_of_not_gt fun hlt => hno (Set.mem_iUnion.mpr ⟨⟨b, hlt⟩, hb⟩)⟩
 
 /-- The logarithmic lift has positive depth parameter. A zero parameter
 would make the entry constant on the segment, hence also the return. -/
@@ -192,7 +161,7 @@ theorem _root_.YeChenExp.competitionAreaBound_conditional
       ‖X j x‖ = ‖(X j x - x) + x‖ := by rw [sub_add_cancel]
       _ ≤ ‖X j x - x‖ + ‖x‖ := norm_add_le _ _
       _ < R + 1 := by linarith [(hj x hx).1]
-  obtain ⟨H, hH, hseg⟩ := stretch_domain hN
+  obtain ⟨H, hH, _, hseg⟩ := stretchDomain hN
   have hf : Differentiable ℂ f := by
     change Differentiable ℂ (fun z => c * Complex.exp z)
     fun_prop
