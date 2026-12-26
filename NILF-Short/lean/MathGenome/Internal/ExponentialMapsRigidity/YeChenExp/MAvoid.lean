@@ -3,6 +3,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MNoTriple
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MDisplace
 
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MNoTriple
+import Batteries.Tactic.OpenPrivate
 noncomputable section
 
 open Filter Function Asymptotics
@@ -192,12 +193,22 @@ private theorem marked_orbits_of_small_return {c : ℂ} {μ : ℂ → ℂ}
     asymp_of_bounds (he.mono fun _ hi => hi.2.2.2.1),
     he.mono fun _ hi => hi.2.2.2.2⟩
 
-/-- Disk avoidance given the three-marked-orbit obstruction. -/
-theorem disk_avoidance_conditional :
-    Specs.YeChenExp.MNoTriple.no_three_marked_orbits_type →
-    Specs.YeChenExp.MAvoid.disk_avoidance_type := by
-  intro obstruction c μ hc
-  by_contra! h
+open MeasureTheory
+open Specs.YeChenExp.Base (planeArea)
+open private compact_or_support
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+open private no_three_on_support
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MNoTriple
+
+private theorem marks_of_failed_avoidance {c : ℂ} {μ : ℂ → ℂ}
+    (hc : Specs.YeChenExp.MRegime.MRegime c μ)
+    (h : ∀ δ : ℝ, 0 < δ → ∃ N j : ℕ, 1 ≤ j ∧ j ≤ N ∧
+      ∃ z : ℂ, max ‖z‖ ‖(Specs.YeChenExp.Exp.f c)^[j] z‖ <
+        δ * (Specs.YeChenExp.Exp.b c N).toReal) :
+    ∃ data : ℕ → Specs.YeChenExp.MThreeData.ThreeMarkedOrbitData,
+      Specs.YeChenExp.MThreeData.Admissible ⟨c, hc.1.1⟩ atTop data := by
   have hbad (i : ℕ) :
       ∃ N j : ℕ, ∃ z : ℂ, (1 ≤ j ∧ j ≤ N) ∧
         max ‖z‖ ‖(Specs.YeChenExp.Exp.f c)^[j] z‖ <
@@ -219,9 +230,31 @@ theorem disk_avoidance_conditional :
     filter_upwards [hrate.eventually_lt_const hε] with i hi
     rw [Real.norm_of_nonneg (hA i).le, Real.norm_of_nonneg (hM i).le]
     exact (hsmall i).le.trans (mul_le_mul_of_nonneg_right hi.le (hM i).le)
-  exact obstruction ⟨c, hc.1.1⟩ μ hc (marked_orbits_of_small_return hc hj hM hA hAM)
+  exact marked_orbits_of_small_return hc hj hM hA hAM
+
+/-- Disk avoidance given the three-marked-orbit obstruction. -/
+theorem disk_avoidance_conditional :
+    Specs.YeChenExp.MNoTriple.no_three_marked_orbits_type →
+    Specs.YeChenExp.MAvoid.disk_avoidance_type := by
+  intro obstruction c μ hc
+  by_contra! h
+  exact obstruction ⟨c, hc.1.1⟩ μ hc (marks_of_failed_avoidance hc h)
+
+private theorem no_close_on_support {c : ℂ} {μ : ℂ → ℂ}
+    (hc : Specs.YeChenExp.MRegime.MRegime c μ)
+    {S : Set ℂ} (hS : NullMeasurableSet S planeArea) (hpos : 0 < planeArea S)
+    (hgood : ∀ᵐ x ∂planeArea.restrict S, ‖μ x‖ = 1 ∧
+      MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (Specs.YeChenExp.Exp.f c)^[n] x))
+    (h : ∀ δ : ℝ, 0 < δ → ∃ N j : ℕ, 1 ≤ j ∧ j ≤ N ∧
+      ∃ z : ℂ, max ‖z‖ ‖(Specs.YeChenExp.Exp.f c)^[j] z‖ <
+        δ * (Specs.YeChenExp.Exp.b c N).toReal) : False :=
+  no_three_on_support hc hS hpos hgood (marks_of_failed_avoidance hc h)
+
+theorem _root_.«YeChenExp».«disk_avoidance» : _root_.«Specs».«YeChenExp».«MAvoid».«disk_avoidance_type» := by
+  intro c μ hc
+  by_contra! h
+  rcases compact_or_support hc.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hpos, hgood⟩
+  · exact compact_witness_impossible d
+  · exact no_close_on_support hc hS hpos hgood h
 
 end YeChenExp
-
-theorem _root_.«YeChenExp».«disk_avoidance» : _root_.«Specs».«YeChenExp».«MAvoid».«disk_avoidance_type» :=
-  @_root_.«YeChenExp».«disk_avoidance_conditional» (@_root_.«YeChenExp».«no_three_marked_orbits»)

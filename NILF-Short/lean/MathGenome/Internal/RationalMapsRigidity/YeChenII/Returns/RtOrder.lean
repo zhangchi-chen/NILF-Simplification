@@ -28,102 +28,71 @@ private theorem det_zsmul_add (a m : ℤ) (b c : ℂ) :
 
 private theorem independent_of_det_ne {b c : ℂ} (h : RtTranslationsSpec.translationDet b c ≠ 0) :
     RtTranslationsSpec.TranslationDirectionsIndependent b c := by
-  unfold RtTranslationsSpec.TranslationDirectionsIndependent
-  rw [Fintype.linearIndependent_iff]
-  intro a ha i
-  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one] at ha
-  have hre := congrArg Complex.re ha
-  have him := congrArg Complex.im ha
-  simp only [Complex.add_re, Complex.add_im, Complex.real_smul, Complex.mul_re,
-    Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, Complex.zero_re, Complex.zero_im,
-    zero_mul, add_zero, sub_zero] at hre him
-  have h₀ : a 0 * RtTranslationsSpec.translationDet b c = 0 := by
-    unfold RtTranslationsSpec.translationDet
-    linear_combination c.im * hre - c.re * him
-  have h₁ : a 1 * RtTranslationsSpec.translationDet b c = 0 := by
-    unfold RtTranslationsSpec.translationDet
-    linear_combination b.re * him - b.im * hre
-  fin_cases i
-  · exact (mul_eq_zero.mp h₀).resolve_right h
-  · exact (mul_eq_zero.mp h₁).resolve_right h
+  change LinearIndependent ℝ ![b, c]
+  rw [linearIndependent_fin2]
+  change c ≠ 0 ∧ ∀ a : ℝ, a • c ≠ b
+  constructor
+  · rintro rfl
+    exact h (by simp [RtTranslationsSpec.translationDet])
+  · intro a ha
+    subst b
+    exact h (by simp [RtTranslationsSpec.translationDet, Complex.real_smul, Complex.mul_re, Complex.mul_im]; ring)
 
-/-- In a decomposed pair, the transverse determinant controls the second
-integer, even if the first basis vector has vanishing length. -/
-private theorem coefficient_bound {κ δ D K : ℝ} {a m : ℤ} {b c w : ℂ}
-    (_hκ : 0 < κ) (hδ : 0 < δ) (_hD : 0 < D)
-    (hdet : κ * δ * D ≤ |RtTranslationsSpec.translationDet b c|)
-    (hw : w = a • b + m • c) (hb : ‖b‖ ≤ K * δ) :
-    |(m : ℝ)| * (κ * D) ≤ K * ‖w‖ := by
-  have hh : |(m : ℝ)| * (κ * δ * D) ≤ K * δ * ‖w‖ := by
+private theorem proper_pair_displacement {a m h t j q : ℤ} {b c w : ℂ}
+    (hw : w = a • b + m • c) (hj : 0 < j) (hjh : j < h)
+    (htime : j = a * h + m * t) (hq : |t - q * h| ≤ h) :
+    ‖c - q • b‖ ≤ ‖w‖ + ‖b‖ := by
+  have hh := hj.trans hjh
+  have hm : m ≠ 0 := by
+    intro hz
+    have hd : h ∣ j := ⟨a, by simpa [hz, mul_comm] using htime⟩
+    exact hj.ne' (Int.eq_zero_of_dvd_of_natAbs_lt_natAbs hd (by omega))
+  have ha : |a + m * q| ≤ |m| := by
+    suffices |a + m * q| < |m| + 1 by omega
+    apply (mul_lt_mul_iff_left₀ hh).mp
     calc
-      _ ≤ |(m : ℝ)| * |RtTranslationsSpec.translationDet b c| :=
-        mul_le_mul_of_nonneg_left hdet (abs_nonneg _)
-      _ = |RtTranslationsSpec.translationDet b w| := by rw [hw, det_zsmul_add, abs_mul]
-      _ ≤ ‖b‖ * ‖w‖ := det_abs_le b w
-      _ ≤ _ := mul_le_mul_of_nonneg_right hb (norm_nonneg _)
-  apply (mul_le_mul_iff_left₀ hδ).mp
-  convert hh using 1 <;> ring
-
-/-- A proper-time pair of bounded displacement rules out a large time quotient. -/
-private theorem proper_pair_bounds_quotient {κ δ D K Q : ℝ} {a m h t j : ℤ}
-    {b c w : ℂ}
-    (hκ : 0 < κ) (hδ : 0 < δ) (hD : 0 < D)
-    (hC : ‖c‖ ≤ D) (hbD : ‖b‖ ≤ D) (hb : ‖b‖ ≤ K * δ)
-    (hdet : κ * δ * D ≤ |RtTranslationsSpec.translationDet b c|) (hw : w = a • b + m • c)
-    (hw₀ : ‖w‖ ≤ Q * D) (ht : 0 < t) (hj : 0 < j) (hjh : j < h)
-    (hjEq : j = a * h + m * t) :
-    ((t / h : ℤ) : ℝ) * ‖b‖ ≤ (Q + K * Q / κ + 1) * D := by
-  have hh : 0 < h := hj.trans hjh
-  have hK : 0 ≤ K := nonneg_of_mul_nonneg_left (le_trans (norm_nonneg b) hb) hδ
-  have hm₀ : m ≠ 0 := by
-    intro he
-    simp [he] at hjEq
-    by_cases ha : a ≤ 0
-    · have := mul_nonpos_of_nonpos_of_nonneg ha hh.le
-      omega
-    · have := mul_le_mul_of_nonneg_right (by omega : (1 : ℤ) ≤ a) hh.le
-      simp only [one_mul] at this
-      omega
-  have hm : |(m : ℝ)| ≤ K * Q / κ := by
-    apply (le_div_iff₀ hκ).mpr
-    apply (mul_le_mul_iff_left₀ hD).mp
-    calc
-      _ = |(m : ℝ)| * (κ * D) := by ring
-      _ ≤ K * ‖w‖ := coefficient_bound hκ hδ hD hdet hw hb
-      _ ≤ (K * Q) * D := by rw [mul_assoc]; exact mul_le_mul_of_nonneg_left hw₀ hK
-  have hab : |(a : ℝ)| * ‖b‖ ≤ (Q + K * Q / κ) * D := by
-    have he : a • b = w - m • c := by rw [hw, add_sub_cancel_right]
-    calc
-      _ = ‖a • b‖ := by rw [norm_zsmul (𝕜 := ℝ), Real.norm_eq_abs]
-      _ ≤ ‖w‖ + ‖m • c‖ := by rw [he]; exact norm_sub_le _ _
-      _ ≤ Q * D + (K * Q / κ) * D := by
-        rw [norm_zsmul (𝕜 := ℝ), Real.norm_eq_abs]
-        exact add_le_add hw₀ (mul_le_mul hm hC (norm_nonneg _) ((abs_nonneg _).trans hm))
-      _ = _ := by ring
-  have htime : t ≤ (|a| + 1) * h := by
-    have hmul : t ≤ |m| * t := by
-      simpa only [one_mul] using mul_le_mul_of_nonneg_right
-        (by have := abs_pos.mpr hm₀; omega : (1 : ℤ) ≤ |m|) ht.le
-    have he : |m| * t = |j - a * h| := by
-      rw [show j - a * h = m * t by rw [hjEq]; ring, abs_mul, abs_of_pos ht]
-    calc
-      _ ≤ |m| * t := hmul
-      _ = |j - a * h| := he
-      _ ≤ |j| + |a * h| := abs_sub _ _
-      _ ≤ (|a| + 1) * h := by
-        rw [abs_of_pos hj, abs_mul, abs_of_pos hh, add_mul, one_mul]
-        omega
-  have hdiv : t / h ≤ |a| + 1 := by
-    have hlt : t / h < (|a| + 1) + 1 := (Int.ediv_lt_iff_lt_mul hh).mpr (by
-      rw [add_mul, one_mul]
-      omega)
-    omega
-  have hdiv' : ((t / h : ℤ) : ℝ) ≤ |(a : ℝ)| + 1 := by exact_mod_cast hdiv
+      _ = |(a + m * q) * h| := by rw [abs_mul, abs_of_pos hh]
+      _ = |j - m * (t - q * h)| := by rw [htime]; congr 1; ring
+      _ ≤ |j| + |m * (t - q * h)| := abs_sub ..
+      _ ≤ j + |m| * h := by
+        rw [abs_of_pos hj, abs_mul]
+        exact add_le_add le_rfl (mul_le_mul_of_nonneg_left hq (abs_nonneg _))
+      _ < _ := by rw [add_mul, one_mul]; omega
+  have hm₁ : (1 : ℝ) ≤ |(m : ℝ)| := by
+    exact_mod_cast (show (1 : ℤ) ≤ |m| by have := abs_pos.mpr hm; omega)
+  have ha' : |((a + m * q : ℤ) : ℝ)| ≤ |(m : ℝ)| := by exact_mod_cast ha
+  apply (mul_le_mul_iff_right₀ (zero_lt_one.trans_le hm₁)).mp
+  rw [mul_add]
   calc
-    _ ≤ (|(a : ℝ)| + 1) * ‖b‖ := mul_le_mul_of_nonneg_right hdiv' (norm_nonneg _)
-    _ = |(a : ℝ)| * ‖b‖ + ‖b‖ := by ring
-    _ ≤ (Q + K * Q / κ) * D + D := add_le_add hab hbD
-    _ = _ := by ring
+    _ = ‖m • (c - q • b)‖ := by rw [norm_zsmul (𝕜 := ℝ), Real.norm_eq_abs]
+    _ = ‖w - (a + m * q) • b‖ := by
+      rw [hw, add_zsmul, mul_smul, smul_sub]
+      congr 1
+      abel
+    _ ≤ ‖w‖ + ‖(a + m * q) • b‖ := norm_sub_le _ _
+    _ ≤ _ := by
+      rw [norm_zsmul (𝕜 := ℝ), Real.norm_eq_abs]
+      exact add_le_add (by simpa using mul_le_mul_of_nonneg_right hm₁ (norm_nonneg w))
+        (mul_le_mul_of_nonneg_right ha' (norm_nonneg b))
+
+private theorem proper_pair_bounds_quotient {a m h t j : ℤ} {b c w : ℂ}
+    (hw : w = a • b + m • c) (ht : 0 < t) (hj : 0 < j) (hjh : j < h)
+    (htime : j = a * h + m * t) :
+    ((t / h : ℤ) : ℝ) * ‖b‖ ≤ ‖w‖ + ‖c‖ := by
+  have hh := hj.trans hjh
+  have hq : |t - (t / h + 1) * h| ≤ h := by
+    have := Int.emod_add_ediv_mul t h
+    have he := Int.emod_nonneg t hh.ne'
+    have hl := Int.emod_lt_of_pos t hh
+    rw [abs_le, add_mul, one_mul]
+    omega
+  have he := proper_pair_displacement hw hj hjh htime hq
+  have hb := norm_le_insert' ((t / h + 1) • b) c
+  have hpos : (0 : ℝ) ≤ ((t / h : ℤ) : ℝ) := by
+    exact_mod_cast Int.ediv_nonneg ht.le hh.le
+  rw [norm_zsmul (𝕜 := ℝ), Real.norm_eq_abs, Int.cast_add, Int.cast_one,
+    abs_of_nonneg (by positivity), norm_sub_rev] at hb
+  linarith
 
 /-- A small reverse translation with sufficiently accurate direction
 cannot have a positive time in the recorded lattice. -/
@@ -252,35 +221,23 @@ private theorem quotient_diverges {U : LimitSpec.FreeUltrafilter} {D : ℕ → �
     exact mul_nonneg ht (norm_nonneg _)
 
 private theorem scale_ratio_tendsto_zero {U : LimitSpec.FreeUltrafilter}
-    {δ D : ℕ → ℝ} {h t : ℕ → ℤ} {b : ℕ → ℂ}
-    (hp : ∀ᶠ n in LimitSpec.freeFilter U, 0 < δ n ∧ δ n ≤ D n ∧ 0 < h n)
-    (hord : (∃ L : ℝ, ∀ᶠ n in LimitSpec.freeFilter U, D n ≤ L * δ n) →
-      ∀ᶠ n in LimitSpec.freeFilter U, t n < h n)
-    (hdiv : ∀ L : ℝ, ∀ᶠ n in LimitSpec.freeFilter U,
-      L * D n < ((t n / h n : ℤ) : ℝ) * ‖b n‖) :
-    Tendsto (fun n => δ n / D n) (LimitSpec.freeFilter U) (𝓝 0) := by
-  have hnot : ¬ ∃ L : ℝ, ∀ᶠ n in LimitSpec.freeFilter U, D n ≤ L * δ n := by
-    intro he
-    have hh := hord he
-    have hfalse : ∀ᶠ n in LimitSpec.freeFilter U, False := by
-      filter_upwards [hp, hh, hdiv 0] with n hnp hnh hnd
-      have ht : t n / h n < 1 := (Int.ediv_lt_iff_lt_mul hnp.2.2).mpr
-        (by simpa using hnh)
-      have he' : ((t n / h n : ℤ) : ℝ) ≤ 0 := by exact_mod_cast (by omega : t n / h n ≤ 0)
-      exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg he' (norm_nonneg _)))
-        (by simpa using hnd)
-    exact U.val.neBot.ne (eventually_false_iff_eq_bot.mp hfalse)
+    {δ D : ℕ → ℝ} {b : ℕ → ℂ} {C : ℝ}
+    (hp : ∀ᶠ n in LimitSpec.freeFilter U, 0 < D n ∧ ‖b n‖ ≤ C * δ n)
+    (hn : ¬ ∃ L : ℝ, ∀ᶠ n in LimitSpec.freeFilter U, D n ≤ L * δ n) :
+    Tendsto (fun n => ‖b n‖ / D n) (LimitSpec.freeFilter U) (𝓝 0) := by
   apply tendsto_order.mpr
   constructor
   · intro x hx
-    exact hp.mono fun _ hn => hx.trans_le (div_nonneg hn.1.le (hn.1.le.trans hn.2.1))
+    exact hp.mono fun _ h => hx.trans_le (div_nonneg (norm_nonneg _) h.1.le)
   · intro ε hε
-    have hl : ∀ᶠ n in LimitSpec.freeFilter U, ¬ D n ≤ (1 / ε) * δ n :=
-      Ultrafilter.eventually_not.mpr (fun he => hnot ⟨_, he⟩)
-    filter_upwards [hl, hp] with n hn hp
-    rw [div_lt_iff₀ (hp.1.trans_le hp.2.1)]
-    have hh : δ n / ε < D n := by simpa [div_eq_mul_inv, mul_comm] using lt_of_not_ge hn
-    simpa [mul_comm] using (div_lt_iff₀ hε).mp hh
+    have hl : ∀ᶠ n in LimitSpec.freeFilter U, ¬ D n ≤ (C / ε) * δ n :=
+      Ultrafilter.eventually_not.mpr (fun h => hn ⟨_, h⟩)
+    filter_upwards [hl, hp] with n h hn'
+    have he : C * δ n / ε < D n := by
+      rw [show C * δ n / ε = C / ε * δ n by ring]
+      exact lt_of_not_ge h
+    rw [div_lt_iff₀ hn'.1, mul_comm ε]
+    exact hn'.2.trans_lt ((div_lt_iff₀ hε).mp he)
 
 private theorem recorded_of_rescaled_translation {f : S → S} {Y : ℂ → S}
     {D R : ℝ} {z₀ ξ τ : ℂ} {j : ℕ}
@@ -599,72 +556,64 @@ private theorem transfer_reverse_step {d : ℕ} (f : RatdefsSpec.Rat d)
     rw [h3] at h2
     linarith [he.1, h₁ z hz, show ‖F z - G (U z)‖ < ε / 3 from he.1]
 
-private theorem no_proper_recorded {U : LimitSpec.FreeUltrafilter} {f : S → S}
-    {R δ D : ℕ → ℝ} {Y : ℕ → ℂ → S} {b c : ℕ → ℂ} {h t : ℕ → ℤ}
-    {M C κ : ℝ} (hκ : 0 < κ)
-    (hdata : ∀ᶠ n in LimitSpec.freeFilter U,
-      0 < t n ∧ 0 < δ n ∧ δ n ≤ D n ∧ D n ≤ M ∧ ‖b n‖ ≤ C * δ n ∧
-      ‖b n‖ ≤ D n ∧ ‖c n‖ ≤ D n ∧
-      κ * δ n * D n ≤ |RtTranslationsSpec.translationDet (b n) (c n)|)
-    (hdec : ∀ K ≥ (0 : ℝ), ∀ᶠ n in LimitSpec.freeFilter U, ∀ (j : ℤ) (w : ℂ),
-      RecordedTranslation f (R n) (Y n) j w → ‖w‖ ≤ K →
-      ∃ a m : ℤ, w = a • b n + m • c n ∧ j = a * h n + m * t n)
-    (hdiv : ∀ L : ℝ, ∀ᶠ n in LimitSpec.freeFilter U,
-      L * D n < ((t n / h n : ℤ) : ℝ) * ‖b n‖) :
-    ∀ K ≥ (0 : ℝ), ∀ᶠ n in LimitSpec.freeFilter U, ∀ (j : ℤ) (w : ℂ),
-      0 < j → j < h n → ‖w‖ ≤ K * D n → ¬ RecordedTranslation f (R n) (Y n) j w := by
-  intro K hK
-  filter_upwards [hdata, hdec (max (K * M) 0) (le_max_right ..), hdiv (K + C * K / κ + 1)]
-    with n hdata hn hl j w hj hjh hw hr
-  obtain ⟨ht, hδ, hδD, hDM, hbC, hbD, hcD, hdet⟩ := hdata
-  have hwM : ‖w‖ ≤ max (K * M) 0 :=
-    (hw.trans (mul_le_mul_of_nonneg_left hDM hK)).trans (le_max_left ..)
-  obtain ⟨a, m, hwEq, hjEq⟩ := hn j w hr hwM
-  exact (not_lt_of_ge (proper_pair_bounds_quotient hκ hδ (hδ.trans_le hδD)
-    hcD hbD hbC hdet hwEq hw ht hj hjh hjEq)) hl
-
-private theorem no_proper_chart_hits {d : ℕ} {f : RatdefsSpec.Rat d} (hd : 2 ≤ d)
-    {l : Filter ℕ} {R D : ℕ → ℝ} {Y : ℕ → ℂ → S} {b z₀ A B : ℕ → ℂ}
-    {h : ℕ → ℤ} {p q : ℕ → ℕ} {M : ℝ}
-    (hR : Tendsto R l atTop)
+private theorem proper_hit_coordinates {d : ℕ} {f : RatdefsSpec.Rat d} (hd : 2 ≤ d)
+    {l : Filter ℕ} {R D : ℕ → ℝ} {Y : ℕ → ℂ → S} {b c A B : ℕ → ℂ}
+    {h t : ℕ → ℤ} {p q : ℕ → ℕ} {M : ℝ} (hR : Tendsto R l atTop)
     (hy : ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (DiskSpec.disk 0 (R n)) (Y n) ∧
       0 < p n ∧ 0 < q n ∧ ‖A n‖ ≤ M ∧ ‖B n‖ ≤ M ∧
       RtTranslationsSpec.translationDet (A n) (B n) ≠ 0 ∧
       RecordedTranslation f.val (R n) (Y n) (p n : ℤ) (A n) ∧
-      RecordedTranslation f.val (R n) (Y n) (q n : ℤ) (B n) ∧
-      0 < h n ∧ RecordedTranslation f.val (R n) (Y n) (h n) (b n) ∧
-      0 < D n ∧ D n ≤ M ∧ ‖b n‖ ≤ D n ∧ ‖z₀ n‖ ≤ 1)
-    (hn : ∀ K ≥ (0 : ℝ), ∀ᶠ n in l, ∀ (j : ℤ) (w : ℂ),
-      0 < j → j < h n → ‖w‖ ≤ K * D n → ¬ RecordedTranslation f.val (R n) (Y n) j w) :
+      RecordedTranslation f.val (R n) (Y n) (q n : ℤ) (B n))
+    (hdec : ∀ K ≥ (0 : ℝ), ∀ᶠ n in l, ∀ (j : ℤ) (w : ℂ),
+      RecordedTranslation f.val (R n) (Y n) j w → ‖w‖ ≤ K →
+      ∃ a m : ℤ, w = a • b n + m • c n ∧ j = a * h n + m * t n)
+    (P K : ℝ) :
+    ∀ᶠ n in l, 0 < h n → RecordedTranslation f.val (R n) (Y n) (h n) (b n) →
+      0 < D n → D n ≤ M → ‖b n‖ ≤ D n → ∀ (j : ℕ) (z w : ℂ),
+      0 < j → j < (h n).toNat → ‖z‖ ≤ P → ‖w‖ ≤ K * D n →
+      RatdefsSpec.ratIterate f j (Y n z) = Y n (z + w) →
+      ∃ a m : ℤ, w = a • b n + m • c n ∧ (j : ℤ) = a * h n + m * t n := by
+  let T := |P| + |M| + |K| * |M|
+  have hco := recordedTranslation_of_coincidence f hd l R Y p q A B M hR
+    (hy.mono (fun n ⟨hY, hp, hq, hA, hB, hind, hrA, hrB⟩ =>
+      ⟨hY, hp, hq, hA, hB, independent_of_det_ne hind,
+        iterate_eqOn_overlap hp hY.1 hrA, iterate_eqOn_overlap hq hY.1 hrB⟩)) T
+  filter_upwards [hco, hdec T (by dsimp [T]; positivity)]
+    with n ho hd' hh hr hD hDM hb j z w hj hjh hz hw he
+  have h₀ := mul_nonneg (abs_nonneg K) (abs_nonneg M)
+  have hw' := hw.trans (mul_le_mul (le_abs_self K) (hDM.trans (le_abs_self M)) hD.le (abs_nonneg K))
+  have hz' := hz.trans (le_abs_self P)
+  have hb' := hb.trans (hDM.trans (le_abs_self M))
+  have hrec := ho (h n).toNat j (b n) z (z + w)
+    (by dsimp [T]; linarith [abs_nonneg P]) (by dsimp [T]; linarith [abs_nonneg M])
+    ((norm_add_le _ _).trans (by dsimp [T]; linarith [abs_nonneg M]))
+    (by rwa [Int.toNat_of_nonneg hh.le]) hj hjh he
+  rw [add_sub_cancel_left] at hrec
+  exact hd' _ _ hrec (by dsimp [T]; linarith [abs_nonneg P, abs_nonneg M])
+
+private theorem no_proper_chart_hits {d : ℕ} {f : RatdefsSpec.Rat d}
+    {l : Filter ℕ} {R D : ℕ → ℝ} {Y : ℕ → ℂ → S} {b c z₀ : ℕ → ℂ}
+    {h t : ℕ → ℤ} {M : ℝ}
+    (hy : ∀ᶠ n in l, 0 < h n ∧ 0 < t n ∧ RecordedTranslation f.val (R n) (Y n) (h n) (b n) ∧
+      0 < D n ∧ D n ≤ M ∧ ‖b n‖ ≤ D n ∧ ‖c n‖ ≤ D n ∧ ‖z₀ n‖ ≤ 1)
+    (hco : ∀ K : ℝ, ∀ᶠ n in l, 0 < h n → RecordedTranslation f.val (R n) (Y n) (h n) (b n) →
+      0 < D n → D n ≤ M → ‖b n‖ ≤ D n → ∀ (j : ℕ) (z w : ℂ),
+      0 < j → j < (h n).toNat → ‖z‖ ≤ 1 → ‖w‖ ≤ K * D n →
+      RatdefsSpec.ratIterate f j (Y n z) = Y n (z + w) →
+      ∃ a m : ℤ, w = a • b n + m • c n ∧ (j : ℤ) = a * h n + m * t n)
+    (hdiv : ∀ L : ℝ, ∀ᶠ n in l, L * D n < ((t n / h n : ℤ) : ℝ) * ‖b n‖) :
     ∀ K ≥ (0 : ℝ), ∀ᶠ n in l, ∀ (j : ℕ) (z : ℂ), 0 < j → j < (h n).toNat →
       ‖z‖ ≤ K → RatdefsSpec.ratIterate f j (Y n (z₀ n)) ≠ Y n (z₀ n + (D n : ℂ) * z) := by
-  intro K hK
-  have hco := recordedTranslation_of_coincidence f hd l R Y p q A B M hR
-    (hy.mono (fun n ⟨hY, hp, hq, hA, hB, hind, hrA, hrB, _⟩ =>
-      ⟨hY, hp, hq, hA, hB, independent_of_det_ne hind,
-        iterate_eqOn_overlap hp hY.1 hrA, iterate_eqOn_overlap hq hY.1 hrB⟩))
-    (max M (1 + M * K))
-  filter_upwards [hco, hy, hn K hK] with n ho hy hn j z hj hjh hz he
-  obtain ⟨_, _, _, _, _, _, _, _, hpos, hrec, hD, hDM, hbD, hz₀⟩ := hy
-  have hcast : ((h n).toNat : ℤ) = h n := Int.toNat_of_nonneg hpos.le
-  have hnormD : ‖(D n : ℂ)‖ = D n := by simp [abs_of_pos hD]
-  have hnorm : ‖(D n : ℂ) * z‖ ≤ D n * K := by
-    rw [norm_mul, hnormD]
-    gcongr
-  have hM : 0 ≤ M := hD.le.trans hDM
-  have hnorm₂ : ‖z₀ n + (D n : ℂ) * z‖ ≤ max M (1 + M * K) := by
-    calc
-      _ ≤ ‖z₀ n‖ + ‖(D n : ℂ) * z‖ := norm_add_le _ _
-      _ ≤ 1 + M * K := add_le_add hz₀ (hnorm.trans (mul_le_mul_of_nonneg_right hDM hK))
-      _ ≤ _ := le_max_right ..
-  have hr := ho (h n).toNat j (b n) (z₀ n) (z₀ n + (D n : ℂ) * z)
-    ((hbD.trans hDM).trans (le_max_left ..))
-    (hz₀.trans ((by linarith [mul_nonneg hM hK] : 1 ≤ 1 + M * K).trans (le_max_right ..)))
-    hnorm₂ (hcast.symm ▸ hrec) hj hjh he
-  rw [add_sub_cancel_left] at hr
-  exact hn (j : ℤ) ((D n : ℂ) * z) (by exact_mod_cast hj)
-    (hcast ▸ (by exact_mod_cast hjh : (j : ℤ) < ((h n).toNat : ℤ)))
-    (by simpa only [mul_comm] using hnorm) hr
+  intro K _
+  filter_upwards [hy, hco K, hdiv (K + 1)] with n hn ho hl j z hj hjh hz he
+  obtain ⟨hh, ht, hr, hD, hDM, hb, hc, hz₀⟩ := hn
+  have hw : ‖(D n : ℂ) * z‖ ≤ K * D n := by
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hD.le, mul_comm]
+    exact mul_le_mul_of_nonneg_right hz hD.le
+  obtain ⟨a, m, hwEq, hjEq⟩ := ho hh hr hD hDM hb j _ _ hj hjh hz₀ hw he
+  have hle := proper_pair_bounds_quotient (j := (j : ℤ)) (h := h n) hwEq ht
+    (by exact_mod_cast hj) (by omega) hjEq
+  exact hl.not_ge (by simpa only [add_mul, one_mul] using hle.trans (add_le_add hw hc))
 
 /-- Estimates for both affine transition maps on fixed compact disks.
 The inverse is only used in its guaranteed DiskSpec.disk of definition. -/
@@ -1680,43 +1629,35 @@ theorem shortReturnTimeQuotient_conditional (reverse : TermReverseSpec.termRever
       filter_upwards [hdata, hDpos] with n hd hDn
       obtain ⟨_, _, _, _, _, _, _, _, hh, ht, _⟩ := hd
       exact ⟨hDn, hh, ht⟩) hnb
-  have hratio := RtOrder.scale_ratio_tendsto_zero
-    (show ∀ᶠ n in l, 0 < δ n ∧ δ n ≤ D n ∧ 0 < h n from
-      hdata.mono fun _ ⟨_, _, _, _, _, _, _, _, hh, _, _, hδ, hδD, _⟩ => ⟨hδ, hδD, hh⟩)
-    hord hdiv
-  have hsmall := RtOrder.no_proper_recorded hκ
-    (show ∀ᶠ n in l, 0 < t n ∧ 0 < δ n ∧ δ n ≤ D n ∧ D n ≤ M ∧
-      ‖b n‖ ≤ C * δ n ∧ ‖b n‖ ≤ D n ∧ ‖c n‖ ≤ D n ∧
-      κ * δ n * D n ≤ |RtTranslationsSpec.translationDet (b n) (c n)| from
-      hdata.mono fun _ ⟨_, _, _, _, _, _, _, _, _, ht, _, hδ, hδD, hM, _, hbC, hbD, hcD, hdet, _⟩ =>
-        ⟨ht, hδ, hδD, hM, hbC, hbD, hcD, hdet⟩)
-    hdec hdiv
-  have hsep := RtOrder.no_proper_chart_hits hd hR
+  have hratio := RtOrder.scale_ratio_tendsto_zero (U := Q) (δ := δ) (D := D) (C := C) (b := b)
+    (hDpos.and (hdata.mono fun _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hbC, _⟩ => hbC))
+    (by
+      intro hc
+      let : l.NeBot := Q.val.neBot
+      obtain ⟨n, hn, hl, hq⟩ := (hdata.and ((hord hc).and (hdiv 0))).exists
+      obtain ⟨_, _, _, _, _, _, _, _, hh, ht, _⟩ := hn
+      have hlt : t n / h n < 1 := (Int.ediv_lt_iff_lt_mul hh).mpr (by simpa using hl)
+      have hnonneg := Int.ediv_nonneg ht.le hh.le
+      simp [show t n / h n = 0 by omega] at hq)
+  have hco := RtOrder.proper_hit_coordinates (D := D) hd hR
     (show ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (DiskSpec.disk 0 (R n)) (Y n) ∧
       0 < p n ∧ 0 < q n ∧ ‖A n‖ ≤ M ∧ ‖B n‖ ≤ M ∧
       RtTranslationsSpec.translationDet (A n) (B n) ≠ 0 ∧
       RtTranslationsSpec.RecordedTranslation f.val (R n) (Y n) (p n : ℤ) (A n) ∧
-      RtTranslationsSpec.RecordedTranslation f.val (R n) (Y n) (q n : ℤ) (B n) ∧
-      0 < h n ∧ RtTranslationsSpec.RecordedTranslation f.val (R n) (Y n) (h n) (b n) ∧
-      0 < D n ∧ D n ≤ M ∧ ‖b n‖ ≤ D n ∧ ‖z₀ n‖ ≤ 1 from
-      hdata.mono (fun _ ⟨hy, hp, hq, hA, hB, hind, hrA, hrB, hh, _, hrec, hδ, hδD, hM,
-        _, _, hbD, _, _, hz, _⟩ =>
-        ⟨hy, hp, hq, hA, hB, hind, hrA, hrB, hh, hrec, hδ.trans_le hδD, hM, hbD, hz⟩))
-    hsmall
+      RtTranslationsSpec.RecordedTranslation f.val (R n) (Y n) (q n : ℤ) (B n) from
+      hdata.mono (fun _ ⟨hy, hp, hq, hA, hB, hi, hrA, hrB, _⟩ =>
+        ⟨hy, hp, hq, hA, hB, hi, hrA, hrB⟩)) hdec 1
+  have hsep := RtOrder.no_proper_chart_hits (f := f) (z₀ := z₀) (M := M)
+    (hdata.mono (fun _ ⟨_, _, _, _, _, _, _, _, hh, ht, hr, hδ, hδD, hM,
+      _, _, hb, hc, _, hz, _⟩ =>
+      ⟨hh, ht, hr, hδ.trans_le hδD, hM, hb, hc, hz⟩)) hco hdiv
   let a (n : ℕ) := b n / (D n : ℂ)
   have haD : ∀ᶠ n in l, ‖a n‖ = ‖b n‖ / D n := by
     filter_upwards [hDpos] with n hn
     change ‖b n / (D n : ℂ)‖ = ‖b n‖ / D n
     rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hn.le]
-  have ha : Tendsto (fun n => ‖a n‖) l (𝓝 0) := by
-    have ht : Tendsto (fun n => C * (δ n / D n)) l (𝓝 0) := by
-      simpa using hratio.const_mul C
-    apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds ht
-    · exact Eventually.of_forall (fun _ => norm_nonneg _)
-    · filter_upwards [hdata, hDpos, haD] with n hn hd he
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hbC, _⟩ := hn
-      rw [he, ← mul_div_assoc]
-      exact div_le_div_of_nonneg_right hbC hd.le
+  have ha : Tendsto (fun n => ‖a n‖) l (𝓝 0) :=
+    hratio.congr' (haD.mono fun _ hn => hn.symm)
   have hbn : ∀ᶠ n in l, 0 < ‖b n‖ :=
     hdata.mono (fun _ ⟨_, _, _, _, _, _, _, _, _, _, _, hδ, _, _, hbδ, _⟩ => hδ.trans_le hbδ)
   obtain ⟨v, hv, hvlim⟩ := RtOrder.unit_direction_limit Q hbn

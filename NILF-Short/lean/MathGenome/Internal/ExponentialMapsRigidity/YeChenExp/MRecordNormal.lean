@@ -7,6 +7,8 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExpLaws
 import Mathlib.Analysis.Complex.AbsMax
 
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAvoid
+import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch23.SchottkyPropagation
+import Mathlib.Analysis.Complex.Schwarz
 noncomputable section
 
 open Function Metric Set Filter D12Complex
@@ -35,75 +37,53 @@ private theorem iterate_differentiable (c : ℂ) (n : ℕ) :
     Differentiable ℂ ((f c)^[n]) :=
   fun z => (hasDerivAt_iterate c n z).differentiableAt
 
-private theorem disk_domain {r : ℝ} (hr : 0 < r) : IsDomain (ball (0 : ℂ) r) :=
-  ⟨⟨0, mem_ball_self hr⟩, isOpen_ball, isPreconnected_ball⟩
-
-/-- Normality and a uniform bound at the center imply uniform continuity there
-for the whole family. -/
-private theorem normal_control_at_zero (𝓕 : Set (ℂ → ℂ))
-    (hh : ∀ F ∈ 𝓕, HolomorphicOn (ball 0 1) F)
-    (hn : NormalOn (ball 0 1) 𝓕) {M ε : ℝ} (hε : 0 < ε)
-    (hb : ∀ F ∈ 𝓕, ‖F 0‖ ≤ M) :
-    ∃ r : ℝ, 0 < r ∧ r ≤ 1 ∧
-      ∀ F ∈ 𝓕, ∀ z ∈ ball (0 : ℂ) r, ‖F z - F 0‖ < ε := by
-  by_contra h
-  push Not at h
-  have hex (n : ℕ) : ∃ F ∈ 𝓕, ∃ z ∈ ball (0 : ℂ) (1 / ((n : ℝ) + 1)),
-      ε ≤ ‖F z - F 0‖ := by
-    apply h
-    · positivity
-    · exact div_le_one_of_le₀ (by linarith [Nat.cast_nonneg (α := ℝ) n]) (by positivity)
-  choose F hF z hz hbad using hex
-  have hzlim : Tendsto z atTop (𝓝 0) := by
-    apply tendsto_zero_iff_norm_tendsto_zero.mpr
-    have hlim : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 1)) atTop (𝓝 0) :=
-      tendsto_one_div_add_atTop_nhds_zero_nat
-    exact squeeze_zero (fun _ => norm_nonneg _) (fun n =>
-      (mem_ball_zero_iff.mp (hz n)).le) hlim
-  have hD : IsDomain (ball (0 : ℂ) 1) := disk_domain one_pos
-  have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
-  obtain ⟨φ, G, hφ, hsph, hG | hG⟩ := normal_subsequence _ _ hD hh hn F hF
-  · obtain ⟨_, hhol, hconv⟩ := hG
-    let K := closedBall (0 : ℂ) (1 / 2)
-    have hKU : K ⊆ ball (0 : ℂ) 1 := closedBall_subset_ball (by norm_num)
-    have hc := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hconv K hKU
-      (isCompact_closedBall _ _)
-    have hclose := Metric.tendstoUniformlyOn_iff.mp hc (ε / 3) (by positivity)
-    have hzφ := hzlim.comp hφ.tendsto_atTop
-    have hzK : ∀ᶠ n in atTop, z (φ n) ∈ K :=
-      hzφ.eventually (closedBall_mem_nhds _ (by norm_num))
-    have hlimG : Tendsto (fun n => scalarFinitePart G (z (φ n))) atTop
-        (𝓝 (scalarFinitePart G 0)) :=
-      (hhol.2 0 h0).continuousAt.tendsto.comp hzφ
-    have hsmall := (Metric.tendsto_nhds.mp hlimG) (ε / 3) (by positivity)
-    obtain ⟨n, h₁, h₂, h₃⟩ := (hclose.and (hzK.and hsmall)).exists
-    have h₄ := h₁ _ h₂
-    have h₅ := h₁ 0 (mem_closedBall_self (by norm_num))
-    have htri := dist_triangle (F (φ n) (z (φ n))) (scalarFinitePart G (z (φ n)))
-      (F (φ n) 0)
-    have htri' := dist_triangle (scalarFinitePart G (z (φ n))) (scalarFinitePart G 0)
-      (F (φ n) 0)
-    dsimp [Function.comp_def] at h₄ h₅
-    rw [dist_comm] at h₄
-    have hbad' := hbad (φ n)
-    rw [← dist_eq_norm] at hbad'
-    linarith
-  · have hG0 := hG h0
-    have hsmall := hsph ({0} : Set ℂ) isCompact_singleton
-      (singleton_subset_iff.mpr h0) ((Real.sqrt (1 + M ^ 2))⁻¹) (by positivity)
-    obtain ⟨n, hnn⟩ := hsmall.exists
-    have hs := hnn 0 (mem_singleton 0)
-    change Chordal.chordal (G 0) (sphereFinite (F (φ n) 0)) < _ at hs
-    rw [hG0, Chordal.chordal_comm] at hs
-    change 1 / Chordal.weight (F (φ n) 0) < _ at hs
-    rw [one_div, Chordal.weight] at hs
-    have hM := hb _ (hF (φ n))
-    have hsq : ‖F (φ n) 0‖ ^ 2 ≤ M ^ 2 := by gcongr
-    have hle : (Real.sqrt (1 + M ^ 2))⁻¹ ≤
-        (Real.sqrt (1 + ‖F (φ n) 0‖ ^ 2))⁻¹ :=
-      inv_anti₀ (by positivity) (Real.sqrt_le_sqrt (by linarith))
-    exact (not_lt_of_ge hle) hs
-
+private theorem normalized_bound_of_omission {L M ε : ℝ}
+    (hL : 0 < L) (hM : 0 < M) (hε : 0 < ε) :
+    ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ (G : ℂ → ℂ) (β : ℂ),
+      L ≤ ‖β‖ → ‖β‖ ≤ M → G 0 = 1 →
+      D12Complex.HolomorphicOn (ball 0 1) G →
+      (∀ z ∈ ball 0 1, G z ≠ 0 ∧ G z ≠ β) →
+      ∀ z ∈ ball (0 : ℂ) η, ‖G z - 1‖ < ε := by
+  let C := SchottkyControl.C (1 / L) (1 / 2)
+  have hC : 0 < C := zero_lt_one.trans (SchottkyControl.constant_gt_one _ _)
+  let R : ℝ := 1 / 2
+  have hR : 0 < R := by norm_num [R]
+  let η := min R (ε * R / (2 * C * M))
+  refine ⟨η, lt_min hR (by positivity), (min_le_left _ _).trans (by norm_num [R]), ?_⟩
+  intro G β hβ hβM hGzero hG hGomit z hz
+  have hβpos : 0 < ‖β‖ := hL.trans_le hβ
+  let F := fun z => G z / β
+  have hF : D12Complex.HolomorphicOn (ball 0 1) F :=
+    ⟨hG.1, fun z hz => (hG.2 z hz).div_const _⟩
+  have hFzero : ‖F 0‖ ≤ 1 / L := by
+    rw [show F 0 = G 0 / β from rfl, hGzero, norm_div, norm_one]
+    exact one_div_le_one_div_of_le hL hβ
+  have hb (w : ℂ) (hw : w ∈ closedBall (0 : ℂ) R) : ‖F w‖ ≤ C :=
+    SchottkyPropagation.bound_on_half_disk 0 1 (1 / L) zero_lt_one (by positivity)
+      (show ball (0 : ℂ) 1 ⊆ ball 0 1 from fun _ hz => hz) F hF
+      (fun v hv => div_ne_zero (hGomit v hv).1 (norm_pos_iff.mp hβpos))
+      (fun v hv h => (hGomit v hv).2
+        (((div_eq_iff (norm_pos_iff.mp hβpos)).mp h).trans (one_mul _)))
+      hFzero w (by simpa only [sub_zero] using mem_closedBall_zero_iff.mp hw)
+  have hmap : MapsTo F (ball 0 R) (closedBall (F 0) (2 * C)) := by
+    intro w hw
+    change dist (F w) (F 0) ≤ 2 * C
+    rw [dist_eq_norm]
+    have hwC := hb w (ball_subset_closedBall hw)
+    have h0C := hb 0 (mem_closedBall_self hR.le)
+    exact (norm_sub_le _ _).trans (by linarith)
+  have hdiff : DifferentiableOn ℂ F (ball 0 R) := fun w hw =>
+    (hF.2 w (ball_subset_ball (show R ≤ 1 by norm_num [R]) hw)).differentiableWithinAt
+  have hzR : z ∈ ball (0 : ℂ) R := ball_subset_ball (min_le_left _ _) hz
+  have hzsmall : ‖z‖ < ε * R / (2 * C * M) :=
+    (mem_ball_zero_iff.mp hz).trans_le (min_le_right _ _)
+  have hdist := Complex.dist_le_div_mul_dist_of_mapsTo_ball hdiff hmap hzR
+  simp only [dist_eq_norm, sub_zero, F, ← sub_div, norm_div, hGzero] at hdist
+  calc
+    ‖G z - 1‖ ≤ (2 * C / R * ‖z‖) * ‖β‖ := (div_le_iff₀ hβpos).mp hdist
+    _ ≤ (2 * C / R * ‖z‖) * M := by gcongr
+    _ < (2 * C / R * (ε * R / (2 * C * M))) * M := by gcongr
+    _ = ε := by field_simp
 /-- Bounds a positive harmonic function on the half-radius disk by nine
 times its value at any other point of that disk. -/
 private theorem harnack_half_disk {A : ℝ} (hA : 0 < A) {u : ℂ → ℝ}
@@ -130,11 +110,11 @@ private theorem harnack_half_disk {A : ℝ} (hA : 0 < A) {u : ℂ → ℝ}
 private theorem omit_of_large_record_ratio {c : ℂ} (hc : c ≠ 0)
     (hnh : ¬ Specs.YeChenExp.Exp.Hyperbolic ⟨c, hc⟩)
     {p j : ℕ} (hj : 1 ≤ j) (hjp : j ≤ p)
-    {δ : ℝ} (hδ : 0 < δ)
+    {δ τ : ℝ} (hδ : 0 < δ) (hτ : 0 < τ) (hτδ : τ ≤ δ)
     (havoid : ∀ z : ℂ, δ * ‖a c p‖ ≤ max ‖z‖ ‖(f c)^[p] z‖)
     (hlarge : max 1 (δ * Real.exp (9 * Real.log (1 / δ))) * ‖a c p‖ < ‖a c j‖) :
     ∃ w : ℂ, ‖w‖ = 2 ∧ ∀ z ∈ ball (0 : ℂ) 1,
-      (f c)^[j] ((↑(δ * ‖a c p‖) : ℂ) * z) / a c j ≠ w := by
+      (f c)^[j] ((↑(τ * ‖a c p‖) : ℂ) * z) / a c j ≠ w := by
   let s := ‖a c p‖
   let A := ‖a c j‖
   have hp0 : 0 < p := hj.trans hjp
@@ -163,12 +143,14 @@ private theorem omit_of_large_record_ratio {c : ℂ} (hc : c ≠ 0)
       rw [norm_div, hz']
       exact (div_eq_iff hA.ne').mpr rfl
     obtain ⟨v, hv, hvz⟩ := hcover (z / a c j) hw
-    have hvz' : (f c)^[j] ((↑(δ * s) : ℂ) * v) = z :=
+    have hvz' : (f c)^[j] ((↑(τ * s) : ℂ) * v) = z :=
       (div_left_inj' hjne).mp hvz
-    have hsmall : ‖(↑(δ * s) : ℂ) * v‖ < δ * s := by
-      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr]
-      simpa only [mul_one] using mul_lt_mul_of_pos_left (mem_ball_zero_iff.mp hv) hr
-    have hh := havoid ((↑(δ * s) : ℂ) * v)
+    have hsmall : ‖(↑(τ * s) : ℂ) * v‖ < δ * s := by
+      refine lt_of_lt_of_le ?_ (mul_le_mul_of_nonneg_right hτδ hs.le)
+      have hτs := mul_pos hτ hs
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hτs]
+      simpa only [mul_one] using mul_lt_mul_of_pos_left (mem_ball_zero_iff.mp hv) hτs
+    have hh := havoid ((↑(τ * s) : ℂ) * v)
     rw [← hsplit, hvz', le_max_iff] at hh
     exact hh.resolve_left (not_le_of_gt hsmall)
   have hlower (z : ℂ) (hz : z ∈ ball (0 : ℂ) (2 * A)) : δ * s ≤ ‖T z‖ := by
@@ -218,6 +200,61 @@ private theorem omit_of_large_record_ratio {c : ℂ} (hc : c ≠ 0)
       mul_le_mul_of_nonneg_right (le_max_right _ _) hs.le
     _ < A := hlarge
 
+private theorem record_ratio_control {c : ℂ} (hc : c ≠ 0)
+    (hnh : ¬ Specs.YeChenExp.Exp.Hyperbolic ⟨c, hc⟩)
+    {δ τ : ℝ} (hδ : 0 < δ) (hτ : 0 < τ) (hτδ : τ ≤ δ) (hδ1 : δ ≤ 1) :
+    let B := max 1 (δ * Real.exp (9 * Real.log (1 / δ)))
+    ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ {p j : ℕ}, 1 ≤ j → j ≤ p →
+      (∀ v : ℂ, δ * ‖a c p‖ ≤ max ‖v‖ ‖(f c)^[p] v‖) →
+      (‖a c j‖ ≤ B * ‖a c p‖ → ∀ v : ℂ, τ * ‖a c p‖ ≤ max ‖v‖ ‖(f c)^[j] v‖) →
+      ∀ z ∈ ball (0 : ℂ) η,
+        ‖(f c)^[j] ((↑(τ * ‖a c p‖) : ℂ) * z) / a c j - 1‖ < 1 / 2 := by
+  intro B
+  have hB1 : 1 ≤ B := le_max_left _ _
+  have hB : 0 < B := zero_lt_one.trans_le hB1
+  let L := τ / (2 * B)
+  have hL : 0 < L := by dsimp [L]; positivity
+  have hL2 : L ≤ 2 := (div_le_iff₀ (by positivity : 0 < 2 * B)).mpr (by linarith)
+  obtain ⟨η, hη, hη1, hclose⟩ := normalized_bound_of_omission hL
+    (show (0 : ℝ) < 2 by norm_num) (show (0 : ℝ) < 1 / 2 by norm_num)
+  refine ⟨η, hη, hη1, ?_⟩
+  intro p j hj hjp hp hav
+  let s := ‖a c p‖
+  let G (z : ℂ) := (f c)^[j] ((↑(τ * s) : ℂ) * z) / a c j
+  have ha : a c j ≠ 0 := iterate_ne_zero hc hj 0
+  have hG0 : G 0 = 1 := by simp only [G, mul_zero]; exact div_self ha
+  have hG : D12Complex.HolomorphicOn (ball 0 1) G :=
+    ⟨isOpen_ball, fun z _ =>
+      (((iterate_differentiable c j).comp
+        (differentiable_id.const_mul (↑(τ * s) : ℂ))).div_const (a c j)) z⟩
+  have homit : ∃ β : ℂ, L ≤ ‖β‖ ∧ ‖β‖ ≤ 2 ∧ ∀ v ∈ ball 0 1, G v ≠ β := by
+    by_cases hsmall : ‖a c j‖ ≤ B * s
+    · refine ⟨(L : ℂ), (Complex.norm_of_nonneg hL.le).ge,
+        (Complex.norm_of_nonneg hL.le).le.trans hL2, ?_⟩
+      intro v hv he
+      have hs : 0 < s := norm_pos_iff.mpr (iterate_ne_zero hc (hj.trans hjp) 0)
+      have ht := mul_pos hτ hs
+      have hlt : ‖(↑(τ * s) : ℂ) * v‖ < τ * s := by
+        rw [norm_mul, Complex.norm_of_nonneg ht.le]
+        simpa only [mul_one] using mul_lt_mul_of_pos_left (mem_ball_zero_iff.mp hv) ht
+      have hv' := (le_max_iff.mp (hav hsmall ((↑(τ * s) : ℂ) * v))).resolve_left hlt.not_ge
+      have hgt : L < ‖G v‖ := by
+        dsimp only [G]
+        rw [norm_div, lt_div_iff₀ (norm_pos_iff.mpr ha)]
+        calc
+          L * ‖a c j‖ ≤ L * (B * s) := mul_le_mul_of_nonneg_left hsmall hL.le
+          _ = τ * s / 2 := by dsimp only [L]; field_simp
+          _ < τ * s := half_lt_self ht
+          _ ≤ _ := hv'
+      rw [he, Complex.norm_of_nonneg hL.le] at hgt
+      exact lt_irrefl _ hgt
+    · obtain ⟨w, hw, ho⟩ := omit_of_large_record_ratio hc hnh hj hjp hδ hτ hτδ hp
+        (lt_of_not_ge hsmall)
+      exact ⟨w, hL2.trans hw.ge, hw.le, ho⟩
+  obtain ⟨β, hβ, hβ', ho⟩ := homit
+  exact hclose G β hβ hβ' hG0 hG fun v hv =>
+    ⟨div_ne_zero (iterate_ne_zero hc hj _) ha, ho v hv⟩
+
 theorem record_normal_conditional :
     Specs.YeChenExp.MAvoid.disk_avoidance_type →
       Specs.YeChenExp.MRecordNormal.record_normal_type := by
@@ -235,95 +272,12 @@ theorem record_normal_conditional :
     have hav' := hav₀ p j hj hjp z
     rw [record_norm hp] at hav'
     exact (mul_le_mul_of_nonneg_right (min_le_left _ _) (norm_nonneg _)).trans hav'
-  let K := max 1 (δ * Real.exp (9 * Real.log (1 / δ)))
-  have hK : 0 < K := one_pos.trans_le (le_max_left _ _)
-  let I := {i : ℕ × ℕ // Specs.YeChenExp.MRegime.StrictRecord c i.1 ∧
-    1 ≤ i.2 ∧ i.2 ≤ i.1}
-  let g (i : I) (z : ℂ) :=
-    (f c)^[i.val.2] ((↑(δ * ‖a c i.val.1‖) : ℂ) * z) / a c i.val.2
-  have ha (i : I) : a c i.val.2 ≠ 0 := iterate_ne_zero hc i.prop.2.1 0
-  have hg_ne (i : I) (z : ℂ) : g i z ≠ 0 :=
-    div_ne_zero (iterate_ne_zero hc i.prop.2.1 _) (ha i)
-  have hg0 (i : I) : g i 0 = 1 := by
-    simp only [g, mul_zero]
-    exact div_self (ha i)
-  have hg (i : I) : Differentiable ℂ (g i) :=
-    ((iterate_differentiable c _).comp (differentiable_id.const_mul _)).div_const _
-  have hlow (i : I) (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) :
-      δ * ‖a c i.val.1‖ ≤ ‖(f c)^[i.val.2] ((↑(δ * ‖a c i.val.1‖) : ℂ) * z)‖ := by
-    let r := δ * ‖a c i.val.1‖
-    have hr : 0 < r := mul_pos hδ (norm_pos_iff.mpr (iterate_ne_zero hc i.prop.1.1 0))
-    have hlt : ‖(r : ℂ) * z‖ < r := by
-      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr]
-      simpa only [mul_one] using mul_lt_mul_of_pos_left (mem_ball_zero_iff.mp hz) hr
-    exact (le_max_iff.mp
-      (hav _ _ i.prop.1 i.prop.2.1 i.prop.2.2 ((r : ℂ) * z))).resolve_left hlt.not_ge
-  let Small := {i : I // ‖a c i.val.2‖ ≤ K * ‖a c i.val.1‖}
-  let Large := {i : I // K * ‖a c i.val.1‖ < ‖a c i.val.2‖}
-  let invg (i : Small) (z : ℂ) := (g i.val z)⁻¹
-  have hInvHol : ∀ F ∈ range invg, HolomorphicOn (ball 0 1) F := by
-    rintro _ ⟨i, rfl⟩
-    exact ⟨isOpen_ball, fun z _ => ((hg i.val).inv (hg_ne i.val)) z⟩
-  have hInvBound (F : ℂ → ℂ) (hF : F ∈ range invg) (z : ℂ)
-      (hz : z ∈ ball (0 : ℂ) 1) : ‖F z‖ ≤ K / δ := by
-    obtain ⟨i, rfl⟩ := hF
-    let s := ‖a c i.val.val.1‖
-    have hs : 0 < s := norm_pos_iff.mpr (iterate_ne_zero hc i.val.prop.1.1 0)
-    have hlow' := hlow i.val z hz
-    simp only [invg, g, norm_div, inv_div]
-    apply (div_le_iff₀ ((mul_pos hδ hs).trans_le hlow')).2
-    calc
-      ‖a c i.val.val.2‖ ≤ K * s := i.prop
-      _ = (K / δ) * (δ * s) := by field_simp
-      _ ≤ _ := mul_le_mul_of_nonneg_left hlow' (div_nonneg hK.le hδ.le)
-  have hD : IsDomain (ball (0 : ℂ) 1) := disk_domain one_pos
-  have hInvNormal := normal_of_locally_bounded _ _ hD hInvHol
-    (fun _ _ hsub => ⟨K / δ, div_nonneg hK.le hδ.le,
-      fun F hF z hz => hInvBound F hF z (hsub hz)⟩)
-  obtain ⟨r, hr, hr1, hInvClose⟩ := normal_control_at_zero _ hInvHol hInvNormal
-    (M := 1) (ε := 1 / 4) (by norm_num) (by
-      rintro _ ⟨i, rfl⟩
-      simp [invg, hg0])
-  have homit (i : Large) : ∃ w : ℂ, ‖w‖ = 2 ∧ ∀ z ∈ ball (0 : ℂ) 1, g i.val z ≠ w :=
-    omit_of_large_record_ratio hc hnh i.val.prop.2.1 i.val.prop.2.2 hδ
-      (hav _ _ i.val.prop.1 i.val.prop.1.1 le_rfl) i.prop
-  choose w hw hwo using homit
-  have hw_ne (i : Large) : w i ≠ 0 := by
-    intro heq
-    simpa [heq] using hw i
-  let q (i : Large) (z : ℂ) := g i.val z / w i
-  have hQHol : ∀ F ∈ range q, HolomorphicOn (ball 0 1) F := by
-    rintro _ ⟨i, rfl⟩
-    exact ⟨isOpen_ball, fun z _ => ((hg i.val).div_const _) z⟩
-  have hQNormal := normal_of_omits_two _ _ 0 1 hD zero_ne_one hQHol (by
-    rintro _ ⟨i, rfl⟩ z hz
-    exact ⟨div_ne_zero (hg_ne i.val z) (hw_ne i), fun heq =>
-      hwo i z hz ((div_eq_iff (hw_ne i)).mp heq |>.trans (one_mul _))⟩)
-  obtain ⟨t, ht, ht1, hQClose⟩ := normal_control_at_zero _ hQHol hQNormal
-    (M := 1) (ε := 1 / 4) (by norm_num) (by
-      rintro _ ⟨i, rfl⟩
-      norm_num [q, hg0, hw])
-  refine ⟨δ, min r t, hδ, hδ1, lt_min hr ht, (min_le_left _ _).trans hr1, ?_⟩
-  intro p hp j hj hjp z hz
+  obtain ⟨η, hη, hη1, hclose⟩ :=
+    record_ratio_control hc hnh hδ hδ le_rfl hδ1.le
+  refine ⟨δ, η, hδ, hδ1, hη, hη1, ?_⟩
+  intro p hp j hj hjp
   rw [record_norm hp]
-  let i : I := ⟨(p,j), hp, hj, hjp⟩
-  change ‖g i z - 1‖ < 1 / 2
-  by_cases hi : ‖a c j‖ ≤ K * ‖a c p‖
-  · let ii : Small := ⟨i, hi⟩
-    have hclose := hInvClose _ (mem_range_self ii) z (ball_subset_ball (min_le_left _ _) hz)
-    change ‖(g i z)⁻¹ - (g i 0)⁻¹‖ < 1 / 4 at hclose
-    rw [hg0, inv_one] at hclose
-    have htri := norm_sub_norm_le (1 : ℂ) (g i z)⁻¹
-    rw [norm_one, norm_sub_rev] at htri
-    have hidentity : g i z - 1 = (1 - (g i z)⁻¹) / (g i z)⁻¹ := by
-      field_simp [hg_ne i z]
-    rw [hidentity, norm_div, norm_sub_rev]
-    exact (div_lt_iff₀ (norm_pos_iff.mpr (inv_ne_zero (hg_ne i z)))).2 (by linarith)
-  · let ii : Large := ⟨i, lt_of_not_ge hi⟩
-    have hclose := hQClose _ (mem_range_self ii) z (ball_subset_ball (min_le_right _ _) hz)
-    change ‖g i z / w ii - g i 0 / w ii‖ < 1 / 4 at hclose
-    rw [← sub_div, hg0, norm_div, hw] at hclose
-    linarith
+  exact hclose hj hjp (hav p p hp hp.1 le_rfl) (fun _ => hav p j hp hj hjp)
 
 end YeChenExp
 

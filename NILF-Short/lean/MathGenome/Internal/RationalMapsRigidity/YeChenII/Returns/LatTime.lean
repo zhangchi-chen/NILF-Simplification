@@ -90,18 +90,6 @@ private theorem phase_pull_limit {l : Filter ℕ} {ρ : ℕ → ℝ} {Z : ℕ �
     filter_upwards [heq] with n hn
     exact integral_congr_ae (hn.fun_comp (fun x => ‖x - (1 : ℂ)‖))
 
-private theorem independent_of_det {A B : ℂ} (h : translationDet A B ≠ 0) :
-    TranslationDirectionsIndependent A B := by
-  change LinearIndependent ℝ ![A, B]
-  rw [linearIndependent_fin2]
-  change B ≠ 0 ∧ ∀ a : ℝ, a • B ≠ A
-  constructor
-  · rintro rfl
-    exact h (by simp [translationDet, RtTranslationsSpec.translationDet])
-  · intro a ha
-    subst A
-    exact h (by simp [translationDet, RtTranslationsSpec.translationDet, Complex.real_smul, Complex.mul_re, Complex.mul_im]; ring)
-
 private theorem det_sub_zsmul (b c : ℂ) (q : ℤ) :
     translationDet b (c - q • b) = translationDet b c := by
   simp [translationDet, RtTranslationsSpec.translationDet, Complex.sub_re, Complex.sub_im, zsmul_eq_mul, Complex.mul_re, Complex.mul_im]
@@ -147,6 +135,7 @@ open LatTime
 
 open private record_sub_multiple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBasis
 open private det_abs_le from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtChooseBasis
+open private proper_hit_coordinates independent_of_det_ne from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 
 theorem shortTranslationTimes_conditional
     (order : RtOrderSpec.shortReturnTimeQuotient_type) : LatTimeSpec.shortTranslationTimes_type := by
@@ -260,54 +249,39 @@ theorem shortTranslationTimes_conditional
     have hdet : translationDet (b n) (c' n) = translationDet (b n) (c n) := det_sub_zsmul ..
     exact ⟨hy, hk, hkn ▸ Int.emod_lt_of_pos _ hh, hδ, hδD, hDM, hδb, hbδ, hbD, hc'D,
       by rw [hdet]; simpa [mul_assoc] using hdl, hdet.symm ▸ hdu, hrb, hrc', hz₀⟩
-  -- A bounded first time would make the zero-time vector recordable.
   have hhlim : Tendsto (fun n => (h n).toNat) l atTop := by
     apply Filter.tendsto_atTop.mpr
     intro N
-    filter_upwards [hred, hR.eventually_gt_atTop 16, hcut (((N : ℝ) + (N : ℝ) * (1 + L)) * M)]
+    let B := (1 + L) * M
+    filter_upwards [hred, hR.eventually_gt_atTop 16, hcut ((N : ℝ) * B)]
       with n hn h16 hcutn
     obtain ⟨hy, hk, hkh, hδ, hδD, hDM, _, _, hbD, hcD, hdet, _, hrb, hrc, _⟩ := hn
     by_contra! hsmall
-    have hh : 0 < h n := hk.trans hkh
-    have hhN : (h n : ℝ) ≤ (N : ℝ) := by
-      have he := Int.toNat_of_nonneg hh.le
-      exact_mod_cast (show h n ≤ (N : ℤ) by omega)
-    have hkN : (k n : ℝ) ≤ (N : ℝ) := (by exact_mod_cast hkh.le : (k n : ℝ) ≤ h n).trans hhN
-    have hD : 0 < D n := hδ.trans_le hδD
-    have hlb : |((-(k n) : ℤ) : ℝ)| * ‖b n‖ ≤ (N : ℝ) * M := by
-      rw [Int.cast_neg, abs_neg, abs_of_nonneg (by exact_mod_cast hk.le : 0 ≤ (k n : ℝ))]
-      exact mul_le_mul hkN (hbD.trans hDM) (norm_nonneg _) (Nat.cast_nonneg _)
-    have hlc : |(h n : ℝ)| * ‖c' n‖ ≤ (N : ℝ) * ((1 + L) * M) := by
-      rw [abs_of_nonneg (by exact_mod_cast hh.le : 0 ≤ (h n : ℝ))]
-      exact mul_le_mul hhN (hcD.trans (mul_le_mul_of_nonneg_left hDM (by linarith)))
-        (norm_nonneg _) (Nat.cast_nonneg _)
-    have hcutB : (N : ℝ) * M ≤ Real.sqrt (R n) := by
-      apply le_trans _ hcutn
-      nlinarith only [mul_nonneg (mul_nonneg (Nat.cast_nonneg N) (show 0 ≤ 1 + L by linarith)) hM.le]
+    have hh := hk.trans hkh
     have hz := recordedTranslation_zero f.val (R n) (Y n) (by linarith)
-    have hbmult := record_sub_multiple f h16 hy hz hrb (-(k n)) (by simpa using hlb.trans hcutB)
-    have hr := record_sub_multiple f h16 hy hbmult hrc (h n) (by
-      rw [neg_zsmul, zero_sub, neg_neg, norm_zsmul_complex]
-      rw [Int.cast_neg, abs_neg] at hlb
-      exact (add_le_add hlb hlc).trans (by convert hcutn using 1; ring))
-    have hr₀ : RecordedTranslation f.val (R n) (Y n) 0 (k n • b n - h n • c' n) := by
-      convert hr using 1
-      · ring
-      · simp
-    have hw := recordedTranslation_timeDeterminesVector f (R n) (Y n) h16 hy 0 _ 0 hr₀ hz
-    have he : translationDet (b n) (k n • b n - h n • c' n) =
-        -(h n : ℝ) * translationDet (b n) (c' n) := by
-      simp [translationDet, RtTranslationsSpec.translationDet, Complex.sub_re, Complex.sub_im, zsmul_eq_mul,
-        Complex.mul_re, Complex.mul_im]
-      ring
-    have hhreal : (h n : ℝ) ≠ 0 := by exact_mod_cast hh.ne'
-    have hnz : translationDet (b n) (c' n) ≠ 0 := by
-      rw [← abs_ne_zero]
-      exact ne_of_gt ((by positivity : 0 < Real.sqrt 3 / 2 * (δ n * D n)).trans_le hdet)
-    have he' : -(h n : ℝ) * translationDet (b n) (c' n) = 0 := by
-      rw [← he, hw]
-      simp [translationDet, RtTranslationsSpec.translationDet]
-    exact (mul_ne_zero (neg_ne_zero.mpr hhreal) hnz) he'
+    have repeatRecord {j : ℤ} {v : ℂ} (hj : RecordedTranslation f.val (R n) (Y n) j v)
+        (hv : ‖v‖ ≤ B) {m : ℤ} (hm : 0 < m) (hmh : m ≤ h n) :
+        RecordedTranslation f.val (R n) (Y n) (m * j) (m • v) := by
+      have hmn : |((-m : ℤ) : ℝ)| ≤ (N : ℝ) := by
+        rw [Int.cast_neg, abs_neg, abs_of_nonneg (by exact_mod_cast hm.le : 0 ≤ (m : ℝ))]
+        exact_mod_cast (show m ≤ (N : ℤ) by omega)
+      have hlen := (mul_le_mul hmn hv (norm_nonneg _) (Nat.cast_nonneg _)).trans hcutn
+      simpa only [neg_mul, neg_zsmul, zero_sub, neg_neg] using
+        record_sub_multiple f h16 hy hz hj (-m) (by simpa using hlen)
+    have hbB : ‖b n‖ ≤ B := hbD.trans (hDM.trans (by
+      dsimp [B]
+      nlinarith only [mul_nonneg hL hM.le]))
+    have hcB : ‖c' n‖ ≤ B := hcD.trans (mul_le_mul_of_nonneg_left hDM (by linarith))
+    have eq := recordedTranslation_timeDeterminesVector f (R n) (Y n) h16 hy
+      (k n * h n) (k n • b n) (h n • c' n) (repeatRecord hrb hbB hk hkh.le)
+      (by rw [mul_comm]; exact repeatRecord hrc hcB hh le_rfl)
+    have hD := hδ.trans_le hδD
+    have hne : translationDet (b n) (c' n) ≠ 0 :=
+      abs_pos.mp ((show 0 < Real.sqrt 3 / 2 * (δ n * D n) by positivity).trans_le hdet)
+    have heq : (k n : ℝ) • b n + (-(h n : ℝ)) • c' n = 0 := by
+      rw [neg_smul, Int.cast_smul_eq_zsmul, Int.cast_smul_eq_zsmul, eq, add_neg_cancel]
+    have hz' := (LinearIndependent.pair_iff.mp (independent_of_det_ne hne) (k n : ℝ) (-(h n : ℝ)) heq).2
+    exact (show (h n : ℝ) ≠ 0 by exact_mod_cast hh.ne') (neg_eq_zero.mp hz')
   have hidentities (K : Set ℂ) (hK : IsCompact K) :
       ∀ᶠ n in l, ∀ z ∈ K,
         z ∈ W n ∧ z + b n / (D n : ℂ) ∈ W n ∧ z + c' n / (D n : ℂ) ∈ W n ∧
@@ -346,39 +320,21 @@ theorem shortTranslationTimes_conditional
       exact he
     exact ⟨mem_ball_zero_iff.mpr (hzb.trans_lt hρn), mem_ball_zero_iff.mpr (hb'.trans_lt hρn),
       mem_ball_zero_iff.mpr (hc'.trans_lt hρn), step (hk.trans hkh).le hrb hb', step hk.le hrc hc'⟩
-  have hcoinc :=
-    recordedTranslation_of_coincidence f hd l R Y p u A' B' M' hR (by
-      filter_upwards [hperiods] with n ⟨hy, hp, hu, hA, hB, hdet, ha, hb⟩
-      exact ⟨hy, hp, hu, hA, hB, independent_of_det hdet,
-        recordedTranslation_full f _ _ hy.1 _ _ ha, recordedTranslation_full f _ _ hy.1 _ _ hb⟩)
   have hrelations (K : ℝ) : ∀ᶠ n in l, ∀ (j : ℕ) (w : ℂ),
       0 < j → j < (h n).toNat → ‖w‖ ≤ K * D n → 0 ∈ W n → w / (D n : ℂ) ∈ W n →
       ratIterate f j (Z n 0) = Z n (w / (D n : ℂ)) →
       ∃ a m : ℤ, w = a • b n + m • c' n ∧ (j : ℤ) = a * ((h n).toNat : ℤ) + m * ((k n).toNat : ℤ) := by
-    let Bnd := 1 + (1 + |K|) * M
-    have hBnd : 0 ≤ Bnd := by dsimp [Bnd]; positivity
-    have hM' : M ≤ Bnd := by dsimp [Bnd]; nlinarith only [mul_nonneg (abs_nonneg K) hM.le]
-    have h1 : 1 ≤ Bnd := le_add_of_nonneg_right (by positivity)
-    filter_upwards [hred, hcoinc Bnd, hdecomp Bnd hBnd] with n hn hcn hdn
-      j w hj hjh hw _ _ he
+    have hco := proper_hit_coordinates (D := D) hd hR hperiods hdecomp 1 K
+    filter_upwards [hred, hco] with n hn hcn j w hj hjh hw _ _ he
     obtain ⟨_, hk, hkh, hδ, hδD, hDM, _, _, hbD, _, _, _, hrb, _, hz₀⟩ := hn
     have hD := hδ.trans_le hδD
     have hhcast := Int.toNat_of_nonneg (hk.trans hkh).le
     have hkcast := Int.toNat_of_nonneg hk.le
-    have hw' : ‖w‖ ≤ |K| * M :=
-      hw.trans (mul_le_mul (le_abs_self K) hDM hD.le (abs_nonneg _))
-    have hwB : ‖w‖ ≤ Bnd := by dsimp [Bnd]; linarith
-    have hzB : ‖z₀ n + w‖ ≤ Bnd := by
-      apply (norm_add_le _ _).trans
-      dsimp [Bnd]
-      linarith
     change ratIterate f j (Y n (z₀ n + (D n : ℂ) * 0)) =
       Y n (z₀ n + (D n : ℂ) * (w / (D n : ℂ))) at he
     rw [mul_zero, add_zero, mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hD.ne')] at he
-    have hrec := hcn (h n).toNat j (b n) (z₀ n) (z₀ n + w)
-      (hbD.trans (hDM.trans hM')) (hz₀.trans h1) hzB (by rwa [hhcast]) hj hjh he
-    rw [add_sub_cancel_left] at hrec
-    obtain ⟨a, m, hwa, hja⟩ := hdn (j : ℤ) w hrec hwB
+    obtain ⟨a, m, hwa, hja⟩ := hcn (hk.trans hkh) hrb hD (hDM.trans (le_max_left ..))
+      hbD j _ _ hj hjh hz₀ hw he
     refine ⟨a + m * Q n, m, ?_, ?_⟩
     · rw [hwa]
       dsimp [c']

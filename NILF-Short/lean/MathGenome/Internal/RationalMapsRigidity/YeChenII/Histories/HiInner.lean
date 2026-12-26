@@ -23,6 +23,7 @@ namespace YeChenII
 
 open DiskSpec HiInnerSpec HiReflectionSpec HiRadialWeightSpec HiRescaledSpec
 open FiberSpec HiContinuationSpec HiRadialDataSpec TrRadialEstSpec LimitSpec RatdefsSpec
+open private restrict_relation_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
 local notation "planeCoveringRadius" => CoverdefsSpec.planeCoveringRadius
 
 private theorem disk_mem_iff {z : ℂ} {s : ℝ} : z ∈ disk 0 s ↔ ‖z‖ < s := by
@@ -174,24 +175,8 @@ private theorem planeCoveringRadius_nonneg (B : Set ℂ) (z : ℂ) :
   split <;> positivity
 
 
-private theorem simplyConnected_of_disk_pair {O : Set ℂ} {p q : ℂ → ℂ}
-    (hp : D12Complex.BiholomorphicPair unitDisk O p q) :
-    IsSimplyConnected O := by
-  let e : unitDisk ≃ₜ O :=
-    { toFun := fun w => ⟨p w, hp.2.2.1 w.2⟩
-      invFun := fun w => ⟨q w, hp.2.2.2.1 w.2⟩
-      left_inv := fun w => Subtype.ext (hp.2.2.2.2.1 w.2)
-      right_inv := fun w => Subtype.ext (hp.2.2.2.2.2 w.2)
-      continuous_toFun := by
-        refine Continuous.subtype_mk ?_ _
-        apply continuousOn_iff_continuous_domRestrict.mp
-        exact fun w hw => (hp.1.2 w hw).continuousAt.continuousWithinAt
-      continuous_invFun := by
-        refine Continuous.subtype_mk ?_ _
-        apply continuousOn_iff_continuous_domRestrict.mp
-        exact fun w hw => (hp.2.1.2 w hw).continuousAt.continuousWithinAt }
-  have : SimplyConnectedSpace unitDisk := Lift.unitDisk_simplyConnected
-  exact e.symm.toHomotopyEquiv.simplyConnectedSpace
+open private domain_of_pair from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
+open private disk_image_data from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Fiber
 
 set_option maxHeartbeats 800000 in
 private theorem positiveSector_angularNull
@@ -220,53 +205,15 @@ private theorem positiveSector_angularNull
   have hUC : MapsTo U unitDisk C := hψ.2.2.1.comp ((fun z hz => hSD (hv.2.2.1 hz)))
   have hOC : ψ '' S ⊆ C := fun _ ⟨a, ha, he⟩ => he ▸ hψ.2.2.1 (hSD ha)
   have hCB : C ⊆ h.kernel := (connectedComponentIn_subset _ _).trans inter_subset_left
-  have hVinj : InjOn v unitDisk := hv.2.2.2.2.1.injOn
-  have hψinj : InjOn ψ unitDisk := hψ.2.2.2.2.1.injOn
-  have hOpen : IsOpen (ψ '' S) := by
-    have heq : ψ '' S = C ∩ φ ⁻¹' S := by
-      ext z
-      constructor
-      · rintro ⟨w, hw, rfl⟩
-        exact ⟨hψ.2.2.1 (hSD hw), by simpa [hψ.2.2.2.2.1 (hSD hw)] using hw⟩
-      · rintro ⟨hz, hz'⟩
-        exact ⟨φ z, hz', hψ.2.2.2.2.2 hz⟩
-    rw [heq]
-    have hCopen : IsOpen C := hψ.2.1.1
-    have hc : ContinuousOn φ C := fun a ha => (hψ.2.1.2 a ha).continuousAt.continuousWithinAt
-    exact hc.isOpen_inter_preimage hCopen hv.2.1.1
-  have hInj : InjOn h.F (ψ '' S) := by
-    rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩ hab
-    exact congrArg ψ (hG.2 ha hb hab)
-  have hImage : U '' unitDisk = ψ '' S := by
-    change (ψ ∘ v) '' unitDisk = ψ '' S
-    have hVimage : v '' unitDisk = S :=
-      Subset.antisymm hv.2.2.1.image_subset
-        (fun z hz => ⟨g z, hv.2.2.2.1 hz, hv.2.2.2.2.2 hz⟩)
-    rw [image_comp, hVimage]
-  have hpair : D12Complex.BiholomorphicPair unitDisk (ψ '' S) U (g ∘ φ) := by
-    refine ⟨⟨hv.1.1, fun z hz =>
-      (hψ.1.2 _ (hSD (hv.2.2.1 hz))).comp z (hv.1.2 z hz)⟩,
-      ⟨hOpen, ?_⟩, ?_, ?_, ?_, ?_⟩
-    · rintro _ ⟨a, ha, rfl⟩
-      exact (hv.2.1.2 _ (by simpa only [hψ.2.2.2.2.1 (hSD ha)] using ha)).comp _
-        (hψ.2.1.2 _ (hψ.2.2.1 (hSD ha)))
-    · rw [mapsTo_iff_image_subset, hImage]
-    · rintro _ ⟨a, ha, rfl⟩
-      exact hv.2.2.2.1 (by simpa only [hψ.2.2.2.2.1 (hSD ha)] using ha)
-    · intro z hz
-      simpa only [U, Function.comp_apply, hψ.2.2.2.2.1 (hSD (hv.2.2.1 hz))] using
-        hv.2.2.2.2.1 hz
-    · rintro _ ⟨a, ha, rfl⟩
-      simp only [U, Function.comp_apply, hψ.2.2.2.2.1 (hSD ha), hv.2.2.2.2.2 ha]
+  obtain ⟨hsc, hFO, hU, hImage⟩ := disk_image_data (F := h.F) hψ hv hSD (hOC.trans hCB)
+    hp.1.2.2.2.2.2.2.1.1 hG
   let data : RadialData h :=
     { domain := ψ '' S
       subset_kernel := hOC.trans hCB
-      simply_connected := simplyConnected_of_disk_pair hpair
-      limit_univalent := ⟨⟨hOpen, fun z hz => hp.1.2.2.2.2.2.2.1.1.2 z (hCB (hOC hz))⟩, hInj⟩
+      simply_connected := hsc
+      limit_univalent := hFO
       parametrization := U
-      parametrization_univalent := ⟨⟨hv.1.1, fun z hz =>
-        (hψ.1.2 _ (hSD (hv.2.2.1 hz))).comp z (hv.1.2 _ hz)⟩,
-        hψinj.comp hVinj ((fun z hz => hSD (hv.2.2.1 hz)))⟩
+      parametrization_univalent := hU
       parametrization_image := hImage }
   obtain ⟨_, b, hb, hbI, _, hbNull, hfin, hae⟩ :=
     sectorBoundary C h.F ψ φ hψ ξ r δ hξ hr hr₁ hδ hδ₁ hG v g hv
@@ -282,10 +229,7 @@ private theorem positiveSector_angularNull
     exact ⟨y, le_of_not_gt (fun hlt => hn ⟨ha, y, disk_mem_iff.mpr hlt, hy⟩), hy⟩
   apply (hbNull A hA).mp
   apply measure_eq_zero_iff_ae_notMem.mpr
-  have hgapO : HasRescaledRelationGap h data.domain := by
-    refine ⟨hOC.trans hCB, hgap.2.choose, hgap.2.choose_spec.1, ?_⟩
-    intro j V a c hj ha hV hmap hrel
-    exact hgap.2.choose_spec.2 j V a c hj ha (hV.trans hOC) (fun _ hz => hOC (hmap hz)) hrel
+  have hgapO : HasRescaledRelationGap h data.domain := restrict_relation_gap (h := h) hOC hgap
   have htest := boundaryTest data α (Or.inl hp) (fun _ => hα) hgapO
   filter_upwards [hae, htest] with θ hθ hgood hθA
   change Complex.exp ((θ : ℂ) * Complex.I) ∈ b '' A at hθA
@@ -501,7 +445,7 @@ private theorem hyperbolic_of_disk_pair {C : Set ℂ} {ψ φ : ℂ → ℂ}
       (fun w hw => by
         simp only [g, q, Function.comp_apply, hm.2.2.2.2.1 (hψ.2.2.2.1 hw), hψ.2.2.2.2.2 hw])
   have hconn : IsPreconnected C :=
-    (simplyConnected_of_disk_pair hψ).isPathConnected.isConnected.isPreconnected
+    (domain_of_pair hψ).1.2.2
   refine ⟨q, hz, ?_, ?_⟩
   · rw [hconn.connectedComponentIn hz]
     exact hq
@@ -743,6 +687,9 @@ private theorem positive_target_kernel {d : ℕ} {f : Rat d} {u : FreeUltrafilte
 
 private theorem inner_from_sectors
     (sectorBoundary : fiberSectorBoundary_type)
+
+    (gap : rescaledComponentRelationGap_type)
+
     (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type) :
     rescaledFiberInner_type := by
   intro d f u h α hp hα₀ hα ψ φ hψ
@@ -765,7 +712,7 @@ private theorem inner_from_sectors
     0 < p.2.1 ∧ p.2.1 < 1 ∧ 0 < p.2.2 ∧ p.2.2 < 1 ∧
     UnivalentOn (HiSectorsSpec.annularSector p.1 p.2.1 p.2.2) (h.F ∘ ψ) }
   apply positiveInner_of_sector_cover sectorBoundary
-    rescaledComponentRelationGap radialBoundaryTest hp hα₀ hα hψ hT hTc hFT hΔ hE
+    gap radialBoundaryTest hp hα₀ hα hψ hT hTc hFT hΔ hE
     (fun i : I => i.1.1) (fun i => i.1.2.1) (fun i => i.1.2.2)
   · intro ξ hξ
     by_cases he : ξ ∈ E
@@ -782,9 +729,9 @@ inputs for compatibility. The sector boundary estimate now suffices. -/
 theorem rescaledFiberInner_conditional
     (sectorBoundary : fiberSectorBoundary_type)
     (_fiberBoundary : rescaledFiberBoundary_type) : rescaledFiberInner_type := by
-  exact inner_from_sectors sectorBoundary rescaledFiberGroup_boundarySectors
+  exact inner_from_sectors sectorBoundary rescaledComponentRelationGap rescaledFiberGroup_boundarySectors
 
 theorem _root_.«YeChenII».«rescaledFiberInner» : _root_.«YeChenII».«HiInnerSpec».«rescaledFiberInner_type» :=
-  inner_from_sectors fiberSectorBoundary rescaledFiberGroup_boundarySectors
+  inner_from_sectors fiberSectorBoundary rescaledComponentRelationGap rescaledFiberGroup_boundarySectors
 
 end YeChenII

@@ -307,6 +307,24 @@ theorem compact_field_data_of_invariant_set
   exact ⟨⟨hs, K, hK, hint, hcompl, himage, haper, U, hbU, hKU, g, hg,
     x, hx.1, hfx, hgx, hdx, hlx, hx.2⟩, rfl⟩
 
+private theorem endpoint_geometry {lam : ℂ} {μ : ℂ → ℂ}
+    (hs : Specs.YeChenExp.Standing.Standing_value lam μ)
+    {c : ℝ} (hc : 0 < c) (hc' : c < 1 / 4) :
+    let K := endpointLimitSet lam (c / 2)
+    IsCompact K ∧ f lam '' K = K ∧
+      (∀ p z, z ∈ K → ¬ PeriodicPoint lam p z) ∧
+      ∃ U, IsOpen U ∧ Bornology.IsBounded U ∧ K ⊆ U ∧ InjOn (f lam) U := by
+  have hhalf : 0 < c / 2 := half_pos hc
+  have hhalf' : c / 2 < 1 / 4 := by linarith
+  have hlam := hs.1
+  have hJulia := hs.2.1
+  have hrep := hs.2.2.1
+  exact ⟨endpointLimitSet_compact lam _ hlam hJulia hrep hhalf hhalf',
+    endpointLimitSet_image_eq lam _ hlam hJulia hrep hhalf hhalf',
+    fun p z hz =>
+      (endpointLimitSet_aperiodic_recurrent lam _ hlam hJulia hrep hhalf hhalf' z hz).1 p,
+    endpointLimitSet_injective_neighborhood lam _ hlam hJulia hrep hhalf hhalf'⟩
+
 /-- The compact witness follows from the trapped-set result and the endpoint
 theorems at half the trapping threshold. -/
 theorem exists_compact_field_witness_conditional
@@ -314,21 +332,38 @@ theorem exists_compact_field_witness_conditional
     Specs.YeChenExp.MCompactWitness.exists_compact_field_witness_type := by
   intro lam μ hs hfail
   obtain ⟨c, hc, hc', hpos⟩ := trapped_endpoint_positive htrap lam μ hs hfail
-  have hhalf : 0 < c / 2 := half_pos hc
-  have hhalf' : c / 2 < 1 / 4 := by linarith
-  have hlam := hs.1
-  have hJulia := hs.2.1
-  have hrep := hs.2.2.1
-  have hK := endpointLimitSet_compact lam (c / 2) hlam hJulia hrep hhalf hhalf'
-  have himage := endpointLimitSet_image_eq lam (c / 2) hlam hJulia hrep hhalf hhalf'
-  have haper : ∀ p z, z ∈ endpointLimitSet lam (c / 2) → ¬ PeriodicPoint lam p z := by
-    intro p z hz
-    exact (endpointLimitSet_aperiodic_recurrent lam (c / 2) hlam hJulia hrep hhalf hhalf' z hz).1 p
-  obtain ⟨U, hU, hbU, hKU, hinj⟩ :=
-    endpointLimitSet_injective_neighborhood lam (c / 2) hlam hJulia hrep hhalf hhalf'
+  obtain ⟨hK, himage, haper, U, hU, hbU, hKU, hinj⟩ := endpoint_geometry hs hc hc'
   obtain ⟨d, hd⟩ :=
     compact_field_data_of_invariant_set hs hK himage haper hU hbU hKU hinj hpos
   exact ⟨c, hc, hc', d, hd, hd.symm ▸ hpos⟩
+
+private theorem positive_support_of_ae {c : ℂ} {μ : ℂ → ℂ}
+    (hs : Specs.YeChenExp.Standing.Standing_value c μ)
+    (h : ∀ᵐ x ∂planeArea, ‖μ x‖ = 1 →
+      MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x)) :
+    ∃ S, NullMeasurableSet S planeArea ∧ 0 < planeArea S ∧
+      ∀ᵐ x ∂planeArea.restrict S, ‖μ x‖ = 1 ∧
+        MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x) := by
+  obtain ⟨_, S, _, hS, hpos, hnorm⟩ := hs.2.2.2.1
+  refine ⟨S, hS, hpos, ?_⟩
+  filter_upwards [ae_restrict_mem₀ hS, ae_restrict_of_ae hnorm,
+    ae_restrict_of_ae h] with x hx hμ hxacc
+  have he : ‖μ x‖ = 1 := hμ.trans (indicator_of_mem hx _)
+  exact ⟨he, hxacc he⟩
+
+private theorem compact_or_support {c : ℂ} {μ : ℂ → ℂ}
+    (hs : Specs.YeChenExp.Standing.Standing_value c μ) :
+    Nonempty (CompactData c μ) ∨
+      ∃ S, NullMeasurableSet S planeArea ∧ 0 < planeArea S ∧
+        ∀ᵐ x ∂planeArea.restrict S, ‖μ x‖ = 1 ∧
+          MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x) := by
+  by_cases h : ∀ᵐ x ∂planeArea, ‖μ x‖ = 1 →
+      MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x)
+  · exact Or.inr (positive_support_of_ae hs h)
+  obtain ⟨t, ht, ht', hp⟩ := trapped_endpoint_positive exists_trapped_field_set c μ hs h
+  obtain ⟨hK, hi, ha, U, hU, hb, hsU, hinj⟩ := endpoint_geometry hs ht ht'
+  obtain ⟨d, _⟩ := compact_field_data_of_invariant_set hs hK hi ha hU hb hsU hinj hp
+  exact Or.inl ⟨d⟩
 
 end YeChenExp
 

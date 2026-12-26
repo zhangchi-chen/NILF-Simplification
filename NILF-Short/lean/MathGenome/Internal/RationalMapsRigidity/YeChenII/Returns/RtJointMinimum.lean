@@ -2,6 +2,7 @@ import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtJointMi
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Mobius
 
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtJointSteps
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 open Filter Set Function
 open scoped Topology
 
@@ -65,74 +66,23 @@ private theorem return_coincidence {d : ℕ} (f : Rat d) (T : StepCharts d)
     exact congrArg (mobiusNormalization p q) ((hsemi.iterate_right j (Y n 0)).symm)
   exact T.H.injective (hleft.injective (hret.symm.trans hPy.symm))
 
-private theorem earlier_time_coefficients {h k j : ℕ} {a m : ℤ}
-    (hk : 0 < k) (hkh : k < h) (hj : 0 < j) (hjh : j < h)
-    (ht : (j : ℤ) = a * (h : ℤ) + m * (k : ℤ)) :
-    m ≠ 0 ∧ |a| ≤ |m| := by
-  have hk' : (0 : ℤ) < k := by exact_mod_cast hk
-  have hkh' : (k : ℤ) < h := by exact_mod_cast hkh
-  have hh' : (0 : ℤ) < h := hk'.trans hkh'
-  have hj' : (0 : ℤ) < j := by exact_mod_cast hj
-  have hjh' : (j : ℤ) < h := by exact_mod_cast hjh
-  have hm : m ≠ 0 := by
-    intro he
-    rw [he, zero_mul, add_zero] at ht
-    by_cases ha : a ≤ 0
-    · rw [ht] at hj'
-      exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg ha hh'.le)) hj'
-    · have ha' : 1 ≤ a := by omega
-      have hprod := mul_le_mul_of_nonneg_right ha' hh'.le
-      rw [one_mul, ← ht] at hprod
-      omega
-  refine ⟨hm, ?_⟩
-  rcases lt_or_gt_of_ne hm with hmneg | hmpos
-  · have hmk0 := mul_neg_of_neg_of_pos hmneg hk'
-    have hmk := mul_lt_mul_of_neg_left hkh' hmneg
-    have haprod : 0 < a * (h : ℤ) := by linarith
-    have ha : 0 < a := pos_of_mul_pos_left haprod hh'.le
-    have hprod : (a + m) * (h : ℤ) < 1 * (h : ℤ) := by
-      rw [add_mul, one_mul]
-      linarith
-    have ham : a + m < 1 := lt_of_mul_lt_mul_right hprod hh'.le
-    rw [abs_of_pos ha, abs_of_neg hmneg]
-    omega
-  · have hmk0 := mul_pos hmpos hk'
-    have hmk := mul_lt_mul_of_pos_left hkh' hmpos
-    have hprod : a * (h : ℤ) < 1 * (h : ℤ) := by
-      rw [one_mul]
-      linarith
-    have ha : a < 1 := lt_of_mul_lt_mul_right hprod hh'.le
-    have hprod' : 0 < (a + m) * (h : ℤ) := by
-      rw [add_mul]
-      linarith
-    have ham : 0 < a + m := pos_of_mul_pos_left hprod' hh'.le
-    rw [abs_of_nonpos (by omega : a ≤ 0), abs_of_pos hmpos]
-    omega
+open private proper_pair_displacement from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 
 private theorem displacement_lower_bound {L : ℂ ≃L[ℝ] ℂ} {A : ℂ → ℂ}
-    {u v y : ℂ} {e : ℝ} {a m : ℤ} (hm : m ≠ 0) (ha : |a| ≤ |m|)
-    (hy : y = a • u + m • v) (he : ‖A y - L y‖ < e)
-    (hgap : 0 ≤ ‖L v‖ - ‖L u‖) :
+    {u v y : ℂ} {e : ℝ} {a m : ℤ} {h k j : ℕ}
+    (hkh : k < h) (hj : 0 < j) (hjh : j < h)
+    (ht : (j : ℤ) = a * (h : ℤ) + m * (k : ℤ))
+    (hy : y = a • u + m • v) (he : ‖A y - L y‖ < e) :
     ‖L v‖ - ‖L u‖ - e ≤ ‖A y‖ := by
-  have ha' : |(a : ℝ)| ≤ |(m : ℝ)| := by exact_mod_cast ha
-  have hm' : (1 : ℝ) ≤ |(m : ℝ)| := by
-    have h : (1 : ℤ) ≤ |m| := by
-      rcases lt_or_gt_of_ne hm with h | h
-      · rw [abs_of_neg h]; omega
-      · rw [abs_of_pos h]; omega
-    exact_mod_cast h
-  have htriangle : ‖m • L v‖ ≤ ‖L y‖ + ‖a • L u‖ := by
-    have hx : m • L v = L y - a • L u := by
-      rw [hy, map_add, map_zsmul, map_zsmul]
-      abel
-    rw [hx]
-    exact norm_sub_le _ _
-  rw [norm_zsmul ℝ, norm_zsmul ℝ, Real.norm_eq_abs, Real.norm_eq_abs] at htriangle
-  have hmul := mul_le_mul_of_nonneg_right ha' (norm_nonneg (L u))
-  have hmul' := mul_le_mul_of_nonneg_right hm' hgap
-  have htriangle' : ‖L y‖ ≤ ‖A y‖ + ‖A y - L y‖ := by
-    simpa [norm_sub_rev] using (norm_le_insert' (L y) (A y))
-  rw [one_mul, mul_sub] at hmul'
+  have hk : |(k : ℤ) - 0 * (h : ℤ)| ≤ (h : ℤ) := by
+    rw [zero_mul, sub_zero, abs_of_nonneg (by omega : (0 : ℤ) ≤ k)]
+    omega
+  have hy' : L y = a • L u + m • L v := by rw [hy, map_add, map_zsmul, map_zsmul]
+  have hb := proper_pair_displacement (j := (j : ℤ)) (h := (h : ℤ)) hy'
+    (by exact_mod_cast hj) (by exact_mod_cast hjh) ht hk
+  rw [zero_smul, sub_zero] at hb
+  have ht' := norm_le_insert' (L y) (A y)
+  rw [norm_sub_rev] at ht'
   linarith
 
 private theorem disk_norm_lt {K : ℝ} {z : ℂ} (hz : z ∈ DiskSpec.disk 0 K) : ‖z‖ < K := by
@@ -292,13 +242,11 @@ theorem joint_earlier_return_bound_conditional
       exact mul_le_mul_of_nonneg_right (disk_norm_lt hyK).le (hD n).le
     obtain ⟨a, m, hwm, htime⟩ := hncoinc j w hj hjh hw h0
       (by simpa only [hwy] using hyU) (by simpa only [hwy] using hco)
-    obtain ⟨hm, ha⟩ := earlier_time_coefficients (hdata n).2.2.2.1
-      (hdata n).2.2.2.2.1 hj hjh htime
     have hyn : y = a • u n + m • Cn n := by
       rw [← hwy, hwm, hu]
       simp only [Cn, div_eq_mul_inv, add_mul, smul_mul_assoc]
-    have hbnd := displacement_lower_bound hm ha hyn (hnerror y hyK)
-      (show 0 ≤ ‖L (Cn n)‖ - ‖L (u n)‖ by linarith)
+    have hbnd := displacement_lower_bound (L := L) (hdata n).2.2.2.2.1
+      hj hjh htime hyn (hnerror y hyK)
     rw [hyz] at hbnd
     linarith
   · linarith [lt_of_not_ge hz]

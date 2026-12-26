@@ -5,6 +5,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.JuliaExist
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mark
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.EnThick
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiShiftWidth
 import Batteries.Tactic.OpenPrivate
 
 noncomputable section
@@ -27,7 +28,10 @@ open private physical_center physical_holomorphic physical_derivative physical_n
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 attribute [local instance] sphericalSpace
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-open private holContinuous id_norm from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
+open private holContinuous id_norm derivativeNorm_nonneg from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
+open private sphericalDisk_inverse_deriv_bound
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiShiftWidth
+open private sphericalDisk_open from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 
 private theorem prepended_preimage {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) (n L M : ℕ) :
@@ -103,7 +107,10 @@ private theorem witness_radius_comparison {d : ℕ} {f : Rat d} {u : FreeUltrafi
       prependedRadius a n ≤ a.toCriticalFlightSegment.sourceRadius n *
         sphereSphericalDeriv (b.inverse n) a.p.val ∧
       sphericalDist (a.source n) a.xStar ≤
-        b.bound * a.toCriticalFlightSegment.sourceRadius n * sphereSphericalDeriv (b.inverse n) a.p.val := by
+      b.bound * a.toCriticalFlightSegment.sourceRadius n * sphereSphericalDeriv (b.inverse n) a.p.val ∧
+      κ * a.toCriticalFlightSegment.sourceRadius n ≤
+        sphereSphericalDeriv (ratIterate f (a.prefixLength n)) (a.source n) *
+          prependedRadius a n := by
   have hw := a.source_case
   rw [hb] at hw
   obtain ⟨hB, hw, _⟩ := hw
@@ -142,66 +149,47 @@ private theorem witness_radius_comparison {d : ℕ} {f : Rat d} {u : FreeUltrafi
   have hxl : a.source n = x := by simp [CriticalFlightData.source, hb, x, p]
   have hL : a.prefixLength n = L := by simp [CriticalFlightData.prefixLength, hb, L]
   have hN : a.totalLength n = L + M := by simp [CriticalFlightData.totalLength, hL, M]
-  refine ⟨hxl ▸ hxJ, by simpa only [hxl,hN] using hx, by simpa only [hxl,hL] using hFp,
-    hρx.symm ▸ hρ, ?_, ?_, by simpa only [hxl] using hxd⟩
-  · let P := A a.pCoord a.pPhase p (κ * s)
-    have hPs := mul_pos hκ hs
-    have hIH : Holomorphic (M := .sphere) (N := .sphere) W I := hI.1
-    have hP := physical_holomorphic a.pCoord a.pPhase p (κ * s) hPs unitDisk Metric.isOpen_ball
-    have hP0 := physical_center a.pCoord a.pPhase p a.p_in_chart (κ * s)
-    have hPv (z : ℂ) (hz : z ∈ unitDisk) : sphericalDist p (P z) < κ * s := by
-      have hz' : ‖z‖ < 1 := by simpa [DiskSpec.unitDisk, DiskSpec.disk, Metric.mem_ball] using hz
-      change DiskSpec.sphericalDist p (DiskSpec.A a.pCoord a.pPhase p (κ * s) z) < _
-      rw [physicalChart_dist a.pCoord a.pPhase p a.p_in_chart _ hPs]
-      exact (Real.arctan_le_self (by positivity)).trans_lt (by nlinarith only [hPs, hz'])
-    have hPW : MapsTo P unitDisk W := fun z hz =>
-      (hPv z hz).trans_le (by
+  have hIH : Holomorphic (M := .sphere) (N := .sphere) W I := hI.1
+  have hprod : sphereSphericalDeriv F x * sphereSphericalDeriv I p = 1 :=
+    inverse_norm_product f L hIH hW hFI
+  have hlow : κ * s * sphereSphericalDeriv I p ≤ prependedRadius a n := by
+    have hsub : sphericalDisk p (κ * s) ⊆ W := by
+      intro z hz
+      change sphericalDist p z < κ * s at hz
+      change sphericalDist p z < s / b.bound
+      exact hz.trans_le (by
         simpa [κ, s, div_eq_mul_inv, mul_comm] using
           mul_le_mul_of_nonneg_right (min_le_right l (1 / b.bound)) hs.le)
-    have hPV : MapsTo P unitDisk V := by
+    have hmap : MapsTo I (sphericalDisk p (κ * s)) U := by
       intro z hz
-      by_contra hnV
-      have hbd := (ht n M).2.2 p hp
-      have hcompl : P z ∈ Vᶜ := hnV
-      have h := boundary_le_dist (x := p) hcompl
-      exact (not_lt_of_ge ((mul_le_mul_of_nonneg_right (min_le_left l (1 / b.bound)) hs.le).trans
-        (hbd.trans h))) (hPv z hz)
-    have hIP := Germs.holomorphic_comp hP hIH hPW
-    have hIPU : MapsTo (I ∘ P) unitDisk U := by
-      intro z hz
-      rw [hUV]
-      change F (I (P z)) ∈ V
-      rw [show F (I (P z)) = P z from hFI (hPW hz)]
-      exact hPV hz
-    have hD := Germs.derivative_norm_comp hP hIH hPW
-      (Metric.mem_ball_self (show (0 : ℝ) < 1 by norm_num) : (0 : ℂ) ∈ unitDisk)
-    rw [hP0, physical_derivative a.pCoord a.pPhase p a.p_in_chart _ hPs] at hD
-    rw [hρx]
-    apply (coveringRadius_isGreatest (M := .sphere) hU hx).2
-    refine ⟨I ∘ P, hIP, hIPU, congrArg I hP0, ?_⟩
-    rw [hD]
-    change κ * s * sphereSphericalDeriv I p =
-      sphereSphericalDeriv I p * (κ * s / (1 + (κ * s) ^ 2 * ‖(0 : ℂ)‖ ^ 2))
-    simp [mul_comm]
+      rw [hUV, mem_preimage, show F (I z) = z from hFI (hsub hz)]
+      by_contra hnot
+      have hlower : κ * s ≤ boundaryDistance V p :=
+        (mul_le_mul_of_nonneg_right (min_le_left l (1 / b.bound)) hs.le).trans
+          ((ht n M).2.2 p hp)
+      exact (hlower.trans (boundary_le_dist (x := p) (show z ∈ Vᶜ from hnot))).not_gt hz
+    rw [hρx, mul_comm (κ * s)]
+    exact sphericalDisk_inverse_deriv_bound (mul_pos hκ hs) hU
+      (holomorphic_restrict hIH (sphericalDisk_open _ _) hsub) hmap
+  refine ⟨hxl ▸ hxJ, by simpa only [hxl, hN] using hx, by simpa only [hxl, hL] using hFp,
+    hρx.symm ▸ hρ, hlow, ?_, by simpa only [hxl] using hxd, ?_⟩
   · have hmaps : MapsTo F U V := by rw [hUV]; exact mapsTo_preimage F V
     have hle := coveringRadius_comp_le (M := .sphere) (N := .sphere) hU hV
       (holomorphic_restrict (prepended_iterate_holomorphic f L) hU.1 (subset_univ U))
       hmaps x hx
-    have hIH : Holomorphic (M := .sphere) (N := .sphere) W I := hI.1
-    have hprod := inverse_norm_product f L hIH hW hFI
-    have hD : 0 ≤ sphereSphericalDeriv I p := by
-      change 0 ≤ DiskSpec.sphereSphericalDeriv I p
-      unfold DiskSpec.sphereSphericalDeriv
-      split <;> exact div_nonneg (D12Complex.SphericalDerivative.sphericalDeriv_nonneg _ _) (by
-        unfold DiskSpec.sphericalDensity
-        positivity)
+    have hD : 0 ≤ sphereSphericalDeriv I p :=
+      derivativeNorm_nonneg (M := .sphere) (N := .sphere) I p
     rw [hρx]
-    change DiskSpec.sphereSphericalDeriv F x * coveringRadius U x ≤ coveringRadius V (F x) at hle
+    change sphereSphericalDeriv F x * coveringRadius U x ≤ coveringRadius V (F x) at hle
     rw [hFp] at hle
     have h := mul_le_mul_of_nonneg_right hle hD
-    change DiskSpec.sphereSphericalDeriv F x * coveringRadius U x * DiskSpec.sphereSphericalDeriv I p ≤ _ at h
     rw [mul_right_comm, hprod, one_mul] at h
     exact h
+  · rw [hL, hxl]
+    have hd : 0 ≤ sphereSphericalDeriv F x :=
+      derivativeNorm_nonneg (M := .sphere) (N := .sphere) F x
+    have hm := mul_le_mul_of_nonneg_left hlow hd
+    rwa [mul_left_comm, mul_assoc, hprod, mul_one] at hm
 
 
 private theorem radius_vanishes {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
@@ -250,7 +238,7 @@ theorem prependedGeometry : HiPrependedSpec.prependedGeometry_type := by
       have hd : 0 ≤ sphericalDist (a.source n) a.xStar := by
         rw [← sphericalSpace_dist]; exact dist_nonneg
       rw [Real.norm_eq_abs, abs_of_nonneg hd, Real.norm_eq_abs, abs_of_pos hn.2.2.2.1]
-      refine hn.2.2.2.2.2.2.trans ?_
+      refine hn.2.2.2.2.2.2.1.trans ?_
       calc
         _ = (b.bound / κ) *
             (κ * a.toCriticalFlightSegment.sourceRadius n *
@@ -428,7 +416,6 @@ private theorem prefix_derivative_lower {d : ℕ} {f : Rat d} {u : FreeUltrafilt
         DiskSpec.sphereSphericalDeriv (ratIterate f (a.prefixLength n)) (a.source n) *
           prependedRadius a n := by
   obtain ⟨_, _, hcase⟩ := prependedGeometry a
-  have hw := a.source_case
   cases h : a.witnessPrefix with
   | none =>
     rw [h] at hcase
@@ -441,33 +428,8 @@ private theorem prefix_derivative_lower {d : ℕ} {f : Rat d} {u : FreeUltrafilt
         (mem_univ (a.source n)) (fun _ _ => rfl)
     rw [he, one_mul]
   | some b =>
-    rw [h] at hw hcase
-    obtain ⟨⟨κ, hκ, hr⟩, _⟩ := hcase
-    refine ⟨κ, hκ, ?_⟩
-    filter_upwards [hw.2.1, hr] with n hn hn'
-    have hL : a.prefixLength n = b.time n := by simp [CriticalFlightData.prefixLength, h]
-    have hx : a.source n = b.inverse n a.p.val := by simp [CriticalFlightData.source, h]
-    rw [hL, hx]
-    let s := a.toCriticalFlightSegment.sourceRadius n
-    let p := a.p.val
-    let F := ratIterate f (b.time n)
-    let I := b.inverse n
-    have hp : p ∈ DiskSpec.sphericalDisk p (s / b.bound) := by
-      change DiskSpec.sphericalDist p p < _
-      change sphericalDist p p < _
-      rw [← sphericalSpace_dist, dist_self]
-      exact div_pos hn.1.2.2.2.1 (by linarith [hw.1])
-    have hI : Holomorphic (M := .sphere) (N := .sphere) (DiskSpec.sphericalDisk p (s / b.bound)) I :=
-      hn.1.2.2.2.2.2.2.1.1
-    have hprod := inverse_norm_product f (b.time n) hI hp hn.1.2.2.2.2.2.2.2.1
-    have hd : 0 ≤ DiskSpec.sphereSphericalDeriv F (I p) := by
-      unfold DiskSpec.sphereSphericalDeriv
-      split <;> exact div_nonneg (D12Complex.SphericalDerivative.sphericalDeriv_nonneg _ _) (by
-        unfold DiskSpec.sphericalDensity
-        positivity)
-    have hm := mul_le_mul_of_nonneg_left hn'.1 hd
-    change DiskSpec.sphereSphericalDeriv F (I p) * (κ * s * DiskSpec.sphereSphericalDeriv I p) ≤ _ at hm
-    rwa [mul_left_comm, mul_assoc, hprod, mul_one] at hm
+    obtain ⟨κ, hκ, hr⟩ := witness_radius_comparison a b h
+    exact ⟨κ, hκ, hr.mono fun _ hn => hn.2.2.2.2.2.2.2⟩
 
 private theorem prependedLimitAt {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) (c : SphereCoordinate) (v : UnitPhase)

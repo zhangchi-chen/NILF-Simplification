@@ -257,7 +257,7 @@ private lemma conjugate_limit {f : S → S} {F : Filter ℕ} {R E : ℕ → ℝ}
     rw [dist_add_left]
     linarith
 
-open private independent_of_det from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.LatTime
+open private independent_of_det_ne from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 
 private lemma prefix_independent {A : ℂ} {B : ℝ}
     (hA : (1 / 2 : ℝ) ≤ |A.im|) (hB : (1 / 2 : ℝ) ≤ |B|) :
@@ -267,7 +267,7 @@ private lemma prefix_independent {A : ℂ} {B : ℝ}
       simp [RtTranslationsSpec.translationDet]
       ring, abs_neg, abs_mul]
     nlinarith
-  exact independent_of_det (abs_pos.mp (lt_of_lt_of_le (by norm_num) hdet))
+  exact independent_of_det_ne (abs_pos.mp (lt_of_lt_of_le (by norm_num) hdet))
 
 
 open LimitSpec (FreeUltrafilter ScaleIsBigO)

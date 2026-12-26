@@ -562,6 +562,72 @@ private theorem separation_lower_bound (hh : HasRescaledPatchConvergence h)
   change δ ≤ L + 2 * ((δ - L) / 3) at hb
   linarith
 
+open private existsDiagonal from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCylWindows
+
+private theorem no_positive_on_ball
+    (hno : termNoidentity_type) (H : HasRescaledHistory h)
+    (hp : HasRescaledPatchConvergence h) {a : ℂ} {r : ℝ}
+    (hr : 0 < r) (hK : closedBall a r ⊆ h.kernel) (k : RescaledLagSequence h)
+    (hpos : ∀ᶠ n in freeFilter u, 0 < k.val n)
+    (hc : LimitSpec.TendstoLocallyUniformlyOn (freeFilter u) dist
+      (fun n => h.prefixDomain (k.val n) n) (fun n => h.prefix (k.val n) n) (ball a r) h.F) :
+    False := by
+  let i : RescaledLagSequence h := ⟨fun _ => 0, Eventually.of_forall fun _ => Nat.zero_le _⟩
+  have hV : ball a r ⊆ h.kernel := ball_subset_closedBall.trans hK
+  obtain ⟨b, hb, hb'⟩ := regular_points_in_open_patch hp H.2.2.2.2.2.2.2.1
+    isOpen_ball ⟨a, mem_ball_self hr⟩ hV
+  have hf := hp.2.2
+  refine ordered_prefix_collision (i := i) (j := k) hno H hp isOpen_ball hb hb'.2 ?_ hc hpos
+  exact ⟨fun C hC hsub => hf.1 C hC (hsub.trans hV),
+    fun C hC hsub => hf.2 C hC (hsub.trans hV)⟩
+
+private theorem euclidean_prefix_gap (hno : termNoidentity_type)
+    (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
+    {a : ℂ} {r : ℝ} (hr : 0 < r) (hK : closedBall a r ⊆ h.kernel) :
+    ∃ δ > (0 : ℝ), ∀ (j : RescaledLag h) (G : ℂ → ℂ),
+      IsPositiveRescaledLag j → HasRescaledPrefixLimit j G →
+      (∀ z ∈ closedBall a r, dist (G z) (h.F z) < δ / 2) → False := by
+  classical
+  obtain ⟨H, hp⟩ := history_patch hs
+  let K := closedBall a r
+  let b (m : ℕ) : ℝ := 1 / ((m : ℝ) + 1)
+  have hb (m : ℕ) : 0 < b m := by
+    unfold b
+    positivity
+  have hb0 : Tendsto b atTop (𝓝 0) := tendsto_one_div_add_atTop_nhds_zero_nat
+  let P (n m : ℕ) := ∃ j : ℕ, 0 < j ∧ j ≤ (h.levels.history n).length ∧
+    K ⊆ h.prefixDomain j n ∧ ∀ z ∈ K, dist (h.prefix j n z) (h.F z) < b m
+  by_contra hn
+  have hP (m : ℕ) : ∀ᶠ n in freeFilter u, P n m := by
+    obtain ⟨j, G, hj, hG, hnear⟩ : ∃ (j : RescaledLag h) (G : ℂ → ℂ),
+        IsPositiveRescaledLag j ∧ HasRescaledPrefixLimit j G ∧
+        ∀ z ∈ K, dist (G z) (h.F z) < b m / 2 := by
+      by_contra hbad
+      exact hn ⟨b m, hb m, fun j G hj hG he => hbad ⟨j, G, hj, hG, he⟩⟩
+    obtain ⟨j', hj', hjpos⟩ := hj
+    obtain ⟨_, k, hk, hc⟩ := hG
+    have he : j'.val =ᶠ[freeFilter u] k.val := Quotient.exact (hj'.trans hk.symm)
+    filter_upwards [hjpos, he, k.property, hc.1 K (isCompact_closedBall ..) hK,
+      hc.2 K (isCompact_closedBall ..) hK _ (half_pos (hb m))] with n hp' he' hk' hD hdist
+    refine ⟨k.val n, (show 0 < k.val n by rwa [← he']), hk', hD, fun z hz => ?_⟩
+    exact (dist_triangle _ (G z) _).trans_lt
+      ((add_lt_add (hdist z hz) (hnear z hz)).trans_eq (add_halves (b m)))
+  obtain ⟨i, hi, hiP⟩ := existsDiagonal (l := freeFilter u) (index := id)
+    (tendsto_id.mono_left u.property) (P := P) hP
+  let J (n : ℕ) := if hn' : P n (i n) then Classical.choose hn' else 0
+  have hJ : ∀ᶠ n in freeFilter u, 0 < J n ∧ J n ≤ (h.levels.history n).length ∧
+      K ⊆ h.prefixDomain (J n) n ∧ ∀ z ∈ K, dist (h.prefix (J n) n z) (h.F z) < b (i n) := by
+    filter_upwards [hiP] with n hni
+    simpa only [J, dite_eq_left hni] using Classical.choose_spec hni
+  let k : RescaledLagSequence h := ⟨J, hJ.mono fun _ hn' => hn'.2.1⟩
+  refine no_positive_on_ball hno H hp hr hK k (hJ.mono fun _ hn' => hn'.1) ⟨?_, ?_⟩
+  · intro L _ hL
+    exact hJ.mono fun _ he => (hL.trans ball_subset_closedBall).trans he.2.2.1
+  · intro L _ hL ε hε
+    filter_upwards [hJ, (hb0.comp hi).eventually (Iio_mem_nhds hε)] with n hj he
+    change b (i n) < ε at he
+    exact fun z hz => (hj.2.2.2 z (ball_subset_closedBall (hL hz))).trans he
+
 /-- Positive chordal separation, conditional on the no-identity theorem. -/
 theorem rescaledPrefixNonreturn_conditional :
     termNoidentity_type → rescaledPrefixNonreturn_type := by
@@ -581,15 +647,8 @@ theorem rescaledPrefixNonreturn_conditional :
   have hz : Tendsto (fun n => prefixDiskDistance h K (j n) n) (freeFilter u) (𝓝 0) := by
     simpa only [hzero, hm] using hδ
   let k : RescaledLagSequence h := ⟨j, Eventually.of_forall fun n => (hj n).2⟩
-  let i : RescaledLagSequence h := ⟨fun _ => 0, Eventually.of_forall fun _ => Nat.zero_le _⟩
-  have hV : ball a r ⊆ h.kernel := ball_subset_closedBall.trans hK
-  obtain ⟨b, hb, hb'⟩ := regular_points_in_open_patch hp H.2.2.2.2.2.2.2.1
-    isOpen_ball ⟨a, mem_ball_self hr⟩ hV
-  have hf := hp.2.2
-  refine ordered_prefix_collision (i := i) (j := k) hno H hp isOpen_ball hb hb'.2 ?_
-    (finite_limit_of_zero_separation hp hK hz) (Eventually.of_forall fun n => (hj n).1)
-  exact ⟨fun C hC hsub => hf.1 C hC (hsub.trans hV),
-    fun C hC hsub => hf.2 C hC (hsub.trans hV)⟩
+  exact no_positive_on_ball hno H hp hr hK k (Eventually.of_forall fun n => (hj n).1)
+    (finite_limit_of_zero_separation (j := k) hp hK hz)
 
 end YeChenII
 

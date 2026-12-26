@@ -80,10 +80,10 @@ that is zero at the center. -/
 private theorem displacement_of_exp_close {d : ℂ → ℂ} {r : ℝ} (hr : 0 < r)
     (hd : ∀ z, AnalyticAt ℂ d z) (hzero : d 0 = 0)
     (hclose : ∀ z ∈ ball 0 r, ‖Complex.exp (d z) - 1‖ < 1 / 2) :
-    ∀ z ∈ ball 0 (r / 2), ‖d z‖ ≤ Real.log 2 := by
+    (∀ z ∈ ball 0 r, ‖d z‖ ≤ 1) ∧
+    (∀ z ∈ ball 0 (r / 2), ‖d z‖ ≤ Real.log 2) := by
   let g := fun z => Complex.exp (d z)
   have hg : ∀ z, AnalyticAt ℂ g z := fun z => analyticAt_cexp.comp (hd z)
-  have hg0 : g 0 = 1 := by simp [g, hzero]
   have hlog : AnalyticOnNhd ℂ (fun z => Complex.log (g z)) (ball 0 r) := by
     intro z hz
     apply (hg z).clog
@@ -99,31 +99,48 @@ private theorem displacement_of_exp_close {d : ℂ → ℂ} {r : ℝ} (hr : 0 < 
     exact hsmall.mono fun z hz => Complex.log_exp hz.1 hz.2.le
   have heq := hlog.eqOn_of_preconnected_of_eventuallyEq (fun z _ => hd z)
     (convex_ball (0 : ℂ) r).isPreconnected (mem_ball_self hr) hlocal
-  intro z hz
-  have hz' : z ∈ ball (0 : ℂ) r := ball_subset_ball (by linarith) hz
-  have hm : MapsTo g (ball 0 r) (closedBall (g 0) (1 / 2)) := by
-    intro w hw
-    rw [mem_closedBall, hg0, dist_eq_norm_sub]
-    exact (hclose w hw).le
+  have hb (z : ℂ) (hz : z ∈ ball (0 : ℂ) r) : ‖d z‖ ≤ 1 := by
+    rw [← heq hz]
+    have hz' : ‖g z - 1‖ < 1 / 2 := hclose z hz
+    have hl := Complex.norm_log_one_add_half_le_self hz'.le
+    rw [add_sub_cancel] at hl
+    linarith
+  refine ⟨hb, fun z hz => ?_⟩
+  have hm : MapsTo d (ball 0 r) (closedBall (d 0) 1) := by
+    rw [hzero]
+    exact fun w hw => mem_closedBall_zero_iff.mpr (hb w hw)
   have hs := Complex.dist_le_div_mul_dist_of_mapsTo_ball
-    (fun z _ => (hg z).differentiableAt.differentiableWithinAt) hm hz'
-  rw [hg0, dist_eq_norm_sub, dist_zero_right] at hs
-  have hs' : ‖g z - 1‖ ≤ 1 / 4 := by
-    apply hs.trans
-    have hn := mem_ball_zero_iff.mp hz
-    calc
-      _ ≤ (1 / 2 : ℝ) / r * (r / 2) := mul_le_mul_of_nonneg_left hn.le (by positivity)
-      _ = 1 / 4 := by
-        field_simp
-        norm_num
-  rw [← heq hz']
-  have hbound := Complex.norm_log_one_add_half_le_self (hs'.trans (by norm_num))
-  rw [add_sub_cancel] at hbound
-  have hlog2 := Real.one_sub_inv_le_log_of_pos (by norm_num : (0 : ℝ) < 2)
-  linarith
+    (fun w _ => (hd w).differentiableAt.differentiableWithinAt) hm
+    (ball_subset_ball (by linarith) hz)
+  rw [hzero, dist_zero_right, dist_zero_right] at hs
+  have hlog := Real.one_sub_inv_le_log_of_pos (by norm_num : (0 : ℝ) < 2)
+  calc
+    ‖d z‖ ≤ 1 / r * ‖z‖ := hs
+    _ ≤ 1 / r * (r / 2) := mul_le_mul_of_nonneg_left
+      (mem_ball_zero_iff.mp hz).le (by positivity)
+    _ = 1 / 2 := by field_simp
+    _ ≤ Real.log 2 := by linarith
+
+private theorem displacement_of_ratio {c : ℂ} {j : ℕ} {r : ℝ}
+    (hc : c ≠ 0) (hr : 0 < r)
+    (h : ∀ z ∈ ball (0 : ℂ) r, ‖(f c)^[j + 1] z / a c (j + 1) - 1‖ < 1 / 2) :
+    (∀ z ∈ ball (0 : ℂ) r, ‖(f c)^[j] z - a c j‖ ≤ 1) ∧
+    (∀ z ∈ ball (0 : ℂ) (r / 2), ‖(f c)^[j] z - a c j‖ ≤ Real.log 2) := by
+  let d := fun w => (f c)^[j] w - a c j
+  refine displacement_of_exp_close (d := d) hr
+    (fun w => (iterate_analytic c j w).sub analyticAt_const) (sub_self _) ?_
+  intro w hw
+  have he : (f c)^[j + 1] w / a c (j + 1) = Complex.exp (d w) := by
+    change (f c)^[j + 1] w / (f c)^[j + 1] 0 = _
+    rw [iterate_succ_apply', iterate_succ_apply']
+    change (c * Complex.exp ((f c)^[j] w)) / (c * Complex.exp ((f c)^[j] 0)) =
+      Complex.exp ((f c)^[j] w - (f c)^[j] 0)
+    rw [Complex.exp_sub, mul_div_mul_left _ _ hc]
+  rw [← he]
+  exact h w hw
 
 private theorem prefix_univalent (c : ℂ) (hc : c ≠ 0) {r : ℝ} {N : ℕ}
-    (hdisp : ∀ j < N, ∀ z ∈ ball (0 : ℂ) r, ‖(f c)^[j] z - a c j‖ ≤ Real.log 2) :
+    (hdisp : ∀ j < N, ∀ z ∈ ball (0 : ℂ) r, ‖(f c)^[j] z - a c j‖ ≤ 1) :
     Specs.YeChenExp.Base.UnivalentOn (ball (0 : ℂ) r) ((f c)^[N]) := by
   refine ⟨⟨isOpen_ball, fun z _ => (hasDerivAt_iterate c N z).differentiableAt⟩, ?_⟩
   induction N with
@@ -134,7 +151,6 @@ private theorem prefix_univalent (c : ℂ) (hc : c ≠ 0) {r : ℝ} {N : ℕ}
     apply ih (fun j hj => hdisp j (by omega)) hx hy
     have him {z : ℂ} (hz : z ∈ ball (0 : ℂ) r) :
         -Real.pi < ((f c)^[N] z - a c N).im ∧ ((f c)^[N] z - a c N).im ≤ Real.pi := by
-      have hl := Real.log_lt_sub_one_of_pos (by norm_num : (0 : ℝ) < 2) (by norm_num)
       have ha := (Complex.abs_im_le_norm _).trans (hdisp N (by omega) z hz)
       have hp := Real.pi_gt_three
       exact ⟨by linarith [(abs_le.mp ha).1], by linarith [(abs_le.mp ha).2]⟩
@@ -251,8 +267,8 @@ theorem return_univalence_conditional
       _ = R * η / 2 := by dsimp [R]; ring
   have hdisp : ∀ j < N, ∀ z ∈ ball (0 : ℂ) (κ * s), ‖(f c)^[j] z - a c j‖ ≤ Real.log 2 := by
     intro j hj z hz
-    let d := fun w => (f c)^[j] w - a c j
-    have hclose : ∀ w ∈ ball (0 : ℂ) (R * η), ‖Complex.exp (d w) - 1‖ < 1 / 2 := by
+    have hclose : ∀ w ∈ ball (0 : ℂ) (R * η),
+        ‖(f c)^[j + 1] w / a c (j + 1) - 1‖ < 1 / 2 := by
       intro w hw
       let v : ℂ := w / (R : ℂ)
       have hRn : (R : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hR.ne'
@@ -263,18 +279,13 @@ theorem return_univalence_conditional
       have hn := hrecord p hp (j + 1) (by omega) (by omega) v hv
       have hv' : (R : ℂ) * v = w := by dsimp [v]; field_simp
       change ‖(f c)^[j + 1] ((R : ℂ) * v) / a c (j + 1) - 1‖ < 1 / 2 at hn
-      rw [hv'] at hn
-      have he : (f c)^[j + 1] w / a c (j + 1) = Complex.exp (d w) := by
-        change (f c)^[j + 1] w / (f c)^[j + 1] 0 = _
-        rw [iterate_succ_apply', iterate_succ_apply']
-        change (c * Complex.exp ((f c)^[j] w)) / (c * Complex.exp ((f c)^[j] 0)) =
-          Complex.exp ((f c)^[j] w - (f c)^[j] 0)
-        rw [Complex.exp_sub, mul_div_mul_left _ _ hc]
-      rwa [he] at hn
-    exact displacement_of_exp_close (mul_pos hR hη)
-      (fun w => (iterate_analytic c j w).sub analyticAt_const) (sub_self _)
-      hclose z (ball_subset_ball hscale hz)
-  have huni := prefix_univalent c hc hdisp
+      rwa [hv'] at hn
+    exact (displacement_of_ratio hc (mul_pos hR hη) hclose).2 z (ball_subset_ball hscale hz)
+  have hlog : Real.log 2 ≤ 1 := by
+    have h := Real.log_lt_sub_one_of_pos (by norm_num : (0 : ℝ) < 2) (by norm_num)
+    linarith
+  have huni := prefix_univalent c hc (N := N) (r := κ * s)
+    (fun j hj z hz => (hdisp j hj z hz).trans hlog)
   have hr : 0 < κ * s := mul_pos hκ hs
   refine ⟨hdisp, huni, le_sSup ⟨κ * s, hr, rfl, huni⟩,
     (hupper N hN).trans (ENNReal.ofReal_le_ofReal

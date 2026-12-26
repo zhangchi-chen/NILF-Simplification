@@ -44,6 +44,36 @@ private theorem univalent_comp {U V : Set ℂ} {p q : ℂ → ℂ}
     UnivalentOn U (p ∘ q) :=
   ⟨⟨hq.1.1, fun z hz => (hp.1.2 _ (hm hz)).comp z (hq.1.2 z hz)⟩, hp.2.comp hq.2 hm⟩
 
+open private domain_of_pair from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
+open private inverse_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+
+private theorem disk_image_data {C S K : Set ℂ} {ψ φ v g F : ℂ → ℂ}
+    (hψ : BiholomorphicPair unitDisk C ψ φ) (hv : BiholomorphicPair unitDisk S v g)
+    (hSD : S ⊆ unitDisk) (hK : ψ '' S ⊆ K)
+    (hf : HolomorphicOn K F) (hG : UnivalentOn S (F ∘ ψ)) :
+    IsSimplyConnected (ψ '' S) ∧ UnivalentOn (ψ '' S) F ∧
+      UnivalentOn unitDisk (ψ ∘ v) ∧ (ψ ∘ v) '' unitDisk = ψ '' S := by
+  let p := ψ ∘ v
+  have hp : UnivalentOn unitDisk p :=
+    univalent_comp (pair_univalent hψ) (pair_univalent hv) (fun _ hz => hSD (hv.2.2.1 hz))
+  have hi : p '' unitDisk = ψ '' S := by
+    change (ψ ∘ v) '' unitDisk = ψ '' S
+    rw [image_comp, pair_image hv]
+  let q := LimitSpec.chartInverse unitDisk p
+  have hl : LeftInvOn q p unitDisk := hp.2.leftInvOn_invFunOn
+  have hb : BiholomorphicPair unitDisk (p '' unitDisk) p q := by
+    refine ⟨hp.1, inverse_holomorphic (M := .plane) (N := .plane) hp.1 hp.2,
+      fun _ hz => mem_image_of_mem p hz, ?_, hl, ?_⟩
+    · rintro _ ⟨z, hz, rfl⟩
+      change q (p z) ∈ unitDisk
+      rwa [hl hz]
+    · rintro _ ⟨z, hz, rfl⟩
+      exact congrArg p (hl hz)
+  rw [hi] at hb
+  refine ⟨(domain_of_pair hb).2.1, ⟨⟨hb.2.1.1, fun z hz => hf.2 z (hK hz)⟩, ?_⟩, hp, hi⟩
+  rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb', rfl⟩ hab
+  exact congrArg ψ (hG.2 ha hb' hab)
+
 private theorem pair_deriv_ne {U V : Set ℂ} {p q : ℂ → ℂ}
     (h : BiholomorphicPair U V p q) {z : ℂ} (hz : z ∈ U) : deriv p z ≠ 0 := by
   have hcomp := ((h.2.1.2 _ (h.2.2.1 hz)).hasDerivAt.comp z (h.1.2 _ hz).hasDerivAt)

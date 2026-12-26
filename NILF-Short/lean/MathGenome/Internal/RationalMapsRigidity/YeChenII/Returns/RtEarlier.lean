@@ -31,6 +31,15 @@ private theorem small_inside (s : Data) {n : ℕ} (hn : s.ValidAt n)
   have hcenter := mem_ball.mp hn.1
   exact mem_closedBall.mpr ((dist_triangle z (s.z₀ n) s.center).trans
     (by rw [dist_eq_norm z (s.z₀ n)]; linarith))
+private theorem center_minimum (s : Data) (hv : s.Valid) :
+    ∀ᶠ n in s.l, ∀ j, 0 < j → j ≤ s.h n → s.z₀ n ∈ s.dom n j →
+      ‖s.d n‖ ≤ ‖s.M n j (s.z₀ n) - s.z₀ n‖ := by
+  filter_upwards [hv.1, (scale_limits s hv).2.2.eventually_lt_const (half_pos s.radius_pos)]
+    with n hn hsmall j hj hjh hz
+  by_contra! h
+  have hD : s.M n j (s.z₀ n) ∈ s.D := small_inside s hn ((h.trans_le hn.2.2.2.2.2.2).trans hsmall).le
+  exact h.not_ge (hn.2.2.1.2.2.2 j ⟨hj, hjh, _, hD, return_eq s n j hz⟩)
+
 
 private theorem iterate_remaining (s : Data) {n k : ℕ} (hk : k ≤ s.p n)
     {a b : ℂ} (he : RatdefsSpec.ratIterate s.f k (s.Y n (s.z₀ n)) = s.Y n a)
@@ -77,7 +86,7 @@ private theorem earlier_branches (s : Data) (hv : s.Valid) {A : ℝ} (hA : 0 < A
       simpa using tendsto_const_nhds.mul (scale_limits s hv).2.1).eventually_lt_const
         (half_pos s.radius_pos)
   refine ⟨R, hR, C, hC, ?_⟩
-  filter_upwards [hv.1, hk, hsec, hsmall] with n hn hkn hsec hsmall
+  filter_upwards [hv.1, hk, hsec, hsmall, center_minimum s hv] with n hn hkn hsec hsmall hminAll
   obtain ⟨hk₀, hkp, hw, he⟩ := hkn
   have hmin := hn.2.2.1
   have hp := hmin.2.2.1
@@ -89,11 +98,7 @@ private theorem earlier_branches (s : Data) (hv : s.Valid) {A : ℝ} (hA : 0 < A
     rw [add_sub_cancel_left]; exact hw.trans hsmall.le)
   obtain ⟨hkdom, hke⟩ := return_of_eq s n (k n) hn.2.1.2 hmin.1 (hmin.2.1 ha) he.symm
   have hdw : ‖s.d n‖ ≤ ‖w n‖ := by
-    have hj : k n ∈ identityReturnTimes s.f (s.Y n) s.D (s.z₀ n) (s.h n) :=
-      ⟨hk₀, hkp.le.trans hp.2.1, ⟨a, ha, he.symm⟩⟩
-    have hm := hmin.2.2.2 _ hj
-    change ‖s.d n‖ ≤ ‖s.M n (k n) (s.z₀ n) - s.z₀ n‖ at hm
-    simpa [hke, a, add_sub_cancel_left] using hm
+    simpa [hke, a, add_sub_cancel_left] using hminAll _ hk₀ (hkp.le.trans hp.2.1) hkdom
   have hre := iterate_remaining s hkp.le he (return_eq s n (s.p n) hpdom).symm
   obtain ⟨hrdom, hrE⟩ := return_of_eq s n (s.p n - k n) hn.2.1.2
     (hmin.2.1 ha) (hmin.2.1 hpD) hre.symm
@@ -119,54 +124,6 @@ private theorem limit_le_of_eventually {l : Filter ℕ} [l.NeBot] {f g : ℕ →
     (ha : Tendsto f l (𝓝 a)) (hb : Tendsto g l (𝓝 b)) (hle : ∀ᶠ n in l, f n ≤ g n) :
     a ≤ b := le_of_tendsto_of_tendsto ha hb hle
 
-private theorem remaining_minimum (s : Data) (hv : s.Valid) {R C : ℝ} (hR : 0 < R)
-    (hC : 0 < C) {k : ℕ → ℕ} {w : ℕ → ℂ}
-    (hw₀ : Tendsto (fun n => ‖w n‖) s.l (𝓝 0))
-    (hk : ∀ᶠ n in s.l, k n < s.p n)
-    (hbranch : ∀ᶠ n in s.l, ‖s.d n‖ ≤ ‖w n‖ ∧
-      BranchAt s n (s.p n - k n) (s.z₀ n + w n) (s.d n - w n) R C) :
-    ∀ᶠ n in s.l,
-      ‖s.d n‖ / ‖w n‖ ≤ ‖s.d n - w n‖ / ‖w n‖ +
-        (C * Real.sqrt (s.eps n) + C * ‖w n‖) := by
-  let err n := C * Real.sqrt (s.eps n) + C * ‖w n‖
-  have herr : Tendsto err s.l (𝓝 0) := by
-    simpa [err] using (tendsto_const_nhds.mul (scale_limits s hv).1).add
-      (tendsto_const_nhds.mul hw₀)
-  have hclose : ∀ᶠ n in s.l, (2 + err n) * ‖w n‖ < s.radius / 2 :=
-    (show Tendsto (fun n => (2 + err n) * ‖w n‖) s.l (𝓝 0) by
-      simpa using (tendsto_const_nhds.add herr).mul hw₀).eventually_lt_const
-        (half_pos s.radius_pos)
-  filter_upwards [hv.1, hk, hbranch, hclose, hw₀.eventually_lt_const hR] with
-    n hn hk hb hclose hwr
-  obtain ⟨hdw, hb⟩ := hb
-  let j := s.p n - k n
-  let z := s.z₀ n
-  let m := s.M n j z
-  have hy : z ∈ ball (z + w n) R := by
-    rw [mem_ball, dist_comm, dist_eq_norm, add_sub_cancel_left]; exact hwr
-  have hrem : ‖m - z - (s.d n - w n)‖ ≤ err n * ‖w n‖ := by
-    simpa [m, j, z, err, norm_sub_rev (s.z₀ n) _, add_sub_cancel_left, add_mul, pow_two,
-      mul_assoc] using branch_error hC.le hb hy
-  have hbound : ‖m - z‖ ≤ ‖s.d n - w n‖ + err n * ‖w n‖ := calc
-    _ ≤ ‖s.d n - w n‖ + ‖m - z - (s.d n - w n)‖ := by
-      convert (norm_add_le (s.d n - w n) (m - z - (s.d n - w n))) using 2
-      ring
-    _ ≤ _ := add_le_add_right hrem _
-  have hD : m ∈ s.D := small_inside s hn (hbound.trans (by
-    calc
-      _ ≤ (‖s.d n‖ + ‖w n‖) + err n * ‖w n‖ :=
-        add_le_add_left (norm_sub_le _ _) _
-      _ ≤ (2 + err n) * ‖w n‖ := by rw [show (2 + err n) * ‖w n‖ = 2 * ‖w n‖ + err n * ‖w n‖ by ring]; linarith
-      _ ≤ _ := hclose.le))
-  have hmin := hn.2.2.1
-  have hj : j ∈ identityReturnTimes s.f (s.Y n) s.D z (s.h n) := by
-    refine ⟨by dsimp [j]; omega, (Nat.sub_le _ _).trans hmin.2.2.1.2.1, ?_⟩
-    exact ⟨m, hD, return_eq s n j (hb.2.2.1 hy)⟩
-  have hm := hmin.2.2.2 j hj
-  have hwp := hn.2.2.2.2.2.1.trans_le hdw
-  exact (div_le_iff₀ hwp).2 (hm.trans (hbound.trans_eq (by
-    dsimp [err]
-    field_simp)))
 
 private def zoom (z a u : ℂ) : ℂ := z + a * u
 private def zoomOut (z a y : ℂ) : ℂ := (y - z) / a
@@ -361,7 +318,7 @@ private theorem enlarged_translation (s : Data) {r : ℕ → ℝ}
     let out := zoomOut (s.z₀ n) (r n : ℂ) (s.M n (j n) (zoom (s.z₀ n) (r n : ℂ) u))
     have hd' : dist out (u + V) < δ := by
       simpa only [dist_eq_norm, ← sub_sub] using hclose
-    have hpow := zoom_power s (e := 1) (by simp) hp (by simpa using hdom) 
+    have hpow := zoom_power s (e := 1) (by simp) hp (by simpa using hdom)
     have hb : ‖out‖ < B + ‖V‖ + δ := by
       have hle := norm_le_norm_add_norm_sub (u + V) out
       rw [norm_sub_rev (u + V) out] at hle
@@ -695,16 +652,6 @@ private theorem exclude_along_free (s : Data) (U : FreeUltrafilter)
     limit_le_of_eventually hd tendsto_const_nhds (by
       filter_upwards [hrp, hb] with n hn hb
       exact (div_le_one₀ hn).2 hb.1)
-  have hrem := remaining_minimum s hv hR hC hr (hk.mono fun _ h => h.2.1)
-    (hb.mono fun _ h => ⟨h.1, h.2.2⟩)
-  have hErr : Tendsto (fun n => C * Real.sqrt (s.eps n) + C * r n) s.l (𝓝 0) := by
-    simpa using (tendsto_const_nhds.mul (scale_limits s hv).1).add (tendsto_const_nhds.mul hr)
-  have hle₂ : ‖u₁ + u₂‖ ≤ ‖u₂‖ := by
-    apply limit_le_of_eventually hd (g := fun n => ‖v₂ n‖ + (C * Real.sqrt (s.eps n) + C * r n))
-      (by simpa using h₂.norm.add hErr)
-    filter_upwards [hrp, hrem] with n hn hrem
-    dsimp only [v₂]; rw [ norm_div_real hn.le]
-    exact hrem
   let good n := s.ValidAt n ∧ 0 < r n ∧ 0 < k n ∧ k n < s.p n
   have hg : ∀ᶠ n in s.l, good n := by
     filter_upwards [hv.1, hrp, hk] with n hv hr hk
@@ -728,6 +675,22 @@ private theorem exclude_along_free (s : Data) (U : FreeUltrafilter)
   have z₁ := zoom_branch s hR hC (e := 1) (by simp) hr hsq hrq h₁ hb₁
   have z₂ := zoom_branch s hR hC (e := 1) (by simp) hr hsq hrq h₂ hb₂
   simp only [Complex.ofReal_one, mul_one, div_one] at z₁ z₂
+  have hle₂ : ‖u₁ + u₂‖ ≤ ‖u₂‖ := by
+    let v n := (s.M n (j₂ n) (s.z₀ n) - s.z₀ n) / (r n : ℂ)
+    have hlim : Tendsto v s.l (𝓝 u₂) := by
+      apply Metric.tendsto_nhds.mpr
+      intro η hη
+      filter_upwards [z₂ 0 η le_rfl hη] with n hn
+      simpa [dist_eq_norm, v, zoom, zoomOut] using (hn 0 (by simp)).2
+    apply limit_le_of_eventually hd hlim.norm
+    filter_upwards [hv.1, hk, hrp, center_minimum s hv, z₂ 0 1 le_rfl zero_lt_one]
+      with n hn hk hp hm hstep
+    have hz : s.z₀ n ∈ s.dom n (j₂ n) := by simpa [zoom] using (hstep 0 (by simp)).1
+    have hj : 0 < j₂ n := Nat.sub_pos_of_lt hk.2.1
+    have hjh : j₂ n ≤ s.h n := (Nat.sub_le _ _).trans hn.2.2.1.2.2.1.2.1
+    dsimp only [v]
+    rw [norm_div_real hp.le]
+    exact div_le_div_of_nonneg_right (hm _ hj hjh hz) hp.le
   have htrans : RtTranslationsSpec.TwoTranslationLimits s.l s.degree_ge s.f μ
       (enlargedDisk s r good) (enlargedChart s r good) (posTime k) (posTime j₂) u₁ u₂ ν := by
     refine ⟨hμ, ?_, enlarged_translation s hr hg hrp (ht k) hv.1 z₁,

@@ -388,57 +388,8 @@ theorem return_with_halfPlaneLift_conditional
     Specs.YeChenExp.M142.return_with_halfPlaneLift_type :=
   return_with_halfPlaneLift_of_return_univalence compare return_univalence
 
-/-- If a zero-free iterate is uniformly large on the circle of radius
-(2A), a small value at one point of radius (A) bounds its modulus on
-the closed disk of radius (A). -/
-private theorem normalized_bound_of_omission {M ε : ℝ} (hM : 0 < M) (hε : 0 < ε) :
-    ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ (G : ℂ → ℂ) (β : ℂ),
-      1 ≤ ‖β‖ → ‖β‖ ≤ M → G 0 = 1 →
-      D12Complex.HolomorphicOn (ball 0 1) G →
-      (∀ z ∈ ball 0 1, G z ≠ 0 ∧ G z ≠ β) →
-      ∀ z ∈ ball (0 : ℂ) η, ‖G z - 1‖ < ε := by
-  let U := ball (0 : ℂ) 1
-  have hzero : (0 : ℂ) ∈ U := mem_ball_self zero_lt_one
-  obtain ⟨R, hR, hsub, C, hC, hbound⟩ :=
-    D12Complex.SchottkyPropagation.local_bound U 0
-      ⟨⟨0, hzero⟩, isOpen_ball, (convex_ball 0 1).isPreconnected⟩ hzero 0 hzero
-  let η := min 1 (min R (ε * R / (2 * C * M)))
-  refine ⟨η, by dsimp [η]; positivity, min_le_left _ _, ?_⟩
-  intro G β hβ hβM hGzero hG hGomit z hz
-  have hβpos : 0 < ‖β‖ := zero_lt_one.trans_le hβ
-  let F := fun z => G z / β
-  have hF : D12Complex.HolomorphicOn U F :=
-    ⟨hG.1, fun z hz => (hG.2 z hz).div_const _⟩
-  have hFzero : ‖F 0‖ ≤ 1 := by
-    change ‖G 0 / β‖ ≤ 1
-    rw [hGzero, norm_div, norm_one, div_le_one hβpos]
-    exact hβ
-  have hb := hbound F hF
-    (fun z hz => div_ne_zero (hGomit z hz).1 (norm_pos_iff.mp hβpos))
-    (fun z hz h => (hGomit z hz).2 ((div_eq_iff (norm_pos_iff.mp hβpos)).mp h |>.trans (one_mul _)))
-    hFzero
-  have hmap : MapsTo F (ball 0 R) (closedBall (F 0) (2 * C)) := by
-    intro w hw
-    change dist (F w) (F 0) ≤ 2 * C
-    rw [dist_eq_norm]
-    have hwC := hb w (ball_subset_closedBall hw)
-    have h0C := hb 0 (mem_closedBall_self hR.le)
-    exact (norm_sub_le _ _).trans (by linarith)
-  have hdiff : DifferentiableOn ℂ F (ball 0 R) :=
-    fun w hw => (hF.2 w (hsub (ball_subset_closedBall hw))).differentiableWithinAt
-  have hzR : z ∈ ball (0 : ℂ) R := ball_subset_ball
-    ((min_le_right _ _).trans (min_le_left _ _)) hz
-  have hzη := mem_ball_zero_iff.mp hz
-  have hzsmall : ‖z‖ < ε * R / (2 * C * M) :=
-    hzη.trans_le ((min_le_right _ _).trans (min_le_right _ _))
-  have hdist := Complex.dist_le_div_mul_dist_of_mapsTo_ball hdiff hmap hzR
-  simp only [dist_eq_norm, sub_zero, F, ← sub_div, norm_div, hGzero] at hdist
-  calc
-    ‖G z - 1‖ ≤ (2 * C / R * ‖z‖) * ‖β‖ := (div_le_iff₀ hβpos).mp hdist
-    _ ≤ (2 * C / R * ‖z‖) * M := by gcongr
-    _ < (2 * C / R * (ε * R / (2 * C * M))) * M := by gcongr
-    _ = ε := by field_simp
-
+open private normalized_bound_of_omission record_ratio_control
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRecordNormal
 private theorem norm_deriv_le_on_half_disk {F : ℂ → ℂ} {R B : ℝ}
     (hR : 0 < R) (hF : DifferentiableOn ℂ F (ball 0 R))
     (hB : ∀ w ∈ ball 0 R, ‖F w‖ ≤ B) {z : ℂ} (hz : z ∈ ball 0 (R / 2)) :
@@ -527,7 +478,7 @@ theorem return_with_halfPlaneLift_of_record_omission
   apply return_with_halfPlaneLift_of_large_record_univalence compare
   intro c μ Γ hreg hΓ ε hε
   obtain ⟨s₁, κ, M, hs₁, hκ, hM, homit⟩ := omission c μ Γ hreg hΓ ε hε
-  obtain ⟨R, hR, hR₁, hbound⟩ := normalized_bound_of_omission hM (ε := 1) zero_lt_one
+  obtain ⟨R, hR, hR₁, hbound⟩ := normalized_bound_of_omission zero_lt_one hM (ε := 1) zero_lt_one
   obtain ⟨η, hη, huni⟩ := univalent_on_smaller_disk_of_bound hR
     (show (0 : ℝ) < 2 by norm_num) (mul_pos hκ hε)
   refine ⟨s₁, η * κ, hs₁, mul_pos hη hκ, ?_⟩
@@ -596,7 +547,7 @@ theorem return_with_halfPlaneLift_of_record_avoidance
   have hρ : 0 < ρ := lt_min hδ zero_lt_one
   let m := 2 / ρ
   have hm : 0 < m := div_pos (by norm_num) hρ
-  obtain ⟨η, hη, _, hclose⟩ := normalized_bound_of_omission hm
+  obtain ⟨η, hη, _, hclose⟩ := normalized_bound_of_omission zero_lt_one hm
     (show (0 : ℝ) < 1 / 2 by norm_num)
   refine ⟨s₁, η * ρ, 1, hs₁, mul_pos hη hρ, zero_lt_one, ?_⟩
   intro p hp hrecord hrs hD
@@ -659,7 +610,7 @@ private theorem avoidance_of_no_periodic_point {κ : ℝ} (hκ : 0 < κ) (hκ₁
     ∃ δ : ℝ, 0 < δ ∧ ∀ (c : ℂ) (p : ℕ), c ≠ 0 → 1 ≤ p →
       (∀ z ∈ disk 0 (κ ^ 2 * ‖a c p‖), (f c)^[p] z ≠ z) →
       ∀ z : ℂ, δ * ‖a c p‖ ≤ max ‖z‖ ‖(f c)^[p] z‖ := by
-  obtain ⟨R, hR, hR₁, hbound⟩ := normalized_bound_of_omission
+  obtain ⟨R, hR, hR₁, hbound⟩ := normalized_bound_of_omission zero_lt_one
     (M := 2) (ε := 1) (by norm_num) (by norm_num)
   refine ⟨κ ^ 2 * R ^ 2 / 4, by positivity, ?_⟩
   intro c p hc hp hfree z
@@ -956,110 +907,18 @@ theorem record_annulus_covered_of_no_return_with_halfPlaneLift
   intro c μ Γ hreg hΓ ε hε
   exact h c μ Γ hreg hΓ ε hε
 
-private theorem bound_inner_disk_of_avoidance {c : ℂ} {n : ℕ} {A m : ℝ} {x : ℂ}
-    (hc : c ≠ 0) (hn : 0 < n) (hA : 0 < A) (hm : 0 < m) (hx : ‖x‖ = A)
-    (hboundary : ∀ z ∈ sphere (0 : ℂ) (2 * A), m ≤ ‖(f c)^[n] z‖) :
-    ∀ z ∈ closedBall (0 : ℂ) A,
-      ‖(f c)^[n] z‖ ≤ m * Real.exp (9 * Real.log (‖(f c)^[n] x‖ / m)) := by
-  let F := fun z : ℂ => (f c)^[n] z / (m : ℂ)
-  let H := fun z => Real.log ‖F z‖
-  have hF (z : ℂ) : F z ≠ 0 :=
-    div_ne_zero (iterate_ne_zero hc hn z) (Complex.ofReal_ne_zero.mpr hm.ne')
-  have hnorm (z : ℂ) : ‖F z‖ = ‖(f c)^[n] z‖ / m := by
-    simp only [F, norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hm]
-  have hdiff (z : ℂ) : DifferentiableAt ℂ F z :=
-    (hasDerivAt_iterate c n z).differentiableAt.div_const _
-  let U := ball (0 : ℂ) (2 * A)
-  have hH : D12Complex.HarmonicOn U H := by
-    have hs : U ∩ {z | F z ≠ 0} = U :=
-      inter_eq_left.mpr fun z _ => hF z
-    have hh := log_norm_harmonic U F ⟨isOpen_ball, fun z _ => hdiff z⟩
-    rw [hs] at hh
-    exact hh
-  have hcont : Continuous H :=
-    continuous_iff_continuousAt.mpr fun z =>
-      ((hdiff z).continuousAt.norm.log (norm_ne_zero_iff.mpr (hF z)))
-  have hnonneg : ∀ w ∈ U, 0 ≤ H w := by
-    apply harmonic_boundary_minimum U H 0 isBounded_ball hH
-    intro ξ hξ ε hε
-    have hb : 0 ≤ H ξ := by
-      apply Real.log_nonneg
-      rw [hnorm, le_div_iff₀ hm, one_mul]
-      exact hboundary ξ (frontier_ball_subset_sphere hξ)
-    obtain ⟨δ, hδ, hnear⟩ := Metric.continuousAt_iff.mp (hcont.continuousAt (x := ξ)) ε hε
-    refine ⟨δ, hδ, fun z _ hz => ?_⟩
-    have hv := hnear hz
-    rw [Real.dist_eq] at hv
-    linarith [(abs_lt.mp hv).1]
-  have hbound (z : ℂ) (hz : ‖z‖ ≤ A) :
-      (1 / 3) * H 0 ≤ H z ∧ H z ≤ 3 * H 0 := by
-    have hzU : z ∈ U := mem_ball_zero_iff.mpr (hz.trans_lt (by linarith))
-    obtain ⟨hl, hu⟩ := harnack_disk H 0 (2 * A) (by positivity) hH hnonneg z hzU
-    rw [sub_zero] at hl hu
-    have h0 := hnonneg 0 (mem_ball_self (by positivity))
-    have hlc : (1 / 3 : ℝ) ≤ (2 * A - ‖z‖) / (2 * A + ‖z‖) := by
-      apply (le_div_iff₀ (by positivity)).mpr
-      linarith
-    have huc : (2 * A + ‖z‖) / (2 * A - ‖z‖) ≤ 3 := by
-      apply (div_le_iff₀ (by linarith)).mpr
-      linarith
-    exact ⟨(mul_le_mul_of_nonneg_right hlc h0).trans hl,
-      hu.trans (mul_le_mul_of_nonneg_right huc h0)⟩
-  intro z hz
-  have hlog : H z ≤ 9 * H x := by
-    linarith [(hbound z (mem_closedBall_zero_iff.mp hz)).2, (hbound x hx.le).1]
-  have he := Real.exp_le_exp.mpr hlog
-  change Real.exp (Real.log ‖F z‖) ≤ Real.exp (9 * Real.log ‖F x‖) at he
-  rw [Real.exp_log (norm_pos_iff.mpr (hF z)), hnorm z, hnorm x] at he
-  exact (div_le_iff₀ hm).mp he |>.trans_eq (mul_comm _ _)
+open private prefix_univalent displacement_of_ratio
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MUni
 
 private theorem univalent_iterate_of_normalized_bound {c : ℂ} {p : ℕ} {R : ℝ}
     (hc : c ≠ 0) (hR : 0 < R)
     (hclose : ∀ j : ℕ, 1 ≤ j → j ≤ p → ∀ z ∈ disk 0 R,
       ‖(f c)^[j] z / a c j - 1‖ < 1 / 2) :
     UnivalentOn (disk 0 R) ((f c)^[p]) := by
-  let U := disk (0 : ℂ) R
-  have hzero : (0 : ℂ) ∈ U := mem_ball_self hR
-  have hcont (j : ℕ) : Continuous ((f c)^[j]) :=
-    continuous_iff_continuousAt.mpr fun z => (hasDerivAt_iterate c j z).continuousAt
-  refine ⟨⟨isOpen_ball, fun z _ => (hasDerivAt_iterate c p z).differentiableAt⟩, ?_⟩
-  have hinj (j : ℕ) (hj : j ≤ p) : InjOn ((f c)^[j]) U := by
-    induction j with
-    | zero => exact injOn_id U
-    | succ j ih =>
-      let G := fun z : ℂ => (f c)^[j + 1] z / a c (j + 1)
-      let A := fun z : ℂ => (f c)^[j] z - a c j
-      let B := fun z : ℂ => Complex.log (G z)
-      have haj : a c (j + 1) ≠ 0 := iterate_ne_zero hc j.succ_pos 0
-      have hG : Continuous G := (hcont (j + 1)).div_const _
-      have hslit (z : ℂ) (hz : z ∈ U) : G z ∈ Complex.slitPlane := by
-        have h := hclose (j + 1) (by omega) hj z hz
-        change ‖G z - 1‖ < 1 / 2 at h
-        have hre := (Complex.abs_re_le_norm (G z - 1)).trans_lt h
-        rw [Complex.sub_re, Complex.one_re] at hre
-        exact Complex.mem_slitPlane_iff.mpr (Or.inl (by linarith [(abs_lt.mp hre).1]))
-      have hA (z : ℂ) : Complex.exp (A z) = G z := by
-        have hstep (w : ℂ) : (f c)^[j + 1] w = f c ((f c)^[j] w) :=
-          iterate_succ_apply' _ _ _
-        have ha : a c (j + 1) = f c (a c j) := hstep 0
-        dsimp only [A, G]
-        rw [hstep, ha, Complex.exp_sub]
-        change _ = (c * Complex.exp _) / (c * Complex.exp _)
-        field_simp [hc, Complex.exp_ne_zero]
-      have hmark : A 0 = B 0 := by
-        change a c j - a c j = Complex.log (a c (j + 1) / a c (j + 1))
-        rw [sub_self, div_self haj, Complex.log_one]
-      have hAB : EqOn A B U := MarkedLog.iterate_lifts_eqOn (c := 1) one_ne_zero 1
-        (convex_ball 0 R).isPreconnected hzero
-        ((hcont j).sub continuous_const).continuousOn (hG.continuousOn.clog hslit)
-        (fun z hz => by
-          change (1 : ℂ) * Complex.exp (A z) = 1 * Complex.exp (B z)
-          rw [hA z, Complex.exp_log (Complex.slitPlane_ne_zero (hslit z hz))]) hmark
-      intro z hz w hw heq
-      apply ih (Nat.le_of_succ_le hj) hz hw
-      have hB : B z = B w := by dsimp only [B, G]; rw [heq]
-      exact sub_left_injective ((hAB hz).trans (hB.trans (hAB hw).symm))
-  exact hinj p le_rfl
+  apply prefix_univalent c hc
+  intro j hj
+  exact (displacement_of_ratio (j := j) hc hR
+    (hclose (j + 1) (by omega) (by omega))).1
 
 /-- Uniform closeness of the normalized iterates at strict records is enough
 for the large-derivative case. The logarithms with the mark at zero agree
@@ -1118,53 +977,27 @@ theorem return_with_halfPlaneLift_of_nearby_visit_avoidance
   have hδ₁ : δ ≤ 1 := (min_le_right _ _).trans (by norm_num)
   let B := max 1 (δ * Real.exp (9 * Real.log (1 / δ)))
   have h₁B : 1 ≤ B := le_max_left _ _
-  have hB : 0 < B := zero_lt_one.trans_le h₁B
   obtain ⟨s₂, δ₁, hs₂, hδ₁', hnear⟩ := avoidance c μ Γ hreg hΓ ε hε B h₁B
   let τ := min δ δ₁
   have hτ : 0 < τ := lt_min hδ hδ₁'
   have hτδ : τ ≤ δ := min_le_left _ _
-  let M := max 2 (2 * B / τ)
-  have hM : 0 < M := lt_of_lt_of_le (by norm_num) (le_max_left _ _)
-  obtain ⟨η, hη, _, hunif⟩ := normalized_bound_of_omission (M := M) (ε := 1 / 4)
-    hM (by norm_num)
+  obtain ⟨η, hη, _, hunif⟩ := record_ratio_control hc hntrap hδ hτ hτδ hδ₁
   refine ⟨min s₁ s₂, τ * η, lt_min hs₁ hs₂, mul_pos hτ hη, ?_⟩
   intro p hp hrecord hr hrs hD
   let r := (b c p).toReal
   have hscale : 0 < τ * r := mul_pos hτ hr
   have hR : 0 < τ * η * r := by positivity
   have hscaleC : (↑(τ * r) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hscale.ne'
-  have hscale_le : τ * r ≤ δ * r := mul_le_mul_of_nonneg_right hτδ hr.le
-  have hpmin (w : ℂ) (hw : ‖w‖ < δ * r) :
-      δ * r ≤ ‖(f c)^[p] w‖ := by
-    have h := (mul_le_mul_of_nonneg_right (min_le_left δ₀ (1 / 2)) hr.le).trans
-      (havoid p hp hrecord (hrs.trans_le (min_le_left _ _)) hD p hp.1 le_rfl
-        (by simpa only [one_mul] using hrecord.ge) w)
-    exact (le_max_iff.mp h).resolve_left (not_le_of_gt hw)
-  have hmin (j : ℕ) (hj : 1 ≤ j) (hjp : j ≤ p) (hjr : ‖a c j‖ ≤ B * r)
-      (w : ℂ) (hw : ‖w‖ < τ * r) : τ * r ≤ ‖(f c)^[j] w‖ := by
-    have h := (mul_le_mul_of_nonneg_right (min_le_right δ δ₁) hr.le).trans
-      (hnear p hp hrecord (hrs.trans_le (min_le_right _ _)) hD j hj hjp hjr w)
-    exact (le_max_iff.mp h).resolve_left (not_le_of_gt hw)
   apply univalent_iterate_of_normalized_bound hc hR
   intro j hj hjp w hw
-  let A := ‖a c j‖
-  have hA : 0 < A := norm_pos_iff.mpr (iterate_ne_zero hc hj 0)
-  let φ := fun z : ℂ => (↑(τ * r) : ℂ) * z
-  have hφ (z : ℂ) (hz : z ∈ ball 0 1) : ‖φ z‖ < τ * r := by
-    rw [show ‖φ z‖ = ‖(↑(τ * r) : ℂ)‖ * ‖z‖ from norm_mul _ _,
-      Complex.norm_real, Real.norm_eq_abs, abs_of_pos hscale]
-    simpa only [mul_one] using mul_lt_mul_of_pos_left (mem_ball_zero_iff.mp hz) hscale
-  let G := fun z => (f c)^[j] (φ z) / a c j
-  have hGdiff (z : ℂ) : DifferentiableAt ℂ G z :=
-    ((hasDerivAt_iterate c j (φ z)).differentiableAt.comp z
-      (differentiableAt_id.const_mul _)).div_const _
-  have hG : D12Complex.HolomorphicOn (ball 0 1) G :=
-    ⟨isOpen_ball, fun z _ => hGdiff z⟩
-  have hG0 : G 0 = 1 := by
-    rw [show G 0 = a c j / a c j by simp only [G, φ, mul_zero, a]]
-    exact div_self (iterate_ne_zero hc hj 0)
-  have hGnz (z : ℂ) : G z ≠ 0 :=
-    div_ne_zero (iterate_ne_zero hc hj _) (iterate_ne_zero hc hj _)
+  have hlim := hunif hj hjp
+  rw [← hrecord] at hlim
+  have hclose := hlim
+    (fun v => (mul_le_mul_of_nonneg_right (min_le_left δ₀ (1 / 2)) hr.le).trans
+      (havoid p hp hrecord (hrs.trans_le (min_le_left _ _)) hD p hp.1 le_rfl
+        (by simpa only [one_mul] using hrecord.ge) v))
+    (fun hjr v => (mul_le_mul_of_nonneg_right (min_le_right δ δ₁) hr.le).trans
+      (hnear p hp hrecord (hrs.trans_le (min_le_right _ _)) hD j hj hjp hjr v))
   let z := w / (↑(τ * r) : ℂ)
   have hz : z ∈ ball (0 : ℂ) η := by
     rw [mem_ball_zero_iff, show ‖z‖ = ‖w‖ / (τ * r) by
@@ -1173,92 +1006,10 @@ theorem return_with_halfPlaneLift_of_nearby_visit_avoidance
     have hw' := mem_ball_zero_iff.mp hw
     convert hw' using 1
     ring
-  have hφz : φ z = w := by dsimp only [φ, z]; field_simp
-  suffices ‖G z - 1‖ < 1 / 2 by simpa only [G, hφz] using this
-  by_cases hsmall : A ≤ B * r
-  · let β : ℂ := ↑(2 * B / τ)
-    let I := fun v : ℂ => (G v)⁻¹
-    have hβ : ‖β‖ = 2 * B / τ := by
-      dsimp only [β]
-      rw [Complex.norm_real, Real.norm_eq_abs, abs_of_pos (by positivity)]
-    have hβ₁ : 1 ≤ ‖β‖ := by
-      rw [hβ, le_div_iff₀ hτ, one_mul]
-      linarith [hτδ, hδ₁, h₁B]
-    have hIo (v : ℂ) (hv : v ∈ ball 0 1) : I v ≠ 0 ∧ I v ≠ β := by
-      refine ⟨inv_ne_zero (hGnz v), ?_⟩
-      have hvmin := hmin j hj hjp hsmall (φ v) (hφ v hv)
-      have hpos : 0 < ‖(f c)^[j] (φ v)‖ := hscale.trans_le hvmin
-      have hnorm : ‖I v‖ ≤ B / τ := by
-        change ‖((f c)^[j] (φ v) / a c j)⁻¹‖ ≤ B / τ
-        rw [inv_div, norm_div]
-        apply (div_le_div_iff₀ hpos hτ).mpr
-        calc
-          A * τ ≤ (B * r) * τ := mul_le_mul_of_nonneg_right hsmall hτ.le
-          _ = B * (τ * r) := by ring
-          _ ≤ B * ‖(f c)^[j] (φ v)‖ := mul_le_mul_of_nonneg_left hvmin hB.le
-      intro heq
-      rw [heq, hβ] at hnorm
-      have hpos' : 0 < B / τ := by positivity
-      linarith [show 2 * B / τ = 2 * (B / τ) by ring]
-    have hI : D12Complex.HolomorphicOn (ball 0 1) I :=
-      ⟨isOpen_ball, fun v _ => (hGdiff v).inv (hGnz v)⟩
-    have hI0 : I 0 = 1 := by simp only [I, hG0, inv_one]
-    have hi := hunif I β hβ₁ (hβ ▸ le_max_right _ _) hI0 hI hIo z hz
-    have hiN : 3 / 4 < ‖I z‖ := by
-      have h := norm_sub_norm_le (1 : ℂ) (I z)
-      rw [norm_one, norm_sub_rev] at h
-      linarith
-    have heq : G z - 1 = -(I z - 1) / I z := by
-      dsimp only [I]
-      field_simp [hGnz z]
-      ring
-    rw [heq, norm_div, norm_neg, div_lt_iff₀ (by positivity)]
-    linarith
-  · have hlarge : B * r < A := lt_of_not_ge hsmall
-    have hjlt : j < p := by
-      by_contra! heq
-      have hj' : j = p := le_antisymm hjp heq
-      subst j
-      have ha : A = r := hrecord.symm
-      have hb : r ≤ B * r := by
-        simpa only [one_mul] using mul_le_mul_of_nonneg_right h₁B hr.le
-      exact (not_lt_of_ge (ha.le.trans hb)) hlarge
-    have hmissing : ∃ b : ℂ, ‖b‖ = 2 ∧ ∀ v ∈ ball 0 1, G v ≠ b := by
-      by_contra! h
-      have hboundary (y : ℂ) (hy : y ∈ sphere (0 : ℂ) (2 * A)) :
-          δ * r ≤ ‖(f c)^[p - j] y‖ := by
-        let b := y / a c j
-        have hbn : ‖b‖ = 2 := by
-          rw [mem_sphere_zero_iff_norm] at hy
-          rw [show ‖b‖ = ‖y‖ / A by simp only [b, norm_div, A], hy]
-          field_simp
-        obtain ⟨v, hv, heq⟩ := h b hbn
-        have hyv : (f c)^[j] (φ v) = y := by
-          exact (div_left_inj' (iterate_ne_zero hc hj 0)).mp heq
-        rw [← hyv, ← iterate_add_apply, Nat.sub_add_cancel hjp]
-        exact hpmin (φ v) ((hφ v hv).trans_le hscale_le)
-      have hFaj : (f c)^[p - j] (a c j) = a c p := by
-        simp only [a, ← iterate_add_apply, Nat.sub_add_cancel hjp]
-      have hbnd := bound_inner_disk_of_avoidance hc (Nat.sub_pos_of_lt hjlt) hA (mul_pos hδ hr) rfl
-        hboundary
-      have hvalue : ‖(f c)^[p - j] (a c j)‖ / (δ * r) = 1 / δ := by
-        rw [hFaj, ← hrecord]
-        change r / (δ * r) = 1 / δ
-        field_simp [show r ≠ 0 from hr.ne']
-      rw [hvalue] at hbnd
-      apply no_trapping_closedBall hntrap (Nat.sub_pos_of_lt hjlt) hA
-      intro y hy
-      apply mem_ball_zero_iff.mpr
-      exact (hbnd y hy).trans_lt (calc
-        (δ * r) * Real.exp (9 * Real.log (1 / δ)) =
-            (δ * Real.exp (9 * Real.log (1 / δ))) * r := by ring
-        _ ≤ B * r := mul_le_mul_of_nonneg_right (le_max_right _ _) hr.le
-        _ < A := hlarge)
-    obtain ⟨b, hb, hbo⟩ := hmissing
-    have h := hunif G b (by rw [hb]; norm_num) (hb ▸ le_max_left _ _) hG0 hG
-      (fun v hv => ⟨hGnz v, hbo v hv⟩) z hz
-    exact h.trans (by norm_num)
-
+  have hφz : (↑(τ * r) : ℂ) * z = w := by dsimp only [z]; field_simp
+  have h := hclose z hz
+  change ‖(f c)^[j] ((↑(τ * r) : ℂ) * z) / a c j - 1‖ < 1 / 2 at h
+  simpa only [hφz] using h
 /-- Disk avoidance provides the estimates at the comparable visits. -/
 theorem return_with_halfPlaneLift_of_disk_avoidance
     (compare : Specs.YeChenExp.MVisitCompare.compare_obstructed_visits_type)
@@ -1469,183 +1220,8 @@ theorem close_nearby_visits_of_no_return_with_halfPlaneLift
   refine ⟨s₁, δ, hs₁, hδ, fun p hp hrecord hrs hD j hj hjp haj z => ?_⟩
   exact hb p j z hp hrecord hrs hD hj hjp haj
 
-private theorem littleO_of_nonneg_bound {A B t : ℕ → ℝ}
-    (ht : Tendsto t atTop (𝓝 0))
-    (hb : ∀ i, 0 ≤ A i ∧ 0 ≤ B i ∧ A i ≤ t i * B i) :
-    A =o[atTop] B := by
-  apply Asymptotics.isLittleO_iff.mpr
-  intro ε hε
-  filter_upwards [ht.eventually_lt_const hε] with i hi
-  obtain ⟨hAi, hBi, hbound⟩ := hb i
-  simpa only [Real.norm_eq_abs, abs_of_nonneg hAi, abs_of_nonneg hBi] using
-    hbound.trans (mul_le_mul_of_nonneg_right hi.le hBi)
-
-private theorem asymp_of_two_sided_bounds {A B : ℕ → ℝ}
-    (hb : ∀ᶠ i in atTop, B i / 2 ≤ A i ∧ A i ≤ 4 * B i) :
-    Specs.YeChenExp.Limits.Asymp atTop A B := by
-  refine ⟨⟨4, by norm_num, hb.mono fun _ hi => hi.2⟩, ⟨2, by norm_num, ?_⟩⟩
-  exact hb.mono fun _ hi => by linarith [hi.1]
-
-private theorem marked_orbits_of_close_segments {c : ℂ} {μ : ℂ → ℂ}
-    (hreg : Specs.YeChenExp.MRegime.MRegime c μ)
-    (hclose : ∀ δ : ℝ, 0 < δ → ∃ (N j : ℕ) (z : ℂ), 1 ≤ j ∧ j ≤ N ∧
-      max ‖z‖ ‖(f c)^[j] z‖ < δ * (b c N).toReal) :
-    ∃ orbit : ℕ → Specs.YeChenExp.MThreeData.ThreeMarkedOrbitData,
-      Specs.YeChenExp.MThreeData.Admissible (⟨c, hreg.1.1⟩ : Parameter) atTop orbit := by
-  let L (i : ℕ) : ℝ := i + 1
-  have hLpos (i : ℕ) : 0 < L i := by dsimp [L]; positivity
-  have hL : Tendsto L atTop atTop :=
-    tendsto_atTop_add_const_right atTop 1 tendsto_natCast_atTop_atTop
-  have hLsq : Tendsto (fun i => L i ^ 2) atTop atTop := by
-    simpa only [pow_two] using hL.atTop_mul_atTop₀ hL
-  have hExp : Tendsto (fun i => Real.exp (-(L i ^ 2))) atTop (𝓝 0) :=
-    Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp hLsq)
-  have hExpL : Tendsto (fun i => Real.exp (-L i)) atTop (𝓝 0) :=
-    Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp hL)
-  choose N j z hj hjN hclose' using
-    fun i : ℕ => hclose (Real.exp (-(L i ^ 2) - L i)) (Real.exp_pos _)
-  let M (i : ℕ) := (b c (N i)).toReal
-  let A (i : ℕ) := max ‖z i‖ ‖(f c)^[j i] (z i)‖
-  let s (i : ℕ) := M i * Real.exp (-(L i ^ 2))
-  let a' (i : ℕ) := s i * Real.exp (-L i)
-  let b' (i : ℕ) := s i / 2
-  have hMpos (i : ℕ) : 0 < M i :=
-    ENNReal.toReal_pos (b_positive hreg.1.1 _).ne' (b_finite c (by have := hj i; have := hjN i; omega)).ne
-  have hA (i : ℕ) : 0 ≤ A i := (norm_nonneg _).trans (le_max_left _ _)
-  have hs (i : ℕ) : 0 < s i := mul_pos (hMpos i) (Real.exp_pos _)
-  have ha' (i : ℕ) : 0 < a' i := mul_pos (hs i) (Real.exp_pos _)
-  have hb' (i : ℕ) : 0 < b' i := half_pos (hs i)
-  have hAa' (i : ℕ) : A i < a' i := by
-    calc
-      A i < Real.exp (-(L i ^ 2) - L i) * M i := hclose' i
-      _ = a' i := by rw [sub_eq_add_neg, Real.exp_add]; dsimp only [a', s]; ring
-  have hAs : A =o[atTop] s := littleO_of_nonneg_bound hExpL fun i =>
-    ⟨hA i, (hs i).le, (hAa' i).le.trans_eq (mul_comm _ _)⟩
-  have hsM : s =o[atTop] M := littleO_of_nonneg_bound hExp fun i =>
-    ⟨(hs i).le, (hMpos i).le, (mul_comm _ _).le⟩
-  have hAM := hAs.trans hsM
-  have hlog (i : ℕ) : Real.log (M i / s i) = L i ^ 2 := by
-    have heq : M i / s i = Real.exp (L i ^ 2) := by
-      dsimp only [s]
-      rw [div_mul_eq_div_div, div_self (hMpos i).ne', Real.exp_neg, div_inv_eq_mul, one_mul]
-    rw [heq, Real.log_exp]
-  have hLlog : L =o[atTop] (fun i => Real.log (M i / s i)) := by
-    refine littleO_of_nonneg_bound (tendsto_inv_atTop_zero.comp hL) fun i => ?_
-    change 0 ≤ L i ∧ 0 ≤ Real.log (M i / s i) ∧
-      L i ≤ (L i)⁻¹ * Real.log (M i / s i)
-    rw [hlog]
-    refine ⟨(hLpos i).le, sq_nonneg _, le_of_eq ?_⟩
-    field_simp [(hLpos i).ne']
-  have hj' : ∀ᶠ i in atTop, 1 ≤ j i ∧ j i ≤ N i :=
-    Eventually.of_forall fun i => ⟨hj i, hjN i⟩
-  obtain ⟨_, hM0, _⟩ := small_return_limits hreg hj' hAM
-  have hM0' : Tendsto M atTop (𝓝 0) := hM0
-  have hs0 : Tendsto s atTop (𝓝 0) := by
-    simpa only [s, mul_zero] using hM0'.mul hExp
-  have hb0 : Tendsto b' atTop (𝓝 0) := by
-    simpa only [b', zero_div] using hs0.div_const 2
-  have ha'b' : a' =o[atTop] b' := by
-    apply littleO_of_nonneg_bound (show Tendsto (fun i => 2 * Real.exp (-L i)) atTop (𝓝 0) by
-      simpa only [mul_zero] using hExpL.const_mul 2)
-    intro i
-    refine ⟨(ha' i).le, (hb' i).le, le_of_eq ?_⟩
-    dsimp only [a', b']
-    ring
-  let Q (i : ℕ) := Real.sqrt (a' i * b' i)
-  let d (i : ℕ) := Real.sqrt (a' i * Q i)
-  let τ (i : ℕ) (k : Fin 3) : ℝ := ![d i, 2 * d i, Q i] k
-  have hτ : ∀ᶠ i in atTop, ∀ k, ‖z i‖ < τ i k ∧ τ i k < s i := by
-    filter_upwards [ha'b'.def (show (0 : ℝ) < 1 / 2 by norm_num)] with i hi
-    rw [Real.norm_eq_abs, abs_of_pos (ha' i), Real.norm_eq_abs, abs_of_pos (hb' i)] at hi
-    have hab : a' i < b' i := by linarith [hb' i]
-    have hgeom {x y : ℝ} (hx : 0 < x) (hxy : x < y) :
-        x < Real.sqrt (x * y) ∧ Real.sqrt (x * y) < y := by
-      constructor
-      · apply (Real.lt_sqrt hx.le).mpr
-        rw [sq]
-        exact mul_lt_mul_of_pos_left hxy hx
-      · apply (Real.sqrt_lt (mul_nonneg hx.le (hx.trans hxy).le) (hx.trans hxy).le).mpr
-        rw [sq]
-        exact mul_lt_mul_of_pos_right hxy (hx.trans hxy)
-    have hQ := hgeom (ha' i) hab
-    have hd := hgeom (ha' i) hQ.1
-    have hz : ‖z i‖ < a' i := (le_max_left _ _).trans_lt (hAa' i)
-    have h2d : 2 * d i < s i := by dsimp [b', Q, d] at hQ hd; dsimp [d, Q]; linarith
-    have hQlt : Q i < s i := by dsimp [b', Q] at hQ; dsimp [Q]; linarith [hs i]
-    have hdpos : 0 < d i := (ha' i).trans hd.1
-    intro k
-    fin_cases k
-    · exact ⟨hz.trans hd.1, (show d i ≤ 2 * d i by linarith).trans_lt h2d⟩
-    · exact ⟨(hz.trans hd.1).trans_le (by linarith : d i ≤ 2 * d i), h2d⟩
-    · exact ⟨hz.trans hQ.1, hQlt⟩
-  have hdisp := displace_small_return hreg hj' hAM (Eventually.of_forall hs)
-    hAs hsM hL hLlog (1 / 8 : ℝ) (by norm_num)
-  let marks (i : ℕ) (v : Fin 3 → ℂ) (k : Fin 3 → ℕ) : Prop :=
-    ∀ q : Fin 3, 2 ≤ k q ∧ (7 / 8) * τ i q ≤ ‖v q‖ ∧ ‖v q‖ ≤ (9 / 8) * τ i q ∧
-      (∀ l : ℕ, 1 ≤ l → l < k q → b' i ≤ ‖(f c)^[l] (v q)‖) ∧
-      ‖(f c)^[k q] (v q)‖ ≤ a' i
-  have hmarks : ∀ᶠ i in atTop, ∃ v k, marks i v k := by
-    filter_upwards [hdisp, hτ] with i hi hτi
-    have hmark (q : Fin 3) := hi (τ i q) (hτi q).1 (hτi q).2
-    choose v k hk _ hnorm hprior hfinal using hmark
-    refine ⟨v, k, fun q => ⟨hk q, ?_, ?_, ?_, hfinal q⟩⟩
-    · have ht : 0 < τ i q := (norm_nonneg _).trans_lt (hτi q).1
-      have h := (abs_lt.mp (hnorm q)).1
-      apply ((le_div_iff₀ ht).mp _)
-      linarith
-    · have ht : 0 < τ i q := (norm_nonneg _).trans_lt (hτi q).1
-      apply (div_le_iff₀ ht).mp
-      linarith [(abs_lt.mp (hnorm q)).2]
-    · intro l hl hlk
-      exact (show b' i ≤ (1 - 1 / 8) * s i by dsimp [b']; linarith [hs i]).trans
-        (hprior q l hl hlk)
-  classical
-  let v (i : ℕ) : Fin 3 → ℂ := if h : ∃ v k, marks i v k then h.choose else 0
-  let k (i : ℕ) : Fin 3 → ℕ := if h : ∃ v k, marks i v k then h.choose_spec.choose else 0
-  have hvk : ∀ᶠ i in atTop, ∀ q : Fin 3, 2 ≤ k i q ∧
-      (7 / 8) * τ i q ≤ ‖v i q‖ ∧ ‖v i q‖ ≤ (9 / 8) * τ i q ∧
-      (∀ l : ℕ, 1 ≤ l → l < k i q → b' i ≤ ‖(f c)^[l] (v i q)‖) ∧
-      ‖(f c)^[k i q] (v i q)‖ ≤ a' i :=
-    hmarks.mono fun i hi => by simpa only [v, k, dite_eq_left hi] using hi.choose_spec.choose_spec
-  let orbit (i : ℕ) : Specs.YeChenExp.MThreeData.ThreeMarkedOrbitData :=
-    ⟨a' i, b' i, v i, k i⟩
-  refine ⟨orbit, hb0, Eventually.of_forall (fun i => ⟨ha' i, hb' i⟩), ha'b',
-    ?_, ?_, ?_, ?_, ?_⟩
-  · apply asymp_of_two_sided_bounds
-    filter_upwards [hvk] with i hi
-    change d i / 2 ≤ ‖v i 0‖ ∧ ‖v i 0‖ ≤ 4 * d i
-    have hl : (7 / 8) * d i ≤ ‖v i 0‖ := (hi 0).2.1
-    have hu : ‖v i 0‖ ≤ (9 / 8) * d i := (hi 0).2.2.1
-    exact ⟨by linarith [show 0 ≤ d i from Real.sqrt_nonneg _],
-      by linarith [show 0 ≤ d i from Real.sqrt_nonneg _]⟩
-  · apply asymp_of_two_sided_bounds
-    filter_upwards [hvk] with i hi
-    change d i / 2 ≤ ‖v i 1‖ ∧ ‖v i 1‖ ≤ 4 * d i
-    have hl : (7 / 8) * (2 * d i) ≤ ‖v i 1‖ := (hi 1).2.1
-    have hu : ‖v i 1‖ ≤ (9 / 8) * (2 * d i) := (hi 1).2.2.1
-    exact ⟨by linarith [show 0 ≤ d i from Real.sqrt_nonneg _],
-      by linarith [show 0 ≤ d i from Real.sqrt_nonneg _]⟩
-  · apply asymp_of_two_sided_bounds
-    filter_upwards [hvk] with i hi
-    change d i / 2 ≤ ‖v i 0 - v i 1‖ ∧ ‖v i 0 - v i 1‖ ≤ 4 * d i
-    have hu₀ : ‖v i 0‖ ≤ (9 / 8) * d i := (hi 0).2.2.1
-    have hl₁ : (7 / 8) * (2 * d i) ≤ ‖v i 1‖ := (hi 1).2.1
-    have hu₁ : ‖v i 1‖ ≤ (9 / 8) * (2 * d i) := (hi 1).2.2.1
-    -- Use the upper bound on the first mark and the lower bound on the second.
-    -- For the upper bound on separation the two norm bounds sum to 27d/8.
-    have hlo := norm_sub_norm_le (v i 1) (v i 0)
-    rw [norm_sub_rev] at hlo
-    have hhi := norm_sub_le (v i 0) (v i 1)
-    exact ⟨by linarith [show 0 ≤ d i from Real.sqrt_nonneg _], by linarith [show 0 ≤ d i from Real.sqrt_nonneg _]⟩
-  · apply asymp_of_two_sided_bounds
-    filter_upwards [hvk] with i hi
-    change Q i / 2 ≤ ‖v i 2‖ ∧ ‖v i 2‖ ≤ 4 * Q i
-    have hl : (7 / 8) * Q i ≤ ‖v i 2‖ := (hi 2).2.1
-    have hu : ‖v i 2‖ ≤ (9 / 8) * Q i := (hi 2).2.2.1
-    exact ⟨by linarith [show 0 ≤ Q i from Real.sqrt_nonneg _],
-      by linarith [show 0 ≤ Q i from Real.sqrt_nonneg _]⟩
-  · exact hvk.mono fun i hi q => ⟨(hi q).1, (hi q).2.2.2⟩
-
+open private no_close_on_support
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAvoid
 private theorem measurableSet_accumulating_at_zero (c : ℂ) :
     MeasurableSet {x : ℂ | MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x)} := by
   have hset :
@@ -1681,28 +1257,14 @@ private theorem no_close_segments_of_positive_area_accumulation {c : ℂ} {μ : 
       MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x)})
     (hclose : ∀ δ : ℝ, 0 < δ → ∃ (N j : ℕ) (z : ℂ), 1 ≤ j ∧ j ≤ N ∧
       max ‖z‖ ‖(f c)^[j] z‖ < δ * (b c N).toReal) : False := by
-  let param : Parameter := ⟨c, hreg.1.1⟩
   let S := {x : ℂ | ‖μ x‖ = 1 ∧
     MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x)}
   have hS : NullMeasurableSet S Specs.YeChenExp.Base.planeArea :=
     nullMeasurableSet_unit_and_accumulating hreg
-  have hmarks : ∀ᵐ x ∂(Specs.YeChenExp.Base.planeArea.restrict S),
-      x ∈ Specs.YeChenExp.Julia.J c ∧ ‖μ x‖ = 1 ∧
-        MapClusterPt (0 : ℂ) atTop (fun n : ℕ => (f c)^[n] x) := by
-    filter_upwards [ae_restrict_mem₀ hS] with x hx
-    exact ⟨hreg.1.2.1.symm ▸ mem_univ x, hx⟩
-  have hfield := hreg.1.2.2.2
-  obtain ⟨E, C, ε, _, hE, hbounded, harea, hε, hpoints, hfirst⟩ :=
-    exists_first_entry_set param μ S (not_hyperbolic_of_all_repelling hreg.1.2.2.1)
-      hfield hS hpos hmarks
-  apply threeMarked_obstruction param μ E C hfield hE.nullMeasurableSet
-    (fun x hx => (hpoints x hx).1) hbounded harea
-    (fun x hx => ⟨(hpoints x hx).2.2.1, (hpoints x hx).2.1⟩)
-    ⟨ε, hε, fun x hx => (hpoints x hx).2.2.2.2.1⟩
-  · refine ⟨ε, hε, fun r hr x hx => ?_⟩
-    obtain ⟨n, _, hprior, hlow, hhigh⟩ := hfirst r hr.1 hr.2 x hx
-    exact ⟨n, hhigh, hprior, hlow⟩
-  · exact marked_orbits_of_close_segments hreg hclose
+  apply no_close_on_support hreg hS hpos (ae_restrict_mem₀ hS)
+  intro δ hδ
+  obtain ⟨N, j, z, hj, hjN, hz⟩ := hclose δ hδ
+  exact ⟨N, j, hj, hjN, z, hz⟩
 
 /-- If the return conclusion fails, some regime
 has a null set of unit-field points accumulating at zero. -/

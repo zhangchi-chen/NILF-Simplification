@@ -113,7 +113,7 @@ private theorem visit_secant_upper {g : ℂ → ℂ} {z w : ℂ} {C : ℝ}
   · have hw : 0 < ‖w - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm hz))
     simpa only [norm_div, div_le_iff₀ hw, dist_eq_norm] using h hz
 
-/-- Apply disk distortion twice, using a common point on the segment. -/
+/-- One disk around the midpoint controls the whole segment. -/
 private theorem visit_segment_distortion {η : ℝ} (hη : 0 < η) (hη' : η ≤ 1) :
     ∃ B : ℝ, 1 ≤ B ∧
       ∀ {g : ℂ → ℂ} {v y : ℂ} {δ : ℝ}, 0 < δ → dist v y = δ →
@@ -124,110 +124,82 @@ private theorem visit_segment_distortion {η : ℝ} (hη : 0 < η) (hη' : η �
         ‖g y - g v‖ ≤ B * (δ * ‖deriv g y‖) ∧
         (∀ w ∈ closedBall v (η * δ / 2),
           ‖g w - g v‖ ≤ B * ‖deriv g v‖ * dist w v) := by
-  let q := 1 - η / 2
-  obtain ⟨_, C₁, _, hC₁, h₁⟩ := koebe_twoPoint q (by dsimp [q]; linarith)
-    (by dsimp [q]; linarith)
-  obtain ⟨_, C₂, _, hC₂, h₂⟩ := koebe_twoPoint (1 / 2) (by norm_num) (by norm_num)
-  let B := 1 + C₁ + C₂ + C₁ * C₂ + C₂ * (C₂ * C₁)
-  have hc12 : 0 ≤ C₁ * C₂ := by positivity
-  have hc221 : 0 ≤ C₂ * (C₂ * C₁) := by positivity
-  have hb₁ : C₁ ≤ B := by dsimp [B]; nlinarith
-  have hb₂ : C₂ ≤ B := by dsimp [B]; nlinarith
-  have hb₁₂ : C₁ * C₂ ≤ B := by dsimp [B]; linarith
-  refine ⟨B, by dsimp [B]; nlinarith, ?_⟩
+  let u := Real.sqrt (1 + η ^ 2)
+  have hu0 : 0 < u := by dsimp only [u]; positivity
+  have hu2 : u ^ 2 = 1 + η ^ 2 := Real.sq_sqrt (by positivity)
+  have hu : 1 < u := by nlinarith [sq_pos_of_pos hη]
+  have hu' : u ≤ 2 := by nlinarith [(sq_le_sq₀ hη.le zero_le_one).mpr hη']
+  let q := 1 / u
+  have hq : q < 1 := (div_lt_one hu0).mpr hu
+  have hq' : 1 / 2 ≤ q := one_div_le_one_div_of_le hu0 hu'
+  obtain ⟨_, C, _, hC, hk⟩ := koebe_twoPoint q (by linarith) hq
+  let B := max 1 C
+  have hCB : C ≤ B := le_max_right _ _
+  refine ⟨B, le_max_left _ _, ?_⟩
   intro g v y δ hδ hdist hg
-  let W := AffineMap.lineMap v y (η / 2)
-  have hvy : v ≠ y := by
-    intro he
-    simp [he] at hdist
-    linarith
-  have hp₁ : 0 < η * δ := mul_pos hη hδ
-  have hp₂ : q * δ < δ := by
-    simpa using mul_lt_mul_of_pos_right (show q < 1 by dsimp [q]; linarith) hδ
-  have hp₃ : η * δ / 2 < η * δ := by linarith
-  have ha : ∀ t ∈ Icc (0 : ℝ) 1,
-      dist (AffineMap.lineMap v y t) v = t * δ ∧
-      dist (AffineMap.lineMap v y t) y = (1 - t) * δ := by
-    intro t ht
-    rw [dist_lineMap_left, dist_lineMap_right, hdist, Real.norm_of_nonneg ht.1,
-      Real.norm_of_nonneg (sub_nonneg.mpr ht.2)]
-    exact ⟨rfl, rfl⟩
-  obtain ⟨hWv, hWy⟩ := ha (η / 2) ⟨by linarith, by linarith⟩
-  have hWy' : W ∈ closedBall y (q * δ) := mem_closedBall.mpr (le_of_eq hWy)
-  have hWv' : W ∈ closedBall v (η * δ / 2) := mem_closedBall.mpr
-    (le_of_eq (hWv.trans (by ring)))
-  have hy' : y ∈ closedBall y (q * δ) :=
-    mem_closedBall_self (mul_nonneg (by dsimp [q]; linarith) hδ.le)
-  have hv' : v ∈ closedBall v (η * δ / 2) := mem_closedBall_self (by positivity)
-  have hyw := h₁ g y δ hδ
-    ⟨⟨isOpen_ball, fun z hz => hg.1.2 z (Or.inl hz)⟩, hg.2.mono subset_union_left⟩
-  have hvw := h₂ g v (η * δ) hp₁
-    ⟨⟨isOpen_ball, fun z hz => hg.1.2 z (Or.inr hz)⟩, hg.2.mono subset_union_right⟩
-  simp only [one_div_mul_eq_div] at hvw
-  have hvL : ∀ w ∈ closedBall v (η * δ / 2),
-      ‖g w - g v‖ ≤ C₂ * ‖deriv g v‖ * dist w v := by
+  let m := (y + v) / 2
+  let R := u * δ / 2
+  have hR : 0 < R := by dsimp only [R]; positivity
+  have hqR : q * R = δ / 2 := by dsimp only [q, R]; field_simp
+  have hsub : ball m R ⊆ ball y δ ∪ ball v (η * δ) := by
     intro w hw
-    exact visit_secant_upper (fun h => ((hvw v hv' w hw).2 h).2)
-  have hyW := (hyw y hy' W hWy').1.2
-  have hvW := (hvw W hWv' v hv').1.2
-  have hW_y := (hyw W hWy' y hy').1.2
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [segment_eq_image_lineMap]
-    rintro w ⟨t, ht, rfl⟩
-    obtain ⟨hdv, hdy⟩ := ha t ht
-    by_cases h : t ≤ η / 2
-    · exact Or.inr (mem_ball.mpr (by rw [hdv]; nlinarith))
-    · exact Or.inl (mem_ball.mpr (by rw [hdy]; nlinarith))
-  · rw [segment_eq_image_lineMap]
-    rintro w ⟨t, ht, rfl⟩
-    obtain ⟨hdv, hdy⟩ := ha t ht
-    by_cases h : t ≤ η / 2
-    · have hw : AffineMap.lineMap v y t ∈ closedBall v (η * δ / 2) :=
-        mem_closedBall.mpr (by rw [hdv]; nlinarith)
-      constructor
-      · calc
-          _ ≤ C₁ * ‖deriv g W‖ := hW_y
-          _ ≤ (C₁ * C₂) * ‖deriv g (AffineMap.lineMap v y t)‖ := by
-            rw [mul_assoc]
-            exact mul_le_mul_of_nonneg_left (hvw _ hw W hWv').1.2 hC₁.le
-          _ ≤ _ := mul_le_mul_of_nonneg_right hb₁₂ (norm_nonneg _)
-      · calc
-          _ ≤ C₂ * ‖deriv g W‖ := (hvw W hWv' _ hw).1.2
-          _ ≤ (C₁ * C₂) * ‖deriv g y‖ := by
-            rw [mul_comm C₁ C₂, mul_assoc]
-            exact mul_le_mul_of_nonneg_left hyW hC₂.le
-          _ ≤ _ := mul_le_mul_of_nonneg_right hb₁₂ (norm_nonneg _)
-    · have hw : AffineMap.lineMap v y t ∈ closedBall y (q * δ) :=
-        mem_closedBall.mpr (by rw [hdy]; dsimp [q]; nlinarith)
-      exact ⟨(hyw _ hw y hy').1.2.trans
-        (mul_le_mul_of_nonneg_right hb₁ (norm_nonneg _)),
-        (hyw y hy' _ hw).1.2.trans (mul_le_mul_of_nonneg_right hb₁ (norm_nonneg _))⟩
-  · have hsec := visit_secant_upper (fun h => ((hyw y hy' W hWy').2 h).2)
-    have hvsec := hvL W hWv'
-    rw [hWy] at hsec
-    rw [hWv] at hvsec
-    have hcomp : ‖deriv g v‖ ≤ C₂ * C₁ * ‖deriv g y‖ := by
-      rw [mul_assoc]
-      exact hvW.trans (mul_le_mul_of_nonneg_left hyW hC₂.le)
-    calc
-      ‖g y - g v‖ ≤ ‖g y - g W‖ + ‖g W - g v‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
-      _ ≤ C₁ * ‖deriv g y‖ * ((1 - η / 2) * δ) +
-          C₂ * (C₂ * C₁ * ‖deriv g y‖) * (η / 2 * δ) := by
-        rw [norm_sub_rev (g y)]
-        exact add_le_add hsec (hvsec.trans (mul_le_mul_of_nonneg_right
-          (mul_le_mul_of_nonneg_left hcomp hC₂.le) (by positivity)))
-      _ ≤ B * (δ * ‖deriv g y‖) := by
-        calc
-          _ ≤ C₁ * ‖deriv g y‖ * δ + C₂ * (C₂ * C₁ * ‖deriv g y‖) * δ := by
-            gcongr
-            all_goals nlinarith
-          _ = (C₁ + C₂ * (C₂ * C₁)) * (δ * ‖deriv g y‖) := by ring
-          _ ≤ _ := mul_le_mul_of_nonneg_right (by dsimp [B]; nlinarith) (by positivity)
+    by_contra h
+    have hy : δ ≤ dist w y := le_of_not_gt fun h' => h (Or.inl (mem_ball.mpr h'))
+    have hv : η * δ ≤ dist w v := le_of_not_gt fun h' => h (Or.inr (mem_ball.mpr h'))
+    have he : 4 * dist w m ^ 2 =
+        2 * dist w y ^ 2 + 2 * dist w v ^ 2 - dist v y ^ 2 := by
+      simp only [m, dist_eq_norm, ← Complex.normSq_eq_norm_sq, Complex.normSq_apply,
+        Complex.sub_re, Complex.sub_im, Complex.div_ofNat_re, Complex.div_ofNat_im,
+        Complex.add_re, Complex.add_im]
+      ring
+    rw [hdist] at he
+    have heR : 4 * R ^ 2 = (1 + η ^ 2) * δ ^ 2 := by
+      rw [← hu2]
+      dsimp only [R]
+      ring
+    have hlt := (sq_lt_sq₀ dist_nonneg hR.le).mpr (mem_ball.mp hw)
+    have hy2 := (sq_le_sq₀ hδ.le dist_nonneg).mpr hy
+    have hv2 := (sq_le_sq₀ (mul_pos hη hδ).le dist_nonneg).mpr hv
+    nlinarith only [he, heR, hlt, hy2, hv2, sq_nonneg (η * δ)]
+  have hvertex {b z : ℂ} (h : dist z b = δ) : dist z ((b + z) / 2) = δ / 2 := by
+    have he : z - (b + z) / 2 = (z - b) / 2 := by ring
+    rw [dist_eq_norm, he, norm_div]
+    norm_num
+    simpa only [dist_eq_norm] using h
+  have hv : v ∈ closedBall m (q * R) := by
+    rw [hqR]
+    exact mem_closedBall.mpr (hvertex hdist).le
+  have hy : y ∈ closedBall m (q * R) := by
+    rw [hqR, show m = (v + y) / 2 by dsimp only [m]; rw [add_comm]]
+    exact mem_closedBall.mpr (hvertex
+      ((dist_comm y v).trans hdist)).le
+  have hseg := (convex_closedBall m (q * R)).segment_subset hv hy
+  have hm := hk g m R hR
+    ⟨⟨isOpen_ball, fun z hz => hg.1.2 z (hsub hz)⟩, hg.2.mono hsub⟩
+  have hqR' : q * R < R := mul_lt_of_lt_one_left hR hq
+  refine ⟨hseg.trans ((closedBall_subset_ball hqR').trans hsub), ?_, ?_, ?_⟩
   · intro w hw
-    exact (hvL w hw).trans (mul_le_mul_of_nonneg_right
-      (mul_le_mul_of_nonneg_right hb₂ (norm_nonneg _)) dist_nonneg)
-
-
+    exact ⟨(hm w (hseg hw) y hy).1.2.trans
+        (mul_le_mul_of_nonneg_right hCB (norm_nonneg _)),
+      (hm y hy w (hseg hw)).1.2.trans (mul_le_mul_of_nonneg_right hCB (norm_nonneg _))⟩
+  · have h := visit_secant_upper (fun h => ((hm y hy v hv).2 h).2)
+    rw [norm_sub_rev, hdist] at h
+    exact h.trans (calc
+      C * ‖deriv g y‖ * δ ≤ B * ‖deriv g y‖ * δ := by gcongr
+      _ = B * (δ * ‖deriv g y‖) := by ring)
+  · intro w hw
+    have ht := mul_pos hη hδ
+    have hw' : w ∈ closedBall v (q * (η * δ)) :=
+      closedBall_subset_closedBall (by
+        rw [show η * δ / 2 = (1 / 2) * (η * δ) by ring]
+        exact mul_le_mul_of_nonneg_right hq' ht.le) hw
+    have ht' := hk g v (η * δ) ht
+      ⟨⟨isOpen_ball, fun z hz => hg.1.2 z (Or.inr hz)⟩, hg.2.mono subset_union_right⟩
+    have hv' : v ∈ closedBall v (q * (η * δ)) := mem_closedBall_self
+      (mul_nonneg (by linarith) ht.le)
+    exact (visit_secant_upper (fun h => ((ht' v hv' w hw').2 h).2)).trans
+      (mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_right hCB (norm_nonneg _)) dist_nonneg)
 private theorem visit_restrict_univalent {g : ℂ → ℂ} {U V : Set ℂ}
     (hg : Specs.YeChenExp.Base.UnivalentOn U g) (hV : IsOpen V) (h : V ⊆ U) :
     Specs.YeChenExp.Base.UnivalentOn V g :=

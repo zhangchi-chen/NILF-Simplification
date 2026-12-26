@@ -20,8 +20,10 @@ open private chordal_le_norm_sub from MathGenome.Internal.RationalMapsRigidity.Y
 
 noncomputable section
 
+open private euclidean_prefix_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+
 private theorem gap_on_chart
-    (nr : rescaledPrefixNonreturn_type)
+    (nr : rescaledPrefixNonreturn_type ∨ TermNoidentitySpec.termNoidentity_type)
     {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
     (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     {O S K : Set ℂ} {H : ℂ → ℂ}
@@ -36,7 +38,21 @@ private theorem gap_on_chart
   obtain ⟨ρ, hρ, hρO⟩ := Metric.isOpen_iff.mp hO.2.1 v hv
   let D := closedBall v (ρ / 2)
   have hDO : D ⊆ O := (closedBall_subset_ball (by linarith)).trans hρO
-  obtain ⟨δ, hδ, _, hsep⟩ := nr hs v (ρ / 2) (by positivity) (hDO.trans hOB)
+  obtain ⟨δ, hδ, hsep⟩ : ∃ δ > (0 : ℝ), ∀ (j : RescaledLag h) (G : ℂ → ℂ),
+      IsPositiveRescaledLag j → HasRescaledPrefixLimit j G →
+      (∀ z ∈ D, dist (G z) (h.F z) < δ / 2) → False := by
+    rcases nr with full | no
+    · obtain ⟨δ, hδ, _, hl⟩ := full hs v (ρ / 2) (by positivity) (hDO.trans hOB)
+      refine ⟨δ, hδ, fun j G hj hG hclose => ?_⟩
+      apply (not_lt_of_ge (hl j G hj hG))
+      refine lt_of_le_of_lt ?_ (half_lt_self hδ)
+      apply csSup_le ((show D.Nonempty from
+        ⟨v, mem_closedBall_self (by positivity : 0 ≤ ρ / 2)⟩).image _)
+      rintro _ ⟨z, hz, rfl⟩
+      exact (chordal_le_norm_sub _ _).trans (by
+        rw [← dist_eq_norm]
+        exact (hclose z hz).le)
+    · exact euclidean_prefix_gap no hs (by positivity : 0 < ρ / 2) (hDO.trans hOB)
   let A := fun x : (ℝ × ℂ) × ℂ => (x.1.1 : ℂ) * x.2 + x.1.2
   have hA : Continuous A := by unfold A; fun_prop
   let W : Set ((ℝ × ℂ) × ℂ) := A ⁻¹' S ∩ Prod.snd ⁻¹' S
@@ -81,22 +97,17 @@ private theorem gap_on_chart
       haL hO.2.2 (hV (mem_ball_self hr))
     filter_upwards [isOpen_ball.mem_nhds (mem_ball_self hr : w ∈ disk w r)] with z hz
     exact (hloc hz).trans (he (hL hz))
-  have hub : sSup ((fun z => D12Complex.Chordal.chordal
-      (sphereFinite (G z)) (sphereFinite (h.F z))) '' D) ≤ δ / 2 := by
-    apply csSup_le ((show D.Nonempty from
-      ⟨v, mem_closedBall_self (by positivity : 0 ≤ ρ / 2)⟩).image _)
-    rintro _ ⟨z, hz, rfl⟩
-    refine (chordal_le_norm_sub _ _).trans ?_
-    rw [hGO (hDO hz), he (hDO hz), ← dist_eq_norm]
-    exact (hw z (Or.inr hz)).2.le
-  exact (not_lt_of_ge ((hsep j G hj hG).trans hub)) (half_lt_self hδ)
+  apply hsep j G hj hG
+  intro z hz
+  rw [hGO (hDO hz), he (hDO hz)]
+  exact (hw z (Or.inr hz)).2
 
 theorem rescaledExitRelationGap_conditional
     (nonreturn : rescaledPrefixNonreturn_type) : rescaledExitRelationGap_type := by
   intro d f u h hs O H y r R _ hrR hO hOr hOB hH he
   have hOK : O ⊆ closedBall y r := hOr.trans ball_subset_closedBall
   have hKS : closedBall y r ⊆ disk y R := closedBall_subset_ball hrR
-  exact gap_on_chart nonreturn hs hO hOB (hOK.trans hKS)
+  exact gap_on_chart (Or.inl nonreturn) hs hO hOB (hOK.trans hKS)
     (isCompact_closedBall y r) hKS hH.1 he
     (fun _ _ _ _ _ _ _ _ _ hm => hm.mono_left hOK)
 

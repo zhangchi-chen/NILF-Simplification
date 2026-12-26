@@ -27,6 +27,13 @@ open private gap_on_chart from MathGenome.Internal.RationalMapsRigidity.YeChenII
 
 variable {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
 
+private theorem restrict_relation_gap {U V : Set ℂ}
+    (hUV : U ⊆ V) (hg : HasRescaledRelationGap h V) :
+    HasRescaledRelationGap h U := by
+  obtain ⟨hV, σ, hσ, hsep⟩ := hg
+  exact ⟨hUV.trans hV, σ, hσ, fun j W a b hj ha hW hL hrel =>
+    hsep j W a b hj ha (hW.trans hUV) (fun _ hz => hUV (hL hz)) hrel⟩
+
 private abbrev sourceComponent (h : HiRescaledSpec.RescaledHistory f u) (α : ℝ) : Set ℂ :=
   match h.terminal with
   | .positiveScale => h.positiveComponent α
@@ -218,7 +225,7 @@ private theorem component_frontier {U : Set ℂ} {a w : ℂ}
 
 private theorem continue_affine_relation
     (exitNeighborhood : rescaledExitNeighborhood_type)
-    (exitGap : rescaledExitRelationGap_type ∨ rescaledPrefixNonreturn_type)
+    (exitGap : rescaledExitRelationGap_type ∨ TermNoidentitySpec.termNoidentity_type)
     (radialTest : radialBoundaryTest_type)
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     (hα : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀)
@@ -304,7 +311,7 @@ private theorem continue_affine_relation
       · exact hgap hs hr hrR hO hOr hOB hHu heO
       · have hOK : O ⊆ closedBall y r := hOr.trans ball_subset_closedBall
         have hKU : closedBall y r ⊆ U := (closedBall_subset_ball hrR).trans hRU
-        exact gap_on_chart nr hs hO hOB (hOK.trans hKU)
+        exact gap_on_chart (Or.inr nr) hs hO hOB (hOK.trans hKU)
           (isCompact_closedBall y r) hKU hHol heO
           (fun _ _ _ _ _ _ _ _ _ hm => hm.mono_left hOK)
     exact exit_radial_contradiction radialTest hs (fun e => (hα e).2)
@@ -345,7 +352,7 @@ private theorem affine_maps_component {α : ℝ}
 
 private theorem affine_zero_lag_automorphism
     (exitNeighborhood : rescaledExitNeighborhood_type)
-    (exitGap : rescaledExitRelationGap_type ∨ rescaledPrefixNonreturn_type)
+    (exitGap : rescaledExitRelationGap_type ∨ TermNoidentitySpec.termNoidentity_type)
     (radialTest : radialBoundaryTest_type)
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     (hα : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀)
@@ -431,13 +438,13 @@ private theorem affine_zero_lag_automorphism
 private theorem component_relation_gap
     (exitNeighborhood : rescaledExitNeighborhood_type)
     (radialTest : radialBoundaryTest_type)
-    (nonreturn : rescaledPrefixNonreturn_type) : rescaledComponentRelationGap_type := by
+    (nonreturn : TermNoidentitySpec.termNoidentity_type) : rescaledComponentRelationGap_type := by
   intro d f u h α hs hα C
   have hh := hs.elim And.left And.left
   have hC := component_data hh hα
   have ho : IsDomain C := ⟨hC.2.1.nonempty, hC.1, hC.2.1.isPreconnected⟩
   have hf : HolomorphicOn h.kernel h.F := hh.2.2.2.2.2.2.1.1
-  refine gap_on_chart nonreturn hs ho hC.2.2 hC.2.2
+  refine gap_on_chart (Or.inr nonreturn) hs ho hC.2.2 hC.2.2
     (isCompact_empty : IsCompact (∅ : Set ℂ)) (empty_subset _) hf (fun _ _ => rfl) ?_
   intro j V a b L _ ha hV hT hrel _
   obtain ⟨G, hG, he⟩ := hrel.2.2.2.2
@@ -454,9 +461,9 @@ theorem rescaledZeroLagRelation_automorphism : rescaledZeroLagRelation_automorph
   intro d f u h α hs hα C V T hrel hVC hTC
   obtain ⟨a, b, ha, hT⟩ := rescaledLocalRelation_affine (hs.elim And.left And.left) hrel
   exact ⟨a, b, ha, hT, affine_zero_lag_automorphism rescaledExitNeighborhood
-    (Or.inr rescaledPrefixNonreturn) radialBoundaryTest α hs hα hrel hVC hTC a b ha hT⟩
+    (Or.inr termNoidentity) radialBoundaryTest α hs hα hrel hVC hTC a b ha hT⟩
 
 theorem rescaledComponentRelationGap : rescaledComponentRelationGap_type :=
-  component_relation_gap rescaledExitNeighborhood radialBoundaryTest rescaledPrefixNonreturn
+  component_relation_gap rescaledExitNeighborhood radialBoundaryTest termNoidentity
 
 end YeChenII
