@@ -22,8 +22,9 @@ open private zero_mem_disk disk_open disk_preconnected cover_mapsTo cover_norm_p
   inverse_pair_cover density_eq from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 open private analytic_germ chart_open from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 open private nonconstant_of_proper from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.AnalyticBoundary
-open private poles mem_poles pole_data green_nonneg_regular weighted_power_regular
-  weighted_power_pole from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossOne
+open private green_nonnegative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private poles mem_poles pole_data weighted_power_regular
+  weighted_power_pole loss_le_logCosh_real bounds_on_logCosh H from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossOne
 open private cover_chart_analytic cover_chart_deriv cover_lift_harmonic cover_lift_pole
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossGradient
 
@@ -151,10 +152,9 @@ private theorem regular_weight_value {V W : Set S} {p : S → S}
     using weighted_power_regular hp hu 1
 
 private theorem regular_weight_nonneg {V W : Set S} {p : S → S}
-    (hp : IsProperAnalyticBoundaryMap V W p) {u : S}
-    (hu : u ∈ V \ criticalSet V p) :
+    (hp : IsProperAnalyticBoundaryMap V W p) (u : S) :
     0 ≤ weightedGreen V (poles hp) (ramificationOrder p) u :=
-  Finset.sum_nonneg fun _a ha => mul_nonneg (Nat.cast_nonneg _) (green_nonneg_regular hp hu ha)
+  Finset.sum_nonneg fun a _ => mul_nonneg (Nat.cast_nonneg _) (green_nonnegative V a u)
 
 private theorem lifted_harmonic_majorant {V : Set S} {p : S → S} {π : ℂ → S}
     (hp : IsProperAnalyticBoundaryMap V diskOnSphere p)
@@ -224,7 +224,7 @@ private theorem lifted_harmonic_majorant {V : Set S} {p : S → S} {π : ℂ →
       exact (hraw w (fun hc => hne ((disk_lift_order hp hπ hw).2.2.mp hc))).symm
   · intro z hz hc
     rw [hraw z hc, regular_weight_value hp ⟨cover_mapsTo hπ hz, hc⟩,
-      ENNReal.toReal_ofReal (regular_weight_nonneg hp ⟨cover_mapsTo hπ hz, hc⟩)]
+      ENNReal.toReal_ofReal (regular_weight_nonneg hp (π z))]
     rfl
 
 private theorem lift_loss_ratio {V : Set S} {p : S → S} {π : ℂ → S} {x : S}
@@ -300,13 +300,11 @@ theorem diskWeight : diskWeight_type := by
   have hregular (z : ℂ) (hz : z ∈ unitDisk) (hc : π z ∉ criticalSet V p) :
       diskLogWeight L z ≤ h z := by
     have hVz := cover_mapsTo hπ' hz
-    have hB := regular_weight_value hp ⟨hVz, hc⟩
-    have hBfinite : weightedRamification V p (π z) ≠ ⊤ := by rw [hB]; exact ENNReal.ofReal_ne_top
-    have hloss := (loss_one hp (π z) hVz).2.1.trans
-      ((loss_one hp (π z) hVz).2.2.trans (min_le_left _ _))
-    simp only [BranchdefsSpec.hyperbolicDerivativeLoss,
-      ite_eq_right (show π z ∉ DegreeDefsSpec.criticalSet V p from hc), ← EReal.coe_neg] at hloss
-    rw [← EReal.coe_ennreal_toReal hBfinite, EReal.coe_le_coe_iff] at hloss
+    have hreg : π z ∈ V \ criticalSet V p := ⟨hVz, hc⟩
+    have hb := regular_weight_nonneg hp (π z)
+    have hloss := (loss_le_logCosh_real hp hreg).trans
+      ((bounds_on_logCosh _ hb).trans (min_le_left _ _))
+    simp only [H, hyperbolicDerivativeLoss, ite_eq_right (show π z ∉ DegreeDefsSpec.criticalSet V p from hc), ← EReal.coe_neg, EReal.toReal_coe] at hloss
     change -Real.log (DiskSpec.sphereSphericalDeriv p (π z) * coveringRadius V (π z) /
       coveringRadius diskOnSphere (p (π z))) ≤ _ at hloss
     rw [lift_loss_ratio hp hπ hz] at hloss
@@ -318,7 +316,8 @@ theorem diskWeight : diskWeight_type := by
     rw [he z hz hc]
     change Real.log ((1 - ‖L z‖ ^ 2) / (1 - ‖z‖ ^ 2)) ≤
       Real.log ‖deriv L z‖ + (weightedRamification V p (π z)).toReal
-    rw [Real.log_div (diskGap_pos (hLm hz)).ne' (diskGap_pos hz).ne']
+    rw [regular_weight_value hp hreg, ENNReal.toReal_ofReal hb,
+      Real.log_div (diskGap_pos (hLm hz)).ne' (diskGap_pos hz).ne']
     linarith
   have hmajor (z : ℂ) (hz : z ∈ unitDisk) : diskLogWeight L z ≤ h z := by
     by_cases hc : π z ∈ criticalSet V p

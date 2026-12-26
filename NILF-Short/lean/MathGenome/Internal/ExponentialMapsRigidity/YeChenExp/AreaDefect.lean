@@ -144,7 +144,7 @@ theorem puncture_area_defect_bound : puncture_area_defect_bound_type := by
   let F := f c '' Y
   have hF : MeasurableSet F := measurable_image_exp hc hY
   have hsub : F ⊆ Y := hYmap.image_subset
-  obtain ⟨hpull, hmono, harea⟩ := puncture_density_comparison hc Z hZ hz hmap
+  have hpull := density_except_preimage hc Z hZ hmap
   have hnonneg : ∀ z, 0 ≤ hyperbolicDensity U z := fun _ => div_nonneg (by norm_num) (norm_nonneg _)
   have hfirst : (∫⁻ z in Y, a z ∂planeArea) ≤ ∫⁻ z in F, b z ∂planeArea := by
     rw [conformal_change univ Y (f c) ⟨isOpen_univ, fun z _ => (hasDerivAt_f c z).differentiableAt⟩
@@ -155,25 +155,24 @@ theorem puncture_area_defect_bound : puncture_area_defect_bound_type := by
       ENNReal.ofReal (‖deriv (f c) z‖ ^ 2) * ENNReal.ofReal (hyperbolicDensity V (f c z) ^ 2)
     rw [← ENNReal.ofReal_mul (sq_nonneg _), ← mul_pow, mul_comm ‖deriv (f c) z‖]
     exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hnonneg z) H 2)
-  have hsecond : (∫⁻ z in F, b z ∂planeArea) ≤
-      (∫⁻ z in F, a z ∂planeArea) + ENNReal.ofReal (2 * Real.pi) := by
-    calc
-      _ = ∫⁻ z in F, a z + (b z - a z) ∂planeArea := by
-        apply lintegral_congr_ae
-        filter_upwards [ae_restrict_of_ae (ae_mem_punctured W)] with z h
-        exact (add_tsub_cancel_of_le
-          (ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hnonneg z) (hmono z h) 2))).symm
-      _ = (∫⁻ z in F, a z ∂planeArea) + ∫⁻ z in F, (b z - a z) ∂planeArea :=
-        lintegral_add_left (density_punctured_measurable hZ) _
-      _ ≤ _ := by
-        rw [← harea]
-        exact add_le_add_right (lintegral_mono' Measure.restrict_le_self le_rfl) _
+  -- Adding the area outside F counts the defect twice on the left.
+  have hZW : Z ⊆ W := Finset.subset_insert _ _
+  have hW := hZ.trans (Finset.card_le_card hZW)
+  have hVU : V ⊆ U := fun _ hy hx => hy (hZW hx)
+  have hsecond : (∫⁻ z in Fᶜ, a z ∂planeArea) ≤ ∫⁻ z in Fᶜ, b z ∂planeArea := by
+    apply lintegral_mono_ae
+    filter_upwards [ae_restrict_of_ae (ae_mem_punctured W)] with z h
+    exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hnonneg z)
+      (hyperbolicDensity_mono hVU (hyperbolic_punctured hW h) (hyperbolic_punctured hZ (hVU h))) 2)
   have hsplit := lintegral_inter_add_sdiff a Y hF (μ := planeArea)
   rw [inter_eq_right.mpr hsub] at hsplit
-  have hfinite : (∫⁻ z in F, a z ∂planeArea) ≠ ∞ :=
-    ne_top_of_le_ne_top (total_punctured_area_ne_top hZ)
-      (lintegral_mono' Measure.restrict_le_self le_rfl)
-  exact (ENNReal.add_le_add_iff_left hfinite).mp (hsplit.trans_le (hfirst.trans hsecond))
+  have harea := puncturedPlane_area_insert Z 0 hZ hz
+  change (∫⁻ z in (↑W : Set ℂ)ᶜ, b z ∂planeArea) =
+    (∫⁻ z in (↑Z : Set ℂ)ᶜ, a z ∂planeArea) + _ at harea
+  rw [punctured_restrict W, punctured_restrict Z] at harea
+  have h := add_le_add hfirst hsecond
+  rw [← hsplit, add_right_comm, lintegral_add_compl a hF, lintegral_add_compl b hF, harea] at h
+  exact (ENNReal.add_le_add_iff_left (total_punctured_area_ne_top hZ)).mp h
 
 theorem dense_punctures_density_tendsto : dense_punctures_density_tendsto_type := by
   intro Z hZ _ hd z hz

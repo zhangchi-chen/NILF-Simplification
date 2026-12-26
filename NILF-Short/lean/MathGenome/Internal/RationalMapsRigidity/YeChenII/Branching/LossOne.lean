@@ -21,7 +21,8 @@ open LossOneSpec
 open GermSpec MetricSpec
 open D12Complex (SphereCoordinate sphereCoordinate)
 open D12Complex.HarmonicFoundation (coordinateLaplacian_eq_laplacian)
-open private finite_sum_subtype bordered_extended_symm bordered_green_positive from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Branch
+open private green_nonnegative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private finite_sum_subtype bordered_extended_symm bordered_has_green from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Branch
 open private weightedGreen_harmonicAt weightedGreen_pole from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossGradient
 open private ratio_in_charts from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.LossCurvature
 open private continuousOn_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Proper
@@ -46,14 +47,7 @@ private theorem mem_poles {V W : Set S} {p : S → S} (hp : IsProperAnalyticBoun
 private theorem pole_data {V W : Set S} {p : S → S} (hp : IsProperAnalyticBoundaryMap V W p)
     (a : S) (ha : a ∈ poles hp) : 0 < ramificationOrder p a ∧ GreenSpec.HasSphereGreen V a := by
   obtain ⟨haV, haD⟩ := (mem_poles hp).mp ha
-  exact ⟨Nat.sub_pos_of_lt haD, (analyticBordered_green hp.1 a haV).1⟩
-
-private theorem green_nonneg_regular {V W : Set S} {p : S → S}
-    (hp : IsProperAnalyticBoundaryMap V W p) {x a : S}
-    (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) (ha : a ∈ poles hp) :
-    0 ≤ GreenSpec.sphereGreen V a x :=
-  ((bordered_green_positive hp.1 ((mem_poles hp).mp ha).1).2.2.2.2 x
-    ⟨hx.1, fun e => hx.2 ((Set.mem_singleton_iff.mp e).symm ▸ (mem_poles hp).mp ha)⟩).le
+  exact ⟨Nat.sub_pos_of_lt haD, bordered_has_green hp.1 haV⟩
 
 private theorem bounds_on_logCosh (t : ℝ) (ht : 0 ≤ t) :
     Real.log (Real.cosh t) ≤ min t (t ^ 2 / 2) := by
@@ -250,10 +244,9 @@ private theorem perturbed_not_max {V W : Set S} {p : S → S}
     (hpos : 0 < perturbed hp ε ((sc c).symm z)) :
     ¬ IsLocalMax (perturbed hp ε ∘ (sc c).symm) z := by
   intro hmax
-  have hΔmax := laplacian_nonpos_at_localMax (perturbed_smooth hp ε c hz) hmax
   let x := (sc c).symm z
   have hb0 : 0 ≤ B hp x := Finset.sum_nonneg fun a ha =>
-    mul_nonneg (Nat.cast_nonneg _) (green_nonneg_regular hp hz.2 ha)
+    mul_nonneg (Nat.cast_nonneg _) (green_nonnegative V a x)
   have hHL : L hp x < H V W p x := by
     have hh : 0 ≤ ε * B hp x := mul_nonneg hε hb0
     change 0 < H V W p x - L hp x - ε * B hp x at hpos
@@ -273,11 +266,12 @@ private theorem perturbed_not_max {V W : Set S} {p : S → S}
     rho V c z ^ 2 * (1 - Real.exp (-2 * L hp x)) at hΔL
   rw [coordinateLaplacian_eq_laplacian _ _ hl] at hΔL
   have hzero : Δ (B hp ∘ (sc c).symm) z = 0 := hb.2.eq_of_nhds
-  change Δ ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm) -
-    ε • (B hp ∘ (sc c).symm)) z ≤ 0 at hΔmax
   have hDiff : ContDiffAt ℝ 2 ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm)) z :=
     hh.sub hl
   have hscale : ContDiffAt ℝ 2 (ε • (B hp ∘ (sc c).symm)) z := hb₂.const_smul ε
+  have hΔmax := laplacian_nonpos_at_localMax (hDiff.sub hscale) hmax
+  change Δ ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm) -
+    ε • (B hp ∘ (sc c).symm)) z ≤ 0 at hΔmax
   rw [hDiff.laplacian_sub hscale, hh.laplacian_sub hl,
     InnerProductSpace.laplacian_smul ε hb₂, hzero, smul_zero, sub_zero] at hΔmax
   have hstrict : rho V c z ^ 2 * (1 - Real.exp (-2 * L hp x)) <
@@ -380,7 +374,7 @@ private theorem perturbed_nonpos {V W : Set S} {p : S → S}
           simpa only [H, hyperbolicDerivativeLoss, ite_eq_right hyK.1.2, ← EReal.coe_neg, EReal.toReal_coe,
             EReal.coe_lt_coe_iff] using hy
         have hb : 0 ≤ B hp y := Finset.sum_nonneg fun a ha =>
-          mul_nonneg (Nat.cast_nonneg _) (green_nonneg_regular hp hyK.1 ha)
+          mul_nonneg (Nat.cast_nonneg _) (green_nonnegative V a y)
         have hl : 0 ≤ L hp y := Real.log_nonneg (Real.one_le_cosh _)
         have hεb := mul_nonneg hε.le hb
         have hh := hyK.2
@@ -418,16 +412,11 @@ private theorem perturbed_nonpos {V W : Set S} {p : S → S}
 private theorem loss_le_logCosh_real {V W : Set S} {p : S → S}
     (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) :
     H V W p x ≤ L hp x := by
-  by_contra! hh
-  let ε := (H V W p x - L hp x) / (2 * (B hp x + 1))
-  have hb : 0 ≤ B hp x := Finset.sum_nonneg fun a ha =>
-    mul_nonneg (Nat.cast_nonneg _) (green_nonneg_regular hp hx ha)
-  have hd : 0 < 2 * (B hp x + 1) := by linarith
-  have hε : 0 < ε := div_pos (sub_pos.mpr hh) hd
-  have he := perturbed_nonpos hp hε hx
-  change H V W p x - L hp x - ε * B hp x ≤ 0 at he
-  have h' := (le_div_iff₀ hd).mp (show ε ≤ (H V W p x - L hp x) / (2 * (B hp x + 1)) from le_rfl)
-  nlinarith only [he, h', hε, mul_nonneg hε.le hb]
+  have hlim : Tendsto (fun ε : ℝ => ε * B hp x) (𝓝[>] 0) (𝓝 (0 * B hp x)) :=
+    (tendsto_nhdsWithin_of_tendsto_nhds tendsto_id).mul_const _
+  rw [zero_mul] at hlim
+  exact sub_nonpos.mp (le_of_tendsto_of_tendsto tendsto_const_nhds hlim
+    (eventually_mem_nhdsWithin.mono fun _ hε => sub_nonpos.mp (perturbed_nonpos hp hε hx)))
 
 private theorem weighted_power_regular {V W : Set S} {p : S → S}
     (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) (m : ℕ) :
@@ -436,7 +425,7 @@ private theorem weighted_power_regular {V W : Set S} {p : S → S}
   rw [finite_sum_subtype (AnalyticBoundary.finite_critical_set hp)
     (fun a => (ramificationOrder p a : ℝ≥0∞) * GreenSpec.sphereGreenExtended V x a ^ m)]
   rw [ENNReal.ofReal_sum_of_nonneg (fun a ha =>
-    mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (green_nonneg_regular hp hx ha) m))]
+    mul_nonneg (Nat.cast_nonneg _) (pow_nonneg (green_nonnegative V a x) m))]
   apply Finset.sum_congr rfl
   intro a ha
   have hne : x ≠ a := fun h => hx.2 (h.symm ▸ (mem_poles hp).mp ha)
@@ -444,7 +433,7 @@ private theorem weighted_power_regular {V W : Set S} {p : S → S}
     sphereGreenExtended_of_ne hne
   rw [← bordered_extended_symm hp.1 ((mem_poles hp).mp ha).1 hx.1, hg,
     ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
-    ENNReal.ofReal_pow (green_nonneg_regular hp hx ha)]
+    ENNReal.ofReal_pow (green_nonnegative V a x)]
 
 private theorem weighted_power_pole {V W : Set S} {p : S → S}
     (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ DegreeDefsSpec.criticalSet V p) {m : ℕ} (hm : m ≠ 0) :
@@ -483,7 +472,7 @@ theorem loss_one : loss_one_type := by
       simpa only [pow_one, weightedRamification, BranchdefsSpec.weightedRamification, B, weightedGreen, LossGradientSpec.weightedGreen] using weighted_power_regular hp hreg 1
     let T := ∑ a ∈ poles hp, (ramificationOrder p a : ℝ) * GreenSpec.sphereGreen V a x ^ 2
     have hb : 0 ≤ B hp x := Finset.sum_nonneg fun a ha =>
-      mul_nonneg (Nat.cast_nonneg _) (green_nonneg_regular hp hreg ha)
+      mul_nonneg (Nat.cast_nonneg _) (green_nonnegative V a x)
     have hQ : (totalRamification V p : ℝ≥0∞) / 2 * ENNReal.ofReal T =
         ENNReal.ofReal ((totalRamification V p : ℝ) / 2 * T) := by
       rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_div_of_pos (by norm_num : (0 : ℝ) < 2)]

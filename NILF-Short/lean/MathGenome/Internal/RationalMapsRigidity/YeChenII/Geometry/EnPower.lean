@@ -13,6 +13,7 @@ open Set Filter MeasureTheory
 open scoped ENNReal Topology
 open DiskSpec (S)
 
+open private perfect_of_thick from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 
 private abbrev frostmanSphericalMetric : MetricSpace S := sphericalSpace
@@ -217,10 +218,7 @@ private theorem power_exponent {q : ℝ} (hq : 0 < q) (hqh : q < 1 / 2) :
 theorem uniformlyThick_complementFrostman : EnPowerSpec.uniformlyThick_complementFrostman_type := by
   classical
   intro 𝒰 hthick
-  obtain ⟨l, h, hl, hh, hopen⟩ := hthick.2
-  have hperf := (uniformlyThick_iff_uniformlyPerfect_complements
-    (fun U hU => (hopen U hU).1) hthick.1).mp hthick
-  obtain ⟨θ, η, hθ, hη, hperfect⟩ := hperf
+  obtain ⟨θ, η, hθ, hη, hperfect⟩ := perfect_of_thick hthick
   let θ' := min θ (1 / 2)
   have hθ' : 0 < θ' := lt_min hθ (by norm_num)
   have hθle : θ' ≤ θ := min_le_left _ _
@@ -281,7 +279,7 @@ theorem uniformlyThick_complementFrostman : EnPowerSpec.uniformlyThick_complemen
     linarith
   refine ⟨μ, hμ, ?_, ?_⟩
   · have hs : MeasurableSet ((Uᶜ ∩ closure (DiskSpec.sphericalDisk a r))ᶜ) :=
-      ((hopen U hU).1.isClosed_compl.measurableSet.inter isClosed_closure.measurableSet).compl
+      (hE.measurableSet.inter isClosed_closure.measurableSet).compl
     rw [show μ = fairBranch.map f from rfl, Measure.map_apply hf hs]
     have hempty : f ⁻¹' (Uᶜ ∩ closure (DiskSpec.sphericalDisk a r))ᶜ = ∅ :=
       Set.eq_empty_iff_forall_notMem.mpr fun ω hω =>

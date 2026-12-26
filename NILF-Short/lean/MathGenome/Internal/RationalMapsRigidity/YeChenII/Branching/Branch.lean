@@ -10,6 +10,7 @@ noncomputable section
 namespace YeChenII
 
 open BranchSpec BranchdefsSpec CoverdefsSpec
+open private thick_of_perfect hyperbolic_of_triple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 open private model_locallyPathConnected degree_positive continuousOn_holomorphic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Proper
@@ -90,8 +91,8 @@ theorem analyticBordered_thick : analyticBordered_thick_type := by
     have ht := dist_triangle (x i₀) z (y i₀)
     rw [dist_comm z] at ht
     exact ⟨by linarith [hpos i₀], hdz.ge, by linarith⟩
-  apply (uniformlyThick_iff_uniformlyPerfect_complements (fun U hU => by
-    simpa only [mem_singleton_iff.mp hU] using hV.1) htrip).mpr
+  apply thick_of_perfect (fun U hU => by
+    simpa only [mem_singleton_iff.mp hU] using hV.1) htrip
   -- Choose a common lower bound for the diameters of all boundary curves.
   obtain ⟨d, hd, hsmall⟩ : ∃ d : ℝ, 0 < d ∧ ∀ i, d ≤ dist (x i) (y i) := by
     classical
@@ -126,11 +127,15 @@ theorem analyticBordered_thick : analyticBordered_thick_type := by
   change dist a w = r at he
   exact ⟨w, connectedComponentIn_subset _ _ hw, by simp [← sphericalSpace_dist, he]⟩
 
+private theorem bordered_has_green {V : Set S} (hV : IsAnalyticBorderedDomain V)
+    {a : S} (ha : a ∈ V) : GreenSpec.HasSphereGreen V a := by
+  obtain ⟨_, _, _, _, _, _, _, _, hG, _⟩ := uniformlyThick_greenBounds (analyticBordered_thick hV)
+  exact (hG V (mem_singleton _) a ha).1
+
 theorem analyticBordered_green : analyticBordered_green_type := by
   intro V hV a ha
-  obtain ⟨⟨_, _, _, _, _, _, hex⟩, _, _, hlim, _⟩ :=
-    uniformlyThick_green (analyticBordered_thick hV)
-  exact ⟨(hex V (mem_singleton _) a ha).1, hlim V (mem_singleton _) a ha⟩
+  exact ⟨bordered_has_green hV ha,
+    (uniformlyThick_greenDecay (analyticBordered_thick hV)).2.1 V (mem_singleton _) a ha⟩
 
 
 open GermSpec
@@ -213,11 +218,10 @@ open private harmonic_restrict green_nonnegative from MathGenome.Internal.Ration
 open private harmonic_finset_sum from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.KernelSeries
 open private chart_continuous chart_open chart_inverse_continuous analytic_germ
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-open private hyperbolic_of_triple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 
 private theorem bordered_green_positive {V : Set S} (hV : IsAnalyticBorderedDomain V)
     {a : S} (ha : a ∈ V) : IsSpherePositiveGreen V a (sphereGreen V a) := by
-  have h := (sphereGreen_isLeast (analyticBordered_green hV a ha).1).1
+  have h := (sphereGreen_isLeast (bordered_has_green hV ha)).1
   rwa [hV.2.1.isPreconnected.connectedComponentIn ha] at h
 
 private theorem bordered_extended_symm {V : Set S} (hV : IsAnalyticBorderedDomain V)
@@ -232,7 +236,7 @@ private theorem bordered_extended_symm {V : Set S} (hV : IsAnalyticBorderedDomai
   rw [h1, h2]
   obtain ⟨σ, hσ, htrip⟩ := (analyticBordered_thick hV).1
   have hh := hyperbolic_of_triple hV.1 hσ (htrip V (mem_singleton V))
-  rw [(sphereGreenSymmetric hh ha hz (analyticBordered_green hV a ha).1).2]
+  rw [(sphereGreenSymmetric hh ha hz (bordered_has_green hV ha)).2]
 
 private theorem sphere_harmonic_comp {U T : Set S} {p : S → S} {u : S → ℝ}
     (hp : SphereHol U p) (hu : SphereHarmonicOn T u) (hm : MapsTo p U T) :
@@ -502,7 +506,7 @@ theorem proper_green_pullback : proper_green_pullback_type := by
     finite_sum_subtype (proper_fiber_finite hp a) (fun b => (sphereDegree p b : ℝ≥0∞) * sphereGreenExtended V z b)]
   by_cases he : p z = a
   · have ht : sphereGreenExtended W a (p z) = ⊤ :=
-      he.symm ▸ sphereGreenExtended_pole (analyticBordered_green hp.2.1 a ha).1
+      he.symm ▸ sphereGreenExtended_pole (bordered_has_green hp.2.1 ha)
     rw [ht]
     have hzF : z ∈ (proper_fiber_finite hp a).toFinset := (Set.Finite.mem_toFinset _).mpr ⟨hz, he⟩
     symm
@@ -510,7 +514,7 @@ theorem proper_green_pullback : proper_green_pullback_type := by
     calc
       ⊤ = (sphereDegree p z : ℝ≥0∞) * sphereGreenExtended V z z := by
         have htop : sphereGreenExtended V z z = ⊤ :=
-          sphereGreenExtended_pole (analyticBordered_green hp.1 z hz).1
+          sphereGreenExtended_pole (bordered_has_green hp.1 hz)
         rw [htop, ENNReal.mul_top]
         exact_mod_cast (degree_positive (show SphereHol V p from hp.2.2.1)
           (nonconstant_of_proper hp.1 hp.2.2.2.1) hz).ne'

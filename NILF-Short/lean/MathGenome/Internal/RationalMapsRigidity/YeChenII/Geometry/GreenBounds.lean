@@ -140,7 +140,7 @@ theorem uniformlyThick_nearestLogMoment : GreenBoundsSpec.uniformlyThick_nearest
       (by rw [div_div_div_cancel_right₀ (show (2 : ℝ) ≠ 0 by norm_num)]; exact le_max_right _ _)
 
 open private exists_rotation_center dist_zero_finite from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
-open private sphere_positive_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private sphere_positive_restrict green_nonnegative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
 
 private theorem boundary_lt_half_pi {U : Set S} {x b d : S}
     (hb : b ∈ Uᶜ) (hd : d ∈ Uᶜ) (hne : b ≠ d) :
@@ -577,8 +577,11 @@ theorem uniformlyThick_greenBounds : GreenBoundsSpec.uniformlyThick_greenBounds_
         intro h
         rw [mem_singleton_iff.mp h, ← spherical_dist, dist_self] at hz
         exact (lt_irrefl 0) hz⟩
-      have hmono := (sphereGreenMonotoneOfAmbient hD.1 hhyper hsub hxD hG).2 z
-      rwa [hdisk z hzD] at hmono
+      rw [← hdisk z hzD]
+      by_cases hm : z ∈ connectedComponentIn (sphericalDisk x r) x \ {x}
+      · exact (sphereGreen_isLeast hD).2 _ (sphere_positive_restrict (sphereGreen_isLeast hG).1
+          (sphereGreen_isLeast hD).1.1 (mem_connectedComponentIn hxD) (connectedComponentIn_mono x hsub)) z hm
+      · exact le_trans (le_of_eq (sphereGreen_eq_zero hm)) (green_nonnegative U x z)
   let C := Real.exp C₀ * (1 + Real.pi)
   refine ⟨C₀, 1 / 2, 1 / 2, C, hC₀, by norm_num, by norm_num, by dsimp [C]; positivity, ?_, ?_⟩
   · intro U hU x hx

@@ -368,7 +368,14 @@ private theorem perfect_of_thick {𝒰 : Set (Set S)} (ht : IsUniformlyThick �
   refine ⟨q / 2, Real.arctan 1, by positivity, Real.arctan_pos.mpr one_pos, ?_⟩
   rintro E ⟨U, hU, rfl⟩
   have hO := (hcomp U hU).1
-  have hHU := hyperbolic_of_triple hO hσ (hT U hU)
+  have hHU : IsHyperbolic U := by
+    refine ⟨hO, fun x hx => ?_⟩
+    by_contra hn
+    have hz : coveringRadius U x = 0 := dite_eq_right hn
+    obtain ⟨b, hb, _⟩ := hT U hU
+    have hm := ((hcomp U hU).2 x hx).2
+    rw [hz, mul_zero] at hm
+    exact (boundary_pos hO ⟨b, hb⟩ hx).not_ge hm
   refine ⟨hO.isClosed_compl.isCompact, ?_⟩
   intro a ha r hr hr₁
   by_contra! hgap

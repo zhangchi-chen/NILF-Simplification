@@ -39,20 +39,22 @@ private theorem ae_positive_forward_return {c : ℂ} (hc : c ≠ 0) (hJ : J c = 
     {Y X : Set ℂ} (hY : MeasurableSet Y) (hmap : MapsTo (f c) Y Y) (hinj : InjOn (f c) Y)
     (hX : MeasurableSet X) (hXY : X ⊆ Y) :
     ∀ᵐ x ∂planeArea, x ∈ X → ∃ n : ℕ, 0 < n ∧ (f c)^[n] x ∈ X := by
-  let B := X \ ⋃ n : ℕ, (f c)^[n + 1] ⁻¹' X
-  have hB : MeasurableSet B := hX.diff (MeasurableSet.iUnion fun n =>
+  -- The points with no future visit to X form a forward invariant set.
+  let S := Y \ ⋃ n : ℕ, (f c)^[n + 1] ⁻¹' X
+  have hS : MeasurableSet S := hY.diff (MeasurableSet.iUnion fun n =>
     (continuous_exp_iterate c (n + 1)).measurable hX)
-  have hsub : B ⊆ B \ ⋃ n : ℕ, (f c)^[n + 1] '' B := by
-    refine fun x hx => ⟨hx, ?_⟩
-    intro hx'
-    obtain ⟨n, y, hy, rfl⟩ := mem_iUnion.mp hx'
-    exact hy.2 (mem_iUnion.mpr ⟨n, hx.1⟩)
-  have hnull : planeArea B = 0 :=
-    measure_mono_null hsub
-      (positive_iterate_images_cover_ae hc hJ Y hY hmap hinj B hB (sdiff_subset.trans hXY))
+  have hSS : MapsTo (f c) S S := by
+    intro x hx
+    refine ⟨hmap hx.1, fun h => ?_⟩
+    obtain ⟨n, hn⟩ := mem_iUnion.mp h
+    exact hx.2 (mem_iUnion.mpr ⟨n + 1, hn⟩)
+  have hnull := injective_forward_invariant_diff_null hc hJ S hS hSS (hinj.mono sdiff_subset)
   filter_upwards [measure_eq_zero_iff_ae_notMem.mp hnull] with x hx hxX
-  have hx' : x ∈ ⋃ n : ℕ, (f c)^[n + 1] ⁻¹' X :=
-    by_contra fun hm => hx ⟨hxX, hm⟩
+  have hx' : x ∈ ⋃ n : ℕ, (f c)^[n + 1] ⁻¹' X := by
+    by_contra hm
+    refine hx ⟨⟨hXY hxX, hm⟩, ?_⟩
+    rintro ⟨y, hy, rfl⟩
+    exact hy.2 (mem_iUnion.mpr ⟨0, hxX⟩)
   obtain ⟨n, hn⟩ := mem_iUnion.mp hx'
   exact ⟨n + 1, Nat.succ_pos n, hn⟩
 

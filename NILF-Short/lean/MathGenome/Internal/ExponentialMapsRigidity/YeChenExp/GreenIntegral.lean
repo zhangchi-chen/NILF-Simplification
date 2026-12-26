@@ -23,19 +23,6 @@ open P202Specs.PlanarRegionTopology P202Specs.ChartRegionStokes
 open P202Specs.BoundaryGraphDirections P202Specs.ContinuousGraphFlux
 open P202.ChartRegionStokes P202.ContinuousGraphFlux
 
-private theorem curl_continuousOn {U : Set Plane} (hU : IsOpen U)
-    {omega : OneForm} (homega : ContDiffOn ℝ 1 omega U) :
-    ContinuousOn (exteriorCoefficient omega) U := by
-  have hd := homega.continuousOn_fderiv_of_isOpen hU (by simp)
-  exact (hd.clm_apply continuousOn_const |>.clm_apply continuousOn_const).sub
-    (hd.clm_apply continuousOn_const |>.clm_apply continuousOn_const)
-
-private theorem greenBulk_integrable (R : PlanarRegion) {U : Set Plane} (hU : IsOpen U)
-    (hRU : R.carrier ⊆ U) {omega : OneForm} (homega : ContDiffOn ℝ 1 omega U) :
-    IntegrableOn (exteriorCoefficient omega) R.carrier :=
-  ((curl_continuousOn hU homega).mono hRU).integrableOn_compact
-    R.compact_closure
-
 /-- A smooth cutoff gives a global C¹ extension agreeing on a neighborhood of the compact set. -/
 private theorem extendNearCompact {X Y : Type*}
     [NormedAddCommGroup X] [NormedSpace ℝ X] [FiniteDimensional ℝ X]
@@ -73,7 +60,8 @@ private theorem extendNearCompact {X Y : Type*}
     simp [hy]
 
 private theorem greenBulk_sum {ι : Type*} (a : Finset ι) (R : PlanarRegion)
-    (omega : ι → OneForm) (ho : ∀ i ∈ a, ContDiff ℝ 1 (omega i)) :
+    (omega : ι → OneForm) (ho : ∀ i ∈ a, ContDiff ℝ 1 (omega i))
+    (hc : ∀ i ∈ a, HasCompactSupport (omega i)) :
     bulkIntegral R (fun y => ∑ i ∈ a, omega i y) = ∑ i ∈ a, bulkIntegral R (omega i) := by
   unfold bulkIntegral
   rw [show (fun x => exteriorCoefficient (fun y => ∑ i ∈ a, omega i y) x) =
@@ -82,7 +70,7 @@ private theorem greenBulk_sum {ι : Type*} (a : Finset ι) (R : PlanarRegion)
     exact exteriorCoefficient_sum a omega x (fun i hi => (ho i hi).differentiable (by simp) x)]
   rw [integral_finsetSum]
   intro i hi
-  exact greenBulk_integrable R isOpen_univ (subset_univ _) (ho i hi).contDiffOn
+  exact (exteriorCoefficient_integrable (ho i hi) (hc i hi)).integrableOn
 
 private theorem decomposeSupportedForm {ι : Type*} (U : ι → Set Plane)
     (hU : ∀ i, IsOpen (U i)) (hcover : (univ : Set Plane) ⊆ ⋃ i, U i)
@@ -165,7 +153,8 @@ private theorem graphGreen {R : PlanarRegion}
     bulkIntegral R omega = bulkIntegral R (fun x => ∑ k : Fin 2, eta k x) :=
       congrArg (bulkIntegral R) hdecomp
     _ = ∑ k : Fin 2, bulkIntegral R (eta k) :=
-      greenBulk_sum Finset.univ R eta (fun k _ => he k)
+      greenBulk_sum Finset.univ R eta (fun k _ => he k) (fun k _ =>
+        (hcf k).comp_left (g := fun t : ℝ => (-t) • innerSL ℝ (G.graphs k).arc.axis) (by simp))
     _ = ∑ k : Fin 2, boundaryIntegral R (eta k) s := by
       apply Finset.sum_congr rfl
       intro k _
@@ -197,9 +186,11 @@ private theorem localGreen (R : PlanarRegion)
 
 theorem planarGreen : planarGreen_type := by
   intro R U eta hU hRU heta s hs
-  refine ⟨greenBulk_integrable R hU hRU heta,
-    boundary_integrable R hRU heta.continuousOn, ?_⟩
   obtain ⟨w, hw, hcompact, heq⟩ := extendNearCompact R.compact_closure hU hRU heta
+  refine ⟨?_, boundary_integrable R hRU heta.continuousOn, ?_⟩
+  · apply Integrable.congr (exteriorCoefficient_integrable hw hcompact).integrableOn
+    exact ae_restrict_of_forall_mem R.compact_closure.isClosed.measurableSet fun x hx =>
+      exteriorCoefficient_congr_nhds (heq x hx)
   obtain ⟨hbulk, hboundary⟩ := integrals_eq_of_eventuallyEq R heq s
   choose O hO hxO hlocal using localGreen R s hs
   obtain ⟨a, forms, hforms, hsupp, hsub, hsum⟩ := decomposeSupportedForm O hO
@@ -208,7 +199,7 @@ theorem planarGreen : planarGreen_type := by
     bulkIntegral R eta = bulkIntegral R w := hbulk.symm
     _ = ∑ i ∈ a, bulkIntegral R (forms i) := by
       conv_lhs => rw [hsum]
-      exact greenBulk_sum a R forms (fun i _ => hforms i)
+      exact greenBulk_sum a R forms (fun i _ => hforms i) (fun i _ => hsupp i)
     _ = ∑ i ∈ a, boundaryIntegral R (forms i) s :=
       Finset.sum_congr rfl (fun i _ => hlocal i (forms i) (hforms i) (hsupp i) (hsub i))
     _ = boundaryIntegral R w s := by
@@ -932,10 +923,9 @@ private theorem areaForm_curl_imag : curl areaImagForm = 0 := by
 
 theorem signedJordanArea : signedJordanArea_type := by
   intro c D E hDE z hz
-  let f (t : ℝ) := star (Specs.YeChenExp.JordanSides.lift c.curve t) *
-    deriv (Specs.YeChenExp.JordanSides.lift c.curve) t / (2 * Complex.I)
-  have hcomp (t : ℝ) := areaForm_components (Specs.YeChenExp.JordanSides.lift c.curve t)
-    (deriv (Specs.YeChenExp.JordanSides.lift c.curve) t)
+  let p := Specs.YeChenExp.JordanSides.lift c.curve
+  let f (t : ℝ) := star (p t) * deriv p t / (2 * Complex.I)
+  let F (eta : ComplexForm) (t : ℝ) := eta (p t) (deriv p t)
   obtain ⟨hR, hRI⟩ := jordanGreen_integrable c D E univ areaRealForm hDE isOpen_univ
     (subset_univ _) areaRealForm.contDiff.contDiffOn z hz
   obtain ⟨hI, hII⟩ := jordanGreen_integrable c D E univ areaImagForm hDE isOpen_univ
@@ -948,38 +938,28 @@ theorem signedJordanArea : signedJordanArea_type := by
     rw [hidx z hz]
     rcases hj with rfl | rfl <;> norm_num
   change (∫ t in (0 : ℝ)..1, f t) = (k : ℂ) * (A : ℂ)
-  have hR' : IntervalIntegrable (fun t => (f t).re) volume 0 1 :=
-    hR.congr (fun t _ => (hcomp t).1.symm)
-  have hI' : IntervalIntegrable (fun t => (f t).im) volume 0 1 :=
-    hI.congr (fun t _ => (hcomp t).2.symm)
-  have hIR : (∫ t in (0 : ℝ)..1, (f t).re) = loopIntegral areaRealForm c :=
-    intervalIntegral.integral_congr fun t _ => (hcomp t).1
-  have hII' : (∫ t in (0 : ℝ)..1, (f t).im) = loopIntegral areaImagForm c :=
-    intervalIntegral.integral_congr fun t _ => (hcomp t).2
-  have hvalR : (∫ t in (0 : ℝ)..1, (f t).re) = (k : ℝ) * A := by
-    have h : A = (k : ℝ) * (∫ t in (0 : ℝ)..1, (f t).re) := by
-      rw [hIR]
+  have hvalR : loopIntegral areaRealForm c = (k : ℝ) * A := by
+    have h : A = (k : ℝ) * loopIntegral areaRealForm c := by
       simpa [k, A, areaForm_curl_real, measureReal_def] using hRI
     rw [h, ← mul_assoc, hk, one_mul]
-  have hvalI : (∫ t in (0 : ℝ)..1, (f t).im) = 0 := by
-    have h : (k : ℝ) * (∫ t in (0 : ℝ)..1, (f t).im) = 0 := by
-      rw [hII']
+  have hvalI : loopIntegral areaImagForm c = 0 := by
+    have h : (k : ℝ) * loopIntegral areaImagForm c = 0 := by
       simpa [k, areaForm_curl_imag] using hII.symm
-    calc
-      _ = (k : ℝ) * ((k : ℝ) * ∫ t in (0 : ℝ)..1, (f t).im) := by
-        rw [← mul_assoc, hk, one_mul]
-      _ = 0 := by rw [h, mul_zero]
-  have hl (t : ℝ) : f t = ((f t).re : ℂ) + ((f t).im : ℂ) * Complex.I :=
-    (Complex.re_add_im _).symm
-  rw [show (∫ t in (0 : ℝ)..1, f t) =
-      ∫ t in (0 : ℝ)..1, ((f t).re : ℂ) + ((f t).im : ℂ) * Complex.I
-    from intervalIntegral.integral_congr (fun t _ => hl t)]
-  have hRc : IntervalIntegrable (fun t => ((f t).re : ℂ)) volume 0 1 :=
-    intervalIntegrable_iff.mpr hR'.def'.ofReal
-  have hIc : IntervalIntegrable (fun t => ((f t).im : ℂ)) volume 0 1 :=
-    intervalIntegrable_iff.mpr hI'.def'.ofReal
-  rw [intervalIntegral.integral_add hRc (hIc.mul_const _), intervalIntegral.integral_mul_const,
-    intervalIntegral.integral_ofReal, intervalIntegral.integral_ofReal, hvalR, hvalI]
+    exact (mul_eq_zero.mp h).resolve_left (by intro he; simp [he] at hk)
+  have hl (t : ℝ) : f t = (F areaRealForm t : ℂ) + (F areaImagForm t : ℂ) * Complex.I := by
+    obtain ⟨h₁, h₂⟩ := areaForm_components (p t) (deriv p t)
+    dsimp only [F]
+    rw [← h₁, ← h₂]
+    exact (Complex.re_add_im _).symm
+  have hRc : IntervalIntegrable (fun t => (F areaRealForm t : ℂ)) volume 0 1 :=
+    intervalIntegrable_iff.mpr hR.def'.ofReal
+  have hIc : IntervalIntegrable (fun t => (F areaImagForm t : ℂ)) volume 0 1 :=
+    intervalIntegrable_iff.mpr hI.def'.ofReal
+  rw [intervalIntegral.integral_congr (fun t _ => hl t),
+    intervalIntegral.integral_add hRc (hIc.mul_const _), intervalIntegral.integral_mul_const,
+    intervalIntegral.integral_ofReal, intervalIntegral.integral_ofReal]
+  change (loopIntegral areaRealForm c : ℂ) + (loopIntegral areaImagForm c : ℂ) * Complex.I = _
+  rw [hvalR, hvalI]
   push_cast
   ring
 

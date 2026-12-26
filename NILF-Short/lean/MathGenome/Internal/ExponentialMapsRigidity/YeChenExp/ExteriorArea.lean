@@ -7,7 +7,7 @@ import Mathlib.Analysis.Fourier.AddCircle
 /-!
 Gronwall's area inequality for normalized univalent maps on the exterior disk.
 The Laurent-series calculation follows the Part II area theorem. The geometric
-step uses signed Jordan area directly in complex coordinates.
+step only needs the real area form in Green's identity.
 -/
 
 noncomputable section
@@ -18,6 +18,8 @@ open scoped Topology ComplexConjugate InnerProductSpace ContDiff
 namespace YeChenExp
 
 open Specs.YeChenExp.JordanSides (ParameterCircle RegularJordanLoop lift)
+open private jordanGreen_integrable areaRealForm areaForm_components areaForm_curl_real from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.GreenIntegral
 
 private def exteriorWeights (b : ℕ → ℂ) (r : ℝ) (n : ℕ) : ℝ :=
   ((n : ℝ) + 1) * ‖b n‖ ^ 2 * r⁻¹ ^ (2 * (n + 1))
@@ -313,20 +315,28 @@ private theorem exteriorLoopIntegral_ne_zero {G : ℂ → ℂ}
   let c := exteriorCurve hg hr
   obtain ⟨D, E, hsides, _⟩ := regularJordanSeparation c
   obtain ⟨z, hz⟩ := hsides.connected_inside.nonempty
-  obtain ⟨_, k, hk, hidx, _⟩ := regularJordanWinding c D E hsides
   have hpos : 0 < volume D := hsides.open_inside.measure_pos volume ⟨z, hz⟩
   have hfinite : volume D ≠ ⊤ :=
     ((measure_mono (subset_closure : D ⊆ closure D)).trans_lt
       (Metric.isCompact_of_isClosed_isBounded isClosed_closure
         hsides.bounded_inside.closure).measure_lt_top).ne
-  have harea := signedJordanArea c D E hsides z hz
-  rw [hidx z hz, intervalIntegral.integral_div] at harea
-  change exteriorLoopIntegral G r / (2 * I) = (k : ℂ) * ((volume D).toReal : ℂ) at harea
-  intro heq
-  rw [heq, zero_div] at harea
-  have hk' : (k : ℂ) ≠ 0 := by rcases hk with rfl | rfl <;> norm_num
-  exact (mul_ne_zero hk' (ofReal_ne_zero.mpr (ENNReal.toReal_pos hpos.ne' hfinite).ne'))
-    harea.symm
+  let f := lift c.curve
+  have hf : ContDiff ℝ ∞ f := contDiff_iff_contDiffAt.mpr
+    fun t => (exteriorCurve_smooth_regular hg hr t).1
+  have hi : IntervalIntegrable (fun t => star (f t) * deriv f t / (2 * I)) volume 0 1 :=
+    ((hf.continuous.star.mul (hf.continuous_deriv (by simp))).div_const _).intervalIntegrable _ _
+  have ha := (jordanGreen_integrable c D E univ areaRealForm hsides isOpen_univ
+    (subset_univ _) areaRealForm.contDiff.contDiffOn z hz).2
+  intro hzero
+  have hzarea : Specs.YeChenExp.GreenIntegral.loopIntegral areaRealForm c = 0 := calc
+    _ = ∫ t in (0 : ℝ)..1, Complex.reCLM (star (f t) * deriv f t / (2 * I)) :=
+      intervalIntegral.integral_congr fun t _ => (areaForm_components (f t) (deriv f t)).1.symm
+    _ = 0 := by
+      rw [Complex.reCLM.intervalIntegral_comp_comm hi, intervalIntegral.integral_div]
+      change Complex.reCLM (exteriorLoopIntegral G r / (2 * I)) = 0
+      rw [hzero, zero_div, map_zero]
+  rw [hzarea, mul_zero, areaForm_curl_real] at ha
+  exact (ENNReal.toReal_pos hpos.ne' hfinite).ne' (by simpa [measureReal_def] using ha)
 
 /-- Termwise differentiation and orthogonality give the signed area integral. -/
 private theorem exteriorLoopIntegral_fourier {G : ℂ → ℂ} {b₀ : ℂ} {b : ℕ → ℂ}

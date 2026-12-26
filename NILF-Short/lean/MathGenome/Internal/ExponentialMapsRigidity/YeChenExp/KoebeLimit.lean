@@ -9,6 +9,7 @@ open scoped Topology
 
 namespace YeChenExp
 
+open private derivative_bounds_on_subdisk from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Koebe
 open private freeFilter_neBot from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Ultra
 open private holomorphic_iteratedDeriv from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NormalUltra
 
@@ -31,43 +32,35 @@ private theorem controlled_subdisk {ι : Type*} {l : Filter ι} {f : ι → ℂ 
       c * ‖deriv (f n) (a n)‖ ≤ ‖deriv (f n) (b n)‖ ∧
       ‖deriv (f n) (b n)‖ ≤ C * ‖deriv (f n) (a n)‖) :
     Controlled l f a (ball x (r / 2)) := by
-  obtain ⟨m, M, hm, hM, htwo⟩ := koebe_twoPoint (1 / 2) (by norm_num) (by norm_num)
-  refine ⟨m * c, max (M * C) (M * C * r + C), mul_pos hm hc,
-    lt_of_lt_of_le (mul_pos hM hC) (le_max_left _ _), ?_⟩
+  refine ⟨c / 81, max (81 * C) (81 * C * r + C), by positivity, by positivity, ?_⟩
   filter_upwards [hf, hb] with n hn hbn z hz
-  have hrad : 1 / 2 * r = r / 2 := by ring
-  have hpair := htwo (f n) x r hr hn (b n) (hrad ▸ hbn.1)
-    z (hrad ▸ ball_subset_closedBall hz)
-  have hl := mul_le_mul_of_nonneg_left hbn.2.2.1 hm.le
-  have hu := mul_le_mul_of_nonneg_left hbn.2.2.2 hM.le
-  have hu' : ‖deriv (f n) z‖ ≤ (M * C) * ‖deriv (f n) (a n)‖ := by
-    rw [mul_assoc]
-    exact hpair.1.2.trans hu
-  have hsec : ‖f n z - f n (b n)‖ ≤ M * ‖deriv (f n) (b n)‖ * r := by
-    by_cases he : b n = z
-    · rw [he, sub_self, norm_zero]
-      positivity
-    have hd : ‖z - b n‖ ≤ r := by
+  have hd (w : ℂ) (hw : w ∈ closedBall x (r / 2)) :
+      4 / 27 * ‖deriv (f n) x‖ ≤ ‖deriv (f n) w‖ ∧
+      ‖deriv (f n) w‖ ≤ 12 * ‖deriv (f n) x‖ := by
+    have h := derivative_bounds_on_subdisk (ρ := 1 / 2) (by norm_num) (by norm_num) hr hn
+      (z := w) (by rwa [show 1 / 2 * r = r / 2 by ring])
+    norm_num at h ⊢
+    exact h
+  have hdb := hd _ hbn.1
+  have hcomp (w : ℂ) (hw : w ∈ closedBall x (r / 2)) :
+      ‖deriv (f n) w‖ ≤ 81 * C * ‖deriv (f n) (a n)‖ := by
+    linarith only [(hd w hw).2, hdb.1, hbn.2.2.2]
+  have hz' := ball_subset_closedBall hz
+  refine ⟨?_, ?_, (hcomp z hz').trans
+    (mul_le_mul_of_nonneg_right (le_max_left _ _) (norm_nonneg _))⟩
+  · have hp := (convex_closedBall x (r / 2)).norm_image_sub_le_of_norm_deriv_le
+      (fun w hw => hn.1.2 w (closedBall_subset_ball (half_lt_self hr) hw)) hcomp hbn.1 hz'
+    have hdist : ‖z - b n‖ ≤ r := by
       rw [← dist_eq_norm]
-      have h₁ := mem_closedBall.mp hbn.1
-      have h₂ := mem_ball.mp hz
-      have h₃ := dist_triangle_right z (b n) x
-      linarith
-    have hp := (hpair.2 he).2
-    rw [norm_div, div_le_iff₀ (norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm he)))] at hp
-    exact hp.trans (mul_le_mul_of_nonneg_left hd (by positivity))
-  refine ⟨?_, ?_, hu'.trans (mul_le_mul_of_nonneg_right (le_max_left _ _) (norm_nonneg _))⟩
-  · calc
+      linarith only [mem_closedBall.mp hbn.1, mem_ball.mp hz, dist_triangle_right z (b n) x]
+    calc
       ‖f n z - f n (a n)‖ ≤ ‖f n z - f n (b n)‖ + ‖f n (b n) - f n (a n)‖ := by
         simpa only [dist_eq_norm] using dist_triangle (f n z) (f n (b n)) (f n (a n))
-      _ ≤ (M * C * r + C) * ‖deriv (f n) (a n)‖ := by
-        calc
-          _ ≤ (M * (C * ‖deriv (f n) (a n)‖)) * r + C * ‖deriv (f n) (a n)‖ :=
-            add_le_add (hsec.trans (mul_le_mul_of_nonneg_right hu hr.le)) hbn.2.1
-          _ = _ := by ring
+      _ ≤ 81 * C * ‖deriv (f n) (a n)‖ * r + C * ‖deriv (f n) (a n)‖ :=
+        add_le_add (hp.trans (mul_le_mul_of_nonneg_left hdist (by positivity))) hbn.2.1
+      _ = (81 * C * r + C) * ‖deriv (f n) (a n)‖ := by ring
       _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_right _ _) (norm_nonneg _)
-  · rw [mul_assoc]
-    exact hl.trans hpair.1.1
+  · linarith only [hdb.2, (hd z hz').1, hbn.2.2.1]
 
 private theorem controlled_on_compact {ι : Type*} (l : Filter ι)
     (O : ι → Set ℂ) (V : Set ℂ) (f : ι → ℂ → ℂ) (a : ι → ℂ) (x : ℂ)

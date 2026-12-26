@@ -7,6 +7,7 @@ import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch12.Reflection
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 import Mathlib.Topology.UniformSpace.Ascoli
 import Mathlib.Topology.ContinuousMap.SecondCountableSpace
+import Batteries.Tactic.OpenPrivate
 
 noncomputable section
 
@@ -16,6 +17,7 @@ open D12Complex.Mobius
 open P202Specs.Topology P202.Topology.SubgroupCoverConstruction
 
 namespace YeChenII
+open private derivative_bounds_on_subdisk subdisk_subset from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Koebe
 namespace Embedding
 
 open DiskSpec PathSpaceSpec TowerSpec LoopSeparationSpec EmbeddingSpec
@@ -188,39 +190,6 @@ private theorem concentric_pair {a z w : ℂ} {R : ℝ} (hR : 0 < R)
     Metric.mem_ball.mpr ((le_max_left _ _).trans_lt hbρ),
     Metric.mem_ball.mpr ((le_max_right _ _).trans_lt hbρ)⟩
 
-/-- The lower secant bound recovers a derivative bound from two bounded values. -/
-private theorem derivative_bound_of_two_values {F : ℕ → ℂ → ℂ} {a z w : ℂ} {R B : ℝ}
-    (hR : 0 < R) (hF : ∀ n, UnivalentOn (Metric.ball a R) (F n))
-    (hz : z ∈ Metric.ball a R) (hw : w ∈ Metric.ball a R) (hne : z ≠ w)
-    (hBz : ∀ n, ‖F n z‖ ≤ B) (hBw : ∀ n, ‖F n w‖ ≤ B) :
-    ∃ L : ℝ, ∀ n, ‖deriv (F n) w‖ ≤ L := by
-  obtain ⟨ρ, hρ₀, hρ, hzρ, hwρ⟩ := concentric_pair hR hz hw
-  obtain ⟨C, hC, hdist⟩ := koebeTwoPoint ρ hρ₀ hρ
-  have hC₀ : 0 < C := by linarith
-  have hd : 0 < ‖z - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hne)
-  refine ⟨(B + B) * C / ‖z - w‖, fun n => (le_div_iff₀ hd).mpr ?_⟩
-  have hl := (hdist (F n) a R hR (hF n) z (Metric.ball_subset_closedBall hzρ)
-    w (Metric.ball_subset_closedBall hwρ)).2.2.1
-  exact (div_le_iff₀ hC₀).mp (hl.trans ((norm_sub_le _ _).trans (add_le_add (hBz n) (hBw n))))
-
-/-- Distortion with a bounded derivative at one point gives a common Lipschitz
-constant on any concentric subdisk containing that point. -/
-private theorem lipschitz_on_subdisk {F : ℕ → ℂ → ℂ} {a w : ℂ} {R ρ L : ℝ}
-    (hR : 0 < R) (hρ₀ : 0 ≤ ρ) (hρ : ρ < 1)
-    (hF : ∀ n, UnivalentOn (Metric.ball a R) (F n))
-    (hw : w ∈ Metric.closedBall a (ρ * R)) (hL : ∀ n, ‖deriv (F n) w‖ ≤ L) :
-    ∃ K : ℝ, 0 ≤ K ∧ ∀ n z v, z ∈ Metric.closedBall a (ρ * R) →
-      v ∈ Metric.closedBall a (ρ * R) → ‖F n z - F n v‖ ≤ K * ‖z - v‖ := by
-  obtain ⟨C, hC, hdist⟩ := koebeTwoPoint ρ hρ₀ hρ
-  have hC₀ : 0 ≤ C := by linarith
-  have hL₀ : 0 ≤ L := (norm_nonneg _).trans (hL 0)
-  refine ⟨C * (C * L), by positivity, fun n z v hz hv => ?_⟩
-  have hv' := (hdist (F n) a R hR (hF n) v hv w hw).2.1
-  have hh := (hdist (F n) a R hR (hF n) z hz v hv).2.2.2
-  exact hh.trans (mul_le_mul_of_nonneg_right
-    (mul_le_mul_of_nonneg_left (hv'.trans (mul_le_mul_of_nonneg_left (hL n) hC₀)) hC₀)
-    (norm_nonneg _))
-
 private def LocallyBounded (H : ℕ → Surface u → ℂ) : Set (Surface u) :=
   {x | ∃ V ∈ 𝓝 x, ∃ B : ℝ, ∀ n y, y ∈ V → ‖H n y‖ ≤ B}
 
@@ -239,8 +208,24 @@ private theorem Chart.local_control (c : Chart u) (hU : IsOpen U)
   let z := c.coord ⟨x, hx⟩
   have hz : (c.coord.symm z).val = x := congrArg Subtype.val (c.coord.symm_apply_apply _)
   obtain ⟨ρ, hρ₀, hρ, hzρ, hwρ⟩ := concentric_pair c.disk.radius_pos z.property w.property
-  obtain ⟨K, hK, hlip⟩ := lipschitz_on_subdisk c.disk.radius_pos hρ₀ hρ hF
-    (Metric.ball_subset_closedBall hwρ) hL
+  let l := (1 - ρ) / (1 + ρ)^3
+  let u' := (1 + ρ) / (1 - ρ)^3
+  have hl : 0 < l := div_pos (sub_pos.mpr hρ) (by positivity)
+  have hu : 0 < u' := div_pos (by positivity) (pow_pos (sub_pos.mpr hρ) _)
+  let K := u' * (L / l)
+  have hK : 0 ≤ K := mul_nonneg hu.le (div_nonneg ((norm_nonneg _).trans (hL 0)) hl.le)
+  let D := Metric.closedBall c.disk.center (ρ * c.disk.radius)
+  have hD (n : ℕ) (v : ℂ) (hv : v ∈ D) : ‖deriv (F n) v‖ ≤ K := by
+    have hw := (derivative_bounds_on_subdisk hρ₀ hρ c.disk.radius_pos (hF n)
+      (Metric.ball_subset_closedBall hwρ)).1
+    refine (derivative_bounds_on_subdisk hρ₀ hρ c.disk.radius_pos (hF n) hv).2.trans
+      (mul_le_mul_of_nonneg_left ((le_div_iff₀ hl).mpr ?_) hu.le)
+    rw [mul_comm]
+    exact hw.trans (hL n)
+  have hlip (n : ℕ) (v t : ℂ) (hv : v ∈ D) (ht : t ∈ D) :
+      ‖F n v - F n t‖ ≤ K * ‖v - t‖ :=
+    (convex_closedBall c.disk.center (ρ * c.disk.radius)).norm_image_sub_le_of_norm_deriv_le
+      (fun y hy => (hF n).1.2 y (subdisk_subset hρ c.disk.radius_pos hy)) (hD n) ht hv
   let V : Set (Surface u) := Subtype.val '' (Subtype.val ∘ c.coord) ⁻¹'
     (Metric.ball c.disk.center (ρ * c.disk.radius))
   have hV : IsOpen V := (c.isOpen hU).isOpenMap_subtype_val _ <|
@@ -295,20 +280,27 @@ private theorem chart_propagates (hU : IsOpen U) (c : Chart u)
     ∀ x ∈ c.source, x ∈ LocallyBounded H ∧ EquicontinuousAt H x := by
   obtain ⟨x, hx, V, hV, B, hB⟩ := hMeet
   obtain ⟨O, hOV, hO, hxO⟩ := mem_nhds_iff.mp hV
-  obtain ⟨y, hy, hyO, hyx⟩ := c.exists_other hO hx hxO
-  let z := c.coord ⟨y, hy⟩
   let w := c.coord ⟨x, hx⟩
-  have hBounds (v : c.source) (hv : v.val ∈ O) : ∀ n, ‖F n (c.coord v).val‖ ≤ B := by
-    intro n
-    have hh := hrep n (c.coord v)
-    rw [c.coord.symm_apply_apply] at hh
-    rw [hh]
+  let j : c.target → Surface u := Subtype.val ∘ c.coord.symm
+  have hw : j w = x := congrArg Subtype.val (c.coord.symm_apply_apply ⟨x, hx⟩)
+  have hc : Continuous j := continuous_subtype_val.comp c.coord.symm.continuous
+  have hOpen := (Metric.isOpen_ball : IsOpen c.target).isOpenMap_subtype_val _ (hO.preimage hc)
+  obtain ⟨r, hr, hs⟩ := Metric.nhds_basis_closedBall.mem_iff.mp
+    (hOpen.mem_nhds (show w.val ∈ Subtype.val '' (j ⁻¹' O) from ⟨w, show j w ∈ O by rwa [hw], rfl⟩))
+  have hbound {z : ℂ} (hz : z ∈ Metric.closedBall w.val r) :
+      z ∈ c.target ∧ ∀ n, ‖F n z‖ ≤ B := by
+    obtain ⟨v, hv, rfl⟩ := hs hz
+    refine ⟨v.property, fun n => ?_⟩
+    rw [hrep n v]
     exact hB n _ (hOV hv)
-  have hne : z.val ≠ w.val := fun h =>
-    hyx (congrArg Subtype.val (c.coord.injective (Subtype.ext h)))
-  obtain ⟨L, hL⟩ := derivative_bound_of_two_values c.disk.radius_pos hF z.property w.property
-    hne (hBounds ⟨y, hy⟩ hyO) (hBounds ⟨x, hx⟩ hxO)
-  exact fun t ht => c.local_control hU hrep hF w B L (hBounds ⟨x, hx⟩ hxO) hL ht
+  have hL (n : ℕ) : ‖deriv (F n) w.val‖ ≤ B / r := by
+    have hd : DifferentiableOn ℂ (F n) (Metric.closedBall w.val r) :=
+      fun z hz => ((hF n).1.2 z (hbound hz).1).differentiableWithinAt
+    exact Complex.norm_deriv_le_of_forall_mem_sphere_norm_le hr
+      ⟨hd.mono Metric.ball_subset_closedBall, hd.continuousOn.mono Metric.closure_ball_subset_closedBall⟩
+      (fun z hz => (hbound (Metric.sphere_subset_closedBall hz)).2 n)
+  exact fun t ht => c.local_control hU hrep hF w B (B / r)
+    (hbound (Metric.mem_closedBall_self hr.le)).2 hL ht
 
 private theorem globally_controlled [PreconnectedSpace (Surface u)] (hU : IsOpen U)
     {H : ℕ → Surface u → ℂ}
