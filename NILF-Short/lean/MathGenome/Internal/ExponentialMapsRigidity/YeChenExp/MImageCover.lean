@@ -9,6 +9,7 @@ import Batteries.Tactic.OpenPrivate
 
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M171
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageField
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
 noncomputable section
 
 open Filter Set Function Metric D12Complex
@@ -60,6 +61,11 @@ private theorem cover_factor {E Y Z : Type} [TopologicalSpace E] [TopologicalSpa
     exact ⟨s, ⟨hs₀, hgs⟩, fun k hk =>
       hsu k ⟨hk.1, show q ∘ g ∘ k = f from congrArg (q ∘ ·) hk.2⟩⟩
 
+open private source_holomorphic from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageLimits
+open private locallyUniformly_of_holomorphicConvergesOn locallyUniformly_comp from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
+
 private theorem source_holomorphic_convergence {U : FreeUltrafilter}
     {c : ℂ} {r : ℕ → ℝ} {H : SourceDiskData} {i : ℕ → ℕ} {G : ℂ → ℂ}
     {μ : ℂ → ℂ} {Γ : Set ℂ} {m : ℕ}
@@ -71,35 +77,12 @@ private theorem source_holomorphic_convergence {U : FreeUltrafilter}
   have : (freeFilter U).NeBot := U.1.neBot
   have hD : IsOpen unitDisk := isOpen_ball
   have ha : ∀ᶠ n in freeFilter U, HolomorphicOn unitDisk (sourceImage c r H n (i n)) := by
-    filter_upwards [hist.2.2.2.1] with n hn
-    have hchart := (hn.2.2 _ le_rfl).1.1
-    refine ⟨hD, fun z hz => ?_⟩
-    exact ((((Complex.differentiable_exp.const_mul c :
-      Differentiable ℂ (Specs.YeChenExp.Exp.f c)).iterate _ _).comp z
-        (hchart.2 z hz)).div_const _)
+    exact hist.2.2.2.1.mono fun n hn => source_holomorphic (i n) (hn.2.2 _ le_rfl)
   have hd := h.differentiableOn
     (ha.mono fun _ hn z hz => (hn.2 z hz).differentiableWithinAt) hD
   exact ⟨⟨hD, fun z hz => (hd z hz).differentiableAt (hD.mem_nhds hz)⟩, ha,
     fun {_} hK hsub => ⟨Eventually.of_forall fun _ => hsub,
       (tendstoLocallyUniformlyOn_iff_forall_isCompact hD).mp h _ hsub hK⟩⟩
-
-private theorem composed_uniform_limit {l : Filter ℕ} {K L : Set ℂ}
-    {f g : ℕ → ℂ → ℂ} {F G : ℂ → ℂ}
-    (hf : TendstoUniformlyOn f F l L) (hg : TendstoUniformlyOn g G l K)
-    (hc : UniformContinuousOn F L) (hm : MapsTo G K L)
-    (hn : ∀ᶠ n in l, MapsTo (g n) K L) :
-    TendstoUniformlyOn (fun n => f n ∘ g n) (F ∘ G) l K := by
-  rw [Metric.tendstoUniformlyOn_iff] at hf hg ⊢
-  intro ε hε
-  obtain ⟨δ, hδ, hcδ⟩ := Metric.uniformContinuousOn_iff.mp hc (ε / 2) (half_pos hε)
-  filter_upwards [hf (ε / 2) (half_pos hε), hg δ hδ, hn] with n hf' hg' hn' x hx
-  change dist (F (G x)) (f n (g n x)) < ε
-  calc
-    _ ≤ dist (F (G x)) (F (g n x)) + dist (F (g n x)) (f n (g n x)) :=
-      dist_triangle _ _ _
-    _ < ε / 2 + ε / 2 := add_lt_add (hcδ _ (hm hx) _ (hn' hx) (hg' x hx))
-      (hf' _ (hn' hx))
-    _ = ε := add_halves ε
 
 /-- Local inversion turns the exact factorization of the source maps into
 compact convergence of the rescaled iterates on a target disk. -/
@@ -159,22 +142,25 @@ private theorem factor_limit_on_disk {U : FreeUltrafilter} {c : ℂ} {r : ℕ �
       mem_of_superset (ball_mem_nhds _ hρ) fun y hy => he y hy _ hcenter
     apply hAd
     exact ((hasDerivAt_const (G a) ((G₀ ∘ k) (G a))).congr_of_eventuallyEq hev).deriv
-  · intro K hK hKD
-    refine ⟨Eventually.of_forall fun _ => subset_univ _, ?_⟩
-    have h₀B := (tendstoLocallyUniformlyOn_iff_forall_isCompact hD).mp hG₀ B hB
-      (isCompact_closedBall _ _)
-    have hc := (isCompact_closedBall a d).uniformContinuousOn_of_continuous
-      (hcover.2.1.2.1.mono hB)
-    apply (composed_uniform_limit h₀B (hk.2.2 hK hKD).2 hc (hkm'.mono_left hKD)
-      (hkn.mono fun _ hn _ hx => ball_subset_closedBall (hn.2.2.1 (hKD hx)))).congr
-    filter_upwards [hi, hkn] with n hn hn' z hz
-    have he := congrFun (sourceImage_factor c r H n (i n) (hr n).ne' hn.le) (kn n z)
-    change sourceImage c r H n 0 (kn n z) =
-      rescaledIterate c r i n (sourceImage c r H n (i n) (kn n z)) at he
-    simpa only [comp_apply, hn'.2.2.2 (hKD hz)] using he
+  · have hcomp := locallyUniformly_comp (show IsOpen D from isOpen_ball) hD
+      hcover.2.1.2.1 (fun z hz => (hk.1.2 z hz).continuousAt.continuousWithinAt)
+      (fun _ hz => hB (hkm' hz)) hG₀ (locallyUniformly_of_holomorphicConvergesOn hk)
+    have hlim : TendstoLocallyUniformlyOn (rescaledIterate c r i) (G₀ ∘ k)
+        (freeFilter U) D := by
+      apply hcomp.congr_inseparable
+      filter_upwards [hi, hkn] with n hn hn' z hz
+      exact Inseparable.of_eq ((congrFun
+        (sourceImage_factor c r H n (i n) (hr n).ne' hn.le) (kn n z)).trans
+          (congrArg (rescaledIterate c r i n) (hn'.2.2.2 hz)))
+    exact fun _ hK hKD => ⟨Eventually.of_forall fun _ => subset_univ _,
+      (tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact hK).mp (hlim.mono hKD)⟩
 
-/-- The source-image covering, conditional on field transport and continuation. -/
-theorem source_image_cover_conditional (continuation : rescaledIterate_continuation_cover_type)
+
+open private identity_plane_cover from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M171
+
+private theorem source_image_cover_by_component
+    (hcont : rescaledIterate_continuation_cover_type ∨
+      Specs.YeChenExp.MCircleExtension.rescaledIterate_limitCover_contains_component_type)
     (image_field : source_image_field_type) : source_image_cover_type := by
   intro c μ Γ U r m H w h
   have : (freeFilter U).NeBot := U.1.neBot
@@ -209,84 +195,116 @@ theorem source_image_cover_conditional (continuation : rescaledIterate_continuat
     (isPreconnected_ball.image G hGcont).subset_connectedComponentIn
       (mem_image_of_mem _ hzero) hR (mem_image_of_mem _ hz)
   have hΩ : IsOpen Ω := (isOpen_regularLocus U r μ).connectedComponentIn
-  obtain ⟨a, ρ, A, hρ, hsub, hAnc, hAconv⟩ :=
-    factor_limit_on_disk hGhol hG₀ hp hΩ hm hr.1 hiq hnc
-  obtain ⟨b, Q, hb, _, hQ, hq⟩ := continuation c μ Γ U r (G 0) i a ρ A
-    hist.1 hist.2.1 hr ha hi hρ hsub hAnc hAconv
+  obtain ⟨W, X, Q, hΩW, hq, hreg, hQ, hQid⟩ :
+      ∃ (W X : Set ℂ) (Q : ℂ → ℂ), Ω ⊆ W ∧ PlaneHolomorphicCover W X Q ∧
+        MapsTo Q Ω R ∧
+        HolomorphicConvergesOn (freeFilter U) (fun _ => univ) Ω (rescaledIterate c r i) Q ∧
+        (i =ᶠ[freeFilter U] (fun _ => 0) → Q = id) := by
+    rcases U.1.em (fun n => i n = 0) with h0 | hpos
+    · have hid : rescaledIterate c r i =ᶠ[freeFilter U] fun _ => id := by
+        filter_upwards [rescaledIterate_congr c U r i (fun _ => 0) h0] with n hn
+        exact hn.trans (rescaledIterate_zero_time c r n (hr.1 n).ne')
+      refine ⟨Ω, Ω, id, subset_rfl, identity_plane_cover hΩ,
+        fun _ hz => connectedComponentIn_subset R (G 0) hz,
+        ⟨⟨hΩ, fun _ _ => differentiableAt_id⟩,
+          Eventually.of_forall (holomorphic_rescaled c r i), ?_⟩, fun _ => rfl⟩
+      intro K _ _
+      refine ⟨Eventually.of_forall fun _ => subset_univ _, ?_⟩
+      intro V hV
+      filter_upwards [hid] with n hn z _
+      rw [hn]
+      exact refl_mem_uniformity hV
+    have hpositive : ∀ᶠ n in freeFilter U, 0 < i n :=
+      hpos.mono fun _ hn => Nat.pos_of_ne_zero hn
+    have hnid (P : ℂ → ℂ) (h : i =ᶠ[freeFilter U] (fun _ => 0)) : P = id := by
+      obtain ⟨n, hp', he⟩ := (hpositive.and h).exists
+      exact (hp'.ne' he).elim
+    obtain ⟨a, ρ, A, hρ, hsub, hAnc, hAconv⟩ :=
+      factor_limit_on_disk hGhol hG₀ hp hΩ hm hr.1 hiq hnc
+    rcases hcont with hc | hc
+    · obtain ⟨b, Q, _, _, hQ, hq⟩ :=
+        hc c μ Γ U r (G 0) i a ρ A hist.1 hist.2.1 hr ha hi hρ hsub hAnc hAconv
+      obtain ⟨hmap, _, _⟩ := hq.2.2.1
+      refine ⟨Ω, connectedComponentIn R b, Q, subset_rfl, hq, ?_, hQ, hnid Q⟩
+      exact fun _ hz => connectedComponentIn_subset R b (hmap hz)
+    · obtain ⟨δ, _, W, Q, _, _, hAW, _, hq, hQ, hmap⟩ :=
+        hc c μ Γ U r (G 0) i a ρ A hist.1 hist.2.1 hr ha hi hpositive hρ hsub hAnc hAconv
+      refine ⟨W, _, Q, hAW, hq, hmap,
+        ⟨⟨hΩ, fun x hx => hQ.1.2 x (hAW hx)⟩, hQ.2.1, ?_⟩, hnid Q⟩
+      exact fun _ hK hKA => hQ.2.2 hK (hKA.trans hAW)
   have hcompose : EqOn (Q ∘ G) G₀ unitDisk := by
+    have hcomp := locallyUniformly_comp hD hΩ
+      (fun z hz => (hQ.1.2 z hz).continuousAt.continuousWithinAt) hGcont hm
+      (locallyUniformly_of_holomorphicConvergesOn hQ) hG
     intro z hz
-    have hzconv := hG.tendsto_at hz
-    obtain ⟨s, hs, hK⟩ := Metric.nhds_basis_closedBall.mem_iff.mp (hΩ.mem_nhds (hm hz))
-    have hlim := (hQ.2.2 (isCompact_closedBall (G z) s) hK).2.tendsto_comp
-      (hQ.1.2 _ (hm hz)).continuousAt.continuousWithinAt
-      (tendsto_nhdsWithin_iff.mpr ⟨hzconv, hzconv.eventually (closedBall_mem_nhds _ hs)⟩)
-    have he : (fun n => rescaledIterate c r i n (sourceImage c r H n (i n) z))
-        =ᶠ[freeFilter U] (fun n => sourceImage c r H n 0 z) := by
-      filter_upwards [hiq] with n hn
-      exact (congrFun (sourceImage_factor c r H n (i n) (hr.1 n).ne' hn.le) z).symm
-    exact tendsto_nhds_unique (hlim.congr' he) (hG₀.tendsto_at hz)
-  have hq₀ : PlaneHolomorphicCover Ω Ω₀ Q := by
-    obtain ⟨hqm, _, _⟩ := hq.2.2.1
-    have hw := hqm (hm hzero)
-    change Q (G 0) ∈ connectedComponentIn R b at hw
-    rw [show Q (G 0) = w from (hcompose hzero).trans hG₀w] at hw
-    change PlaneHolomorphicCover Ω (connectedComponentIn R b) Q at hq
-    rw [connectedComponentIn_eq hw] at hq
-    exact hq
-  obtain ⟨hqm, _, hqc⟩ := hq₀.2.2.1
-  obtain ⟨hpm, _, hpc⟩ := hp.2.2.1
-  let g := hm.restrict G unitDisk Ω
-  let q := hqm.restrict Q Ω Ω₀
+    apply tendsto_nhds_unique _ (hG₀.tendsto_at hz)
+    exact (hcomp.tendsto_at hz).congr' (hiq.mono fun n hn =>
+      (congrFun (sourceImage_factor c r H n (i n) (hr.1 n).ne' hn.le) z).symm)
+  let Y := connectedComponentIn (W ∩ Q ⁻¹' Ω₀) (G 0)
+  have hbase : Q (G 0) = w := (hcompose hzero).trans hG₀w
+  have hwI : w ∈ Q '' Ω := ⟨G 0, hm hzero, hbase⟩
+  have hconn : IsPreconnected Ω := isPreconnected_connectedComponentIn
+  have hmap : MapsTo Q Ω Ω₀ := fun _ hz =>
+    (hconn.image Q (hq.2.1.2.1.mono hΩW)).subset_connectedComponentIn
+      hwI hreg.image_subset (mem_image_of_mem _ hz)
+  have hΩY : Ω ⊆ Y := hconn.subset_connectedComponentIn (hm hzero)
+    (fun _ hz => ⟨hΩW hz, hmap hz⟩)
+  obtain ⟨hpm, hps, hpc⟩ := hp.2.2.1
+  obtain ⟨hWX, _, _⟩ := hq.2.2.1
+  have hX : Ω₀ ⊆ X := by
+    intro x hx
+    obtain ⟨z, hz⟩ := hps ⟨x, hx⟩
+    have he : Q (G z) = x := (hcompose z.2).trans (congrArg Subtype.val hz)
+    rw [← he]
+    exact hWX (hΩW (hm z.2))
+  have hwR : w ∈ R := hbase ▸ hreg (hm hzero)
+  have hqY : PlaneHolomorphicCover Y Ω₀ Q :=
+    Cover.holomorphic_cover_component Cover.plane_atlas Cover.plane_atlas hq hp.1
+      (isConnected_connectedComponentIn_iff.mpr hwR) hX (hΩW (hm hzero)) (hmap (hm hzero))
+  have hY : IsOpen Y := ((Cover.plane_holomorphic_iff Y Q).mp hqY.2.1).1
+  have hYc : IsConnected Y :=
+    ⟨⟨G 0, hΩY (hm hzero)⟩, isPreconnected_connectedComponentIn⟩
+  let : PathConnectedSpace Y := isPathConnected_iff_pathConnectedSpace.mp
+    (hY.isConnected_iff_isPathConnected.mp hYc)
+  have hmY : MapsTo G unitDisk Y := fun _ hz => hΩY (hm hz)
+  obtain ⟨hqm, _, hqc⟩ := hqY.2.2.1
+  let g := hmY.restrict G unitDisk Y
+  let q := hqm.restrict Q Y Ω₀
   have hcomm : q ∘ g = hpm.restrict G₀ unitDisk Ω₀ :=
     funext fun x => Subtype.ext (hcompose x.2)
   have hgc : Continuous g :=
     (continuousOn_iff_continuous_domRestrict.mp hGcont).subtype_mk _
-  let : PathConnectedSpace Ω := isPathConnected_iff_pathConnectedSpace.mp
-    (hΩ.isConnected_iff_isPathConnected.mp (isConnected_connectedComponentIn_iff.mpr ha))
-  have hΩbasis := openEmbedding_basis hΩ.isOpenEmbedding_subtypeVal (chart_basis Cover.plane_atlas)
-  obtain ⟨hsurj, hcov⟩ := cover_factor hΩbasis hgc hqc (hcomm.symm ▸ hpc) ⟨0, hzero⟩
-  have hGcov : PlaneHolomorphicCover unitDisk Ω G := by
-    refine Cover.plane_cover_of_noncritical hΩ ⟨hGhol.1, ?_⟩ hm hsurj hcov
+  have hYbasis := openEmbedding_basis hY.isOpenEmbedding_subtypeVal (chart_basis Cover.plane_atlas)
+  obtain ⟨hsurj, hcov⟩ := cover_factor hYbasis hgc hqc (hcomm.symm ▸ hpc) ⟨0, hzero⟩
+  have hGcov : PlaneHolomorphicCover unitDisk Y G := by
+    refine Cover.plane_cover_of_noncritical hY ⟨hGhol.1, ?_⟩ hmY hsurj hcov
     intro z hz hd
     have he : Q ∘ G =ᶠ[𝓝 z] G₀ := mem_of_superset (hD.mem_nhds hz) fun x hx => hcompose hx
     have hchain := HasDerivAt.congr_of_eventuallyEq
       ((hQ.1.2 _ (hm hz)).hasDerivAt.comp z (hGc z hz).hasDerivAt) he.symm
     exact planar_cover_deriv_ne_zero hp hz (by simpa [hd] using hchain.deriv)
+  have hEq : Y = Ω := by
+    refine Subset.antisymm ?_ hΩY
+    intro y hy
+    obtain ⟨z, hz⟩ := hsurj ⟨y, hy⟩
+    have he : G z = y := congrArg Subtype.val hz
+    rw [← he]
+    exact hm z.2
+  rw [hEq] at hqY hGcov
   have hdeck : ∀ T S, BiholomorphicPair unitDisk unitDisk T S →
       EqOn (G ∘ T) G unitDisk → EqOn (G₀ ∘ T) G₀ unitDisk := by
     intro T S hTS he z hz
     exact ((hcompose (hTS.2.2.1 hz)).symm.trans (congrArg Q (he hz))).trans (hcompose hz)
-  by_cases hi₀ : i =ᶠ[freeFilter U] (fun _ => 0)
-  · have hFid : rescaledIterate c r i =ᶠ[freeFilter U] fun _ => id := by
-      filter_upwards [hi₀] with n hn
-      calc
-        rescaledIterate c r i n = rescaledIterate c r (fun _ => 0) n := by
-          funext z
-          simp only [rescaledIterate, show i n = 0 from hn]
-        _ = id := rescaledIterate_zero_time c r n (hr.1 n).ne'
-    have hQid : EqOn Q id Ω := by
-      intro z hz
-      have hu := (hQ.2.2 (isCompact_singleton (x := z)) (singleton_subset_iff.mpr hz)).2
-      have ht := (hu.tendsto_at (mem_singleton z)).congr'
-        (hFid.mono fun n hn => congrFun hn z)
-      exact tendsto_nhds_unique ht tendsto_const_nhds
-    have hid : HolomorphicConvergesOn (freeFilter U) (fun _ => univ) Ω
-        (rescaledIterate c r i) id :=
-      ⟨⟨hΩ, fun _ _ => differentiableAt_id⟩, hQ.2.1, fun {_} hK hKΩ =>
-        ⟨Eventually.of_forall fun _ => subset_univ _, (hQ.2.2 hK hKΩ).2.congr_right
-          (hQid.mono hKΩ)⟩⟩
-    have hqm' : MapsTo id Ω Ω₀ := fun z hz => hQid hz ▸ hqm hz
-    have heq : hqm'.restrict id Ω Ω₀ = q := funext fun z => Subtype.ext (hQid z.2).symm
-    obtain ⟨_, hqs, _⟩ := hq₀.2.2.1
-    have hidcover : PlaneHolomorphicCover Ω Ω₀ id :=
-      Cover.plane_cover_of_noncritical hp.1
-        ⟨hid.1, fun _ _ => by simp⟩ hqm' (heq.symm ▸ hqs) (heq.symm ▸ hqc)
-    refine ⟨id, hid, hidcover, fun _ => rfl, ?_, hGcov, hdeck⟩
-    intro z hz
-    exact ((hQid (hm hz)).symm.trans (hcompose hz))
-  · exact ⟨Q, hQ, hq₀, fun hz => (hi₀ hz).elim, hcompose, hGcov, hdeck⟩
+  exact ⟨Q, hQ, hqY, hQid, hcompose, hGcov, hdeck⟩
+
+/-- The source-image covering, conditional on field transport and continuation. -/
+theorem source_image_cover_conditional (continuation : rescaledIterate_continuation_cover_type)
+    (image_field : source_image_field_type) : source_image_cover_type :=
+  source_image_cover_by_component (Or.inl continuation) image_field
 
 end YeChenExp
 
 theorem _root_.«YeChenExp».«source_image_cover» : _root_.«Specs».«YeChenExp».«MImageCover».«source_image_cover_type» :=
-  @_root_.«YeChenExp».«source_image_cover_conditional» (@_root_.«YeChenExp».«rescaledIterate_continuation_cover») (@_root_.«YeChenExp».«source_image_field»)
+  YeChenExp.source_image_cover_by_component
+    (Or.inr YeChenExp.rescaledIterate_limitCover_contains_component)
+    YeChenExp.source_image_field

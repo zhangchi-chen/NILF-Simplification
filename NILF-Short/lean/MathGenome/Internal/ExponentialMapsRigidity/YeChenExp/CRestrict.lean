@@ -11,6 +11,8 @@ open Set Metric D12Complex
 namespace YeChenExp
 
 open private pair_norm_deriv_mul from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
+open private normalized_affine koebe_growth_upper
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Koebe
 
 private theorem koebeFunction_univalent :
     UnivalentOn unitDisk (fun w : ℂ => w / (1 - w) ^ 2) := by
@@ -43,24 +45,6 @@ private theorem koebeFunction_deriv :
     (by simp)
   change HasDerivAt (fun w : ℂ => w / (1 - w) ^ 2) _ 0 at h
   simpa using h
-
-private theorem koebe_growth_upper_scaled {f : ℂ → ℂ}
-    (hf : UnivalentOn unitDisk f) (hf0 : f 0 = 0) (hd : deriv f 0 ≠ 0)
-    {w : ℂ} (hw : w ∈ unitDisk) :
-    ‖f w‖ ≤ ‖deriv f 0‖ * (‖w‖ / (1 - ‖w‖) ^ 2) := by
-  let c := deriv f 0
-  let F := fun t => c⁻¹ * f t
-  have hF : UnivalentOn unitDisk F :=
-    ⟨⟨hf.1.1, fun t ht => (hf.1.2 t ht).const_mul _⟩,
-      fun _ hx _ hy he => hf.2 hx hy (mul_left_cancel₀ (inv_ne_zero hd) he)⟩
-  have hF0 : F 0 = 0 := by simp [F, hf0]
-  have hF' : deriv F 0 = 1 := by
-    have h := ((hf.1.2 0 (mem_ball_self zero_lt_one)).hasDerivAt.const_mul c⁻¹).deriv
-    exact h.trans (inv_mul_cancel₀ hd)
-  have h := (koebe_growth F hF hF0 hF' w hw).2
-  change ‖c⁻¹ * f w‖ ≤ _ at h
-  rw [norm_mul, norm_inv, ← div_eq_inv_mul] at h
-  simpa [mul_comm] using (div_le_iff₀ (norm_pos_iff.mpr hd)).mp h
 
 private theorem X_neg_log {r : ℝ} (hr : 0 < r) :
     X (-Real.log r) = (1 - r) ^ 2 / (4 * r) := by
@@ -123,9 +107,13 @@ private theorem restriction_in_disk {h : ℂ → ℂ} (hh : UnivalentOn unitDisk
     change ‖k (g w)‖ = _
     rw [hgw]
     simp [k, norm_pow, ← Complex.ofReal_one, ← Complex.ofReal_sub, abs_of_pos hs']
-  have hgrowth := koebe_growth_upper_scaled hf hf0
-    (by rw [hf']; exact mul_ne_zero ha₀ hd) hw
-  rw [hnorm, hfw] at hgrowth
+  obtain ⟨hN, _⟩ := normalized_affine (a := (0 : ℂ)) (R := 1) zero_lt_one hf
+  have hscaled : ‖f w‖ / ‖deriv f 0‖ ≤ ‖w‖ / (1 - ‖w‖) ^ 2 := by
+    simpa only [Complex.ofReal_one, one_mul, zero_add, hf0, sub_zero, norm_div] using
+      koebe_growth_upper hN hw
+  rw [hnorm, hfw] at hscaled
+  have hgrowth := (div_le_iff₀ (norm_pos_iff.mpr hd)).mp hscaled
+  rw [mul_comm _ ‖deriv h 0‖] at hgrowth
   have hbound := (div_le_div_iff₀ (sq_pos_of_pos hs') (sq_pos_of_pos hr')).mp
     (show ‖h w‖ / (1 - ‖h w‖) ^ 2 ≤ (‖deriv h 0‖ * ‖w‖) / (1 - ‖w‖) ^ 2
       by rwa [mul_div_assoc])

@@ -12,6 +12,7 @@ import Batteries.Tactic.OpenPrivate
 import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageLimits
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MConstantLocation
 noncomputable section
 
@@ -56,12 +57,62 @@ private theorem sourceImage_project_collision {c : ℂ} {r : ℕ → ℝ} {H : S
     show i + (H.q n - i) = H.q n by omega,
     show i + (H.q n - j) = H.q n - (j - i) by omega] using eq
 
-/-- Projecting a collision yields a point on the terminal image and on the
-limit image at the positive difference lag. A finite constant at that lag is
-ruled out by the constant-location premise. -/
+open private center_ge_one_of_later_limits source_center_bound_of_radial_decay from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MConstantLocation
+open private cutoff_before_source tendsto_cutoff_center_of_small_minima
+  small_cutoff_minima_of_history cutoffTime_antitone_threshold from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MLateDerivatives
+
+private theorem exclude_terminal_constant
+    (hrad : MRadialDecay.source_cap_radial_decay_type)
+    {c μ Γ U r m H G₀ i p} (hcap : MCap.HasForbiddenCap c μ Γ U r m H G₀)
+    (hq : H.q ∉ Scales.effectiveTimes c U r)
+    (hi : i ∈ Scales.effectiveTimes c U r)
+    (hi₁ : ∀ᶠ n in Limits.freeFilter U, 1 ≤ i n)
+    (hp : p ∈ G₀ '' unitDisk)
+    (hG : IsSourceImageLimit c U r H i (fun _ => D12Complex.sphereFinite p)) : False := by
+  have hrec := hcap.1.1.2
+  have hr := hcap.1.2.2.1
+  have hvalid (δ : ℚ) (hδ : 0 < δ) : ∀ᶠ n in Limits.freeFilter U,
+      1 ≤ cutoffTime c r (δ : ℝ) n ∧ cutoffTime c r (δ : ℝ) n ≤ H.q n := by
+    have hδ' : (0 : ℝ) < (δ : ℝ) := by exact_mod_cast hδ
+    have hfirst := (tendsto_cutoffTime_atTop c U r (δ : ℝ) hcap.1.2.1.1 hrec hr
+      hδ').eventually_ge_atTop 1
+    exact (hfirst.and (cutoff_before_source hrec hr hq hδ')).mono fun _ h => ⟨h.1, h.2.le⟩
+  have hconv := tendsto_cutoff_center_of_small_minima hcap.1 hcap.2.1 hvalid
+    (small_cutoff_minima_of_history hcap.1)
+  have later (j : ℕ → ℕ) (hj : j ∈ Scales.effectiveTimes c U r) (A : ℝ) (hA : A < 1) :
+      ∃ l : ℕ → ℕ, (∀ᶠ n in Limits.freeFilter U, j n ≤ l n ∧ l n < H.q n) ∧
+        l ∈ Scales.effectiveTimes c U r ∧ A < sourceHyperbolicDerivLimit c U H l 0 := by
+    obtain ⟨b, hb, hjb⟩ :=
+      (mem_effectiveTimes_iff_eventually_le_cutoffTime c U r j hrec hr).mp hj
+    obtain ⟨d, hd, hdb⟩ := exists_rat_btwn hb
+    have hd' : (0 : ℚ) < d := by exact_mod_cast hd
+    have hsmall : ∀ᶠ δ in 𝓝[>] (0 : ℚ), δ ∈ Ioo (0 : ℚ) d := Ioo_mem_nhdsGT hd'
+    obtain ⟨δ, hδ, hlarge⟩ := (hsmall.and (hconv.eventually_const_lt hA)).exists
+    have hδ' : (0 : ℝ) < (δ : ℝ) := by exact_mod_cast hδ.1
+    have hδb : (δ : ℝ) ≤ b := (Rat.cast_lt.mpr hδ.2).le.trans hdb.le
+    let l := cutoffTime c r (δ : ℝ)
+    refine ⟨l, ?_, ?_, hlarge⟩
+    · filter_upwards [hjb, cutoff_before_source hrec hr hq hδ'] with n hn hq'
+      exact ⟨hn.trans (cutoffTime_antitone_threshold (r := r) (n := n) hrec (hr.1 n) hδ' hδb), hq'⟩
+    · exact (mem_effectiveTimes_iff_eventually_le_cutoffTime c U r l hrec hr).mpr
+        ⟨_, hδ', Eventually.of_forall fun _ => le_rfl⟩
+  obtain ⟨t, hord, ht, hpos⟩ := later i hi 0 zero_lt_one
+  have hit : ∀ᶠ n in Limits.freeFilter U, 1 ≤ t n ∧ i n ≤ t n :=
+    (hi₁.and hord).mono fun _ h => ⟨h.1.trans h.2.1, h.2.1⟩
+  have htq : ∀ᶠ n in Limits.freeFilter U, 1 ≤ t n ∧ t n ≤ H.q n :=
+    (hit.and hord).mono fun _ h => ⟨h.1.1, h.2.2.le⟩
+  have hout : p ∉ MSingularSet.closedSingularSet c U r :=
+    fun h => Set.disjoint_left.mp hcap.2.1.2.2 hp h
+  exact (source_center_bound_of_radial_decay hrad hcap ht htq).not_ge
+    (center_ge_one_of_later_limits (i := i) (t := t) mem_effectiveTimes_of_le
+      hcap hG hout hit hpos (later t ht))
 private theorem cap_projected_collision_impossible
-    (locate : MConstantLocation.source_cap_constant_location_type)
+    (locate : MConstantLocation.source_cap_constant_location_type ∨
+      MRadialDecay.source_cap_radial_decay_type)
     {c μ Γ U r m H G₀} (hcap : MCap.HasForbiddenCap c μ Γ U r m H G₀)
+    (hq : H.q ∉ Scales.effectiveTimes c U r)
     {E : Set ℂ}
     (hdisj : ∀ i j G J, MCap.IsNonconstantEffectiveSourceImageLimit c U r H i G →
       MCap.IsNonconstantEffectiveSourceImageLimit c U r H j J →
@@ -78,9 +129,10 @@ private theorem cap_projected_collision_impossible
       G₀ v = G w)
     (hE : E ⊆ unitDisk) : False := by
   obtain ⟨G, hG, ⟨p, rfl⟩ | hn⟩ := hlim
-  ·
-    have hp := locate c μ Γ U r m H G₀ hcap k p hk hkq hG
-    exact Set.disjoint_left.mp hcap.2.1.2.2 ⟨v, hE hv, hmatch _ hG⟩ hp
+  · have hp : p ∈ G₀ '' unitDisk := ⟨v, hE hv, hmatch _ hG⟩
+    rcases locate with hloc | hrad
+    · exact Set.disjoint_left.mp hcap.2.1.2.2 hp (hloc c μ Γ U r m H G₀ hcap k p hk hkq hG)
+    · exact exclude_terminal_constant (i := k) hrad hcap hq hk (hkq.mono fun _ h => h.1) hp hG
   · have hne : ¬ ((fun _ : ℕ => (0 : ℕ)) =ᶠ[Limits.freeFilter U] k) := by
       intro heq
       have hbad : ∀ᶠ n in Limits.freeFilter U, False := by
@@ -293,39 +345,31 @@ private theorem sourceImage_holomorphic {c μ Γ U r m H}
     (Complex.differentiable_exp.const_mul c : Differentiable ℂ (Exp.f c)).iterate _
   exact ((hF _).comp z ((hn.2.2 _ le_rfl).1.1.2 z hz)).div_const _
 
-private theorem finite_image_limit_cases {c : ℂ} {U : Limits.FreeUltrafilter} {r : ℕ → ℝ}
-    {H : SourceDiskData} {k : ℕ → ℕ} {G : ℂ → Base.Sphere}
-    (hk : ∀ᶠ n in Limits.freeFilter U, k n ≤ H.q n)
-    (hfin : ∀ z ∈ unitDisk, G z ≠ D12Complex.sphereInfty)
-    (hG : IsSourceImageLimit c U r H k G) :
-    ∃ g : ℂ → ℂ, IsSourceImageLimit c U r H k (D12Complex.sphereFinite ∘ g) ∧
-      ((∃ p, g = fun _ => p) ∨ ∃ x ∈ unitDisk, ∃ y ∈ unitDisk, g x ≠ g y) := by
-  classical
-  let g := D12Complex.scalarFinitePart G
-  have heq : ∀ z ∈ unitDisk, D12Complex.sphereFinite (g z) = G z := by
-    intro z hz
-    cases h : G z with
-    | none => exact (hfin z hz h).elim
-    | some v =>
-      change D12Complex.sphereFinite (g z) = D12Complex.sphereFinite v
-      rw [show g z = v by
-        simp only [g, D12Complex.scalarFinitePart,
-          show G z = D12Complex.sphereFinite v from h,
-          D12Complex.finiteCoordinate_sphereFinite
-          ]]
-  by_cases hg : ∃ x ∈ unitDisk, ∃ y ∈ unitDisk, g x ≠ g y
-  · refine ⟨g, ⟨hk, ?_⟩, Or.inr hg⟩
+private theorem cap_source_image_cases {c μ Γ U r m H}
+    (hH : IsSourceDiskHistory c μ Γ U r m H)
+    {i : ℕ → ℕ} (hi : ∀ᶠ n in Limits.freeFilter U, i n < H.q n) :
+    (∃ g : ℂ → ℂ, IsSourceImageLimit c U r H i (D12Complex.sphereFinite ∘ g) ∧
+      ((∃ p, g = fun _ => p) ∨ ∃ x ∈ unitDisk, ∃ y ∈ unitDisk, g x ≠ g y)) ∨
+    ∃ G, IsSourceImageLimit c U r H i G ∧
+      EqOn G (fun _ => D12Complex.sphereInfty) unitDisk := by
+  obtain ⟨G, hG, h⟩ := (source_image_limits c μ Γ U r m H hH).2.1 i hi
+  have transfer (g : ℂ → ℂ) (he : EqOn G (D12Complex.sphereFinite ∘ g) unitDisk) :
+      IsSourceImageLimit c U r H i (D12Complex.sphereFinite ∘ g) := by
+    refine ⟨hG.1, ?_⟩
     intro K hK hKD ε hε
     filter_upwards [hG.2 K hK hKD ε hε] with n hn z hz
-    simpa only [Function.comp_apply, heq z (hKD hz)] using hn z hz
-  · have hzero : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
-    have hconst : ∀ z ∈ unitDisk, g z = g 0 :=
-      fun z hz => not_ne_iff.mp (fun hne => hg ⟨z, hz, 0, hzero, hne⟩)
-    refine ⟨fun _ => g 0, ⟨hk, ?_⟩, Or.inl ⟨g 0, rfl⟩⟩
-    intro K hK hKD ε hε
-    filter_upwards [hG.2 K hK hKD ε hε] with n hn z hz
-    simpa only [Function.comp_apply, ← hconst z (hKD hz), heq z (hKD hz)] using hn z hz
-
+    have h := hn z hz
+    rw [he (hKD hz)] at h
+    exact h
+  rcases h with hinf | ⟨p, _, hp⟩ | ⟨g, he, _, hd⟩
+  · exact Or.inr ⟨G, hG, hinf⟩
+  · exact Or.inl ⟨fun _ => p, transfer (fun _ => p) hp, Or.inl ⟨p, rfl⟩⟩
+  · refine Or.inl ⟨g, transfer g he, Or.inr ?_⟩
+    by_contra! h
+    have hz : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
+    have heq : g =ᶠ[𝓝 0] fun _ => g 0 :=
+      eventually_of_mem (isOpen_ball.mem_nhds hz) fun z hu => h z hu 0 hz
+    exact (hd 0 hz).2 (by simpa using heq.deriv_eq)
 open D12Complex (DiskPhiInv)
 open private pair_comp pair_symm from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
 open private lagPiece_image_cases from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPuzzle
@@ -420,173 +464,8 @@ private theorem comparable_disks_of_bounded_derivative {d b : ℝ}
     H.chart n i (DiskPhiInv (ψ z) (DiskPhi (ψ z) (ψ (DiskPhiInv z v))))
   rw [(disk_phi_pair (hmap hz)).2.2.2.2.1 (hmap harg)]
 
-open private pair_deriv_mul from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
-
-private theorem sourceImage_deriv_ne_zero {c μ Γ U r m H}
-    (hH : IsSourceDiskHistory c μ Γ U r m H) (i : ℕ → ℕ) :
-    ∀ᶠ n in Limits.freeFilter U, ∀ z ∈ unitDisk, deriv (sourceImage c r H n (i n)) z ≠ 0 := by
-  have hc : c ≠ 0 := hH.1.1.1
-  filter_upwards [hH.2.2.2.1] with n hn z hz
-  have hchart := (hn.2.2 _ le_rfl).1
-  have hχ : deriv (H.chart n (H.q n)) z ≠ 0 := by
-    intro he
-    have hp := pair_deriv_mul hchart hz
-    simp [he] at hp
-  have hF := iterate_conformal hc (H.q n - i n)
-  have hr : (r n : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hH.2.2.1.1 n).ne'
-  have hder := (((hF.1.2 _ (mem_univ _)).hasDerivAt).comp z
-    ((hchart.1.2 z hz).hasDerivAt)).div_const (r n : ℂ)
-  exact hder.deriv.symm ▸ div_ne_zero (mul_ne_zero (hF.2 _ (mem_univ _)) hχ) hr
-
-private theorem cap_terminal_convergence {c μ Γ U r m H G₀}
+private theorem finite_source_modulus_lower_bound {c μ Γ U r m H}
     (hH : IsSourceDiskHistory c μ Γ U r m H)
-    (hzero : MCap.IsNonconstantEffectiveSourceImageLimit c U r H (fun _ => 0) G₀) :
-    Limits.HolomorphicConvergesOn (Limits.freeFilter U) (fun _ => unitDisk) unitDisk
-      (fun n => sourceImage c r H n 0) G₀ ∧
-    ∀ z ∈ unitDisk, deriv G₀ z ≠ 0 := by
-  let D := unitDisk
-  have hD : D12Complex.IsDomain D :=
-    ⟨⟨0, mem_ball_self zero_lt_one⟩, Metric.isOpen_ball, disk_connected.2⟩
-  have hG := hzero.2.2.1
-  have hhol := sourceImage_holomorphic hH (fun _ => 0)
-  have hc : SphericalCompactConvergesOn (Limits.freeFilter U) (fun _ => D) D
-      (fun n => D12Complex.sphereFinite ∘ sourceImage c r H n 0) (D12Complex.sphereFinite ∘ G₀) :=
-    fun K hK hKD => ⟨Eventually.of_forall (fun _ => hKD), hG.2 K hK hKD⟩
-  obtain ⟨_, hconv⟩ | hInf := finite_spherical_ultralimit U _ _ _ _ hD hhol hc
-  · have hsame : D12Complex.scalarFinitePart (D12Complex.sphereFinite ∘ G₀) = G₀ := by
-      funext z
-      simp [D12Complex.scalarFinitePart, D12Complex.finiteCoordinate_sphereFinite]
-    rw [hsame] at hconv
-    refine ⟨hconv, ?_⟩
-    have hderconv : Limits.HolomorphicConvergesOn (Limits.freeFilter U) (fun _ => D) D
-        (fun n => deriv (sourceImage c r H n 0)) (deriv G₀) := by
-      refine ⟨⟨hconv.1.1, fun z hz => ?_⟩, hhol.mono (fun n hn =>
-        ⟨hn.1, fun z hz => ?_⟩), ?_⟩
-      · exact ((show DifferentiableOn ℂ _ D from fun x hx =>
-          (hconv.1.2 x hx).differentiableWithinAt).analyticOnNhd hconv.1.1 z hz).deriv.differentiableAt
-      · exact ((show DifferentiableOn ℂ _ D from fun x hx =>
-          (hn.2 x hx).differentiableWithinAt).analyticOnNhd hn.1 z hz).deriv.differentiableAt
-      · simpa only [iteratedDeriv_one] using
-          iteratedDeriv_compactConvergesOn (Limits.freeFilter U) (fun _ => D) D _ _ hconv 1
-    obtain h | h := omitted_moving_value_ultralimit U _ _ _ _ (fun _ => 0) 0 hD
-      hderconv tendsto_const_nhds (sourceImage_deriv_ne_zero hH (fun _ => 0))
-    · exact h
-    · obtain ⟨x, hx, y, hy, hne⟩ := hzero.2.2.2
-      have he := Convex.norm_image_sub_le_of_norm_deriv_le (fun z hz => hconv.1.2 z hz)
-        (C := 0) (fun z hz => by rw [h hz, norm_zero]) (convex_ball _ _) hx hy
-      exact False.elim (hne (sub_eq_zero.mp (norm_le_zero_iff.mp (by simpa using he))).symm)
-  · exact False.elim (OnePoint.coe_ne_infty (G₀ 0)
-      (hInf (show (0 : ℂ) ∈ D from mem_ball_self zero_lt_one)))
-
-private theorem locally_injective_of_derivative_convergence {l : Filter ℕ}
-    {f : ℕ → ℂ → ℂ} {g : ℂ → ℂ}
-    (hconv : Limits.HolomorphicConvergesOn l (fun _ => unitDisk) unitDisk f g)
-    {z : ℂ} (hz : z ∈ unitDisk) (hd : deriv g z ≠ 0) :
-    ∃ R > 0, closedBall z R ⊆ unitDisk ∧
-      ∀ᶠ n in l, Base.UnivalentOn (disk z R) (f n) := by
-  let b := ‖deriv g z‖
-  have hb : 0 < b := norm_pos_iff.mpr hd
-  have hcont : ContinuousAt (deriv g) z :=
-    ((show DifferentiableOn ℂ g unitDisk from fun x hx =>
-      (hconv.1.2 x hx).differentiableWithinAt).analyticOnNhd hconv.1.1 z hz).deriv.continuousAt
-  have hn : {w | ‖deriv g w - deriv g z‖ < b / 4} ∈ 𝓝 z :=
-    by
-      have h := hcont.tendsto (ball_mem_nhds (deriv g z) (by positivity : 0 < b / 4))
-      exact Filter.mem_of_superset h (fun w hw => mem_ball_iff_norm.mp hw)
-  obtain ⟨R, hR, hsub⟩ := Metric.mem_nhds_iff.mp
-    (inter_mem (Metric.isOpen_ball.mem_nhds hz) hn)
-  have hsmall : closedBall z (R / 2) ⊆ ball z R :=
-    closedBall_subset_ball (half_lt_self hR)
-  have hK : closedBall z (R / 2) ⊆ unitDisk := fun _ hw => (hsub (hsmall hw)).1
-  have hconv' := iteratedDeriv_compactConvergesOn l (fun _ => unitDisk) unitDisk f g hconv 1
-    (isCompact_closedBall z (R / 2)) hK
-  refine ⟨R / 2, half_pos hR, hK, ?_⟩
-  filter_upwards [hconv.2.1, (Metric.tendstoUniformlyOn_iff.mp hconv'.2) (b / 4)
-    (by positivity)] with n hn hdist
-  refine ⟨⟨Metric.isOpen_ball, fun w hw => hn.2 w (hK (ball_subset_closedBall hw))⟩, ?_⟩
-  let F := fun w => f n w - deriv g z * w
-  have hF (w : ℂ) (hw : w ∈ disk z (R / 2)) :
-      HasDerivAt F (deriv (f n) w - deriv g z) w :=
-    (hn.2 w (hK (ball_subset_closedBall hw))).hasDerivAt.sub
-      (by simpa using (hasDerivAt_id w).const_mul (deriv g z))
-  have hbnd (w : ℂ) (hw : w ∈ disk z (R / 2)) : ‖deriv F w‖ ≤ b / 2 := by
-    rw [(hF w hw).deriv]
-    have h₁ := hdist w (ball_subset_closedBall hw)
-    rw [iteratedDeriv_one, iteratedDeriv_one, dist_eq_norm, norm_sub_rev] at h₁
-    have h₂ : ‖deriv g w - deriv g z‖ < b / 4 := (hsub (hsmall (ball_subset_closedBall hw))).2
-    exact (norm_sub_le_norm_sub_add_norm_sub _ (deriv g w) _).trans (by linarith)
-  intro x hx y hy he
-  have hh := Convex.norm_image_sub_le_of_norm_deriv_le (fun w hw => (hF w hw).differentiableAt)
-    hbnd (convex_ball z (R / 2)) hx hy
-  have hcalc : F y - F x = deriv g z * (x - y) := by dsimp [F]; rw [he]; ring
-  rw [hcalc, norm_mul, norm_sub_rev x y] at hh
-  exact sub_eq_zero.mp (norm_eq_zero.mp (by nlinarith [norm_nonneg (y - x)] : ‖y - x‖ = 0)) |>.symm
-
-private theorem cap_source_image_ultralimit {c μ Γ U r m H G₀}
-    (hH : IsSourceDiskHistory c μ Γ U r m H)
-    (hzero : MCap.IsNonconstantEffectiveSourceImageLimit c U r H (fun _ => 0) G₀)
-    {i : ℕ → ℕ} (hi : ∀ᶠ n in Limits.freeFilter U, i n < H.q n) :
-    ∃ G : ℂ → Base.Sphere, IsSourceImageLimit c U r H i G ∧
-      ((∀ z ∈ unitDisk, G z ≠ D12Complex.sphereInfty) ∨
-        EqOn G (fun _ => D12Complex.sphereInfty) unitDisk) := by
-  have hc : c ≠ 0 := hH.1.1.1
-  have hD : D12Complex.IsDomain unitDisk :=
-    ⟨⟨0, mem_ball_self zero_lt_one⟩, Metric.isOpen_ball, disk_connected.2⟩
-  obtain ⟨hconv, hder⟩ := cap_terminal_convergence hH hzero
-  let f := fun n => sourceImage c r H n (i n)
-  have hhol := sourceImage_holomorphic hH i
-  obtain ⟨G, hG⟩ := spherical_ultralimit_of_normal U (fun _ => unitDisk) unitDisk f hD
-    (by
-      intro z hz
-      obtain ⟨R, hR, hsub, hu⟩ := locally_injective_of_derivative_convergence hconv hz (hder z hz)
-      let A := {n | i n < H.q n ∧ Base.UnivalentOn (disk z R) (sourceImage c r H n 0) ∧
-        D12Complex.HolomorphicOn unitDisk (f n)}
-      have hA : A ∈ Limits.freeFilter U := hi.and (hu.and hhol)
-      have hsub' : closedBall z (R / 2) ⊆ unitDisk :=
-        (closedBall_subset_ball (half_lt_self hR)).trans (ball_subset_closedBall.trans hsub)
-      have hV : D12Complex.IsDomain (ball z (R / 2)) :=
-        ⟨⟨z, mem_ball_self (half_pos hR)⟩, isOpen_ball, isPreconnected_ball⟩
-      have hh (n : ℕ) (hn : n ∈ A) : D12Complex.HolomorphicOn (ball z (R / 2)) (f n) :=
-        ⟨isOpen_ball, fun w hw => hn.2.2.2 w (hsub' (ball_subset_closedBall hw))⟩
-      refine ⟨R / 2, A, half_pos hR, hsub', hA,
-        fun n hn => ⟨ball_subset_closedBall.trans hsub', hh n hn⟩, ?_⟩
-      apply (normal_iff_sphericalDeriv_bounded _ _ hV (by rintro _ ⟨n, hn, rfl⟩; exact hh n hn)).2
-      intro K _ hKV
-      refine ⟨8 / R, ?_⟩
-      rintro _ ⟨n, hn, rfl⟩ w hw
-      have hr : r n ≠ 0 := (hH.2.2.1.1 n).ne'
-      have hini : InjOn (f n) (disk z R) := by
-        intro a ha b hb he
-        apply hn.2.1.2 ha hb
-        change MImages.sourceImage c r H n 0 a = MImages.sourceImage c r H n 0 b
-        rw [sourceImage_factor c r H n (i n) hr hn.1.le]
-        exact congrArg (Scales.rescaledIterate c r (fun _ => i n) n) he
-      have hdisk : disk w (R / 2) ⊆ disk z R := by
-        intro v hv
-        exact (dist_triangle v w z).trans_lt (by
-          have hv' : dist v w < R / 2 := hv
-          have hw' : dist w z < R / 2 := hKV hw
-          linarith)
-      have hu' : Base.UnivalentOn (disk w (R / 2)) (f n) :=
-        ⟨⟨isOpen_ball, fun v hv => hn.2.2.2 v (hsub (ball_subset_closedBall (hdisk hv)))⟩,
-          hini.mono hdisk⟩
-      have hout : (0 : ℂ) ∉ f n '' disk w (R / 2) := by
-        rintro ⟨v, _, hval⟩
-        exact div_ne_zero (iterate_ne_zero hc (Nat.sub_pos_of_lt hn.1)
-          (H.chart n (H.q n) v)) (Complex.ofReal_ne_zero.mpr hr) hval
-      have hdist : R / 2 * ‖deriv (f n) w‖ / 4 ≤ dist (0 : ℂ) (f n w) :=
-        not_lt.mp (fun hh => hout (quarter _ _ _ (half_pos hR) hu' hh))
-      change _ ≤ dist (0 : ℂ) (f n w) at hdist
-      rw [dist_zero_left] at hdist
-      change ‖deriv (f n) w‖ / (1 + ‖f n w‖ ^ 2) ≤ 8 / R
-      apply (div_le_div_iff₀ (by positivity) hR).mpr
-      nlinarith [sq_nonneg (‖f n w‖ - 1)])
-  refine ⟨G, ⟨hi.mono (fun _ hn => hn.le), fun K hK hKD => (hG K hK hKD).2⟩, ?_⟩
-  exact (finite_spherical_ultralimit U _ _ f G hD hhol hG).imp And.left id
-
-private theorem finite_source_modulus_lower_bound {c μ Γ U r m H G₀}
-    (hH : IsSourceDiskHistory c μ Γ U r m H)
-    (hzero : MCap.IsNonconstantEffectiveSourceImageLimit c U r H (fun _ => 0) G₀)
     {a : ℝ} (ha : 0 < a) {z : ℂ} (hz : z ∈ unitDisk) {ℓ : ℕ → ℕ}
     (hℓ : ℓ ∈ Specs.YeChenExp.Scales.effectiveTimes c U r)
     (hℓq : ∀ᶠ n in Limits.freeFilter U, ℓ n < H.q n)
@@ -615,9 +494,8 @@ private theorem finite_source_modulus_lower_bound {c μ Γ U r m H G₀}
       (singleton_subset_iff.mpr hz)).tendsto_at (show z ∈ {z} from mem_singleton z)
     exact ((isCompact_closedBall (0 : ℂ) a).image D12Complex.continuous_sphereFinite).isClosed.mem_of_tendsto ht
       (hi.mono fun n hn => ⟨_, by simpa only [mem_closedBall, dist_zero_right] using hn.2.le, rfl⟩)
-  obtain ⟨G, hG, hfin | hinf⟩ := cap_source_image_ultralimit hH hzero hiq
-  · obtain ⟨g, hg, _⟩ := finite_image_limit_cases (hiq.mono fun _ hn => hn.le) hfin hG
-    obtain ⟨w, hw, heq⟩ := hstay _ hg
+  rcases cap_source_image_cases hH hiq with ⟨g, hg, _⟩ | ⟨G, hG, hinf⟩
+  · obtain ⟨w, hw, heq⟩ := hstay _ hg
     have heq' : w = g z := D12Complex.sphereFinite_injective heq
     have hw' : ‖g z‖ ≤ a := by simpa only [heq', mem_closedBall, dist_zero_right] using hw
     linarith [hbound i g (effective_of_eventually_le hℓ (hi.mono fun _ hn => hn.1)) hiq hg]
@@ -626,8 +504,10 @@ private theorem finite_source_modulus_lower_bound {c μ Γ U r m H G₀}
     exact OnePoint.coe_ne_infty w hw
 
 private theorem finite_source_images_disjoint
-    (locate : MConstantLocation.source_cap_constant_location_type)
+    (locate : MConstantLocation.source_cap_constant_location_type ∨
+      MRadialDecay.source_cap_radial_decay_type)
     {c μ Γ U r m H G₀} (hcap : MCap.HasForbiddenCap c μ Γ U r m H G₀)
+    (hq : H.q ∉ Scales.effectiveTimes c U r)
     {E B K : Set ℂ} (hBK : B ⊆ K) (hK : IsCompact K)
     (hKE : K ⊆ E) (hED : E ⊆ unitDisk)
     (hdisj : ∀ i j G J, MCap.IsNonconstantEffectiveSourceImageLimit c U r H i G →
@@ -683,19 +563,19 @@ private theorem finite_source_images_disjoint
     have ht := sourceImage_tendsto_at_moving_point hG hK (hKE.trans hED)
       (sourceImage_holomorphic hcap.1 k) hw hy hyt
     exact tendsto_nhds_unique ht₀ (ht.congr' (hproj.mono fun _ hn => congrArg _ hn.symm))
-  obtain ⟨G, hG, hfin | hinf⟩ := cap_source_image_ultralimit hcap.1 hzero
-    (hkq.mono fun _ hn => hn.2)
-  · exact cap_projected_collision_impossible locate hcap hdisj hzero hk hkq (hKE hx) (hKE hy)
-      (finite_image_limit_cases hG.1 hfin hG)
-      (fun J hJ => D12Complex.sphereFinite_injective (hmatch _ hJ)) hED
+  rcases cap_source_image_cases hcap.1 (hkq.mono fun _ hn => hn.2) with
+    hfin | ⟨G, hG, hinf⟩
+  · exact cap_projected_collision_impossible locate hcap hq hdisj hzero hk hkq (hKE hx) (hKE hy)
+      hfin (fun J hJ => D12Complex.sphereFinite_injective (hmatch _ hJ)) hED
   · have heq := hmatch G hG
     rw [hinf (hED (hKE hy))] at heq
     exact OnePoint.coe_ne_infty (G₀ x) heq
 
 open private unitDisk_hyperbolic from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Hyperbolic
 
-theorem source_cap_finite_disks_conditional
-    (locate : MConstantLocation.source_cap_constant_location_type) :
+private theorem finite_disks_of_ineffective_source
+    (locate : MConstantLocation.source_cap_constant_location_type ∨
+      MRadialDecay.source_cap_radial_decay_type) :
     MFiniteDisks.source_cap_finite_disks_type := by
   classical
   have hcenter (d : ℝ) (hd : 0 < d) :=
@@ -774,15 +654,21 @@ theorem source_cap_finite_disks_conditional
     change Geometry.hyperbolicDistance unitDisk z w ≤ ENNReal.ofReal d at hw
     exact hw.trans_lt (ENNReal.ofReal_lt_ofReal_iff_of_nonneg hd.le |>.mpr (by linarith))
   filter_upwards [hℓq, hcap.1.2.2.2.1,
-    finite_source_modulus_lower_bound hcap.1 hzero (half_pos ha) hz hℓ hℓq hm,
-    finite_source_images_disjoint locate hcap hBK hK hKE inter_subset_left
+    finite_source_modulus_lower_bound hcap.1 (half_pos ha) hz hℓ hℓq hm,
+    finite_source_images_disjoint locate hcap hq hBK hK hKE inter_subset_left
       hdisj hzero hℓ hℓq] with n hnq hn hmod hdis
   refine ⟨hmod, hdis, fun i hi _ hlambda => ?_⟩
   rw [hκ]
   exact comparable_disks_of_bounded_derivative hb hb₁ hcover hz hcap.1.2.1
     hn.2.1 (hi.trans hnq.le) hn.2.2 hlambda
 
+theorem source_cap_finite_disks_conditional
+    (locate : MConstantLocation.source_cap_constant_location_type) :
+    MFiniteDisks.source_cap_finite_disks_type :=
+  finite_disks_of_ineffective_source (Or.inl locate)
+
 end YeChenExp
 
-theorem _root_.«YeChenExp».«source_cap_finite_disks» : _root_.«Specs».«YeChenExp».«MFiniteDisks».«source_cap_finite_disks_type» :=
-  @_root_.«YeChenExp».«source_cap_finite_disks_conditional» (@_root_.«YeChenExp».«source_cap_constant_location»)
+theorem _root_.«YeChenExp».«source_cap_finite_disks» :
+    _root_.«Specs».«YeChenExp».«MFiniteDisks».«source_cap_finite_disks_type» :=
+  YeChenExp.finite_disks_of_ineffective_source (Or.inr YeChenExp.source_cap_radial_decay)

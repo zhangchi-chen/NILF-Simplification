@@ -212,9 +212,12 @@ private theorem atOrigin {u : FreeUltrafilter} {D : ℕ → Set ℂ} {G : ℕ �
 
 open HistorySpec HiTargetDefsSpec CoverdefsSpec CoefficientSpec
 
+open private regular_zeros regularCenterOfCover positive_witness
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrPositive
+
 set_option maxHeartbeats 1100000 in
 private theorem conditionalEntry
-    (positive : TrPositiveSpec.rescaledPositiveScale_type)
+    (cover : MergersSpec.positiveComponentSurjective_type ∨ HiPunctureSpec.rescaledFiberPuncture_type)
     (smaller : TrSmallSpec.smallerTerminalScale_type) :
     TrEntrySpec.historyEntryWitness_type := by
   classical
@@ -422,7 +425,8 @@ private theorem conditionalEntry
     change ScaleIsBigO (freeFilter u) (fun n => sphericalDist (x n) xStar)
       (fun n => HiRescaledSpec.RescaledHistory.sourceScale (H .positiveScale F) n)
     simpa only [hρH] using hnear'
-  exact ⟨hcomparable, (positive hpos).2.2.2 xStar hnearH⟩
+  obtain ⟨_, hw, hw0⟩ := regularCenterOfCover cover hpos (regular_zeros hpos hqC)
+  exact ⟨hcomparable, positive_witness hpos hw hw0 xStar hnearH⟩
 
 end HistoryEntry
 
@@ -430,12 +434,15 @@ end HistoryEntry
 theorem historyEntryWitness_conditional :
     TrPositiveSpec.rescaledPositiveScale_type →
     TrSmallSpec.smallerTerminalScale_type →
-    TrEntrySpec.historyEntryWitness_type :=
-  HistoryEntry.conditionalEntry
+    TrEntrySpec.historyEntryWitness_type := by
+  intro positive smaller
+  refine HistoryEntry.conditionalEntry (Or.inl ?_) smaller
+  intro d f u h α hp hα hα₀
+  exact (positive hp).1 α hα hα₀
 
 /-- Corollary 15.1. The final width is comparable to the target scale and
 there is a strong inverse witness at the actual history length. -/
 theorem historyEntryWitness : TrEntrySpec.historyEntryWitness_type :=
-  historyEntryWitness_conditional YeChenII.rescaledPositiveScale YeChenII.smallerTerminalScale
+  HistoryEntry.conditionalEntry (Or.inr rescaledFiberPuncture) smallerTerminalScale
 
 end YeChenII

@@ -468,6 +468,21 @@ private theorem trapAtRepeatedMerger {Ψ : ℂ → ℂ} {Z γ i j}
     _ = ((Real.pi / 2) * B * (5 * ε)) * r := by dsimp [r]; ring
     _ < r := by simpa only [one_mul] using mul_lt_mul_of_pos_right hcontract hr
 
+private theorem noExpChart
+    (α : ℝ) (hp : IsPositiveRescaledHistory h) (hα : ‖h.F 0‖ < α) (hα₀ : α < h.α₀)
+    {a : ℂ} {M Mi Φ Ψ : ℂ → ℂ} (ha : a ∈ disk 0 α)
+    (hM : D12Complex.BiholomorphicPair (disk 0 α) unitDisk M Mi) (hMa : M a = 0)
+    (hΦ : D12Complex.BiholomorphicPair (h.positiveComponent α) rightHalfPlane Φ Ψ)
+    (he : EqOn (M ∘ h.F) (fun z => Complex.exp (-Φ z)) (h.positiveComponent α)) : False := by
+  obtain ⟨Z, γ, hγ, i, j, I, J, hlabel, hij⟩ :=
+    repeatedMerger α hp hα hα₀ ha hM hMa hΦ he
+  have hpath : ∀ᶠ ν : ℝ in atTop, Ψ (ν : ℂ) ∈ h.kernel := by
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with ν hν
+    have hz := hΦ.2.2.2.1 (show (ν : ℂ) ∈ rightHalfPlane by simpa [rightHalfPlane] using hν)
+    exact (connectedComponentIn_subset (h.kernel ∩ h.F ⁻¹' disk 0 α) 0 hz).1
+  obtain ⟨K, hK, hζ, hd⟩ := interveningCriticalLimit I J hp hij hpath
+  exact trapAtRepeatedMerger I J hγ hlabel hij hK hζ hd
+
 theorem positiveComponentSurjective_conditional :
     rescaledFiberPuncture_type → positiveComponentSurjective_type := by
   intro puncture d f u h α hp hα hα₀
@@ -479,13 +494,7 @@ theorem positiveComponentSurjective_conditional :
   · intro a ha
     by_contra homit
     obtain ⟨M, Mi, Φ, Ψ, hM, hMa, hΦ, he⟩ := puncture α hp hα hα₀ a ha homit
-    obtain ⟨Z, γ, hγ, i, j, I, J, hlabel, hij⟩ :=
-      repeatedMerger α hp hα hα₀ ha hM hMa hΦ he
-    have hpath : ∀ᶠ ν : ℝ in atTop, Ψ (ν : ℂ) ∈ h.kernel := by
-      filter_upwards [eventually_gt_atTop (0 : ℝ)] with ν hν
-      exact (hsub (hΦ.2.2.2.1 (by simpa [rightHalfPlane] using hν))).1
-    obtain ⟨K, hK, hζ, hd⟩ := interveningCriticalLimit I J hp hij hpath
-    exact trapAtRepeatedMerger I J hγ hlabel hij hK hζ hd
+    exact noExpChart α hp hα hα₀ ha hM hMa hΦ he
 
 end YeChenII
 

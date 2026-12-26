@@ -105,64 +105,12 @@ private theorem chartLimit_pointwise {l : Filter ℕ} {V : Set ℂ} {f : ℕ →
   tendstoUniformlyOn_singleton_iff_tendsto.mp
     (h.2.2 isCompact_singleton (singleton_subset_iff.mpr hz)).2
 
-/-- Two distinct limiting values on an overlap fix the scale of the
-normalization in the next coordinate disk. -/
-private theorem two_mark_limit (L : FreeUltrafilter) {V : Set ℂ} {f : ℕ → ℂ → ℂ}
-    (hV : IsDomain V) (hf : ∀ n, Specs.YeChenExp.Base.UnivalentOn V (f n))
-    {z w b e : ℂ} (hz : z ∈ V) (hw : w ∈ V) (hzw : z ≠ w) (hbe : b ≠ e)
-    (hb : Tendsto (fun n => f n z) (freeFilter L) (𝓝 b))
-    (he : Tendsto (fun n => f n w) (freeFilter L) (𝓝 e)) :
-    ∃ g, Specs.YeChenExp.Base.UnivalentOn V g ∧
-      HolomorphicConvergesOn (freeFilter L) (fun _ => V) V f g := by
-  let d (n : ℕ) := deriv (f n) z
-  have hd (n) : d n ≠ 0 := injective_holomorphic_deriv_ne_zero V (f n) hV (hf n).1 (hf n).2 z hz
-  let a (n : ℕ) (v : ℂ) := (f n v - f n z) / d n
-  have ha (n) : Specs.YeChenExp.Base.UnivalentOn V (a n) ∧ a n z = 0 ∧ deriv (a n) z = 1 := by
-    refine ⟨⟨⟨hV.2.1, fun v hv =>
-      (((hf n).1.2 v hv).sub_const _).div_const _⟩, ?_⟩, ?_, ?_⟩
-    · intro x hx y hy hxy
-      apply (hf n).2 hx hy
-      change (f n x - f n z) / d n = (f n y - f n z) / d n at hxy
-      rwa [div_left_inj' (hd n), sub_left_inj] at hxy
-    · simp [a]
-    · exact ((((hf n).1.2 z hz).hasDerivAt.sub_const (f n z)).div_const (d n)).deriv.trans
-        (div_self (hd n))
-  obtain ⟨A, hA, hAz, _, hconv⟩ := koebe_normalized_ultralimit L (fun _ => V) V a
-    (fun _ => z) z hV hz tendsto_const_nhds (Eventually.of_forall ha)
-    (fun _ _ hK => Eventually.of_forall fun _ => hK)
-  have hAw : A w ≠ 0 := fun h => hzw (hA.2 hz hw (hAz.trans h.symm))
-  let δ := (e - b) / A w
-  have hδ : δ ≠ 0 := div_ne_zero (sub_ne_zero.mpr hbe.symm) hAw
-  have hdlim : Tendsto d (freeFilter L) (𝓝 δ) := by
-    convert (he.sub hb).div (chartLimit_pointwise hconv hw) hAw using 1
-    ext n
-    change d n = (f n w - f n z) / ((f n w - f n z) / d n)
-    have hn : f n w - f n z ≠ 0 :=
-      sub_ne_zero.mpr fun h => hzw ((hf n).2 hz hw h.symm)
-    field_simp
-  let g (v : ℂ) := δ * A v + b
-  have hgu : Specs.YeChenExp.Base.UnivalentOn V g := by
-    refine ⟨⟨hV.2.1, fun v hv => ((hA.1.2 v hv).const_mul δ).add_const b⟩, ?_⟩
-    intro x hx y hy hxy
-    apply hA.2 hx hy
-    change δ * A x + b = δ * A y + b at hxy
-    rwa [add_left_inj, mul_right_inj' hδ] at hxy
-  have hloc := (tendstoLocallyUniformlyOn_iff_forall_isCompact hV.2.1).mpr
-    (fun _ hKV hK => (hconv.2.2 hK hKV).2)
-  have hmul := ((hdlim.tendstoUniformlyOn_const V).tendstoLocallyUniformlyOn).mul₀ hloc continuousOn_const
-    (fun v hv => (hA.1.2 v hv).continuousAt.continuousWithinAt)
-  have hadd := hmul.add ((hb.tendstoUniformlyOn_const V).tendstoLocallyUniformlyOn)
-  have hEq : (fun n v => d n * a n v + f n z) = f := by
-    ext n v
-    change d n * ((f n v - f n z) / d n) + f n z = f n v
-    rw [mul_comm (d n), div_mul_cancel₀ _ (hd n), sub_add_cancel]
-  refine ⟨g, hgu, hgu.1, Eventually.of_forall fun n => (hf n).1, ?_⟩
-  intro K hK hKV
-  refine ⟨Eventually.of_forall fun _ => hKV, ?_⟩
-  have hloc' : TendstoLocallyUniformlyOn f g (freeFilter L) V := by
-    rw [← hEq]
-    exact hadd
-  exact (tendstoLocallyUniformlyOn_iff_forall_isCompact hV.2.1).mp hloc' K hKV hK
+private theorem chartLimit_derivative {l : Filter ℕ} {V : Set ℂ} {f : ℕ → ℂ → ℂ}
+    {g : ℂ → ℂ} (h : HolomorphicConvergesOn l (fun _ => V) V f g) {z : ℂ} (hz : z ∈ V) :
+    Tendsto (fun n => deriv (f n) z) l (𝓝 (deriv g z)) := by
+  simpa only [iteratedDeriv_one] using
+    ((iteratedDeriv_compactConvergesOn l (fun _ => V) V f g h 1
+      isCompact_singleton (singleton_subset_iff.mpr hz)).2.tendsto_at (mem_singleton z))
 
 private theorem sheetwise_limit {U : Set RiemannSphere} {u : U}
     [PreconnectedSpace (Surface u)] (hU : IsOpen U) (L : FreeUltrafilter)
@@ -187,41 +135,67 @@ private theorem sheetwise_limit {U : Set RiemannSphere} {u : U}
   let S : Set (Surface u) := ⋃ a ∈ {a ∈ C | Good a}, a.source
   have hSopen : IsOpen S := isOpen_biUnion fun a ha => (hC.2.1 a ha.1).1
   have hcx := c.map_source hc0
-  obtain ⟨g, hgu, hg0, hg1, hg⟩ := koebe_normalized_ultralimit L (fun _ => c.target) c.target
-    (fun n => f n ∘ c.symm) (fun _ => c (basepoint u)) (c (basepoint u))
-    (chart_domain hc) hcx tendsto_const_nhds
-    (Eventually.of_forall fun n => ⟨hu n c hc, by simpa only [comp_apply, c.left_inv hc0] using (hn n).1,
-      (hn n).2⟩)
-    (fun _ _ hK => Eventually.of_forall fun _ => hK)
+  have from_mark {k : PartialEquiv (Surface u) ℂ} (hk : k ∈ C)
+      {z b δ : ℂ} (hz : z ∈ k.target) (hδ : 0 < ‖δ‖)
+      (hb : Tendsto (fun n => (f n ∘ k.symm) z) (freeFilter L) (𝓝 b))
+      (hd : Tendsto (fun n => deriv (f n ∘ k.symm) z) (freeFilter L) (𝓝 δ)) :
+      ∃ G, Specs.YeChenExp.Base.UnivalentOn k.target G ∧ G z = b ∧ deriv G z = δ ∧
+        HolomorphicConvergesOn (freeFilter L) (fun _ => k.target) k.target
+          (fun n => f n ∘ k.symm) G := by
+    have hA : (0 : ℂ) ∉ Metric.closedBall δ (‖δ‖ / 2) := by
+      simpa only [Metric.mem_closedBall, dist_zero_left] using (not_le.mpr (half_lt_self hδ))
+    have hmarks := (hb.eventually (Metric.closedBall_mem_nhds b zero_lt_one)).and
+      (hd.eventually (Metric.closedBall_mem_nhds δ (half_pos hδ)))
+    obtain ⟨G, hGu, _, _, hG⟩ := koebe_marked_ultralimit L (fun _ => k.target)
+      k.target (fun n => f n ∘ k.symm) (fun _ => z) z
+      (Metric.closedBall b 1) (Metric.closedBall δ (‖δ‖ / 2))
+      (chart_domain hk) hz tendsto_const_nhds
+      (isCompact_closedBall _ _) (isCompact_closedBall _ _) hA
+      (hmarks.mono fun n hn' => ⟨hu n k hk, hn'⟩)
+      (fun _ _ hK => Eventually.of_forall fun _ => hK)
+    exact ⟨G, hGu, tendsto_nhds_unique (chartLimit_pointwise hG hz) hb,
+      tendsto_nhds_unique (chartLimit_derivative hG hz) hd, hG⟩
+  obtain ⟨g, hgu, hg0, hg1, hg⟩ := from_mark hc hcx (b := 0) (δ := 1) (by simp)
+    (tendsto_const_nhds.congr' (Eventually.of_forall fun n => by
+      simpa only [comp_apply, c.left_inv hc0] using (hn n).1.symm))
+    (tendsto_const_nhds.congr' (Eventually.of_forall fun n => (hn n).2.symm))
   have hcgood : Good c := ⟨g, hgu, hg⟩
   have overlap {a k : PartialEquiv (Surface u) ℂ} (ha : a ∈ C) (hk : k ∈ C)
       (hgood : Good a) {x : Surface u} (hxa : x ∈ a.source) (hxk : x ∈ k.source) :
       Good k := by
     obtain ⟨G, hGu, hG⟩ := hgood
-    let W := a.target ∩ a.symm ⁻¹' k.source
-    have hW : IsOpen W := (hC.2.1 a ha).2.2.2.isOpen_inter_preimage (hC.2.1 a ha).2.1
-      (hC.2.1 k hk).1
-    have hxW : a x ∈ W := ⟨a.map_source hxa, by simpa only [mem_preimage, a.left_inv hxa]⟩
-    have hWnh : ∀ᶠ v in 𝓝[≠] (a x), v ∈ W :=
-      mem_nhdsWithin_of_mem_nhds (hW.mem_nhds hxW)
-    obtain ⟨v, hv, hvne⟩ := (hWnh.and self_mem_nhdsWithin).exists
-    let y := a.symm v
-    have hya : y ∈ a.source := a.map_target hv.1
-    have hyk : y ∈ k.source := hv.2
-    have hyv : a y = v := a.right_inv hv.1
-    have hxy : x ≠ y := by
+    let φ := a ∘ k.symm
+    let W := k.target ∩ k.symm ⁻¹' a.source
+    have hW : IsOpen W := (hC.2.1 k hk).2.2.2.isOpen_inter_preimage
+      (hC.2.1 k hk).2.1 (hC.2.1 a ha).1
+    have hxW : k x ∈ W := ⟨k.map_source hxk, by
+      simpa only [mem_preimage, k.left_inv hxk] using hxa⟩
+    have hφ : φ (k x) = a x := by simp only [φ, comp_apply, k.left_inv hxk]
+    have hdφ : DifferentiableAt ℂ φ (k x) := hC.2.2 k hk a ha _ hxW
+    have hd (n : ℕ) : deriv (f n ∘ k.symm) (k x) =
+        deriv (f n ∘ a.symm) (a x) * deriv φ (k x) := by
+      have he : f n ∘ k.symm =ᶠ[𝓝 (k x)] (f n ∘ a.symm) ∘ φ := by
+        filter_upwards [hW.mem_nhds hxW] with z hz
+        simp only [comp_apply, φ, a.left_inv (show k.symm z ∈ a.source from hz.2)]
+      have ha' : φ (k x) ∈ a.target := hφ.symm ▸ a.map_source hxa
+      rw [he.deriv_eq, deriv_comp _ ((hu n a ha).1.2 _ ha') hdφ, hφ]
+    have hne : deriv φ (k x) ≠ 0 := by
       intro h
-      exact hvne (mem_singleton_iff.mpr (hyv.symm.trans (congrArg a h).symm))
-    have hpt (p : Surface u) (hp : p ∈ a.source) :
-        Tendsto (fun n => f n p) (freeFilter L) (𝓝 (G (a p))) := by
-      simpa only [comp_apply, a.left_inv hp] using chartLimit_pointwise hG (a.map_source hp)
-    have hpt' (p : Surface u) (hp : p ∈ a.source) (hpk : p ∈ k.source) :
-        Tendsto (fun n => (f n ∘ k.symm) (k p)) (freeFilter L) (𝓝 (G (a p))) := by
-      simpa only [comp_apply, k.left_inv hpk] using hpt p hp
-    exact two_mark_limit L (chart_domain hk) (fun n => hu n k hk)
-      (k.map_source hxk) (k.map_source hyk) (fun h => hxy (k.injOn hxk hyk h))
-      (fun h => hxy (a.injOn hxa hya (hGu.2 (a.map_source hxa) (a.map_source hya) h)))
-      (hpt' x hxa hxk) (hpt' y hya hyk)
+      apply injective_holomorphic_deriv_ne_zero k.target _ (chart_domain hk)
+        (hu 0 k hk).1 (hu 0 k hk).2 _ (k.map_source hxk)
+      rw [hd, h, mul_zero]
+    have hb : Tendsto (fun n => (f n ∘ k.symm) (k x)) (freeFilter L) (𝓝 (G (a x))) := by
+      simpa only [comp_apply, k.left_inv hxk, a.left_inv hxa] using
+        chartLimit_pointwise hG (a.map_source hxa)
+    let δ := deriv G (a x) * deriv φ (k x)
+    have hδ : 0 < ‖δ‖ := norm_pos_iff.mpr (mul_ne_zero
+      (injective_holomorphic_deriv_ne_zero a.target G (chart_domain ha)
+        hGu.1 hGu.2 _ (a.map_source hxa)) hne)
+    have hdk : Tendsto (fun n => deriv (f n ∘ k.symm) (k x)) (freeFilter L) (𝓝 δ) :=
+      ((chartLimit_derivative hG (a.map_source hxa)).mul_const (deriv φ (k x))).congr'
+        (Eventually.of_forall fun n => (hd n).symm)
+    obtain ⟨G', hGu', _, _, hG'⟩ := from_mark hk (k.map_source hxk) hδ hb hdk
+    exact ⟨G', hGu', hG'⟩
   have hSclosed : IsClosed S := by
     rw [← isOpen_compl_iff, isOpen_iff_mem_nhds]
     intro x hx

@@ -20,90 +20,85 @@ open private chordal_le_norm_sub from MathGenome.Internal.RationalMapsRigidity.Y
 
 noncomputable section
 
-theorem rescaledExitRelationGap_conditional
-    (nonreturn : rescaledPrefixNonreturn_type) : rescaledExitRelationGap_type := by
-  intro d f u h hh O H y r R hr hrR hO hOV hOB hH heq
+private theorem gap_on_chart
+    (nr : rescaledPrefixNonreturn_type)
+    {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
+    (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
+    {O S K : Set ℂ} {H : ℂ → ℂ}
+    (hO : IsDomain O) (hOB : O ⊆ h.kernel) (hOS : O ⊆ S)
+    (hK : IsCompact K) (hKS : K ⊆ S) (hH : HolomorphicOn S H) (he : EqOn h.F H O)
+    (extend : ∀ (j : RescaledLag h) (V : Set ℂ) (a : ℝ) (b : ℂ),
+      let L := fun z : ℂ => (a : ℂ) * z + b
+      IsPositiveRescaledLag j → a ≠ 0 → V ⊆ O → MapsTo L V O →
+      IsRescaledLocalRelation j V L → MapsTo L K S → MapsTo L O S) :
+    HasRescaledRelationGap h O := by
   obtain ⟨v, hv⟩ := hO.1
   obtain ⟨ρ, hρ, hρO⟩ := Metric.isOpen_iff.mp hO.2.1 v hv
-  let K := closedBall v (ρ / 2)
-  have hKO : K ⊆ O := (closedBall_subset_ball (by linarith)).trans hρO
-  obtain ⟨δ, hδ, _, hsep⟩ := nonreturn hh v (ρ / 2) (by positivity) (hKO.trans hOB)
-  let P := (r + R) / 2
-  have hrP : r < P := by dsimp [P]; linarith
-  have hPR : P < R := by dsimp [P]; linarith
-  let D := ‖y‖ + r + 1
-  have hD : 0 < D := by dsimp [D]; positivity
-  have hDa : 1 ≤ D := by dsimp [D]; linarith [norm_nonneg y]
-  have hDz (z : ℂ) (hz : z ∈ O) : ‖z‖ ≤ D := by
-    have hz' : ‖z - y‖ < r := by simpa [DiskSpec.disk, dist_eq_norm] using hOV hz
-    have htri := norm_add_le (z - y) y
-    rw [sub_add_cancel] at htri
-    dsimp [D]
-    linarith
-  have hHa := plane_holomorphic_analytic hH.1
-  have hP : closedBall y P ⊆ disk y R := closedBall_subset_ball hPR
-  obtain ⟨M, hM, hMb⟩ := ((isCompact_closedBall y P).image_of_continuousOn
-    (hHa.deriv.continuousOn.mono hP)).isBounded.exists_pos_norm_le
-  refine ⟨hOB, min ((P - r) / D) (δ / (M * D)), lt_min (div_pos (sub_pos.mpr hrP) hD)
-    (div_pos hδ (mul_pos hM hD)), ?_⟩
-  intro j V a b hj _ hVO hUO hrel
-  by_contra! ha
-  let T : ℂ → ℂ := fun z => (a : ℂ) * z + b
-  let e := |a - 1| + ‖b‖
-  have he₁ : e * D < P - r := (lt_div_iff₀ hD).mp (ha.trans_le (min_le_left ..))
-  have he₂ : e * (M * D) < δ :=
-    (lt_div_iff₀ (mul_pos hM hD)).mp (ha.trans_le (min_le_right ..))
-  have hdisp (z : ℂ) (hz : z ∈ O) : ‖T z - z‖ ≤ e * D := by
-    have hident : T z - z = ((a - 1 : ℝ) : ℂ) * z + b := by
-      simp [T, sub_mul]
-      ring
-    rw [hident]
-    calc
-      _ ≤ |a - 1| * ‖z‖ + ‖b‖ := by
-        have ht := norm_add_le (((a - 1 : ℝ) : ℂ) * z) b
-        rwa [norm_mul, Complex.norm_real, Real.norm_eq_abs] at ht
-      _ ≤ |a - 1| * D + ‖b‖ * D := add_le_add
-        (mul_le_mul_of_nonneg_left (hDz z hz) (abs_nonneg _))
-        (le_mul_of_one_le_right (norm_nonneg _) hDa)
-      _ = e * D := (add_mul ..).symm
-  have hTP : MapsTo T O (closedBall y P) := by
+  let D := closedBall v (ρ / 2)
+  have hDO : D ⊆ O := (closedBall_subset_ball (by linarith)).trans hρO
+  obtain ⟨δ, hδ, _, hsep⟩ := nr hs v (ρ / 2) (by positivity) (hDO.trans hOB)
+  let A := fun x : (ℝ × ℂ) × ℂ => (x.1.1 : ℂ) * x.2 + x.1.2
+  have hA : Continuous A := by unfold A; fun_prop
+  let W : Set ((ℝ × ℂ) × ℂ) := A ⁻¹' S ∩ Prod.snd ⁻¹' S
+  have hW : IsOpen W := (hH.1.preimage hA).inter (hH.1.preimage continuous_snd)
+  let e := fun x : (ℝ × ℂ) × ℂ => dist (H (A x)) (H x.2)
+  have hc := (plane_holomorphic_analytic hH).continuousOn
+  have h₁ : ContinuousOn (H ∘ A) W := hc.comp hA.continuousOn (fun _ hx => hx.1)
+  have h₂ : ContinuousOn (fun x : (ℝ × ℂ) × ℂ => H x.2) W :=
+    hc.comp continuous_snd.continuousOn (fun _ hx => hx.2)
+  have hd : ContinuousOn e W := continuous_dist.comp_continuousOn (h₁.prodMk h₂)
+  have ht : ({(1, 0)} : Set (ℝ × ℂ)) ×ˢ (K ∪ D) ⊆ W ∩ e ⁻¹' Iio (δ / 2) := by
+    rintro ⟨p, z⟩ ⟨hp, hz⟩
+    change p = (1, 0) at hp
+    subst p
+    have hzS := union_subset hKS (hDO.trans hOS) hz
+    change (A ((1, 0), z) ∈ S ∧ z ∈ S) ∧ e ((1, 0), z) < δ / 2
+    simp [A, e, hzS, half_pos hδ]
+  obtain ⟨P, U, hP, _, h1, hU, hPU⟩ := generalized_tube_lemma isCompact_singleton
+    (hK.union (isCompact_closedBall v (ρ / 2))) (hd.isOpen_inter_preimage hW isOpen_Iio) ht
+  obtain ⟨ηgap, hηgap, hηgapP⟩ := Metric.mem_nhds_iff.mp (hP.mem_nhds (h1 (mem_singleton _)))
+  refine ⟨hOB, ηgap, hηgap, ?_⟩
+  intro j V a b hj ha hV hL hrel
+  by_contra! hn
+  have hp : (a, b) ∈ P := by
+    apply hηgapP
+    rw [mem_ball, Prod.dist_eq, Real.dist_eq, dist_zero_right]
+    exact max_lt ((le_add_of_nonneg_right (norm_nonneg b)).trans_lt hn)
+      ((le_add_of_nonneg_left (abs_nonneg (a - 1))).trans_lt hn)
+  let L := fun z : ℂ => (a : ℂ) * z + b
+  have hw (z : ℂ) (hz : z ∈ K ∪ D) : L z ∈ S ∧ dist (H (L z)) (H z) < δ / 2 := by
+    have hh := @hPU ((a, b), z) ⟨hp, hU hz⟩
+    exact ⟨hh.1.1, hh.2⟩
+  have hLS : MapsTo L O S :=
+    extend j V a b hj ha hV hL hrel (fun z hz => (hw z (Or.inl hz)).1)
+  obtain ⟨⟨w, r, hr, rfl⟩, _, _, _, G, hG, hloc⟩ := hrel
+  have haL : AnalyticOnNhd ℂ (H ∘ L) O := by
     intro z hz
-    rw [mem_closedBall, dist_eq_norm]
-    have hz' : ‖z - y‖ < r := by simpa [DiskSpec.disk, dist_eq_norm] using hOV hz
-    have ht := norm_add_le (T z - z) (z - y)
-    rw [sub_add_sub_cancel] at ht
-    linarith [hdisp z hz]
-  have hOP : O ⊆ closedBall y P :=
-    hOV.trans (ball_subset_ball hrP.le |>.trans ball_subset_closedBall)
-  obtain ⟨⟨v', ρ', hρ', rfl⟩, _, _, _, G, hG, hlocal⟩ := hrel
-  have hTa : AnalyticOnNhd ℂ (H ∘ T) O := by
-    intro z hz
-    apply (hHa _ (hP (hTP hz))).comp
+    apply (plane_holomorphic_analytic hH _ (hLS hz)).comp
     exact (analyticAt_const.mul analyticAt_id).add analyticAt_const
-  have hv' : v' ∈ disk v' ρ' := mem_ball_self hρ'
-  have hGO : EqOn G (H ∘ T) O := by
+  have hGO : EqOn G (H ∘ L) O := by
     apply ((plane_holomorphic_analytic hG.1).mono hOB).eqOn_of_preconnected_of_eventuallyEq
-      hTa hO.2.2 (hVO hv')
-    filter_upwards [isOpen_ball.mem_nhds hv'] with z hz
-    exact (hlocal hz).trans (heq (hUO hz))
-  have hbnd (z : ℂ) (hz : z ∈ K) :
-      D12Complex.Chordal.chordal (sphereFinite (G z)) (sphereFinite (h.F z))
-        ≤ e * (M * D) := by
-    have hzO := hKO hz
-    calc
-      _ ≤ ‖G z - h.F z‖ := chordal_le_norm_sub _ _
-      _ = ‖H (T z) - H z‖ := by rw [hGO hzO, heq hzO]; rfl
-      _ ≤ M * ‖T z - z‖ := Convex.norm_image_sub_le_of_norm_deriv_le
-        (fun x hx => (hHa x (hP hx)).differentiableAt)
-        (fun x hx => hMb _ (mem_image_of_mem _ hx)) (convex_closedBall ..)
-        (hOP hzO) (hTP hzO)
-      _ ≤ e * (M * D) := by
-        simpa only [mul_left_comm] using mul_le_mul_of_nonneg_left (hdisp z hzO) hM.le
-  have hsup : sSup ((fun z => D12Complex.Chordal.chordal
-      (sphereFinite (G z)) (sphereFinite (h.F z))) '' K) ≤ e * (M * D) :=
-    csSup_le ((show K.Nonempty from ⟨v, mem_closedBall_self (by positivity : 0 ≤ ρ / 2)⟩).image _)
-      (by rintro _ ⟨z, hz, rfl⟩; exact hbnd z hz)
-  exact (not_lt_of_ge ((hsep j G hj hG).trans hsup)) he₂
+      haL hO.2.2 (hV (mem_ball_self hr))
+    filter_upwards [isOpen_ball.mem_nhds (mem_ball_self hr : w ∈ disk w r)] with z hz
+    exact (hloc hz).trans (he (hL hz))
+  have hub : sSup ((fun z => D12Complex.Chordal.chordal
+      (sphereFinite (G z)) (sphereFinite (h.F z))) '' D) ≤ δ / 2 := by
+    apply csSup_le ((show D.Nonempty from
+      ⟨v, mem_closedBall_self (by positivity : 0 ≤ ρ / 2)⟩).image _)
+    rintro _ ⟨z, hz, rfl⟩
+    refine (chordal_le_norm_sub _ _).trans ?_
+    rw [hGO (hDO hz), he (hDO hz), ← dist_eq_norm]
+    exact (hw z (Or.inr hz)).2.le
+  exact (not_lt_of_ge ((hsep j G hj hG).trans hub)) (half_lt_self hδ)
+
+theorem rescaledExitRelationGap_conditional
+    (nonreturn : rescaledPrefixNonreturn_type) : rescaledExitRelationGap_type := by
+  intro d f u h hs O H y r R _ hrR hO hOr hOB hH he
+  have hOK : O ⊆ closedBall y r := hOr.trans ball_subset_closedBall
+  have hKS : closedBall y r ⊆ disk y R := closedBall_subset_ball hrR
+  exact gap_on_chart nonreturn hs hO hOB (hOK.trans hKS)
+    (isCompact_closedBall y r) hKS hH.1 he
+    (fun _ _ _ _ _ _ _ _ _ hm => hm.mono_left hOK)
 
 private theorem component_simply_connected
     {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}

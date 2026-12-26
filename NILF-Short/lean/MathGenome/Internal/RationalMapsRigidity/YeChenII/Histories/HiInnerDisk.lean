@@ -51,10 +51,13 @@ private lemma radial_tendsto_stolz (θ : ℝ) :
     rw [hdist, norm_circleMap_zero, abs_of_pos hr.1]
     linarith
 
+private def RadialUnitValues (f : ℂ → ℂ) : Prop :=
+  ∀ᵐ θ ∂(volume.restrict (Ioc (0 : ℝ) (2 * Real.pi))),
+    ∃ w : ℂ, ‖w‖ = 1 ∧
+      Tendsto (fun r => f (circleMap 0 r θ)) (𝓝[<] (1 : ℝ)) (𝓝 w)
+
 private lemma radial_boundary_values {f : ℂ → ℂ} (hf : HasInnerBoundaryValues f) :
-    ∀ᵐ θ ∂(volume.restrict (Ioc (0 : ℝ) (2 * Real.pi))),
-      ∃ w : ℂ, ‖w‖ = 1 ∧
-        Tendsto (fun r => f (circleMap 0 r θ)) (𝓝[<] (1 : ℝ)) (𝓝 w) := by
+    RadialUnitValues f := by
   filter_upwards [hf] with θ hθ
   obtain ⟨w, hw, hlim⟩ := hθ
   exact ⟨w, hw, (hlim 2 (by norm_num)).comp (radial_tendsto_stolz θ)⟩
@@ -80,13 +83,13 @@ private lemma diskPhi_boundary {a w : ℂ} (ha : a ∈ unitDisk) (hw : ‖w‖ =
       nlinarith [norm_nonneg (w - a), norm_nonneg (1 - star a * w)]
     rw [DiskPhi, norm_div, hn, div_self (norm_ne_zero_iff.mpr hd)]
 
-private lemma diskPhi_preserves_boundary {f : ℂ → ℂ} {a : ℂ}
-    (ha : a ∈ unitDisk) (hf : HasInnerBoundaryValues f) :
-    HasInnerBoundaryValues (DiskPhi a ∘ f) := by
+private lemma diskPhi_preserves_radial {f : ℂ → ℂ} {a : ℂ}
+    (ha : a ∈ unitDisk) (hf : RadialUnitValues f) :
+    RadialUnitValues (DiskPhi a ∘ f) := by
   filter_upwards [hf] with θ hθ
   obtain ⟨w, hw, hlim⟩ := hθ
   obtain ⟨hc, hn⟩ := diskPhi_boundary ha hw
-  exact ⟨DiskPhi a w, hn, fun K hK => hc.tendsto.comp (hlim K hK)⟩
+  exact ⟨DiskPhi a w, hn, hc.tendsto.comp hlim⟩
 
 private lemma diskPhi_comp_holomorphic {a : ℂ} {f : ℂ → ℂ}
     (ha : a ∈ unitDisk) (hf : DiskSpec.HolomorphicOn unitDisk f)
@@ -98,7 +101,7 @@ private lemma diskPhi_comp_holomorphic {a : ℂ} {f : ℂ → ℂ}
 /-- Dominated convergence for a continuous scalar function of the modulus,
 bounded on the range inside the disk. -/
 private lemma inner_circleAverage {f : ℂ → ℂ} {u : ℝ → ℝ} {B : ℝ}
-    (hf : DiskSpec.HolomorphicOn unitDisk f) (hb : HasInnerBoundaryValues f)
+    (hf : DiskSpec.HolomorphicOn unitDisk f) (hb : RadialUnitValues f)
     (hu : Continuous u)
     (hbound : ∀ z ∈ unitDisk, ‖u ‖f z‖‖ ≤ B) :
     Tendsto (fun r => Real.circleAverage (fun z => u ‖f z‖) 0 r)
@@ -119,7 +122,7 @@ private lemma inner_circleAverage {f : ℂ → ℂ} {u : ℝ → ℝ} {B : ℝ}
     · filter_upwards [eventually_positive_lt_one] with r hr
       exact Eventually.of_forall fun θ => hbound _ (circleMap_mem_disk hr.1.le hr.2 θ)
     · exact integrable_const B
-    · filter_upwards [radial_boundary_values hb] with θ hθ
+    · filter_upwards [hb] with θ hθ
       obtain ⟨w, hw, hl⟩ := hθ
       change Tendsto (u ∘ fun r => ‖f (circleMap 0 r θ)‖) _ _
       have h := (hu.tendsto ‖w‖).comp hl.norm
@@ -131,14 +134,16 @@ private lemma inner_circleAverage {f : ℂ → ℂ} {u : ℝ → ℝ} {B : ℝ}
   rw [← mul_assoc, inv_mul_cancel₀ hne, one_mul] at h
   simpa only [T, Real.circleAverage, smul_eq_mul, intervalIntegral.integral_of_le hT] using h
 
-theorem innerDisk_dense : HiInnerDiskSpec.innerDisk_dense_type := by
-  intro f hf hm hb a ha
+private theorem radial_disk_dense (f : ℂ → ℂ) (hf : DiskSpec.HolomorphicOn unitDisk f)
+    (hm : MapsTo f unitDisk unitDisk) (hb : RadialUnitValues f) :
+    unitDisk ⊆ closure (f '' unitDisk) := by
+  intro a ha
   by_contra hmiss
   obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp
     (isClosed_closure.isOpen_compl.mem_nhds (show a ∈ (closure (f '' unitDisk))ᶜ from hmiss))
   let g := DiskPhi a ∘ f
   have hg := diskPhi_comp_holomorphic ha hf hm
-  have hgb := diskPhi_preserves_boundary ha hb
+  have hgb := diskPhi_preserves_radial ha hb
   have hgm : MapsTo g unitDisk unitDisk :=
     (D12Complex.DiskAutomorphisms.phi_biholomorphicPair a ha).2.2.1.comp hm
   have hlow : ∀ z ∈ unitDisk, ε / 2 ≤ ‖g z‖ := by
@@ -198,15 +203,19 @@ theorem innerDisk_dense : HiInnerDiskSpec.innerDisk_dense_type := by
     tendsto_nhds_unique_of_eventuallyEq tendsto_const_nhds havg (heq.mono fun _ h => h.symm)
   exact (Real.log_neg (norm_pos_iff.mpr (hzero 0 h0)) (norm_lt_one_of_mem (hgm h0))).ne hlog
 
-theorem innerDisk_automorphism : HiInnerDiskSpec.innerDisk_automorphism_type := by
-  intro f hf hm hb
+theorem innerDisk_dense : HiInnerDiskSpec.innerDisk_dense_type :=
+  fun f hf hm hb => radial_disk_dense f hf hm (radial_boundary_values hb)
+
+private theorem radial_disk_automorphism (f : ℂ → ℂ) (hf : DiskSpec.UnivalentOn unitDisk f)
+    (hm : MapsTo f unitDisk unitDisk) (hb : RadialUnitValues f) :
+    D12Complex.IsBiholomorphism unitDisk unitDisk f := by
   have h0 : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
   let a := f 0
   have ha : a ∈ unitDisk := hm h0
   let g := DiskPhi a ∘ f
   have hp := D12Complex.DiskAutomorphisms.phi_biholomorphicPair a ha
   have hg := diskPhi_comp_holomorphic ha hf.1 hm
-  have hgb := diskPhi_preserves_boundary ha hb
+  have hgb := diskPhi_preserves_radial ha hb
   have hgm : MapsTo g unitDisk unitDisk := hp.2.2.1.comp hm
   have hgi : InjOn g unitDisk := hp.2.2.2.2.1.injOn.comp hf.2 hm
   have hg0 : g 0 = 0 := by simp [g, a, DiskPhi]
@@ -233,5 +242,8 @@ theorem innerDisk_automorphism : HiInnerDiskSpec.innerDisk_automorphism_type := 
   · intro z hz
     rw [hfg (hmap hz)]
     exact hright hz
+
+theorem innerDisk_automorphism : HiInnerDiskSpec.innerDisk_automorphism_type :=
+  fun f hf hm hb => radial_disk_automorphism f hf hm (radial_boundary_values hb)
 
 end YeChenII

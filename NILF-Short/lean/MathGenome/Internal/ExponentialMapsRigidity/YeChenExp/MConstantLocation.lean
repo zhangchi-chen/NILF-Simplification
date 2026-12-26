@@ -1246,19 +1246,17 @@ private theorem center_derivative_lower_of_inverse_disk
     _ ≤ _ := (mul_le_mul_of_nonneg_right hle hln).trans_eq ((heq l (hit.trans htl) hlq).symm.trans
       (heq t hit hq))
 
-/-- At a finite constant limit outside the closed singular set, every later
-effective lag with a positive limiting center derivative has that derivative
-at least one. This uses inverse continuation over the constant value. -/
-theorem source_center_ge_one_of_constant_outside_singularSet
-    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
+private theorem center_ge_one_of_later_limits
     (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
-    {c μ Γ U r m H G₀ i p t}
+    {c μ Γ U r m H G₀ i p} {t : ℕ → ℕ}
     (hcap : HasForbiddenCap c μ Γ U r m H G₀)
     (hG : IsSourceImageLimit c U r H i (fun _ => sphereFinite p))
     (hp : p ∉ closedSingularSet c U r)
-    (ht : t ∈ Scales.effectiveTimes c U r)
     (hit : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ i n ≤ t n)
-    (hpos : 0 < sourceHyperbolicDerivLimit c U H t 0) :
+    (hpos : 0 < sourceHyperbolicDerivLimit c U H t 0)
+    (hafter : ∀ A : ℝ, A < 1 → ∃ l : ℕ → ℕ,
+      (∀ᶠ n in freeFilter U, t n ≤ l n ∧ l n < H.q n) ∧
+      l ∈ Scales.effectiveTimes c U r ∧ A < sourceHyperbolicDerivLimit c U H l 0) :
     1 ≤ sourceHyperbolicDerivLimit c U H t 0 := by
   let L := sourceHyperbolicDerivLimit c U H t 0
   by_contra! hlt
@@ -1266,12 +1264,8 @@ theorem source_center_ge_one_of_constant_outside_singularSet
   have ha : 0 < a := by dsimp [a]; linarith
   have ha₁ : a < 1 := by dsimp [a]; linarith
   have hLa : L < a := by dsimp [a]; linarith
-  -- Use the same cutoff selection argument at the larger threshold L / a
-  -- to obtain a strict gap even after restricting the source chart.
-  obtain ⟨δ', _, horder', hl', hgap'⟩ :=
-    exists_cutoff_with_larger_center_derivative_above hlate hcap ht
-      (show L / a < 1 from (div_lt_one ha).mpr hLa)
-  let l := cutoffTime c r (δ' : ℝ)
+  obtain ⟨l, horder', hl', hgap'⟩ :=
+    hafter (L / a) ((div_lt_one ha).mpr hLa)
   have hh := hcap.1
   have hz : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
   have htpos : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ t n ≤ H.q n :=
@@ -1318,309 +1312,25 @@ theorem source_center_ge_one_of_constant_outside_singularSet
   obtain ⟨_, hn⟩ := hbad.exists
   exact hn
 
-open private planeGreen_swap_domain from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRestrict
-open private B_positive from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
-
-/-- A high height at a lag requires a small center derivative at the next lag
-when a terminal disk avoids the finite singular orbit. -/
-private theorem height_le_of_center_deriv_succ
-    {c Γ r m H} {n j : ℕ} {ε d M : ℝ} (hΓ : PuzzleBoundary c Γ)
-    (hr : 0 < r n) (hadm : PuzzleAdmissible c Γ (H.x n) (H.q n) m)
-    (hj : j < H.q n)
-    (hchart : ∀ k ≤ H.q n, CHeightDef.IsLagRiemannPair c Γ (H.x n) (H.q n) m k
-      (H.chart n k) (H.invChart n k))
-    (hε : 0 < ε) (hd : 0 < d)
-    (havoid : ∀ k ≤ j, Exp.a c k ∉
-      Metric.ball (lagPoint c (H.x n) (H.q n) 0) (ε * r n))
-    (hg : ‖deriv (sourceImage c r H n 0) 0‖ ≤ M)
-    (hnext : d ≤ sourceHyperbolicDeriv c H n (j + 1) 0) :
-    (lagHeight c Γ (H.x n) (H.q n) m j).toReal ≤ max 2 (16 * M / (ε * d)) := by
-  let u := (lagHeight c Γ (H.x n) (H.q n) m j).toReal
-  by_cases hu : u ≤ 2
-  · exact hu.trans (le_max_left ..)
-  have hu' : 0 < u := by linarith
-  let y := lagPoint c (H.x n) (H.q n) j
-  let w := lagPoint c (H.x n) (H.q n) 0
-  let V := lagPiece c Γ (H.x n) (H.q n) m j
-  let ρ := lagRadius c Γ (H.x n) (H.q n) m j
-  let F := (f c)^[j]
-  let D := Metric.ball w (ε * r n)
-  obtain ⟨hVo, hVs, hVp, hy⟩ := lag_piece_data hΓ hadm hj.le
-  have hhy : IsRiemannComponent V y := isRiemannComponent_of_domain hVo hVs hVp hy
-  have hV : connectedComponentIn V y = V :=
-    hVs.isPathConnected.isConnected.isPreconnected.connectedComponentIn hy
-  have hyne : y ≠ 0 := by
-    exact iterate_ne_zero hΓ.1 (by omega : 0 < H.q n - j) (H.x n)
-  have h0 : (0 : ℂ) ∈ V := by
-    by_contra h0
-    have hzero : (0 : ℂ) ∉ connectedComponentIn V y := fun h => h0 (connectedComponentIn_subset _ _ h)
-    have he : u = 0 := by
-      change planeGreen V 0 y = 0
-      rw [planeGreen_swap_domain hVo hVs hVp hy]
-      exact planeGreen_zero hzero
-    exact hu'.ne' he
-  have hχ := hchart j hj.le
-  let z := H.invChart n j 0
-  have hz : z ∈ unitDisk := hχ.1.2.2.2.1 h0
-  have hχz : H.chart n j z = 0 := hχ.1.2.2.2.2.2 h0
-  have hχ₀ : H.chart n j 0 = y := hχ.2
-  have hzn : 0 < ‖z‖ := norm_pos_iff.mpr fun he => hyne (hχ₀.symm.trans (he ▸ hχz))
-  have he : ‖z‖ = Real.exp (-u) := by
-    have hh : u = -Real.log ‖z‖ := by
-      change planeGreen V 0 y = _
-      rw [planeGreen_swap_domain hVo hVs hVp hy]
-      exact planeGreen_eq_riemann hhy (hV.symm ▸ hχ.1) hχ₀ (hV.symm ▸ h0) (Ne.symm hyne)
-    rw [hh, neg_neg, Real.exp_log hzn]
-  have hzhalf : z ∈ Metric.ball (0 : ℂ) (1 / 2) := by
-    rw [mem_ball_zero_iff, he, Real.exp_neg]
-    apply (inv_lt_comm₀ (Real.exp_pos _) (by norm_num)).mpr
-    simpa using (show (2 : ℝ) < Real.exp u from
-      (show (2 : ℝ) < u + 1 by linarith).trans_le (Real.add_one_le_exp u))
-  have hmark : F y = w := by
-    have h := iterate_lagPoint c (H.x n) (i := 0) (j := j) (Nat.zero_le j) hj.le
-    simpa using h
-  have hD : w ∈ D := Metric.mem_ball_self (mul_pos hε hr)
-  obtain ⟨P, hP, hPzero, _⟩ := MarkedLog.exists_markedInverseBranch hΓ.1
-    (ball_domain w (mul_pos hε hr)) (ball_simplyConnected w (mul_pos hε hr))
-    (fun k hk => havoid k hk.le) hD hmark
-  have hPx : (0 : ℂ) ∉ P '' D := by
-    rintro ⟨v, hv, hv₀⟩
-    exact hPzero (havoid j le_rfl) v hv hv₀
-  have hquarter := quarter P w (ε * r n) (mul_pos hε hr) hP.2.2.1
-  have hlo : ε * r n * ‖deriv P w‖ / 4 ≤ ‖y‖ := by
-    by_contra! hlt
-    apply hPx
-    apply hquarter
-    change dist (0 : ℂ) (P w) < _
-    rw [hP.2.1, dist_zero_left]
-    exact hlt
-  have hder : ‖deriv F y‖ * ‖deriv P w‖ = 1 := by
-    have he : F ∘ P =ᶠ[𝓝 w] id :=
-      Filter.mem_of_superset (Metric.ball_mem_nhds _ (mul_pos hε hr)) hP.2.2.2
-    have hd := he.deriv_eq
-    rw [deriv_comp _ (hasDerivAt_iterate c j _).differentiableAt
-      (hP.2.2.1.1.2 _ hD), deriv_id, hP.2.1] at hd
-    simpa [norm_mul] using congrArg norm hd
-  have hyupper : ‖y‖ ≤ 4 * Real.exp (-u) * ρ := by
-    have hgrow := chart_growth_on_subdisk
-      ⟨hχ.1.1, hχ.1.2.2.2.2.1.injOn⟩
-      (noncritical_of_pair hχ.1 (Metric.mem_ball_self zero_lt_one)) (by norm_num) z hzhalf
-    rw [hχz, hχ₀, zero_sub, norm_neg, he, ← lagRadius_eq_chart_deriv hΓ hadm hj.le hχ] at hgrow
-    convert hgrow using 1
-    ring
-  have hderiv : r n * ‖deriv (sourceImage c r H n 0) 0‖ =
-      ‖deriv F y‖ * ρ * sourceHyperbolicDeriv c H n j 0 := by
-    rw [sourceImage_deriv_norm_iterate hr (Nat.zero_le j) hj.le hchart,
-      sourceImage_deriv_norm_eq_radius_mul_hyperbolicDeriv hΓ hr hadm hj.le hchart,
-      Nat.sub_zero]
-    change r n * (_ * (ρ * _ / r n)) = _ * ρ * _
-    calc
-      r n * (‖deriv F y‖ * (ρ * sourceHyperbolicDeriv c H n j 0 / r n)) =
-          ‖deriv F y‖ * (ρ * sourceHyperbolicDeriv c H n j 0) := by
-        rw [← mul_assoc, mul_comm (r n) ‖deriv F y‖, mul_assoc, mul_div_cancel₀ _ hr.ne']
-      _ = _ := by ring
-  have hprod := sourceHyperbolicDeriv_zero_mul_product hΓ hadm
-    (Nat.le_succ j) (Nat.succ_le_of_lt hj) hchart
-  rw [Nat.Ico_succ_singleton, Finset.prod_singleton] at hprod
-  change _ = CLossDef.B u * _ at hprod
-  have hB : u * Real.exp (-u) ≤ CLossDef.B u := by
-    have hs : Real.sinh u ≤ Real.exp u := by
-      rw [Real.sinh_eq]
-      linarith only [Real.exp_pos u, Real.exp_pos (-u)]
-    rw [CLossDef.B, ite_eq_right hu'.ne', Real.exp_neg, ← div_eq_mul_inv]
-    exact div_le_div_of_nonneg_left hu'.le (Real.sinh_pos_iff.mpr hu') hs
-  have hδ : ε * r n ≤ 16 * Real.exp (-u) * (‖deriv F y‖ * ρ) := by
-    have h := mul_le_mul_of_nonneg_left (hlo.trans hyupper) (norm_nonneg (deriv F y))
-    calc
-      _ = 4 * (‖deriv F y‖ * (ε * r n * ‖deriv P w‖ / 4)) := by
-        linear_combination -ε * r n * hder
-      _ ≤ 4 * (‖deriv F y‖ * (4 * Real.exp (-u) * ρ)) := by gcongr
-      _ = _ := by ring
-  have hstepLower : u * Real.exp (-u) * d ≤ sourceHyperbolicDeriv c H n j 0 := by
-    rw [hprod]
-    exact mul_le_mul hB hnext hd.le (B_positive _ hu'.le).le
-  have henergy : ε * d * u ≤ 16 * M := by
-    have h := mul_le_mul_of_nonneg_right hδ (mul_nonneg hd.le hu'.le)
-    have hk : 0 ≤ ‖deriv F y‖ * ρ :=
-      mul_nonneg (norm_nonneg _) (by
-        dsimp [ρ]
-        rw [lagRadius_eq_chart_deriv hΓ hadm hj.le hχ]
-        exact norm_nonneg _)
-    have h' := mul_le_mul_of_nonneg_left hstepLower hk
-    have h'' := mul_le_mul_of_nonneg_left hg hr.le
-    apply le_of_mul_le_mul_left ?_ hr
-    calc
-      r n * (ε * d * u) = (ε * r n) * (d * u) := by ring
-      _ ≤ _ := h
-      _ = 16 * ((‖deriv F y‖ * ρ) * (u * Real.exp (-u) * d)) := by ring
-      _ ≤ 16 * ((‖deriv F y‖ * ρ) * sourceHyperbolicDeriv c H n j 0) := by gcongr
-      _ = 16 * (r n * ‖deriv (sourceImage c r H n 0) 0‖) := by rw [hderiv]
-      _ ≤ 16 * (r n * M) := by gcongr
-      _ = _ := by ring
-  exact ((le_div_iff₀ (mul_pos hε hd)).mpr (by linarith only [henergy])).trans (le_max_right ..)
-
-/-- Inverse continuation at the terminal point controls the predecessor of
-the first crossing of a positive center-derivative threshold. Together with
-continuation at the finite constant, this removes the shifted height bound. -/
-theorem constant_source_location_of_strict_center
+/-- At a finite constant limit outside the closed singular set, every later
+effective lag with a positive limiting center derivative has that derivative
+at least one. This uses inverse continuation over the constant value. -/
+theorem source_center_ge_one_of_constant_outside_singularSet
     (hlate : MLateDerivatives.source_cap_late_derivatives_type)
     (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
-    {c μ Γ U r m H G₀ i p}
+    {c μ Γ U r m H G₀ i p t}
     (hcap : HasForbiddenCap c μ Γ U r m H G₀)
-    (hi : i ∈ Scales.effectiveTimes c U r)
-    (hi₁ : ∀ᶠ n in freeFilter U, 1 ≤ i n)
     (hG : IsSourceImageLimit c U r H i (fun _ => sphereFinite p))
-    (hstrict : sourceHyperbolicDerivLimit c U H i 0 < 1) :
-    p ∈ closedSingularSet c U r := by
-  classical
-  have : (freeFilter U).NeBot := U.1.neBot
-  by_contra hp
-  let L := sourceHyperbolicDerivLimit c U H i 0
-  let d := (max L 0 + 1) / 2
-  have hd : 0 < d := by
-    have h := le_max_right L 0
-    dsimp [d]
-    linarith
-  have hd₁ : d < 1 := by
-    have h : max L 0 < 1 := max_lt hstrict zero_lt_one
-    dsimp [d]
-    linarith
-  have hLd : L < d := by
-    have h := le_max_left L 0
-    have h' : max L 0 < 1 := max_lt hstrict zero_lt_one
-    dsimp [d]
-    linarith
-  obtain ⟨δ, _, hord, hl, hdl⟩ :=
-    exists_cutoff_with_larger_center_derivative_above hlate hcap hi hd₁
-  let l := cutoffTime c r (δ : ℝ)
-  have hh := hcap.1
-  have hz : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
-  have hib : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ H.q n := (hi₁.and hord).mono fun _ hn => ⟨hn.1, hn.2.1.trans hn.2.2.le⟩
-  have hlb : ∀ᶠ n in freeFilter U, 1 ≤ l n ∧ l n ≤ H.q n := (hi₁.and hord).mono fun _ hn => ⟨hn.1.trans hn.2.1, hn.2.2.le⟩
-  have hilim := tendsto_sourceHyperbolicDeriv c μ Γ U r m H hh i hib 0 hz
-  have hllim := tendsto_sourceHyperbolicDeriv c μ Γ U r m H hh l hlb 0 hz
-  let P := fun n j => i n ≤ j ∧ d < sourceHyperbolicDeriv c H n j 0
-  let first := fun n => if h : ∃ j, P n j then Nat.find h else i n
-  let t := fun n => first n - 1
-  have hcross : ∀ᶠ n in freeFilter U,
-      i n ≤ t n ∧ t n + 1 ≤ l n ∧
-        sourceHyperbolicDeriv c H n (t n) 0 ≤ d ∧
-        d < sourceHyperbolicDeriv c H n (t n + 1) 0 := by
-    filter_upwards [hord, hilim.eventually_lt_const hLd, hllim.eventually_const_lt hdl] with n ho hlow hhigh
-    have hex : ∃ j, P n j := ⟨l n, ho.1, hhigh⟩
-    have hmin := Nat.find_spec hex
-    have hle := Nat.find_min' hex (show P n (l n) from ⟨ho.1, hhigh⟩)
-    have hlt : i n < Nat.find hex :=
-      lt_of_le_of_ne hmin.1 fun he => (not_lt_of_ge hlow.le) (he ▸ hmin.2)
-    have ht₀ : i n ≤ Nat.find hex - 1 := by omega
-    have hts : Nat.find hex - 1 + 1 = Nat.find hex := by omega
-    have htlt : Nat.find hex - 1 < Nat.find hex := by omega
-    have hbelow := Nat.find_min hex htlt
-    have hn : t n = Nat.find hex - 1 := by simp [t, first, dite_eq_left hex]
-    rw [hn, hts]
-    refine ⟨ht₀, hle, le_of_not_gt fun h => hbelow ⟨ht₀, h⟩, hmin.2⟩
-  have ht : t ∈ Scales.effectiveTimes c U r :=
-    hdown c U r t l (hcross.mono fun _ hn => Nat.le_of_succ_le hn.2.1) hl
-  have htord : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ t n ≤ H.q n := by
-    filter_upwards [hcross, hi₁, hord] with n h₁ h₂ h₃
-    exact ⟨h₂.trans h₁.1, (Nat.le_of_succ_le h₁.2.1).trans h₃.2.le⟩
-  have htlim := tendsto_sourceHyperbolicDeriv c μ Γ U r m H hh t htord 0 hz
-  have htupper := le_of_tendsto htlim (hcross.mono fun _ hn => hn.2.2.1)
-  have hG₀ := sourceImage_finite_limit hh hcap.2.1.2.1
-  have hmark : Tendsto (fun n => lagPoint c (H.x n) (H.q n) 0 / (r n : ℂ))
-      (freeFilter U) (𝓝 (G₀ 0)) := by
-    have hlim := ((hG₀.2.2 isCompact_singleton (singleton_subset_iff.mpr hz)).2).tendsto_at
-      (mem_singleton (0 : ℂ))
-    apply hlim.congr'
-    filter_upwards [hh.2.2.2.1] with n hn
-    exact sourceImage_mark (hn.2.2 _ le_rfl)
-  have hzero : G₀ 0 ∉ closedSingularSet c U r := fun h =>
-    (disjoint_left.mp hcap.2.1.2.2) (mem_image_of_mem G₀ hz) h
-  obtain ⟨ε, hε, hD⟩ := eventually_disk_at_finite_mark hdown hh
-    (i := fun _ => 0) hmark hzero hl
-  let M := ‖deriv G₀ 0‖ + 1
-  have hconv := sourceImage_finite_deriv_limit hh hcap.2.1.2.1
-  have hlim := (((hconv.2.2 isCompact_singleton (singleton_subset_iff.mpr hz)).2).tendsto_at
-    (mem_singleton (0 : ℂ))).norm
-  have hg := hlim.eventually_lt_const (lt_add_one ‖deriv G₀ 0‖)
-  let A := max 2 (16 * M / (ε * d))
-  have hA : 0 ≤ A := (by norm_num : (0 : ℝ) ≤ 2).trans (le_max_left ..)
-  obtain ⟨C, hC, hquad⟩ := loss_le_quadratic
-  let b := Real.exp (-(C * A ^ 2))
-  have hb : 0 < b := Real.exp_pos _
-  have hlower : ∀ᶠ n in freeFilter U, b * d ≤ sourceHyperbolicDeriv c H n (t n) 0 := by
-    filter_upwards [hcross, hord, hD, hg, hh.2.2.2.1] with n hc ho hDn hgn hcharts
-    have hj : t n < H.q n := lt_of_lt_of_le (Nat.lt_of_succ_le hc.2.1) ho.2.le
-    have hu := height_le_of_center_deriv_succ hh.2.1 (hh.2.2.1.1 n) hcharts.2.1 hj hcharts.2.2
-      hε hd (fun k hk => hDn.2 k (hk.trans (Nat.le_of_succ_le hc.2.1))) hgn.le hc.2.2.2.le
-    let u := (lagHeight c Γ (H.x n) (H.q n) m (t n)).toReal
-    have hu₀ : 0 ≤ u := ENNReal.toReal_nonneg
-    have hB : b ≤ CLossDef.B u := by
-      have hq := (hquad u hu₀).trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hu₀ hu 2) hC.le)
-      have he : Real.exp (-CLossDef.H u) = CLossDef.B u := by
-        change Real.exp (-(-Real.log (CLossDef.B u))) = _
-        rw [neg_neg, Real.exp_log (B_positive _ hu₀)]
-      rw [← he]
-      exact Real.exp_le_exp.mpr (neg_le_neg hq)
-    have hprod := sourceHyperbolicDeriv_zero_mul_product hh.2.1 hcharts.2.1
-      (Nat.le_succ (t n)) (Nat.succ_le_of_lt hj) hcharts.2.2
-    rw [Nat.Ico_succ_singleton, Finset.prod_singleton] at hprod
-    rw [hprod]
-    exact mul_le_mul hB hc.2.2.2.le hd.le (B_positive _ hu₀).le
-  have htpositive : 0 < sourceHyperbolicDerivLimit c U H t 0 :=
-    (mul_pos hb hd).trans_le (ge_of_tendsto htlim hlower)
-  have hge := source_center_ge_one_of_constant_outside_singularSet hlate hdown hcap hG hp ht
-    ((htord.and hcross).mono fun _ hn => ⟨hn.1.1, hn.2.1⟩) htpositive
-  exact (not_le_of_gt hd₁) (hge.trans htupper)
-
-/-- A finite constant limit outside the closed singular set can only occur
-when the limiting center derivative at its lag is exactly one. -/
-theorem source_center_eq_one_of_constant_outside_singularSet
-    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
-    (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
-    {c μ Γ U r m H G₀ i p}
-    (hcap : HasForbiddenCap c μ Γ U r m H G₀)
-    (hi : i ∈ Scales.effectiveTimes c U r)
-    (hiord : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n < H.q n)
-    (hG : IsSourceImageLimit c U r H i (fun _ => sphereFinite p))
-    (hp : p ∉ closedSingularSet c U r) :
-    sourceHyperbolicDerivLimit c U H i 0 = 1 := by
-  have : (freeFilter U).NeBot := U.1.neBot
-  have hh := hcap.1
-  have hz : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
-  have hb : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ H.q n :=
-    hiord.mono fun _ hn => ⟨hn.1, hn.2.le⟩
-  have hlim := tendsto_sourceHyperbolicDeriv c μ Γ U r m H hh i hb 0 hz
-  have hfinite : ∀ᶠ n in freeFilter U, sourceHyperbolicDeriv c H n (i n) 0 ≤ 1 := by
-    filter_upwards [hb, hh.2.2.2.1] with n hn hc
-    rw [sourceHyperbolicDeriv_zero_eq_product hh.2.1 hc.2.1 hn.2 hc.2.2]
-    apply Finset.prod_le_one₀
-    · exact fun _ _ => (B_positive _ ENNReal.toReal_nonneg).le
-    · intro j _
-      let u := (lagHeight c Γ (H.x n) (H.q n) m j).toReal
-      change CLossDef.B u ≤ 1
-      by_cases hu : u = 0
-      · simp [CLossDef.B, hu]
-      · have hpos : 0 < u := ENNReal.toReal_nonneg.lt_of_ne (Ne.symm hu)
-        rw [CLossDef.B, ite_eq_right hu, div_le_one (Real.sinh_pos_iff.mpr hpos)]
-        exact Real.self_le_sinh_iff.mpr hpos.le
-  refine le_antisymm (le_of_tendsto hlim hfinite) (le_of_not_gt fun hstrict => hp ?_)
-  exact constant_source_location_of_strict_center hlate hdown hcap hi
-    (hiord.mono fun _ hn => hn.1) hG hstrict
-
-/-- Reduction to the earlier strict center bound, supplied by the radial
-decay estimate. No singular-orbit scale estimate is needed. -/
-theorem constant_source_location_of_radial_decay
-    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
-    (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
-    (hradial : MRadialDecay.source_cap_radial_decay_type) :
-    MConstantLocation.source_cap_constant_location_type := by
-  intro c μ Γ U r m H G₀ hcap i p hi horder hG
-  have hb : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ H.q n :=
-    horder.mono fun _ hn => ⟨hn.1, hn.2.le⟩
-  exact constant_source_location_of_strict_center hlate hdown hcap hi
-    (horder.mono fun _ hn => hn.1) hG (source_center_bound_of_radial_decay hradial hcap hi hb)
-
+    (hp : p ∉ closedSingularSet c U r)
+    (ht : t ∈ Scales.effectiveTimes c U r)
+    (hit : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ i n ≤ t n)
+    (hpos : 0 < sourceHyperbolicDerivLimit c U H t 0) :
+    1 ≤ sourceHyperbolicDerivLimit c U H t 0 := by
+  refine center_ge_one_of_later_limits (i := i) (t := t) hdown hcap hG hp hit hpos ?_
+  intro A hA
+  obtain ⟨δ, _, hlt, hδ, hgap⟩ :=
+    exists_cutoff_with_larger_center_derivative_above hlate hcap ht hA
+  exact ⟨cutoffTime c r (δ : ℝ), hlt, hδ, hgap⟩
 
 private def truncateSource (c : ℂ) (H : SourceDiskData) (i : ℕ → ℕ) : SourceDiskData :=
   ⟨fun n => lagPoint c (H.x n) (H.q n) (i n), i, H.chart, H.invChart⟩
@@ -2139,6 +1849,84 @@ private theorem source_center_lt_one_of_late_cutoffs
     exists_cutoff_with_larger_center_derivative_above hlate hJ hi (show (0 : ℝ) < 1 from zero_lt_one)
   obtain ⟨n, hn⟩ := hδ.exists
   exact (not_lt_of_ge hn.1) hn.2
+
+/-- At a later effective cutoff the center derivative is positive and strictly
+below one. A constant image outside the closed singular set precludes this. -/
+theorem constant_source_location_of_strict_center
+    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
+    (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
+    {c μ Γ U r m H G₀ i p}
+    (hcap : HasForbiddenCap c μ Γ U r m H G₀)
+    (hi : i ∈ Scales.effectiveTimes c U r)
+    (hi₁ : ∀ᶠ n in freeFilter U, 1 ≤ i n)
+    (hG : IsSourceImageLimit c U r H i (fun _ => sphereFinite p))
+    (hstrict : sourceHyperbolicDerivLimit c U H i 0 < 1) :
+    p ∈ closedSingularSet c U r := by
+  by_contra hp
+  obtain ⟨δ, _, hord, ht, hlarge⟩ :=
+    exists_cutoff_with_larger_center_derivative_above hlate hcap hi
+      (max_lt hstrict (show (0 : ℝ) < 1 from zero_lt_one))
+  let t := cutoffTime c r (δ : ℝ)
+  have hpos : 0 < sourceHyperbolicDerivLimit c U H t 0 :=
+    (le_max_right _ _).trans_lt hlarge
+  have hit : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ i n ≤ t n :=
+    (hi₁.and hord).mono fun _ hn => ⟨hn.1.trans hn.2.1, hn.2.1⟩
+  have htq : ∀ᶠ n in freeFilter U, 1 ≤ t n ∧ t n ≤ H.q n :=
+    (hit.and hord).mono fun _ hn => ⟨hn.1.1, hn.2.2.le⟩
+  have hge := source_center_ge_one_of_constant_outside_singularSet
+    (i := i) (t := t) hlate hdown hcap hG hp ht hit hpos
+  exact (source_center_lt_one_of_late_cutoffs (i := t) hlate hcap ht htq).not_ge hge
+
+open private B_positive from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+
+/-- A finite constant limit outside the closed singular set can only occur
+when the limiting center derivative at its lag is exactly one. -/
+theorem source_center_eq_one_of_constant_outside_singularSet
+    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
+    (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
+    {c μ Γ U r m H G₀ i p}
+    (hcap : HasForbiddenCap c μ Γ U r m H G₀)
+    (hi : i ∈ Scales.effectiveTimes c U r)
+    (hiord : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n < H.q n)
+    (hG : IsSourceImageLimit c U r H i (fun _ => sphereFinite p))
+    (hp : p ∉ closedSingularSet c U r) :
+    sourceHyperbolicDerivLimit c U H i 0 = 1 := by
+  have : (freeFilter U).NeBot := U.1.neBot
+  have hh := hcap.1
+  have hz : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
+  have hb : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ H.q n :=
+    hiord.mono fun _ hn => ⟨hn.1, hn.2.le⟩
+  have hlim := tendsto_sourceHyperbolicDeriv c μ Γ U r m H hh i hb 0 hz
+  have hfinite : ∀ᶠ n in freeFilter U, sourceHyperbolicDeriv c H n (i n) 0 ≤ 1 := by
+    filter_upwards [hb, hh.2.2.2.1] with n hn hc
+    rw [sourceHyperbolicDeriv_zero_eq_product hh.2.1 hc.2.1 hn.2 hc.2.2]
+    apply Finset.prod_le_one₀
+    · exact fun _ _ => (B_positive _ ENNReal.toReal_nonneg).le
+    · intro j _
+      let u := (lagHeight c Γ (H.x n) (H.q n) m j).toReal
+      change CLossDef.B u ≤ 1
+      by_cases hu : u = 0
+      · simp [CLossDef.B, hu]
+      · have hpos : 0 < u := ENNReal.toReal_nonneg.lt_of_ne (Ne.symm hu)
+        rw [CLossDef.B, ite_eq_right hu, div_le_one (Real.sinh_pos_iff.mpr hpos)]
+        exact Real.self_le_sinh_iff.mpr hpos.le
+  refine le_antisymm (le_of_tendsto hlim hfinite) (le_of_not_gt fun hstrict => hp ?_)
+  exact constant_source_location_of_strict_center hlate hdown hcap hi
+    (hiord.mono fun _ hn => hn.1) hG hstrict
+
+/-- Reduction to the earlier strict center bound, supplied by the radial
+decay estimate. No singular-orbit scale estimate is needed. -/
+theorem constant_source_location_of_radial_decay
+    (hlate : MLateDerivatives.source_cap_late_derivatives_type)
+    (hdown : MTimeSum.mem_effectiveTimes_of_le_type)
+    (hradial : MRadialDecay.source_cap_radial_decay_type) :
+    MConstantLocation.source_cap_constant_location_type := by
+  intro c μ Γ U r m H G₀ hcap i p hi horder hG
+  have hb : ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ H.q n :=
+    horder.mono fun _ hn => ⟨hn.1, hn.2.le⟩
+  exact constant_source_location_of_strict_center hlate hdown hcap hi
+    (horder.mono fun _ hn => hn.1) hG (source_center_bound_of_radial_decay hradial hcap hi hb)
+
 
 /-- Conditional derivation of the constant-location statement from the
 late-cutoff estimate and downward closure of effective times. -/

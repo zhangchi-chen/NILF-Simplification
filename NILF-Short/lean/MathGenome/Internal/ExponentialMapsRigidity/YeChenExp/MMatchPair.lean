@@ -22,6 +22,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Hyperbolic
 import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Analytic
 import MathGenome.Internal.FunctionalAnalysis.ExpandedFA.SingularIntegrals.MaximalWeakBound
 
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MMatchLifts
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MMatchApproach
 open Filter Set
 open scoped Topology
@@ -184,18 +185,6 @@ private theorem distinct_matching_lag
   intro hij
   exact hne (tendsto_nhds_unique (h.congr' (hij.mono fun n hn => by rw [hn])) h')
 
-private theorem center_fixing_lift_is_rotation {T : Aut unitDisk}
-    (hz : toPlaneMap T 0 = 0) :
-    ∃ u : ℂ, ‖u‖ = 1 ∧ EqOn (toPlaneMap T) (fun z => u * z) unitDisk := by
-  obtain ⟨⟨p, u⟩, ⟨_, hu, he⟩, _⟩ := _root_.D12Complex.DiskAutomorphisms.classification
-    (toPlaneMap T) ⟨_, Aut.biholomorphicPair isOpen_ball T⟩
-  have hp : p = 0 := by
-    have he0 := he unitDisk_zero
-    rw [hz] at he0
-    have hne : u ≠ 0 := fun h => by simp [h] at hu
-    simpa [DiskPhi, hne] using he0.symm
-  exact ⟨u, hu, fun _ hx => by simpa [hp, DiskPhi] using he hx⟩
-
 /-- Local injectivity rules out a nonidentity matching lift at lag zero
 if it fixes the center. -/
 private theorem matching_lift_eq_one_of_eventually_zero
@@ -207,7 +196,8 @@ private theorem matching_lift_eq_one_of_eventually_zero
     (hk : k =ᶠ[freeFilter U] (fun _ => 0)) (hT : toPlaneMap T 0 = 0)
     (hρ : 0 < ρ) (hinj : InjOn G (closedBall 0 ρ)) : T = 1 := by
   let _ : (freeFilter U).NeBot := inferInstanceAs U.1.toFilter.NeBot
-  obtain ⟨u, hu, he⟩ := center_fixing_lift_is_rotation hT
+  obtain ⟨u, hu, he⟩ := _root_.D12Complex.DiskAutomorphisms.rotation_of_pair_fix_zero
+    (Aut.biholomorphicPair isOpen_ball T) hT
   have hEq : EqOn G (G ∘ toPlaneMap T) unitDisk := by
     intro z hz
     exact tendsto_nhds_unique
@@ -231,7 +221,7 @@ private theorem matching_lift_eq_one_of_eventually_zero
     exact hzu.symm.trans ((hinj hzK hzTK (hEq hz)).symm.trans (one_mul z).symm)
   apply (Aut.ext_iff T 1).mpr
   intro x hx
-  simpa [Aut.one_apply hx, hu1] using he hx
+  simpa [Aut.one_apply hx, hu1] using (show toPlaneMap T x = u * x from he hx)
 
 /-- Assemble a matching pair from nonzero displacements approaching zero
 and local injectivity of the terminal map. -/
@@ -413,13 +403,8 @@ theorem center_fixing_matching_lag_eventually_pos
   have hpos : ∀ᶠ n in U.1, k n ≠ 0 := Ultrafilter.eventually_not.mpr hnot_zero
   exact hpos.mono fun _ hn => Nat.pos_of_ne_zero hn
 
-private theorem locally_uniform_eval {l : Filter ℕ} {D : Set ℂ}
-    {f : ℕ → ℂ → ℂ} {F : ℂ → ℂ} (hD : IsOpen D)
-    (h : TendstoLocallyUniformlyOn f F l D) {x : ℂ} (hx : x ∈ D)
-    (hF : ContinuousAt F x) :
-    Tendsto (fun p : ℕ × ℂ => f p.1 p.2) (l ×ˢ 𝓝 x) (𝓝 (F x)) := by
-  exact (hF.tendsto.comp tendsto_snd).congr_uniformity
-    (hD.tendstoLocallyUniformlyOn_iff_forall_tendsto.mp h x hx)
+open private locally_uniform_eval center_fixing_rotation_and_doubled_limit from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MMatchLifts
 
 private theorem locally_uniform_comp {l : Filter ℕ} {D E : Set ℂ}
     {f g : ℕ → ℂ → ℂ} {F G : ℂ → ℂ}
@@ -464,83 +449,6 @@ private theorem holomorphicOn_sourceImage_eventually
   exact ((((f_differentiable c).iterate _ _).comp z
       ((hn.2.2 _ le_rfl).1.1.2 z hz)).div_const _)
 
-open private holomorphic_rescaled from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRegularLaw
-
-/-- At a center-fixing matching lift, the lag iterates converge to the local
-transition from the rotated terminal chart to the terminal chart. -/
-private theorem center_fixing_lag_germ
-    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {m : ℕ} {H : SourceDiskData} {w : ℂ} {G₀ : ℂ → ℂ}
-    (hh : MMatchData.MatchingHypotheses c μ Γ U r m H w)
-    (hlim : TendstoLocallyUniformlyOn (fun n => sourceImage c r H n 0)
-      G₀ (freeFilter U) unitDisk)
-    (hw : G₀ 0 = w)
-    {k : ℕ → ℕ} {T : Aut unitDisk}
-    (hM : IsMatchingLift c μ U r H w G₀ k T) (hz : toPlaneMap T 0 = 0) :
-    ∃ (u : ℂ) (ρ σ : ℝ) (J : ℂ → ℂ),
-      ‖u‖ = 1 ∧ EqOn (toPlaneMap T) (fun z => u * z) unitDisk ∧ 0 < σ ∧
-      InjOn G₀ (ball 0 ρ) ∧ HolomorphicOn (ball w σ) J ∧
-      MapsTo J (ball w σ) (ball 0 ρ) ∧ J w = 0 ∧
-      RightInvOn J (fun z => G₀ (u * z)) (ball w σ) ∧
-      Limits.HolomorphicConvergesOn (freeFilter U) (fun _ => univ) (ball w σ)
-        (Scales.rescaledIterate c r k) (G₀ ∘ J) := by
-  let _ : (freeFilter U).NeBot := inferInstanceAs U.1.toFilter.NeBot
-  obtain ⟨u, hu, he⟩ := center_fixing_lift_is_rotation hz
-  obtain ⟨hholo, hder⟩ := terminal_limit_regular hh hlim
-  let G (z : ℂ) := G₀ (u * z)
-  have hGu : MapsTo (fun z : ℂ => u * z) unitDisk unitDisk := by
-    intro z hz'
-    simpa only [← he hz'] using Aut.mapsTo T hz'
-  have hGder {z : ℂ} (hz' : z ∈ unitDisk) :
-      HasDerivAt G (deriv G₀ (u * z) * u) z :=
-    ((hholo.2 _ (hGu hz')).hasDerivAt.comp z ((hasDerivAt_id z).const_mul u)).congr_deriv
-      (by simp)
-  have hGw : G 0 = w := by simpa [G] using hw
-  have hGder0 : deriv G 0 ≠ 0 := by
-    rw [(hGder unitDisk_zero).deriv, mul_zero]
-    exact mul_ne_zero hder (fun h => by simp [h] at hu)
-  have hG : HolomorphicOn unitDisk G :=
-    ⟨isOpen_ball, fun _ hx => (hGder hx).differentiableAt⟩
-  have hcon := holomorphicConvergesOn_of_locally_uniform hG
-    (holomorphicOn_sourceImage_eventually hh.1 k)
-    (hM.2.2.1.congr_right fun _ hx => congrArg G₀ (he hx))
-  obtain ⟨ρ, σ, _, hσ, hsub, J, Jn, hUniv, hmap, hright, hJw, hn, hJ, _⟩ :=
-    regularInverseGermConvergence (freeFilter U) (fun _ => unitDisk) unitDisk
-      (fun n => sourceImage c r H n (k n)) G 0 unitDisk
-      hcon unitDisk_zero hGder0 isOpen_ball unitDisk_zero
-  rw [hGw] at hmap hright hJw hn hJ
-  have hsub' : ball (0 : ℂ) ρ ⊆ unitDisk :=
-    fun _ hx => (hsub (ball_subset_closedBall hx)).1
-  have hGinj : InjOn G₀ (ball 0 ρ) := by
-    intro x hx y hy hxy
-    have hu0 : u ≠ 0 := fun h => by simp [h] at hu
-    have hix : u⁻¹ * x ∈ ball (0 : ℂ) ρ := by
-      rwa [mem_ball_zero_iff, norm_mul, norm_inv, hu, inv_one, one_mul, ← mem_ball_zero_iff]
-    have hiy : u⁻¹ * y ∈ ball (0 : ℂ) ρ := by
-      rwa [mem_ball_zero_iff, norm_mul, norm_inv, hu, inv_one, one_mul, ← mem_ball_zero_iff]
-    have heq := hUniv.2 hix hiy (show G (u⁻¹ * x) = G (u⁻¹ * y) by
-      simpa [G, ← mul_assoc, mul_inv_cancel₀ hu0] using hxy)
-    simpa [← mul_assoc, mul_inv_cancel₀ hu0] using congrArg (fun z => u * z) heq
-  have hcomp := locally_uniform_comp isOpen_ball isOpen_ball hlim
-    (locally_uniform_of_holomorphicConvergesOn hJ)
-    (fun z hz' => (hholo.2 z hz').continuousAt.continuousWithinAt)
-    (fun z hz' => (hJ.1.2 z hz').continuousAt.continuousWithinAt) (fun _ hx => hsub' (hmap hx))
-  have hactual : TendstoLocallyUniformlyOn (Scales.rescaledIterate c r k)
-      (G₀ ∘ J) (freeFilter U) (ball w σ) := by
-    apply hcomp.congr_inseparable
-    filter_upwards [hn, hM.2.1] with n hi hkn z hz'
-    apply Inseparable.of_eq
-    have heq := congrFun (sourceImage_factor c r H n (k n) (hh.1.2.2.1.1 n).ne' hkn.le)
-      (Jn n z)
-    exact heq.trans (congrArg _ (hi.2.2.2 hz'))
-  refine ⟨u, ρ, σ, J, hu, he, hσ, hGinj, hJ.1, hmap, hJw, hright, ?_⟩
-  have hH : HolomorphicOn (ball w σ) (G₀ ∘ J) := ⟨isOpen_ball, fun z hz' =>
-    (hholo.2 _ (hsub' (hmap hz'))).comp z (hJ.1.2 z hz')⟩
-  exact ⟨hH, Eventually.of_forall (holomorphic_rescaled c r k),
-    fun K hK hKE => ⟨Eventually.of_forall fun _ => subset_univ K,
-      (tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact hK).mp
-        (hactual.mono hKE)⟩⟩
-
 open MeasureTheory
 open scoped ENNReal
 open private normalized_source_field image_field_of_limit
@@ -565,117 +473,6 @@ theorem matching_terminal_mem_regularLocus
     exact hd (by simpa using hconst.deriv_eq)
   exact (image_field_of_limit hh.1 hχ hω hf (fun _ => 0) G₀ hlim hnc).1
     ⟨0, unitDisk_zero, hw⟩
-
-/-- A matching lift fixing the center yields an involution germ at the
-terminal mark. The rescaled iterates at twice its lag converge to the identity. -/
-private theorem center_fixing_rotation_and_doubled_limit
-    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {m : ℕ} {H : SourceDiskData} {w : ℂ} {G₀ : ℂ → ℂ}
-    (hh : MMatchData.MatchingHypotheses c μ Γ U r m H w)
-    (hlim : TendstoLocallyUniformlyOn (fun n => sourceImage c r H n 0)
-      G₀ (freeFilter U) unitDisk)
-    (hw : G₀ 0 = w)
-    {k : ℕ → ℕ} {T : Aut unitDisk}
-    (hM : IsMatchingLift c μ U r H w G₀ k T) (hz : toPlaneMap T 0 = 0) :
-    (T = 1 ∨ EqOn (toPlaneMap T) (fun z => -z) unitDisk) ∧
-    ∃ δ : ℝ, 0 < δ ∧
-      Limits.HolomorphicConvergesOn (freeFilter U) (fun _ => ball w δ) (ball w δ)
-        (Scales.rescaledIterate c r (fun n => k n + k n)) id := by
-  obtain ⟨u, ρ, σ, J, hu, he, hσ, hinj, hJ, hJmap, hJw, hJinv, hconv⟩ :=
-    center_fixing_lag_germ hh hlim hw hM hz
-  have hreg := matching_terminal_mem_regularLocus hh hlim hw
-  let Q := G₀ ∘ J
-  have hwσ := mem_ball_self hσ (x := w)
-  have hQw : Q w = w := by simp [Q, hJw, hw]
-  obtain ⟨hG, _⟩ := terminal_limit_regular hh hlim
-  have hJd := (hJ.2 w hwσ).hasDerivAt
-  have hGJd : HasDerivAt G₀ (deriv G₀ 0) (J w) := by
-    rw [hJw]
-    exact (hG.2 _ unitDisk_zero).hasDerivAt
-  have hQd : deriv Q w = deriv G₀ 0 * deriv J w := (hGJd.comp w hJd).deriv
-  have hmulJ := hJd.const_mul u
-  have hGmulJ : HasDerivAt G₀ (deriv G₀ 0) (u * J w) := by
-    rw [hJw, mul_zero]
-    exact (hG.2 _ unitDisk_zero).hasDerivAt
-  have hInvd : HasDerivAt id (deriv G₀ 0 * (u * deriv J w)) w :=
-    (hGmulJ.comp w hmulJ).congr_of_eventuallyEq
-      ((isOpen_ball.eventually_mem hwσ).mono fun z hz' => (hJinv hz').symm)
-  have hInvd' : deriv G₀ 0 * (u * deriv J w) = 1 :=
-    hInvd.deriv.symm.trans (hasDerivAt_id w).deriv
-  have hunit : u * deriv Q w = 1 := by
-    rw [hQd, mul_left_comm, hInvd']
-  have hQd0 : deriv Q w ≠ 0 := by
-    intro h
-    simp [h] at hunit
-  have hQnorm : ‖deriv Q w‖ = 1 := by
-    simpa only [norm_mul, hu, one_mul, norm_one] using congrArg norm hunit
-  have hQnonconst : ∃ x ∈ ball w σ, ∃ y ∈ ball w σ, Q x ≠ Q y := by
-    by_contra! hc
-    apply hQd0
-    have heq : Q =ᶠ[𝓝 w] (fun _ => Q w) :=
-      (isOpen_ball.eventually_mem hwσ).mono fun z hz' => hc z hz' w hwσ
-    simp [heq.deriv_eq]
-  have hDomain : _root_.D12Complex.IsDomain (ball w σ) :=
-    ⟨⟨w, hwσ⟩, isOpen_ball, (convex_ball _ _).isPreconnected⟩
-  have hStanding := hh.1.1.1
-  have hscale := hh.1.2.2.1
-  have hfield := rescaledIterate_preserves_regularField c U r k
-    (Julia.J c) (ball w σ) μ Q hStanding.1 hscale hStanding.2.2.2
-    hDomain hQnonconst hconv
-  let ν := MRegular.regularField U r μ
-  have hν0 : ν w ≠ 0 := by
-    have hν := (regularField_properties U r μ).2.2 w hreg
-    intro hzero
-    change ‖ν w‖ = 1 at hν
-    simp [hzero] at hν
-  have heq := hfield.2.2 (show w ∈ ball w σ ∩ MRegular.regularLocus U r μ from ⟨hwσ, hreg⟩)
-  change ν (Q w) * (starRingEnd ℂ (deriv Q w) / deriv Q w) = ν w at heq
-  rw [hQw] at heq
-  have hre := (div_eq_iff hQd0).mp
-    (mul_left_cancel₀ hν0 (heq.trans (mul_one _).symm))
-  have hQsq : deriv Q w * deriv Q w = 1 := by
-    simpa [hre, hQnorm] using Complex.mul_conj' (deriv Q w)
-  have huQ : u = deriv Q w := mul_right_cancel₀ hQd0 (hunit.trans hQsq.symm)
-  have huu : u * u = 1 := huQ.symm ▸ hQsq
-  have hrotation : T = 1 ∨ EqOn (toPlaneMap T) (fun z => -z) unitDisk := by
-    have hroots : (u - 1) * (u + 1) = 0 := by
-      linear_combination huu
-    rcases mul_eq_zero.mp hroots with hp | hm
-    · have happ := sub_eq_zero.mp hp
-      exact Or.inl ((Aut.ext_iff T 1).mpr fun z hz' => by
-        simpa only [happ, one_mul, Aut.one_apply hz'] using he hz')
-    · have happ : u = -1 := eq_neg_of_add_eq_zero_left hm
-      exact Or.inr fun z hz' => by simpa only [happ, neg_one_mul] using he hz'
-  have hQcont : ContinuousAt Q w := (hconv.1.2 _ hwσ).continuousAt
-  have hpre : Q ⁻¹' ball w σ ∈ 𝓝 w :=
-    hQcont.preimage_mem_nhds (by simpa only [hQw] using ball_mem_nhds (Q w) hσ)
-  obtain ⟨δ, hδ, hδsub⟩ := Metric.mem_nhds_iff.mp (inter_mem (ball_mem_nhds w hσ) hpre)
-  have hδleft : ball w δ ⊆ ball w σ := fun _ hx => (hδsub hx).1
-  have hδright : MapsTo Q (ball w δ) (ball w σ) := fun _ hx => (hδsub hx).2
-  have hrot : MapsTo (fun z : ℂ => u * z) (ball 0 ρ) (ball 0 ρ) := by
-    intro z hx
-    rwa [mem_ball_zero_iff, norm_mul, hu, one_mul, ← mem_ball_zero_iff]
-  have hQid : EqOn (Q ∘ Q) id (ball w δ) := by
-    intro z hz'
-    have hQz := hδright hz'
-    have hinner : u * J (Q z) = J z :=
-      hinj (hrot (hJmap hQz)) (hJmap (hδleft hz')) (hJinv hQz)
-    have hJQ : J (Q z) = u * J z := by
-      simpa [← mul_assoc, huu] using congrArg (fun x => u * x) hinner
-    calc
-      (Q ∘ Q) z = G₀ (u * J z) := congrArg G₀ hJQ
-      _ = z := hJinv (hδleft hz')
-  have hbase := locally_uniform_of_holomorphicConvergesOn hconv
-  have hcont : ContinuousOn Q (ball w σ) :=
-    fun z hx => (hconv.1.2 z hx).continuousAt.continuousWithinAt
-  have hcompose := (locally_uniform_comp isOpen_ball isOpen_ball
-    hbase (hbase.mono hδleft) hcont (hcont.mono hδleft) hδright).congr_right hQid
-  have htwice := hcompose.congr (fun n _ _ => (congrFun
-    (rescaledIterate_add c r k k n (hscale.1 n).ne') _).symm)
-  refine ⟨hrotation, δ, hδ, holomorphicConvergesOn_of_locally_uniform
-    ⟨isOpen_ball, fun _ _ => differentiableAt_id⟩ ?_ htwice⟩
-  exact Eventually.of_forall fun n => ⟨isOpen_ball, fun z _ =>
-    (holomorphic_rescaled c r (fun i => k i + k i) n).2 z (mem_univ z)⟩
 
 /-- Doubling a matching lag that fixes the terminal mark yields the local
 identity limit. -/

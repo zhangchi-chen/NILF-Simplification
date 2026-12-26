@@ -40,7 +40,8 @@ private theorem integerPeriods_discrete : IsDiscrete (range fun n : ℤ => (n : 
     Complex.isClosedEmbedding_intCast.isEmbedding
   exact he.isInducing.isDiscrete_range
 
-private theorem constant_log_difference {S : Set ℂ} {L G : ℂ → ℂ}
+private theorem constant_log_difference {X : Type*} [TopologicalSpace X]
+    {S : Set X} {L G : X → ℂ}
     (hS : IsPreconnected S) (hL : ContinuousOn L S) (hG : ContinuousOn G S)
     (he : EqOn (Complex.exp ∘ L) (Complex.exp ∘ G) S) :
     ∃ n : ℤ, ∀ z ∈ S, L z - G z = (n : ℂ) * period := by
@@ -185,103 +186,45 @@ private theorem nonzero_character_injective {C : Set ℂ} {Γ : AffinePermGroup}
       simp [he, htχ, hsχ]
 
 
-open private radial_tendsto_stolz diskPhi_boundary from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInnerDisk
+open private RadialUnitValues radial_disk_dense radial_disk_automorphism
+  diskPhi_boundary circleMap_mem_disk eventually_positive_lt_one
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInnerDisk
+open private radial_nt from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Fiber
+open private circle_mem_iff from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
 
-private def stolz (x : ℂ) (K : ℝ) : Set ℂ :=
-  {z ∈ unitDisk | dist z x ≤ K * (1 - ‖z‖)}
-
-private theorem stolz_convex (x : ℂ) {K : ℝ} (hK : 0 ≤ K) : Convex ℝ (stolz x K) := by
-  have h := ((convexOn_dist x (convex_univ : Convex ℝ (univ : Set ℂ))).add
-    ((convexOn_norm (convex_univ : Convex ℝ (univ : Set ℂ))).smul hK)).convex_le K
-  convert (convex_ball (0 : ℂ) 1).inter h using 1
-  ext z
-  change (_ ∧ dist z x ≤ K * (1 - ‖z‖)) ↔
-    (_ ∧ z ∈ {x ∈ univ | dist x _ + K * ‖x‖ ≤ K})
-  simp only [mem_ofPred_eq, mem_univ, true_and, mul_sub, mul_one, le_sub_iff_add_le]
-  rfl
-
-private theorem restrict_stolz {f : ℂ → ℂ} {θ : ℝ} {w : ℂ}
-    (hf : HiReflectionSpec.nontangentialLimit f unitDisk
-      (HiRadialWeightSpec.radialPoint 1 θ) w) :
-    ∀ K : ℝ, 1 < K → Tendsto f (𝓝[stolz (circleMap 0 1 θ) K] (circleMap 0 1 θ)) (𝓝 w) := by
-  intro K hK
-  have hx : HiRadialWeightSpec.radialPoint 1 θ = circleMap 0 1 θ := by
-    simp [HiRadialWeightSpec.radialPoint, circleMap, mul_comm]
-  rw [hx] at hf
-  refine (hf (K + 1) (by linarith)).mono_left (nhdsWithin_mono _ ?_)
-  rintro z ⟨hz, hdist⟩
-  refine ⟨hz, ?_⟩
-  change ‖z - circleMap 0 1 θ‖ < _
-  rw [← dist_eq_norm]
-  have hn : ‖z‖ < 1 := mem_ball_zero_iff.mp hz
-  exact hdist.trans_lt (mul_lt_mul_of_pos_right (by linarith) (sub_pos.mpr hn))
-
-/-- A continuous logarithm has a finite boundary limit wherever its exponential
-has a nontangential limit of modulus one. -/
-private theorem log_stolz_limit {H L : ℂ → ℂ} {θ : ℝ} {w : ℂ}
-    (hL : ContinuousOn L unitDisk)
-    (he : EqOn (Complex.exp ∘ L) H unitDisk) (hw : ‖w‖ = 1)
-    (hH : ∀ K : ℝ, 1 < K → Tendsto H
-      (𝓝[stolz (circleMap 0 1 θ) K] (circleMap 0 1 θ)) (𝓝 w)) :
-    ∃ l : ℂ, l.re = 0 ∧ ∀ K : ℝ, 1 < K → Tendsto L
-      (𝓝[stolz (circleMap 0 1 θ) K] (circleMap 0 1 θ)) (𝓝 l) := by
-  let x := circleMap 0 1 θ
-  have hwn : w ≠ 0 := by intro h; rw [h, norm_zero] at hw; norm_num at hw
-  let B := fun y : ℂ => Complex.log (y / w) + Complex.log w
-  have hs : w / w ∈ Complex.slitPlane := by
-    rw [div_self hwn]
-    exact Complex.one_mem_slitPlane
-  have contDiv : Continuous (fun y : ℂ => y / w) := continuous_id.div_const w
-  have hB : ContinuousAt B w :=
-    (contDiv.continuousAt.clog hs).add continuousAt_const
-  have hBw : B w = Complex.log w := by simp [B, hwn]
-  have hBr : (B w).re = 0 := by rw [hBw, Complex.log_re, hw, Real.log_one]
-  have hl (K : ℝ) (hK : 1 < K) :
-      ∃ l : ℂ, l.re = 0 ∧ Tendsto L (𝓝[stolz x K] x) (𝓝 l) := by
-    have hevent : ∀ᶠ z in 𝓝[stolz x K] x, H z / w ∈ Complex.slitPlane :=
-      ((hH K hK).div_const w).eventually (Complex.isOpen_slitPlane.mem_nhds hs)
-    obtain ⟨ε, hε, hεs⟩ := Metric.mem_nhdsWithin_iff.mp hevent
-    let S := Metric.ball x ε ∩ stolz x K
-    have hpre : IsPreconnected S :=
-      ((convex_ball _ _).inter (stolz_convex _ (by linarith))).isPreconnected
-    have hsub : S ⊆ unitDisk := fun _ hz => hz.2.1
-    have hcH : ContinuousOn H unitDisk := by
-      exact (Complex.continuous_exp.comp_continuousOn hL).congr he.symm
-    have hcB : ContinuousOn B (H '' S) := by
-      rintro y ⟨z, hz, rfl⟩
-      have hs' : H z / w ∈ Complex.slitPlane := hεs hz
-      exact ((contDiv.continuousAt.clog hs').add continuousAt_const).continuousWithinAt
-    have hc : ContinuousOn (B ∘ H) S :=
-      hcB.comp (hcH.mono hsub) (mapsTo_image H S)
-    have hExp : EqOn (Complex.exp ∘ L) (Complex.exp ∘ (B ∘ H)) S := by
-      intro z hz
-      simp only [Function.comp_apply, B, Complex.exp_add]
-      rw [Complex.exp_log (Complex.slitPlane_ne_zero (hεs hz)), Complex.exp_log hwn,
-        div_mul_cancel₀ _ hwn]
-      exact he (hsub hz)
-    obtain ⟨n, hn⟩ := constant_log_difference hpre (hL.mono hsub) hc hExp
-    refine ⟨B w + (n : ℂ) * period, ?_, ?_⟩
-    · simp [Complex.add_re, hBr, period, Complex.mul_re, Complex.mul_im]
-    · have hlim := (hB.tendsto.comp (hH K hK)).add_const ((n : ℂ) * period)
-      apply hlim.congr'
-      filter_upwards [mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds x hε),
-        eventually_mem_nhdsWithin] with z hz hz'
-      simpa only [add_comm] using (eq_add_of_sub_eq (hn z ⟨hz, hz'⟩)).symm
-  obtain ⟨l, hlr, hlim⟩ := hl 2 (by norm_num)
-  refine ⟨l, hlr, fun K hK => ?_⟩
-  -- Compare the two limits along the radial path, which belongs to both cones.
-  let J := max K 2
-  have hJ : 1 < J := (by norm_num : (1 : ℝ) < 2).trans_le (le_max_right _ _)
-  obtain ⟨l', _, hlim'⟩ := hl J hJ
-  have mono {a b : ℝ} (h : a ≤ b) : stolz x a ⊆ stolz x b := by
-    rintro z ⟨hz, hd⟩
-    exact ⟨hz, hd.trans (mul_le_mul_of_nonneg_right h
-      (sub_nonneg.mpr (mem_ball_zero_iff.mp hz).le))⟩
-  have hrad := radial_tendsto_stolz θ
-  have heq := tendsto_nhds_unique (hlim.comp hrad)
-    ((hlim'.mono_left (nhdsWithin_mono _ (mono (le_max_right K 2)))).comp hrad)
-  rw [heq]
-  exact hlim'.mono_left (nhdsWithin_mono _ (mono (le_max_left K 2)))
+private theorem radial_log_limit {L : ℝ → ℂ} {w : ℂ}
+    (hc : ContinuousOn L (Ioo 0 1)) (hw : ‖w‖ = 1)
+    (he : Tendsto (Complex.exp ∘ L) (𝓝[<] 1) (𝓝 w)) :
+    ∃ l : ℂ, l.re = 0 ∧ Tendsto L (𝓝[<] 1) (𝓝 l) := by
+  have hw₀ : w ≠ 0 := norm_ne_zero_iff.mp (by rw [hw]; norm_num)
+  let U := fun t => Complex.exp (L t) / w
+  have hu : Tendsto U (𝓝[<] 1) (𝓝 1) := by
+    simpa only [Function.comp_apply, div_self hw₀] using he.div_const w
+  have hs : ∀ᶠ t : ℝ in 𝓝[<] 1, (0 < t ∧ t < 1) ∧ U t ∈ Complex.slitPlane :=
+    eventually_positive_lt_one.and
+      (hu.eventually (Complex.isOpen_slitPlane.mem_nhds Complex.one_mem_slitPlane))
+  obtain ⟨s, hs₁, htail⟩ := mem_nhdsLT_iff_exists_Ioo_subset.mp hs
+  have hL : ContinuousOn L (Ioo s 1) := hc.mono (fun _ ht => (htail ht).1)
+  have hU : ContinuousOn U (Ioo s 1) :=
+    (Complex.continuous_exp.comp_continuousOn hL).div_const w
+  let B := fun t => Complex.log (U t) + Complex.log w
+  have hB : ContinuousOn B (Ioo s 1) :=
+    (hU.clog (fun _ ht => (htail ht).2)).add continuousOn_const
+  have hexp : EqOn (Complex.exp ∘ L) (Complex.exp ∘ B) (Ioo s 1) := by
+    intro t ht
+    simp only [Function.comp_apply, B, Complex.exp_add]
+    rw [Complex.exp_log (Complex.slitPlane_ne_zero (htail ht).2), Complex.exp_log hw₀]
+    exact (div_mul_cancel₀ _ hw₀).symm
+  obtain ⟨n, hn⟩ := constant_log_difference isPreconnected_Ioo hL hB hexp
+  have hlog : ContinuousAt Complex.log 1 :=
+    (show ContinuousAt (fun z : ℂ => z) 1 from continuousAt_id).clog Complex.one_mem_slitPlane
+  have hlim : Tendsto B (𝓝[<] 1) (𝓝 (Complex.log w)) := by
+    simpa [B, Function.comp_def] using (hlog.tendsto.comp hu).add_const (Complex.log w)
+  refine ⟨Complex.log w + (n : ℂ) * period, ?_, ?_⟩
+  · simp [Complex.log_re, hw, period, Complex.mul_re, Complex.mul_im]
+  · apply (hlim.add_const ((n : ℂ) * period)).congr'
+    filter_upwards [Ioo_mem_nhdsLT hs₁] with t ht
+    simpa only [add_comm] using (eq_add_of_sub_eq (hn t ht)).symm
 
 private def halfPlane : Set ℂ := {w | 0 < w.re}
 private def diskCoordinate (w : ℂ) : ℂ := (w - 1) / (w + 1)
@@ -446,25 +389,29 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
   have hQ : HolomorphicOn unitDisk Q :=
     ⟨hψ.1.1, fun z hz => (coordinatePair.1.2 _ (hΦm (hψ.2.2.1 hz))).comp z
       ((hΦ.2 _ (hψ.2.2.1 hz)).comp z (hψ.1.2 z hz))⟩
-  have hQb : HiInnerDiskSpec.HasInnerBoundaryValues Q := by
-    have hbr := ae_restrict_of_ae (s := Ioc (0 : ℝ) (2 * Real.pi)) hb
-    filter_upwards [hbr] with θ hθ
+  have hQb : RadialUnitValues Q := by
+    unfold RadialUnitValues
+    filter_upwards [ae_restrict_of_ae (s := Ioc (0 : ℝ) (2 * Real.pi)) hb] with θ hθ
     obtain ⟨w, hw, hwlim⟩ := hθ
-    have hwn : ‖w‖ = 1 := by
-      change w ∈ frontier (Metric.ball (0 : ℂ) 1) at hw
-      rw [frontier_ball (0 : ℂ) (by norm_num : (1 : ℝ) ≠ 0), Metric.mem_sphere, dist_zero_right] at hw
-      exact hw
-    obtain ⟨hc, hunit⟩ := diskPhi_boundary hb' hwn
-    have hlim (K : ℝ) (hK : 1 < K) :
-        Tendsto (M ∘ (F ∘ ψ)) (𝓝[stolz (circleMap 0 1 θ) K] (circleMap 0 1 θ))
-          (𝓝 (DiskPhi b w)) := hc.tendsto.comp (restrict_stolz hwlim K hK)
-    obtain ⟨l, hl, hllim⟩ := log_stolz_limit
-      (L := L ∘ ψ)
-      (fun z hz => ((hL.2 _ (hψ.2.2.1 hz)).comp z (hψ.1.2 z hz)).continuousAt.continuousWithinAt)
-      (fun z hz => hLog (ψ z) (hψ.2.2.1 hz)) hunit hlim
+    obtain ⟨hc, hunit⟩ := diskPhi_boundary hb' (circle_mem_iff.mp hw)
+    let γ := fun t : ℝ => circleMap 0 t θ
+    have hγ : Continuous γ := by unfold γ circleMap; fun_prop
+    have hrad : Tendsto (fun t => F (ψ (γ t)) / (α : ℂ)) (𝓝[<] 1) (𝓝 w) := by
+      simpa [γ, HiRadialWeightSpec.radialPoint, circleMap, mul_comm] using radial_nt hwlim
+    let J := fun t => L (ψ (γ t))
+    have hJ : ContinuousOn J (Ioo 0 1) := by
+      intro t ht
+      have ht' : γ t ∈ unitDisk := circleMap_mem_disk ht.1.le ht.2 θ
+      exact (((hL.2 _ (hψ.2.2.1 ht')).continuousAt.comp
+        (hψ.1.2 _ ht').continuousAt).comp hγ.continuousAt).continuousWithinAt
+    have hexp : Tendsto (Complex.exp ∘ J) (𝓝[<] 1) (𝓝 (DiskPhi b w)) := by
+      apply (hc.tendsto.comp hrad).congr'
+      filter_upwards [eventually_positive_lt_one] with t ht
+      exact (hLog _ (hψ.2.2.1 (circleMap_mem_disk ht.1.le ht.2 θ))).symm
+    obtain ⟨l, hl, hlim⟩ := radial_log_limit hJ hunit hexp
     obtain ⟨hcd, hnd⟩ := diskCoordinate_boundary (w := -l) (by simp [hl])
-    exact ⟨diskCoordinate (-l), hnd, fun K hK => hcd.tendsto.comp ((hllim K hK).neg)⟩
-  have hdQ := innerDisk_dense Q hQ hQm hQb
+    exact ⟨diskCoordinate (-l), hnd, hcd.tendsto.comp hlim.neg⟩
+  have hdQ := radial_disk_dense Q hQ hQm hQb
   have hdΦ : halfPlane ⊆ closure (Φ '' C) := by
     intro w hw
     have hc : ContinuousAt halfPlaneCoordinate (diskCoordinate w) :=
@@ -494,7 +441,7 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
   have hΦi := lift_injective hC hsc hproper hΓ hpres htrans hΦ hΦm hoΦ hdΦ hfiber
   have hQi : InjOn Q unitDisk := coordinatePair.2.2.2.2.1.injOn.comp
     (hΦi.comp hψ.2.2.2.2.1.injOn hψ.2.2.1) (hΦm.comp hψ.2.2.1)
-  obtain ⟨Qi, hQi'⟩ := innerDisk_automorphism Q ⟨hQ, hQi⟩ hQm hQb
+  obtain ⟨Qi, hQi'⟩ := radial_disk_automorphism Q ⟨hQ, hQi⟩ hQm hQb
   let Ψ := ψ ∘ (Qi ∘ diskCoordinate)
   have hΨ := pair_comp (pair_comp (pair_symm hψ) hQi') (pair_symm coordinatePair)
   have hEq : EqOn (halfPlaneCoordinate ∘ (Q ∘ φ)) Φ C := by

@@ -12,6 +12,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MDeck
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageCover
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageField
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MMatchLifts
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
 noncomputable section
 
 open Filter Function Metric Set
@@ -126,34 +127,6 @@ private theorem spherical_of_plane_limit {c : ℂ} {U : Limits.FreeUltrafilter}
   filter_upwards [Metric.tendstoUniformlyOn_iff.mp h ε hε] with n hn z hz
   exact (chordal_finite_le_dist (G z) (sourceImage c r H n (i n) z)).trans_lt (hn z hz)
 
-private theorem plane_of_spherical_limit {c μ Γ U r m H i G}
-    (hH : MImages.IsSourceDiskHistory c μ Γ U r m H)
-    (hG : IsSourceImageLimit c U r H i (_root_.D12Complex.sphereFinite ∘ G)) :
-    HolomorphicOn 𝔻 G ∧ TendstoLocallyUniformlyOn (fun n => sourceImage c r H n (i n)) G
-      (freeFilter U) 𝔻 := by
-  have hdom : _root_.D12Complex.IsDomain 𝔻 :=
-    ⟨⟨0, zero_mem_disk⟩, disk_open, isPreconnected_ball⟩
-  have hh : ∀ᶠ n in freeFilter U, HolomorphicOn 𝔻 (sourceImage c r H n (i n)) := by
-    filter_upwards [hH.2.2.2.1] with n hn
-    have hchart := hn.2.2 (H.q n) le_rfl
-    refine ⟨disk_open, fun z hz => ?_⟩
-    have hdiff : Differentiable ℂ (Specs.YeChenExp.Exp.f c) :=
-      Complex.differentiable_exp.const_mul c
-    exact (((hdiff.iterate _ _).comp z (hchart.1.1.2 z hz))).div_const _
-  obtain h | h := YeChenExp.finite_spherical_ultralimit U (fun _ => 𝔻) 𝔻
-    (fun n => sourceImage c r H n (i n)) (_root_.D12Complex.sphereFinite ∘ G) hdom hh
-    (fun K hK hKD => ⟨Eventually.of_forall fun _ => hKD, hG.2 K hK hKD⟩)
-  · have he : EqOn (_root_.D12Complex.scalarFinitePart
-        (_root_.D12Complex.sphereFinite ∘ G)) G 𝔻 := by
-      intro z hz
-      simp [_root_.D12Complex.scalarFinitePart]
-    have hconv := (tendstoLocallyUniformlyOn_iff_forall_isCompact disk_open).mpr
-      fun K hKD hK => (h.2.2.2 hK hKD).2
-    refine ⟨⟨disk_open, fun z hz => ?_⟩, hconv.congr_right he⟩
-    exact (h.2.1.2 z hz).congr_of_eventuallyEq
-      (mem_of_superset (disk_open.mem_nhds hz) fun w hw => he hw)
-  · exact (OnePoint.coe_ne_infty (G 0) (h zero_mem_disk)).elim
-
 /-- Composing the finite image at the later lag with the earlier iterate gives
 the image at the difference of the two lags. -/
 private theorem source_image_difference {c : ℂ} {r : ℕ → ℝ} {H : SourceDiskData}
@@ -169,42 +142,8 @@ private theorem source_image_difference {c : ℂ} {r : ℕ → ℝ} {H : SourceD
   rw [mul_div_cancel₀ _ hr', ← Function.iterate_add_apply,
     show i + (H.q n - j) = H.q n - (j - i) by omega]
 
-private theorem compose_plane_limits {U : Limits.FreeUltrafilter} {Ω : Set ℂ}
-    {f g : ℕ → ℂ → ℂ} {F G : ℂ → ℂ}
-    (hf : HolomorphicConvergesOn (freeFilter U) (fun _ => univ) Ω f F)
-    (hg : TendstoLocallyUniformlyOn g G (freeFilter U) 𝔻)
-    (hG : ContinuousOn G 𝔻) (hm : MapsTo G 𝔻 Ω) :
-    TendstoLocallyUniformlyOn (fun n => f n ∘ g n) (F ∘ G) (freeFilter U) 𝔻 := by
-  apply (tendstoLocallyUniformlyOn_iff_forall_isCompact disk_open).mpr
-  intro K hKD hK
-  have hGK := hK.image_of_continuousOn (hG.mono hKD)
-  obtain ⟨δ₁, hδ₁, hΩ⟩ := hGK.exists_cthickening_subset_open hf.1.1 (hm.mono_left hKD).image_subset
-  obtain ⟨δ₂, hδ₂, hcomp⟩ := hGK.exists_isCompact_cthickening
-  let δ := min δ₁ δ₂
-  have hδ : 0 < δ := lt_min hδ₁ hδ₂
-  let L := cthickening δ (G '' K)
-  have hLΩ : L ⊆ Ω := (cthickening_mono (min_le_left _ _) _).trans hΩ
-  have hL : IsCompact L :=
-    hcomp.of_isClosed_subset isClosed_cthickening (cthickening_mono (min_le_right _ _) _)
-  have hFU := hL.uniformContinuousOn_of_continuous
-    (fun z hz => (hf.1.2 z (hLΩ hz)).continuousAt.continuousWithinAt)
-  apply Metric.tendstoUniformlyOn_iff.mpr
-  intro ε hε
-  obtain ⟨η, hη, heta⟩ := Metric.uniformContinuousOn_iff.mp hFU (ε / 2) (half_pos hε)
-  have hgu := (tendstoLocallyUniformlyOn_iff_forall_isCompact disk_open).mp hg K hKD hK
-  filter_upwards [Metric.tendstoUniformlyOn_iff.mp (hf.2.2 hL hLΩ).2 (ε / 2) (half_pos hε),
-    Metric.tendstoUniformlyOn_iff.mp hgu (min δ η) (lt_min hδ hη)] with n hn hgn z hz
-  have hGz : G z ∈ G '' K := mem_image_of_mem _ hz
-  have hgzL : g n z ∈ L := mem_cthickening_of_dist_le _ _ _ _ hGz
-    (dist_comm (g n z) (G z) ▸ ((hgn z hz).trans_le (min_le_left _ _)).le)
-  have hGzL : G z ∈ L := self_subset_cthickening _ hGz
-  calc
-    dist ((F ∘ G) z) ((f n ∘ g n) z) ≤
-        dist (F (G z)) (F (g n z)) + dist (F (g n z)) (f n (g n z)) := dist_triangle _ _ _
-    _ < ε / 2 + ε / 2 :=
-      add_lt_add (heta _ hGzL _ hgzL (lt_of_lt_of_le (hgn z hz) (min_le_right _ _))) (hn _ hgzL)
-    _ = ε := add_halves ε
-
+open private locallyUniformly_of_holomorphicConvergesOn locallyUniformly_comp from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
 private theorem effective_difference {c : ℂ} {U : Limits.FreeUltrafilter} {r : ℕ → ℝ}
     (hr : Specs.YeChenExp.Scales.IsScale U r) {i j : ℕ → ℕ}
     (hj : j ∈ effectiveTimes c U r) :
@@ -244,7 +183,9 @@ private theorem cover_matches {c μ U r} {H : SourceDiskData} {w G₀} {i j : �
     hjq.mono (fun n hn => (Nat.sub_le ..).trans_lt hn), ?_, ?_⟩, hT⟩
   · have hGc : ContinuousOn G 𝔻 := fun z hz =>
       ((plane_cover_holomorphic hG).2 z hz).continuousAt.continuousWithinAt
-    have hcomp := compose_plane_limits hQlim hGlim hGc (plane_cover_mapsTo hG)
+    have hcomp := locallyUniformly_comp disk_open hQlim.1.1
+      (fun z hz => (hQlim.1.2 z hz).continuousAt.continuousWithinAt)
+      hGc (plane_cover_mapsTo hG) (locallyUniformly_of_holomorphicConvergesOn hQlim) hGlim
     refine (hcomp.congr_inseparable ?_).congr_right ?_
     · filter_upwards [hij, hjq] with n hni hnj
       intro z hz
@@ -274,6 +215,9 @@ open Specs.YeChenExp.MCap (IsNonconstantEffectiveSourceImageLimit)
 open Specs.YeChenExp.MMatchLifts (IsMatchingLift)
 open Specs.YeChenExp.MDeckCyclic (deckGroup)
 open YeChenExp.Aut
+open private finite_source_limit from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageField
+
 
 /-- The common-cap contradiction gives arbitrarily small displacements
 for nonidentity matching lifts. -/
@@ -353,7 +297,7 @@ theorem source_matching_approach_conditional
     refine ⟨⟨hE, fun z hz => (hP.1.2 z hz).congr_of_eventuallyEq ?_⟩, hP.2.congr he⟩
     exact mem_of_superset (hE.mem_nhds hz) fun x hx => (he hx).symm
   · intro i F hi
-    have hFlim := (plane_of_spherical_limit hH.1 hi.2.2.1).2
+    have hFlim := finite_source_limit hH.1 hi.2.2.1
     obtain ⟨Q, _, _, _, _, hF, hinc⟩ := hC i F hi.1 hi.2.1 hFlim hi.2.2.2
     apply univalent_of_displaced_deck hsc hF hE hED
     intro T hT hn
@@ -367,8 +311,8 @@ theorem source_matching_approach_conditional
           IsNonconstantEffectiveSourceImageLimit c U r H j G →
           (∀ᶠ n in freeFilter U, i n < j n) → Disjoint (F '' E) (G '' E) := by
       intro i j F G hi hj hij
-      have hFlim := (plane_of_spherical_limit hH.1 hi.2.2.1).2
-      have hGlim := (plane_of_spherical_limit hH.1 hj.2.2.1).2
+      have hFlim := finite_source_limit hH.1 hi.2.2.1
+      have hGlim := finite_source_limit hH.1 hj.2.2.1
       obtain ⟨Q, hQlim, hQ, _, hQP, hF, _⟩ := hC i F hi.1 hi.2.1 hFlim hi.2.2.2
       obtain ⟨_, _, _, _, _, hG, _⟩ := hC j G hj.1 hj.2.1 hGlim hj.2.2.2
       apply Set.disjoint_left.mpr

@@ -355,8 +355,11 @@ private theorem flightRescaled_common {d : ℕ} {f : Rat d} {u : FreeUltrafilter
     have hEq : h.F =ᶠ[𝓝 z] fun _ => h.F z := hzB.mono fun w hw => (heq w hw).symm
     rw [hEq.deriv_eq, deriv_const]
 
+open private regular_zeros regularCenterOfCover positive_witness
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrPositive
+
 private theorem flightRescaled_witness {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
-    (positive : TrPositiveSpec.rescaledPositiveScale_type)
+    (cover : MergersSpec.positiveComponentSurjective_type ∨ HiPunctureSpec.rescaledFiberPuncture_type)
     (a : CriticalFlightData f u) (c : SphereCoordinate) (v ω : UnitPhase)
     (E : Set S) (F : ℂ → ℂ)
     (hh : HasRescaledHistory (flightRescaled a c v ω E F .positiveScale))
@@ -379,7 +382,8 @@ private theorem flightRescaled_witness {d : ℕ} {f : Rat d} {u : FreeUltrafilte
       (hd.2.congr' (he.mono fun n hn => by
         change sphericalDist (a.source n) a.xStar = sphericalDist (h.levels.history n).source a.xStar
         exact congrArg (fun z => sphericalDist z a.xStar) hn.1.symm) (he.mono fun n hn => hn.2.2.symm))⟩
-  obtain ⟨_, B, hB, hI⟩ := (positive hp).2.2.2 a.xStar hd'
+  obtain ⟨_, hw, hw0⟩ := regularCenterOfCover cover hp (regular_zeros hp a.q.property)
+  obtain ⟨_, B, hB, hI⟩ := positive_witness hp hw hw0 a.xStar hd'
   refine ⟨B, hB, ?_⟩
   filter_upwards [hI, flightLevels_agree a] with n hn hlen
   have hl : (h.levels.history n).length = a.totalLength n := hlen.2
@@ -768,11 +772,8 @@ private theorem flight_reference_limit {d : ℕ} {f : Rat d} {u : FreeUltrafilte
 
 
 
-/-- Proposition 15.2 conditional on the two rescaled terminal-scale
-propositions. The prepended history is constructed in the original level
-system, so its cutoff tests use the original units at every label. -/
-theorem criticalFlightTransfer_conditional
-    (positive : TrPositiveSpec.rescaledPositiveScale_type)
+private theorem flightOfCover
+    (cover : MergersSpec.positiveComponentSurjective_type ∨ HiPunctureSpec.rescaledFiberPuncture_type)
     (small : TrSmallSpec.smallerTerminalScale_type) :
     criticalFlightTransfer_type := by
   intro d f u a
@@ -834,12 +835,22 @@ theorem criticalFlightTransfer_conditional
     simp [CriticalFlightData.firstClearanceTime, hpref, flightRescaled, HiRescaledSpec.RescaledHistory.startTime]
   have hp := flightRescaled_past a c v ω E F' .positiveScale ht0 hz hzreg hγ hpast
   have hh := flightRescaled_common a c v ω E F' .positiveScale hx hc hE h0 hHaus hfield hp ⟨_, hF', fun _ => Subset.rfl⟩
-  exact flightRescaled_witness positive a c v ω E F' hh (by simp [F', hF0]) hpref
+  exact flightRescaled_witness cover a c v ω E F' hh (by simp [F', hF0]) hpref
+
+/-- Proposition 15.2 conditional on the two rescaled terminal-scale propositions. -/
+theorem criticalFlightTransfer_conditional
+    (positive : TrPositiveSpec.rescaledPositiveScale_type)
+    (small : TrSmallSpec.smallerTerminalScale_type) :
+    criticalFlightTransfer_type := by
+  refine flightOfCover (Or.inl ?_) small
+  intro d f u h α hp hα hα₀
+  exact (positive hp).1 α hα hα₀
+
+theorem criticalFlightTransfer : TrFlightSpec.criticalFlightTransfer_type :=
+  flightOfCover (Or.inr rescaledFiberPuncture) smallerTerminalScale
 
 end YeChenII
 
-theorem _root_.«YeChenII».«criticalFlightTransfer» : _root_.«YeChenII».«TrFlightSpec».«criticalFlightTransfer_type» :=
-  @_root_.«YeChenII».«criticalFlightTransfer_conditional» (@_root_.«YeChenII».«rescaledPositiveScale») (@_root_.«YeChenII».«smallerTerminalScale»)
 theorem _root_.«YeChenII».«criticalFlightZeroCutoffs» : _root_.«YeChenII».«TrFlightSpec».«criticalFlightZeroCutoffs_type» :=
   @_root_.«YeChenII».«criticalFlightZeroCutoffs_conditional»
 theorem _root_.«YeChenII».«criticalFlightZeroRadiusUnit» : _root_.«YeChenII».«TrFlightSpec».«criticalFlightZeroRadiusUnit_type» :=

@@ -392,6 +392,26 @@ private theorem positive_witness (hp : IsPositiveRescaledHistory h)
     have hu := (h.units n (⟨c, hc⟩ : HistoryCriticalPoint f)).property
     nlinarith [mul_le_mul_of_nonneg_left hh hu.le]
 
+open private noExpChart from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mergers
+
+private theorem regularCenterOfCover
+    (cover : MergersSpec.positiveComponentSurjective_type ∨ HiPunctureSpec.rescaledFiberPuncture_type)
+    (hp : IsPositiveRescaledHistory h)
+    (hreg : ∀ z ∈ h.kernel, h.F z = 0 → deriv h.F z ≠ 0) :
+    ∃ z ∈ regularSource h, h.F z = 0 := by
+  obtain ⟨α, hα, hα₀⟩ := exists_between hp.2.2.1
+  have hm : (0 : ℂ) ∈ h.F '' h.positiveComponent α := by
+    have ha : (0 : ℂ) ∈ disk 0 α := mem_ball_self ((norm_nonneg _).trans_lt hα)
+    rcases cover with full | puncture
+    · rw [full α hp hα hα₀]
+      exact ha
+    by_contra hn
+    obtain ⟨M, Mi, Φ, Ψ, hM, hMa, hΦ, he⟩ := puncture α hp hα hα₀ 0 ha hn
+    exact noExpChart α hp hα hα₀ ha hM hMa hΦ he
+  obtain ⟨z, hz, he⟩ := hm
+  have hk := (connectedComponentIn_subset (h.kernel ∩ h.F ⁻¹' disk 0 α) 0 hz).1
+  exact ⟨z, ⟨hk, hreg z hk he⟩, he⟩
+
 theorem rescaledPositiveScale_conditional :
     MergersSpec.positiveComponentSurjective_type → rescaledPositiveScale_type := by
   intro hsurj d f u h hp
@@ -402,16 +422,8 @@ theorem rescaledPositiveScale_conditional :
   have hcover : ∀ α : ℝ, ‖h.F 0‖ < α → α < h.α₀ →
       h.F '' h.positiveComponent α = disk 0 α :=
     fun α hα hα₀ => hsurj α hp hα hα₀
-  let α := (‖h.F 0‖ + h.α₀) / 2
-  have hα : ‖h.F 0‖ < α := by dsimp [α]; linarith [hp.2.2.1]
-  have hα₀ : α < h.α₀ := by dsimp [α]; linarith [hp.2.2.1]
-  have hmem : (0 : ℂ) ∈ h.F '' h.positiveComponent α := by
-    rw [hcover α hα hα₀]
-    exact mem_ball_self ((norm_nonneg _).trans_lt hα)
-  obtain ⟨z, hz, hzero⟩ := hmem
-  have hzK : z ∈ h.kernel := (connectedComponentIn_subset (h.kernel ∩ h.F ⁻¹' disk 0 α) 0 hz).1
-  have hzR : z ∈ regularSource h := ⟨hzK, hreg z hzK hzero⟩
-  exact ⟨hcover, hreg, target_degree_two hp hn.1 hzK hzero hzR.2, positive_witness hp hzR hzero⟩
+  obtain ⟨z, hz, hzero⟩ := regularCenterOfCover (Or.inl hsurj) hp hreg
+  exact ⟨hcover, hreg, target_degree_two hp hn.1 hz.1 hzero hz.2, positive_witness hp hz hzero⟩
 
 end YeChenII
 
