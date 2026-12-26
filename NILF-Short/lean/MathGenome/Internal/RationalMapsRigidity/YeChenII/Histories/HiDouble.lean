@@ -24,21 +24,8 @@ open private active_finite test_size_pos max_radius_tendsto from MathGenome.Inte
 open private twoLevelRadius_le_max from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Samehistory
 open private regularLimit_excludes_angular flightLebesguePoint_of_value from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiOnCircle
 
-private theorem firstEntryTime_mono_test {d : ℕ} {f : Rat d} {x : S} {H : Fin 2 → Set S}
-    {b : ℕ} {t : S → ℝ} {p : S} {a₁ a₂ : ℝ} {m₁ m₂ : ℕ}
-    (ht : ∀ c ∈ activeCriticalSet f x, 0 ≤ t c)
-    (hr : ∀ c, 0 ≤ maxLevelRadius f H b c) (ha : a₁ ≤ a₂)
-    (h₁ : firstEntryHit f x H b a₁ t p = (m₁ : WithTop ℕ))
-    (h₂ : firstEntryHit f x H b a₂ t p = (m₂ : WithTop ℕ)) :
-    m₂ ≤ m₁ := by
-  obtain ⟨hj, c, hc, hvisit⟩ := (firstVisitTime_eq_coe _ _).mp h₁ |>.1
-  have hvis : hitsFirstEntryTest f x H b a₂ t p m₁ := by
-    refine ⟨hj, c, hc, hvisit.trans (ENNReal.ofReal_le_ofReal ?_)⟩
-    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right ha (ht c hc)) (hr c)
-  have hle := firstVisitTime_le_of_visit hvis
-  change firstEntryHit f x H b a₂ t p ≤ (m₁ : WithTop ℕ) at hle
-  rw [h₂] at hle
-  exact WithTop.coe_le_coe.mp hle
+open private chart_coordinate_distance landing_of_early_good from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFirstVisit
+open private prefixAtActive from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiIntermediate
 
 private theorem retainedTests_same_label {d : ℕ} (hd : 2 ≤ d) {f : Rat d}
     {x : S} {H : Fin 2 → Set S} {u : FreeUltrafilter} {b : ℕ → ℕ}
@@ -78,8 +65,37 @@ private theorem retainedTests_same_label {d : ℕ} (hd : 2 ≤ d) {f : Rat d}
   exact hT (Set.finite_coe_iff.mp hfin)
 
 set_option maxHeartbeats 1200000 in
-private theorem noBad_of_intermediate
-    (hinter : HiIntermediateSpec.firstEntryIntermediate_type)
+private theorem noBad_of_landings
+    (pick : ∀ {d : ℕ} (hd : 2 ≤ d) (f : Rat d) (x : S) (H : Fin 2 → Set S)
+      (u : FreeUltrafilter) (b : ℕ → ℕ) (μ : SphereCoefficient univ)
+      (k : S → SphereCoordinate) (phase : S → UnitPhase) (σ aStar R : ℝ)
+      (kStar : SphereCoordinate) (vStar : ℂ) (a δ lam : ℝ) (t : S → ℝ) (D : ℕ → ℕ),
+      IsFirstEntrySetup f x H b σ aStar R → NormalizedJuliaField hd f μ →
+      x ∈ juliaSet f → (∀ j, ratIterate f j x ∉ criticalSet univ f.val) →
+      coefficientLebesgueValue kStar μ x vStar → ‖vStar‖ = 1 →
+      (firstEntryBad f x H u b).Nonempty →
+      IsFirstEntryTestSizes f x H u b μ k phase aStar t →
+      IsRetainedFirstEntryTest f x H u b μ k phase aStar t lam →
+      IsFirstEntrySlack f x aStar a δ t →
+      (∀ n, IsFirstEntryDepth f x H u b a n (D n)) →
+      ∃ p ∈ firstEntryGood f x H u b,
+        (∃ (q : S) (z : ℕ → ℂ) (w : ℂ) (γ : ℝ),
+          q ∈ activeCriticalSet f x ∧ Tendsto z (freeFilter u) (𝓝 w) ∧
+          ‖w‖ ≤ lam * t q ∧ 0 < γ ∧
+          ∀ᶠ n in freeFilter u,
+            let M := firstEntryCutoff f x H u b n (D n) lam t p
+            1 ≤ M ∧
+            A (k q) (phase q) q (maxLevelRadius f H (b n) q) (z n) = ratIterate f M p ∧
+            ‖z n‖ ≤ lam * t q ∧
+            ∀ j, 1 ≤ j → j < M → ∀ c ∈ activeCriticalSet f x,
+              γ * maxLevelRadius f H (b n) c ≤ sphericalDist (ratIterate f j p) c) ∧
+        (∃ B : ℝ, 8 ≤ B ∧ ∀ᶠ n in freeFilter u,
+          ∀ v : ℝ, firstEntryUnit f x H u b n (D n) lam t R p ≤ v →
+            v ≤ maxLevelRadius f H (b n) p →
+            ∃ (J : ℕ) (I : S → S), WeakWitness f x p v B J I) ∧
+        ∃ (L : ℕ → ℕ) (B : ℝ), 8 ≤ B ∧ ∀ᶠ n in freeFilter u,
+          let s := firstEntryUnit f x H u b n (D n) lam t R
+          ∃ I : S → S, StrongWitness f x p (s p) s B (L n) I)
     (transfer : TrFlightSpec.criticalFlightTransfer_type) :
     firstEntryNoBad_type := by
   classical
@@ -90,14 +106,14 @@ private theorem noBad_of_intermediate
   by_contra hne
   have hbad := Set.nonempty_iff_ne_empty.mpr hne
   let T := {lam : ℝ // IsRetainedFirstEntryTest f x H u b μ k phase aStar t lam}
-  have hsel (lam : T) := hinter hd f x H u b μ k phase σ aStar R kStar vStar a δ lam.val t D
+  have hsel (lam : T) := pick hd f x H u b μ k phase σ aStar R kStar vStar a δ lam.val t D
     setup hμ hx havoid hleb hv hbad ht lam.property hslack hdepth
   choose selected hpicked using hsel
   obtain ⟨lamMinus, lamFar, hfar, hsameFar⟩ :=
     retainedTests_same_label hd setup.2.2.2.1 ht selected
-      (fun lam => by obtain ⟨_, _, _, _, _, _, h, _⟩ := hpicked lam; exact h)
-  obtain ⟨q, Lm, z, varpi, γm, Bm, hp, hq, hzlim, hw, hγm, hBm, hm⟩ :=
-    hpicked lamMinus
+      (fun lam => (hpicked lam).1)
+  have hp := (hpicked lamMinus).1
+  obtain ⟨q, z, varpi, γm, hq, hzlim, hw, hγm, hm⟩ := (hpicked lamMinus).2.1
   let p := selected lamMinus
   let lamPlus : T :=
     if ‖varpi‖ = lamMinus.val * t q then lamFar else lamMinus
@@ -111,8 +127,6 @@ private theorem noBad_of_intermediate
     split_ifs
     · exact hsameFar
     · rfl
-  obtain ⟨qp, Lp, zp, vp, γp, Bp, _, _, _, _, _, hBp, hpdata⟩ := hpicked lamPlus
-  rw [← hsame] at hpdata
   have hpact : p ∈ activeCriticalSet f x := hp.1
   have hpc : p ∈ criticalSet univ f.val := hpact.2
   let r (n : ℕ) (c : S) := maxLevelRadius f H (b n) c
@@ -184,14 +198,22 @@ private theorem noBad_of_intermediate
   have hlanding : ∀ᶠ n in l, A (k q) (phase q) q (r n q) (z n) = segment.landing n ∧
       ‖z n‖ ≤ lamMinus.val * t q := by
     filter_upwards [hm] with n hn
-    obtain ⟨_, _, _, _, hM, _, _, hz, hnorm, _⟩ := hn
+    obtain ⟨hM, hz, hnorm, _⟩ := hn
     have hlen : M n = cut lamMinus n p := max_eq_right hM
     exact ⟨by change _ = ratIterate f (M n) p; rw [hlen]; exact hz, hnorm⟩
   have horder : ∀ᶠ n in l, sm n ≤ sp n ∧ sp n ≤ r n p := by
-    filter_upwards [hm, hpdata] with n hn hn'
-    have hle : cut lamPlus n p ≤ cut lamMinus n p :=
-      firstEntryTime_mono_test (fun c hc => (test_size_pos ht hc).le)
-        (fun c => (rpos n c).le) hlam hn.2.2.2.2.2.2.1 hn'.2.2.2.2.2.2.1
+    filter_upwards [hm] with n hn
+    have hle : cut lamPlus n p ≤ cut lamMinus n p := by
+      by_contra! hlt
+      have he := firstEntry_avoidance f x H u b n (D n) lamPlus.val t p hpc
+        (cut lamMinus n p) hn.1 hlt q hq
+      change ENNReal.ofReal (lamPlus.val * t q * r n q) <
+        criticalCoordinateDistance q (ratIterate f (cut lamMinus n p) p) at he
+      rw [← hn.2.1, chart_coordinate_distance (k q) (phase q) (ht.1 q hq) (rpos n q) (z n)] at he
+      apply he.not_ge
+      apply ENNReal.ofReal_le_ofReal
+      rw [mul_comm (r n q)]
+      exact mul_le_mul_of_nonneg_right (hn.2.2.1.trans hαm) (rpos n q).le
     rw [hsm, hsp]
     exact ⟨hanti p (Nat.add_le_add_left hle _), hanti p (Nat.le_add_right _ _)⟩
   obtain ⟨C, hC, compare⟩ := (ind_two f x H σ setup.1 setup.2.2.1).1
@@ -211,7 +233,7 @@ private theorem noBad_of_intermediate
         ratIterate f (b n) (segment.landing n) from Function.iterate_add_apply _ _ _ _]
       exact hs
     have hc := compare p (b n + M n) (i n) hi'
-    have hlen : M n = cut lamMinus n p := max_eq_right hn.2.2.2.2.1
+    have hlen : M n = cut lamMinus n p := max_eq_right hn.1
     change C * sm n ≤ twoLevelRadius f H (i n) (b n + M n) p ∧
       twoLevelRadius f H (i n) (b n + M n) p ≤ sm n
     rw [hsm, ← hlen]
@@ -240,7 +262,7 @@ private theorem noBad_of_intermediate
   have hclear : ∀ᶠ n in l, ∀ j, 1 ≤ j → j < segment.length n →
       ∀ c ∈ activeCriticalSet f x, γm * r n c ≤ sphericalDist (ratIterate f j p) c := by
     filter_upwards [hm] with n hn j hj hjM c hc
-    obtain ⟨_, _, _, _, hM, _, _, _, _, hclr, _⟩ := hn
+    obtain ⟨hM, _, _, hclr⟩ := hn
     change j < M n at hjM
     rw [show M n = cut lamMinus n p from max_eq_right hM] at hjM
     exact hclr j hj hjM c hc
@@ -366,6 +388,7 @@ private theorem noBad_of_intermediate
     apply conclude (fun _ _ => 0) U none (fun _ => hedge) hl
       (Eventually.of_forall fun _ _ _ _ hlt => (not_lt_of_ge zero_le hlt).elim) (fun _ _ => le_rfl)
     -- Rescale the lower-endpoint witness on the comparable scales below it.
+    obtain ⟨Bm, hBm, hmWeak⟩ := (hpicked lamMinus).2.2.1
     let K := max 1 C⁻¹
     have hK : 1 ≤ K := le_max_left ..
     let B := Bm * K
@@ -383,8 +406,7 @@ private theorem noBad_of_intermediate
           ((hspos.and hv).mono fun _ hn => hn.1.le.trans hn.2.1) (hv.mono fun _ hn => hn.2)
       apply (regular f μ hμ u x p v kStar (k p) (phase p) vStar hleb ‹‖vStar‖ = 1›
         (ht.1 p hpact) hvt ?_).2
-      filter_upwards [hv, hm, hcomp, hspos, horder] with n hn hmn hcn hs hnorder
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, witness⟩ := hmn
+      filter_upwards [hv, hmWeak, hcomp, hspos, horder] with n hn witness hcn hs hnorder
       let w := max (v n) (sm n)
       have hw : 0 < w := hs.trans_le (hn.1.trans (le_max_left _ _))
       obtain ⟨J, I, hI⟩ := witness w (le_max_right _ _) (max_le hn.2 (hnorder.1.trans hnorder.2))
@@ -477,6 +499,8 @@ private theorem noBad_of_intermediate
       exact (not_lt_of_ge (ENNReal.ofReal_le_ofReal (by
         rw [mul_comm (r n q)]
         exact mul_le_mul_of_nonneg_right hw'.le (rpos n q).le))) ha
+    obtain ⟨Lp, Bp, hBp, hpdata⟩ := (hpicked lamPlus).2.2.2
+    rw [← hsame] at hpdata
     let B := Bp * K
     have hB : 8 ≤ B := by
       calc
@@ -486,7 +510,7 @@ private theorem noBad_of_intermediate
     have hprefix : ∀ᶠ n in l, ∃ I : S → S, StrongWitness f x p (s n)
         (flightUnitsOnSphere (U n)) B (Lp n) I := by
       filter_upwards [hpdata, hps, hspos] with n hn hb hs
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨I, hI⟩, _⟩ := hn
+      obtain ⟨I, hI⟩ := hn
       have hspPos := hs.trans_le hb.2
       have hbound : max (sp n / s n) (s n / sp n) ≤ K :=
         max_le ((div_le_iff₀ hs).2 hb.1) (((div_le_one hspPos).2 hb.2).trans hK)
@@ -510,15 +534,94 @@ theorem firstEntryNoBad_conditional
     (onCircle : HiOnCircleSpec.firstEntryOnCircle_type)
     (transfer : TrFlightSpec.criticalFlightTransfer_type) :
     firstEntryNoBad_type := by
-  refine noBad_of_intermediate ?_ transfer
+  refine noBad_of_landings ?_ transfer
   intro d hd f x H u b μ k phase σ aStar R kStar vStar a δ lam t D
     setup hμ hx havoid hleb hv hbad ht hret hslack hdepth
   obtain ⟨p, q, L, z, w, γ, B, hp, hq, hz, he, hγ, hB, htail⟩ :=
     onCircle hd f x H u b μ k phase σ aStar R kStar vStar a δ lam t D
       setup hμ hx havoid hleb hv hbad ht hret hslack hdepth
-  exact ⟨p, q, L, z, w, γ, B, hp, hq, hz, he.le, hγ, hB, htail⟩
+  refine ⟨p, hp, ⟨q, z, w, γ, hq, hz, he.le, hγ, ?_⟩,
+    ⟨B, hB, ?_⟩, ⟨L, B, hB, ?_⟩⟩
+  · filter_upwards [htail] with n hn
+    obtain ⟨_, _, _, _, hM, _, _, hland, hnorm, hclear, _⟩ := hn
+    exact ⟨hM, hland, hnorm, hclear⟩
+  · filter_upwards [htail] with n hn
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hw⟩ := hn
+    exact hw
+  · filter_upwards [htail] with n hn
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hs, _⟩ := hn
+    exact hs
+
+set_option maxHeartbeats 1200000 in
+theorem firstEntryNoBad : HiDoubleSpec.firstEntryNoBad_type := by
+  refine noBad_of_landings ?_ criticalFlightTransfer
+  intro d hd f x H u b μ k phase σ aStar R kStar vStar a δ lam t D
+    setup hμ hx havoid hleb hv _ ht hret hslack hdepth
+  classical
+  let : NeBot (freeFilter u) := u.val.neBot
+  let Q := fun n => (HiTestsSpec.badFirstVisit f x H u b a n).untopD 0
+  let units := fun n => HiTestsSpec.firstEntryUnit f x H u b n (D n) lam t R
+  let bad := firstEntryBad f x H u b
+  let r := fun n c => maxLevelRadius f H (b n) c
+  have hQ (n : ℕ) : HiTestsSpec.badFirstVisit f x H u b a n = (Q n : WithTop ℕ) := by
+    obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.mp (hdepth n).2.1
+    unfold Q
+    rw [← hj]
+    rfl
+  have hQfirst (n : ℕ) :=
+    (firstVisitTime_eq_coe (fun j => ∃ c ∈ bad,
+      criticalCoordinateDistance c (ratIterate f j x) ≤ ENNReal.ofReal (a * r n c))
+      (Q n)).mp (hQ n)
+  have hearly : ∀ᶠ n in freeFilter u, ∃ j < Q n, ∃ p ∈ firstEntryGood f x H u b,
+      criticalCoordinateDistance p (ratIterate f j x) ≤ ENNReal.ofReal (δ * units n p) := by
+    by_contra h
+    have hnone : ∀ᶠ n in freeFilter u, ¬ ∃ j < Q n, ∃ p ∈ firstEntryGood f x H u b,
+        criticalCoordinateDistance p (ratIterate f j x) ≤ ENNReal.ofReal (δ * units n p) :=
+      Ultrafilter.eventually_not.mpr h
+    have hfin : bad.Finite := (active_finite hd f x).subset sdiff_subset
+    obtain ⟨p, hp, hvisit⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val) hfin).mp
+      (Eventually.of_forall fun n => (hQfirst n).1)
+    have hu (n : ℕ) : units n p = r n p := by
+      change HiTestsSpec.firstEntryUnit f x H u b n (D n) lam t R p = _
+      rw [HiTestsSpec.firstEntryUnit, ite_eq_left hp.1,
+        HiTestsSpec.firstEntryCutoff, ite_eq_right hp.2, Nat.add_zero]
+      rfl
+    have ha : a < aStar * t p / 2 := by
+      rw [ht.2.2 p hp, mul_one]
+      linarith [hslack.1, hslack.2.1]
+    obtain ⟨B, _, hW⟩ := prefixAtActive historyEntryWitness hd f x H u b μ k phase σ aStar R
+      kStar vStar a δ lam t D setup hμ hx havoid hleb hv ht hret hslack p Q hp.1 a
+      hslack.2.2.2.2.1.le ha (by
+        filter_upwards [hvisit, hnone] with n hn hno
+        refine ⟨(hQ n).ge, ?_, ?_, ?_⟩
+        · change _ ≤ ENNReal.ofReal (a * units n p)
+          rw [hu n]
+          exact hn
+        · intro j hj
+          change ENNReal.ofReal (a * units n p) < _
+          rw [hu n]
+          exact lt_of_not_ge (fun hh => (hQfirst n).2 j hj ⟨p, hp, hh⟩)
+        · intro j hj c hc
+          exact lt_of_not_ge (fun hh => hno ⟨j, hj, c, hc, hh⟩))
+    apply hp.2
+    refine ⟨hp.1, B, ?_⟩
+    filter_upwards [hW] with n hn
+    obtain ⟨I, hI⟩ := hn.2.1
+    have hw : WeakWitness f x p (units n p) B (Q n) I := hI.1
+    rw [hu n] at hw
+    exact ⟨Q n, I, hw⟩
+  obtain ⟨p, q, L, z, w, γ, hp, hq, hz, he, hγ, hfirst⟩ :=
+    landing_of_early_good hd f x H u b μ k phase σ aStar R a δ lam t D
+      setup hx havoid ht hret hslack hdepth hearly
+  obtain ⟨B, hB, hw⟩ := prefixAtActive historyEntryWitness hd f x H u b μ k phase σ aStar R
+    kStar vStar a δ lam t D setup hμ hx havoid hleb hv ht hret hslack p L hp.1 δ le_rfl
+    (by linarith [hslack.2.2.1, hslack.2.2.2.2.2 p hp.1])
+    (hfirst.mono fun _ hn =>
+      ⟨hn.2.1.le, hn.2.2.1, fun j hj => hn.2.2.2.1 j hj p hp, hn.2.2.2.1⟩)
+  refine ⟨p, hp, ⟨q, z, w, γ, hq, hz, he, hγ, ?_⟩,
+    ⟨B, hB, hw.mono fun _ hn => hn.2.2⟩, ⟨L, B, hB, hw.mono fun _ hn => hn.2.1⟩⟩
+  filter_upwards [hfirst] with n hn
+  obtain ⟨_, _, _, _, hM, _, _, hland, hnorm, hclear⟩ := hn
+  exact ⟨hM, hland, hnorm, hclear⟩
 
 end YeChenII
-
-theorem _root_.«YeChenII».«firstEntryNoBad» : _root_.«YeChenII».«HiDoubleSpec».«firstEntryNoBad_type» :=
-  YeChenII.noBad_of_intermediate YeChenII.firstEntryIntermediate YeChenII.criticalFlightTransfer

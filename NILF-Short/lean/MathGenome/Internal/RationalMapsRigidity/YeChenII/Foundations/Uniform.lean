@@ -1,3 +1,4 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.Uniform
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Embedding
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
@@ -125,30 +126,13 @@ private theorem sheet_transport {U : Set S} {u y : U} {Ω : Set ℂ}
       change f z = f (C (C.symm z))
       rw [C.right_inv hz]
 
+open private inverse_pair_cover from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
+
 private theorem biholomorphic_cover {A B : Set ℂ} {f g : ℂ → ℂ}
     (h : D12Complex.BiholomorphicPair A B f g) :
     LiftSpec.HolomorphicCover (E := .plane) (B := .plane) A B f := by
-  obtain ⟨hf, hg, hmf, hmg, hl, hr⟩ := h
-  have hfc : ContinuousOn f A := fun x hx => (hf.2 x hx).continuousAt.continuousWithinAt
-  have hgc : ContinuousOn g B := fun x hx => (hg.2 x hx).continuousAt.continuousWithinAt
-  let e : A ≃ₜ B :=
-    { toFun := fun x => ⟨f x, hmf x.property⟩
-      invFun := fun y => ⟨g y, hmg y.property⟩
-      left_inv := fun x => Subtype.ext (hl x.property)
-      right_inv := fun y => Subtype.ext (hr y.property)
-      continuous_toFun := (continuousOn_iff_continuous_domRestrict.mp hfc).subtype_mk _
-      continuous_invFun := (continuousOn_iff_continuous_domRestrict.mp hgc).subtype_mk _ }
-  have he : IsCoveringMap (e : A → B) := by
-    intro y
-    apply IsEvenlyCovered.to_isEvenlyCovered_preimage (I := PUnit.{1})
-    refine ⟨inferInstance, univ, mem_univ _, isOpen_univ,
-      isOpen_univ.preimage e.continuous, ?_, ?_⟩
-    · exact (Homeomorph.Set.univ A).trans
-        (e.trans ((Homeomorph.Set.univ B).symm.trans (Homeomorph.prodPUnit _).symm))
-    · intro x
-      rfl
-  exact ⟨hf, hg.1, ⟨hmf, e.surjective, he⟩, fun x hx =>
-    ⟨A, B, g, hf.1, hg.1, hx, hmf hx, subset_rfl, subset_rfl, hmf, hmg, hl, hr, hg⟩⟩
+  exact inverse_pair_cover (M := .plane) (N := .plane)
+    h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2
 
 open private exists_other_mem_open from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Embedding
 

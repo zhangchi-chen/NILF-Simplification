@@ -1,3 +1,5 @@
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MShiftPair
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MSmallDerivative
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MPreGerm
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MRadiusCompare
@@ -15,9 +17,9 @@ open scoped Topology ENNReal
 namespace YeChenExp
 
 open private rescaled_entire from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M152
-open private lagComponent terminal_chart relative_ratio_bounds relativeWidth_nonneg
+open private exists_marked_chart from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CInverse
+open private relativeWidth_nonneg
   from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
-open private zero_mem_unitDisk from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
 
 private theorem frontier_component_subset_singularSet (c : ℂ) (U : FreeUltrafilter)
     (r : ℕ → ℝ) (n : ℕ → ℕ) :
@@ -44,126 +46,80 @@ private theorem source_width_tendsto_zero
     (hR : ∀ᶠ k in freeFilter U, centralRadius c Γ (j k) ≤ C * ‖a c (j k)‖)
     (hder : Tendsto (fun k => ‖D c (j k)‖) (freeFilter U) (𝓝 0)) :
     Tendsto (fun k => relativeWidth c Γ 0 (j k) 0 (j k)) (freeFilter U) (𝓝 0) := by
-  obtain ⟨A, B, E, hA, _, _, hratio⟩ := relative_ratio_bounds
-  have hadm := eventually_central_admissible c μ Γ U r 0 (fun _ => 0) j ζ h
-  let : (freeFilter U).NeBot := U.1.neBot
-  obtain ⟨k₀, hk₀⟩ := hadm.exists
-  have hcenter (k : ℕ)
-      (hk : lagPoint c 0 (j k) 0 ∈ centralPiece c Γ 0) :
-      lagPiece c Γ 0 (j k) 0 0 = centralPiece c Γ 0 :=
-    (connectedComponentIn_eq hk).symm
-  obtain ⟨φ, ψ, hφ, hφ0⟩ := terminal_chart h.2.1 hk₀.2 (hcenter k₀ hk₀.1)
-  have h0mem : (0 : ℂ) ∈ centralPiece c Γ 0 :=
-    hφ0 ▸ hφ.2.2.1 (show (0 : ℂ) ∈ unitDisk from zero_mem_unitDisk)
-  have hψ0 : ψ 0 = 0 :=
-    (congrArg ψ hφ0.symm).trans (hφ.2.2.2.2.1 zero_mem_unitDisk)
-  have hraw : Tendsto (fun k => lagPoint c 0 (j k) 0) (freeFilter U) (𝓝 0) := by
-    have hscale : Tendsto (fun k => (r k : ℂ)) (freeFilter U) (𝓝 (0 : ℂ)) := by
-      simpa only [Function.comp_def, Complex.ofReal_zero] using
-        Complex.continuous_ofReal.continuousAt.tendsto.comp h.2.2.1.2
-    have hprod := h.2.2.2.2.2.1.mul hscale
-    rw [mul_zero] at hprod
-    exact hprod.congr fun k => div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (h.2.2.1.1 k).ne')
-  have hψlim : Tendsto (fun k => ψ (lagPoint c 0 (j k) 0)) (freeFilter U) (𝓝 0) := by
-    have hcomp : Tendsto (fun k => ψ (lagPoint c 0 (j k) 0)) (freeFilter U) (𝓝 (ψ 0)) :=
-      (hφ.2.1.2 0 h0mem).continuousAt.tendsto.comp hraw
-    rwa [hψ0] at hcomp
-  have hhalf : ∀ᶠ k in freeFilter U, ‖ψ (lagPoint c 0 (j k) 0)‖ ≤ 1 / 2 :=
-    (hψlim.eventually_mem (Metric.ball_mem_nhds (0 : ℂ) (by norm_num : (0 : ℝ) < 1 / 2))).mono
-      fun _ hk => by
-        rw [Metric.mem_ball, dist_zero_right] at hk
-        exact hk.le
-  let W := fun k => relativeWidth c Γ 0 (j k) 0 (j k)
-  change Tendsto W (freeFilter U) (𝓝 0)
-  refine squeeze_zero' (g := fun k => C * ‖D c (j k)‖ / (2 * A))
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hlocal, herror⟩ :=
+    small_relative_charts c μ Γ U r 0 (fun _ => 0) j ζ h
+  refine squeeze_zero' (g := fun k => C * ‖D c (j k)‖)
     (Eventually.of_forall fun k => relativeWidth_nonneg c Γ 0 (j k) 0 (j k)) ?_ ?_
-  · filter_upwards [hadm, h.2.2.2.2.1, hhalf, hR] with k hk hjk hpk hRk
+  · filter_upwards [h.2.2.2.2.1, hR, hlocal, herror (1/2) (by norm_num)]
+      with k hj hRk hk he
     let q := j k
-    have hq : lagPoint c 0 q q = 0 := by
+    obtain ⟨χ, ψ, hp⟩ := exists_marked_chart h.2.1 hk.2.1 (le_refl q)
+    have hlog := ((hk.2.2.2 q hj le_rfl).2 χ ψ hp).1
+    have herr := (abs_le.mp (he q hj le_rfl χ ψ hp)).1
+    rw [← hlog] at herr
+    have hy : lagPoint c 0 q q = 0 := by
       change (f c)^[q - q] 0 = 0
       simp
-    have hm : lagPoint c 0 q q ∈ lagPiece c Γ 0 q 0 q :=
-      mem_connectedComponentIn (hk.2 q le_rfl)
-    have hmark : (0 : ℂ) ∈ lagPiece c Γ 0 q 0 q :=
-      (congrArg (fun z => z ∈ lagPiece c Γ 0 q 0 q) hq).mp hm
-    obtain ⟨hsource, heq⟩ := lagComponent h.2.1 hk.2 le_rfl hmark
-    let χ := (normalizedRiemannPair (lagPiece c Γ 0 q 0 q) 0).1
-    let ψq := (normalizedRiemannPair (lagPiece c Γ 0 q 0 q) 0).2
-    obtain ⟨_, hχ, hχ0, _⟩ := normalized_riemann_pair hsource
-    have hpair : IsLagRiemannPair c Γ 0 q 0 q χ ψq :=
-      ⟨heq ▸ hχ, hχ0.trans hq.symm⟩
-    have hrad := conformalRadius_eq_norm_deriv hsource hχ hχ0
-    change χ 0 = 0 at hχ0
-    change conformalRadius (lagPiece c Γ 0 q 0 q) 0 = ‖deriv χ 0‖ at hrad
-    have hcPiece : lagPiece c Γ 0 q 0 q = centralPiece c Γ q := by
-      change puzzlePiece c Γ (0 + q) (lagPoint c 0 q q) = centralPiece c Γ q
-      rw [hq, zero_add]
-      rfl
-    rw [hcPiece] at hrad
-    change centralRadius c Γ q = _ at hrad
-    let y := lagPoint c 0 q 0
-    let p := ψ y
-    have hynz : y ≠ 0 := by
-      change (f c)^[q - 0] 0 ≠ 0
-      rw [Nat.sub_zero]
-      change (f c)^[j k] 0 ≠ 0
-      obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hjk)
-      rw [hd, Function.iterate_succ_apply']
-      exact mul_ne_zero h.2.1.1 (Complex.exp_ne_zero _)
-    have hp : 0 < ‖p‖ := norm_pos_iff.mpr fun hp => hynz <| calc
-      y = φ p := (hφ.2.2.2.2.2 hk.1).symm
-      _ = 0 := hp ▸ hφ0
-    have hφu : UnivalentOn unitDisk φ := ⟨hφ.1, hφ.2.2.2.2.1.injOn⟩
-    have hlow := (hratio φ hφu hφ0 p hp hpk).1
-    obtain ⟨_, hlog⟩ := relativeLagMap_deriv_zero h.2.1 hk.2 hjk le_rfl hpair
-      (hcenter k hk.1) hφ hφ0
-    let F := (f c)^[q]
-    let logMap := relativeLagMap c 0 q q χ
-    change ‖deriv logMap 0‖ = 2 * ‖p * deriv φ p / φ p‖ * W k at hlog
-    have hcom : F ∘ χ = fun z => y * Complex.exp (logMap z) :=
-      funext (relativeLagMap_exp hjk le_rfl hpair)
-    have hf : Differentiable ℂ (f c) := fun z => (hasDerivAt_f c z).differentiableAt
-    have hF : Differentiable ℂ F := hf.iterate q
-    have hl0 : logMap 0 = 0 := by
-      change (f c)^[q - 1] (χ 0) - (f c)^[q - 1] 0 = 0
-      rw [hχ0, sub_self]
-    have hlogDiff : DifferentiableAt ℂ logMap 0 :=
-      ((hf.iterate (q - 1) (χ 0)).comp 0 (hχ.1.2 0 zero_mem_unitDisk)).sub_const _
-    have he := (((Complex.hasDerivAt_exp (logMap 0)).comp 0 hlogDiff.hasDerivAt).const_mul y).deriv
-    rw [hl0, Complex.exp_zero, one_mul] at he
-    change deriv (fun z => y * Complex.exp (logMap z)) 0 = y * deriv logMap 0 at he
-    have he' := ((hF (χ 0)).hasDerivAt.comp 0 (hχ.1.2 0 zero_mem_unitDisk).hasDerivAt).deriv
-    change deriv (F ∘ χ) 0 = deriv F (χ 0) * deriv χ 0 at he'
-    rw [hχ0, hcom, he] at he'
-    have hproduct := congrArg norm he'
-    change ‖y * deriv logMap 0‖ = ‖deriv F 0 * deriv χ 0‖ at hproduct
-    rw [norm_mul, norm_mul, ← hrad, hlog] at hproduct
-    change ‖y‖ * (2 * ‖p * deriv φ p / φ p‖ * W k) =
-      ‖D c q‖ * centralRadius c Γ q at hproduct
-    have hy : y = a c q := by
+    have ht : lagPoint c 0 q 0 = a c q := by
       change (f c)^[q - 0] 0 = (f c)^[q] 0
       rw [Nat.sub_zero]
-    have hRc : centralRadius c Γ q ≤ C * ‖y‖ := by
-      rw [hy]
-      exact hRk
-    have hW : 0 ≤ W k := relativeWidth_nonneg ..
-    have hprod : ‖y‖ * (2 * A * W k) ≤ ‖y‖ * (C * ‖D c q‖) := calc
-      _ ≤ ‖y‖ * (2 * ‖p * deriv φ p / φ p‖ * W k) := by gcongr
-      _ = ‖D c q‖ * centralRadius c Γ q := hproduct
-      _ ≤ ‖D c q‖ * (C * ‖y‖) := by gcongr
-      _ = _ := by ring
-    have hW' := le_of_mul_le_mul_left hprod (norm_pos_iff.mpr hynz)
-    exact (le_div_iff₀ (by positivity : (0 : ℝ) < 2 * A)).mpr (by
-      simpa only [mul_comm (W k)] using hW')
-  · simpa only [mul_zero, zero_div] using (hder.const_mul C).div_const (2 * A)
+    have hrad : lagRadius c Γ 0 q 0 q = centralRadius c Γ q := by
+      change conformalRadius (puzzlePiece c Γ (0 + q) (lagPoint c 0 q q))
+        (lagPoint c 0 q q) = centralRadius c Γ q
+      rw [hy, zero_add]
+      rfl
+    change -(1 / 2 * relativeWidth c Γ 0 q 0 q) ≤
+      lagRadius c Γ 0 q 0 q * ‖deriv ((f c)^[q]) (lagPoint c 0 q q)‖ /
+        (2 * ‖lagPoint c 0 q 0‖) - relativeWidth c Γ 0 q 0 q at herr
+    rw [hrad, hy, ht] at herr
+    have hpos : 0 < ‖a c q‖ := norm_pos_iff.mpr (iterate_ne_zero h.2.1.1 (show 0 < q from hj) 0)
+    have hb : centralRadius c Γ q * ‖D c q‖ / (2 * ‖a c q‖) ≤
+        C * ‖D c q‖ / 2 := by
+      apply (div_le_iff₀ (by positivity : 0 < 2 * ‖a c q‖)).mpr
+      calc
+        _ ≤ C * ‖a c q‖ * ‖D c q‖ := mul_le_mul_of_nonneg_right hRk (norm_nonneg _)
+        _ = _ := by ring
+    change relativeWidth c Γ 0 q 0 q ≤ C * ‖deriv ((f c)^[q]) 0‖
+    change centralRadius c Γ q * ‖deriv ((f c)^[q]) 0‖ / (2 * ‖a c q‖) ≤
+      C * ‖deriv ((f c)^[q]) 0‖ / 2 at hb
+    linarith only [herr, hb]
+  · simpa only [mul_zero] using hder.const_mul C
 
-private theorem count_small_derivative_of_width
-    (preliminary : Specs.YeChenExp.MPreGerm.vanishing_width_preliminary_germ_type)
-    (width : ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter)
-      (r : ℕ → ℝ) (j : ℕ → ℕ) (ζ : ℂ),
-      RelativeOrbitHistory c μ Γ U r (fun _ => 0) j ζ →
-      Tendsto (fun k => ‖D c (j k)‖) (freeFilter U) (𝓝 0) →
-      Tendsto (fun k => relativeWidth c Γ 0 (j k) 0 (j k)) (freeFilter U) (𝓝 0)) :
+open private inverse_of_close_shift uniform_relative_charts_of_small_charts
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermMarkedInverse
+open private germ_of_bounded_inverse
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermInverseLimit
+
+private def HasSourceFixedLimits : Prop :=
+  ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter)
+    (r : ℕ → ℝ) (j : ℕ → ℕ) (ζ : ℂ),
+    Specs.YeChenExp.MVanishingData.VanishingWidthHistory c μ Γ U r 0 (fun _ => 0) j ζ →
+    ∃ (T : ℕ → ℕ) (η : ℝ) (G : ℂ → ℂ), 0 < η ∧
+      (∀ᶠ k in freeFilter U, 1 ≤ T k ∧ T k < j k) ∧
+      Specs.YeChenExp.Limits.HolomorphicConvergesOn (freeFilter U)
+        (fun _ => disk ζ η) (disk ζ η) (Specs.YeChenExp.Scales.rescaledIterate c r T) G ∧
+      G ζ = ζ
+
+private theorem source_limits_of_shift_pair
+    (pairs : Specs.YeChenExp.MShiftPair.vanishing_width_shift_pair_type)
+    (charts : Specs.YeChenExp.MSmallCharts.small_relative_charts_type) :
+    HasSourceFixedLimits := by
+  intro c μ Γ U r j ζ hist
+  obtain ⟨ε, w, C, _, hw, _, a, b, T, l, h, s, e, hthird, _, _, hst, hdist, hrad⟩ :=
+    pairs c μ Γ U r 0 (fun _ => 0) j ζ hist
+  have hcharts :=
+    uniform_relative_charts_of_small_charts charts c μ Γ U r 0 (fun _ => 0) j ζ hist.1
+  obtain ⟨ρ, J, hρ, hT, ha, hb, hbr, _, hbound⟩ :=
+    inverse_of_close_shift s hist hcharts hw hthird
+      (hst.mono fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.1⟩) hdist
+  obtain ⟨η, G, hη, _, hconv, hfix⟩ :=
+    germ_of_bounded_inverse U (Specs.YeChenExp.Scales.rescaledIterate c r T) J _ _ ζ ρ
+      hρ ha hb (hbound hrad) hbr
+  exact ⟨T, η, G, hη, hT.mono (fun _ ht => ⟨ht.1, ht.2.1⟩), hconv, hfix⟩
+
+private theorem count_from_local_limits
+    (compareRadius : Specs.YeChenExp.MRadiusCompare.radius_compare_type)
+    (local_limit : HasSourceFixedLimits) :
     Specs.YeChenExp.MSmallDerivative.small_derivative_boundary_countable_type := by
   intro c μ Γ U r δ n hreg hΓ hr hδ hcut
   refine (limitFixedPoints_countable c U r hr).mono ?_
@@ -192,11 +148,20 @@ private theorem count_small_derivative_of_width
       by
         change Tendsto (fun k => (f c)^[j k - 0] 0 / (r k : ℂ)) (freeFilter U) (𝓝 ζ)
         exact hjterminal.congr fun k => by rw [Nat.sub_zero], ⟨δ, hδ, hintermediate⟩, hjeff⟩
-  obtain ⟨T, w, η, G, hw, hη, hT, _, _, hconv, _, hfix, _⟩ :=
-    preliminary c μ Γ U r 0 (fun _ => 0) j ζ
-      ⟨hhistory, width c μ Γ U r j ζ hhistory (hsmall j hj hjlim)⟩
+  have hwidth : Tendsto (fun k => relativeWidth c Γ 0 (j k) 0 (j k))
+      (freeFilter U) (𝓝 0) := by
+    obtain ⟨_, C, _, hC, hR⟩ := compareRadius c μ Γ hreg hΓ
+    refine source_width_tendsto_zero c μ Γ U r j ζ hhistory (C := C) ?_ (hsmall j hj hjlim)
+    filter_upwards [hj] with k hkj
+    have hmin : b c (j k) ≤ ENNReal.ofReal ‖a c (j k)‖ :=
+      Finset.inf_le (Finset.mem_Icc.mpr ⟨hkj.1, le_rfl⟩)
+    have hminReal : (b c (j k)).toReal ≤ ‖a c (j k)‖ := by
+      simpa only [ENNReal.toReal_ofReal (norm_nonneg _)] using
+        ENNReal.toReal_mono ENNReal.ofReal_ne_top hmin
+    exact (hR (j k) hkj.1).2.trans (mul_le_mul_of_nonneg_left hminReal hC.le)
+  obtain ⟨T, η, G, hη, hT, hconv, hfix⟩ := local_limit c μ Γ U r j ζ ⟨hhistory, hwidth⟩
   have hTn : ∀ᶠ k in freeFilter U, 1 ≤ T k ∧ T k ≤ n k :=
-    (hT.and hj).mono fun _ hk => ⟨hk.1.1, hk.1.2.1.le.trans hk.2.2⟩
+    (hT.and hj).mono fun _ hk => ⟨hk.1.1, hk.1.2.le.trans hk.2.2⟩
   obtain ⟨z, hzΩ, hz⟩ := Metric.mem_closure_iff.mp (frontier_subset_closure hfront) η hη
   have hmeet : (Metric.ball ζ η ∩ singularComplementComponent c U r n).Nonempty :=
     ⟨z, Metric.mem_ball.mpr (by rwa [dist_comm]), hzΩ⟩
@@ -220,19 +185,15 @@ theorem small_derivative_boundary_countable_conditional
     (preliminary : Specs.YeChenExp.MPreGerm.vanishing_width_preliminary_germ_type)
     (compareRadius : Specs.YeChenExp.MRadiusCompare.radius_compare_type) :
     Specs.YeChenExp.MSmallDerivative.small_derivative_boundary_countable_type := by
-  apply count_small_derivative_of_width preliminary
-  intro c μ Γ U r j ζ h hder
-  obtain ⟨_, C, _, hC, hR⟩ := compareRadius c μ Γ h.1 h.2.1
-  refine source_width_tendsto_zero c μ Γ U r j ζ h (C := C) ?_ hder
-  filter_upwards [h.2.2.2.2.1] with k hj
-  have hmin : b c (j k) ≤ ENNReal.ofReal ‖a c (j k)‖ :=
-    Finset.inf_le (Finset.mem_Icc.mpr ⟨hj, le_rfl⟩)
-  have hminReal : (b c (j k)).toReal ≤ ‖a c (j k)‖ := by
-    simpa only [ENNReal.toReal_ofReal (norm_nonneg _)] using
-      ENNReal.toReal_mono ENNReal.ofReal_ne_top hmin
-  exact (hR (j k) hj).2.trans (mul_le_mul_of_nonneg_left hminReal hC.le)
+  apply count_from_local_limits compareRadius
+  intro c μ Γ U r j ζ hist
+  obtain ⟨T, w, η, G, _, hη, hT, _, _, hconv, _, hfix, _⟩ :=
+    preliminary c μ Γ U r 0 (fun _ => 0) j ζ hist
+  exact ⟨T, η, G, hη, hT.mono (fun _ ht => ⟨ht.1, ht.2.1⟩), hconv, hfix⟩
 
 end YeChenExp
 
 theorem _root_.«YeChenExp».«small_derivative_boundary_countable» : _root_.«Specs».«YeChenExp».«MSmallDerivative».«small_derivative_boundary_countable_type» :=
-  @_root_.«YeChenExp».«small_derivative_boundary_countable_conditional» (@_root_.«YeChenExp».«vanishing_width_preliminary_germ») (@_root_.«YeChenExp».«radius_compare»)
+  YeChenExp.count_from_local_limits YeChenExp.radius_compare
+    (YeChenExp.source_limits_of_shift_pair YeChenExp.vanishing_width_shift_pair
+      YeChenExp.small_relative_charts)

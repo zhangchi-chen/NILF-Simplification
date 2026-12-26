@@ -1,3 +1,4 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtMinimum
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtImprovement
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtBalance
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.OpDirection
@@ -27,7 +28,8 @@ open RtOppDataSpec RtRelativeSpec RtExtendShortSpec RtImprovementSpec
 open private rect_antitone rect_move rect_open rect_convex opposite_chart_univalent
   rat_prefix_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 open private return_displacement_data from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtExtendShort
-open private a₀_tendsto mark_bounds a₀_small budget_subset_chart from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
+open private a₀_tendsto mark_bounds a₀_small from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
+open private direction_eventually select_eventually exp_eventually_le_pow from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBalance
 
 namespace OppositeImprovementProof
 
@@ -80,90 +82,8 @@ private theorem balanced_eventually (balance : RtBalanceSpec.balanceOppositeStep
     obtain ⟨⟨hsub, hmap, hact⟩, _⟩ := hprefix k le_rfl
     exact hnBad ⟨_, b₁, by have := ha.2.2.2.2.2.2.1; omega, hlo, hhi, hsub,
       fun z hz => ⟨_, hmap hz, hact z hz, by simpa only [sub_neg_eq_add] using herr z hz⟩⟩
-  let pair (n : ℕ) := if h : ∃ x : ℕ × ℝ, Balanced f (I n) (A n) x.1 x.2 then
-      h.choose else (1, 1)
-  refine ⟨fun n => (pair n).1, fun n => (pair n).2, ?_⟩
-  filter_upwards [hex] with n hn
-  have hp : ∃ x : ℕ × ℝ, Balanced f (I n) (A n) x.1 x.2 := by
-    obtain ⟨s, b, hb⟩ := hn
-    exact ⟨(s, b), hb⟩
-  simpa only [pair, dite_eq_left hp] using hp.choose_spec
-
-private theorem exp_eventually_le_pow {l : Filter ℕ} {a : ℕ → ℝ}
-    (ha : ∀ᶠ n in l, 0 < a n) (ha₀ : Tendsto a l (𝓝 0)) {K c δ : ℝ}
-    (hc : 0 < c) (hδ : 0 < δ) (m : ℕ) :
-    ∀ᶠ n in l, K * Real.exp (-c / Real.sqrt (a n)) ≤ δ * (a n) ^ m := by
-  have hr : Tendsto (fun n => Real.sqrt (a n)) l (𝓝 0) := by
-    simpa [Function.comp_def] using (Real.continuous_sqrt.tendsto 0).comp ha₀
-  have hx : Tendsto (fun n => c / Real.sqrt (a n)) l atTop :=
-    by
-      have hpos : Tendsto (fun n => Real.sqrt (a n)) l (𝓝[>] (0 : ℝ)) :=
-        tendsto_nhdsWithin_iff.mpr ⟨hr, ha.mono fun _ h => Real.sqrt_pos.mpr h⟩
-      simpa only [div_eq_mul_inv, Pi.inv_apply] using hpos.inv_tendsto_nhdsGT_zero.const_mul_atTop hc
-  have hl := (Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero (2 * m)).comp hx
-  have hk := hl.const_mul K
-  rw [mul_zero] at hk
-  filter_upwards [ha, hk.eventually (ge_mem_nhds (mul_pos hδ (pow_pos hc _)))] with n hn h
-  have hrn := Real.sqrt_pos.mpr hn
-  change K * ((c / Real.sqrt (a n)) ^ (2 * m) * Real.exp (-(c / Real.sqrt (a n)))) ≤
-    δ * c ^ (2 * m) at h
-  have hpow : Real.sqrt (a n) ^ (2 * m) = a n ^ m := by
-    rw [pow_mul, Real.sq_sqrt hn.le]
-  rw [div_pow, hpow, ← neg_div] at h
-  have hpos := pow_pos hn m
-  have hcpos := pow_pos hc (2 * m)
-  have hm := mul_le_mul_of_nonneg_right h (div_nonneg hpos.le hcpos.le)
-  convert hm using 1 <;> field_simp
-
-private theorem direction_along (direction : OpDirectionSpec.oppositeStepDirection_type)
-    {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg} {μ : SphereCoefficient univ}
-    (F : FreeUltrafilter) (ρ : ℝ) (P : ℕ → ℂ → S) (center : ℕ → ℂ)
-    (p q : ℕ → ℕ) (U V : ℕ → ℂ → ℂ) (d : ℕ → ℂ) (t e : ℕ → ℝ) (ν : ℂ)
-    (hμ : FieldsSpec.NormalizedJuliaField hd f μ) (hρ : 0 < ρ)
-    (hν : ν ≠ 0)
-    (hgood : ∀ᶠ n in freeFilter F,
-      DiskSpec.PlaneSphereUnivalentOn (disk (center n) ρ) (P n) ∧
-        0 < p n ∧ 0 < q n ∧ d n ≠ 0 ∧ t n ≠ 0 ∧ 0 < e n ∧ t n * (d n).re ≤ 0)
-    (he : Tendsto e (freeFilter F) (𝓝 0))
-    (hL : Tendsto (fun n => max ‖d n‖ |t n|) (freeFilter F) (𝓝 0))
-    (hstep : ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ n in freeFilter F, ∀ z ∈ disk (center n) (ρ / 2),
-      U n z ∈ disk (center n) ρ ∧ V n z ∈ disk (center n) ρ ∧
-      ratIterate f (p n) (P n z) = P n (U n z) ∧
-      ratIterate f (q n) (P n z) = P n (V n z) ∧
-      ‖U n z - (z + d n)‖ ≤ C * e n * ‖d n‖ ∧
-      ‖V n z - (z + (t n : ℂ))‖ ≤ C * e n * |t n|)
-    (hfield : CoefficientTendstoLocallyL1 (freeFilter F)
-      (fun n => disk 0 (ρ / max ‖d n‖ |t n|))
-      (fun n => planeSphereBeltramiPull
-        (fun z => P n (center n + ((max ‖d n‖ |t n| : ℝ) : ℂ) * z)) μ)
-      univ (fun _ => ν)) :
-    LimitSpec.ScaleIsBigO (freeFilter F) (fun n => |(d n).im| / ‖d n‖) e := by
-  classical
-  let l := freeFilter F
-  let _ : l.NeBot := inferInstanceAs F.val.toFilter.NeBot
-  let G n := DiskSpec.PlaneSphereUnivalentOn (disk (center n) ρ) (P n) ∧
-    0 < p n ∧ 0 < q n ∧ d n ≠ 0 ∧ t n ≠ 0 ∧ 0 < e n ∧ t n * (d n).re ≤ 0
-  obtain ⟨k, hk⟩ := hgood.exists
-  let g n := if G n then n else k
-  have hid : g =ᶠ[l] id := hgood.mono fun n hn => ite_eq_left hn
-  have hG (n : ℕ) : G (g n) := by
-    by_cases hn : G n
-    · simpa only [g, ite_eq_left hn] using hn
-    · simpa only [g, ite_eq_right hn] using hk
-  have hg : Tendsto g l l := tendsto_id.congr' hid.symm
-  obtain ⟨C, hC, hstep⟩ := hstep
-  have hf := direction (hd := hd) F ρ (P ∘ g) (center ∘ g) (p ∘ g) (q ∘ g)
-    (U ∘ g) (V ∘ g) (d ∘ g) (t ∘ g) (e ∘ g) ν hμ hρ hG
-    (he.comp hg) (hL.comp hg) ⟨C, hC, hg.eventually hstep⟩ hν
-    ⟨fun K hK hKV => hg.eventually (hfield.1 K hK hKV),
-      fun K hK hKV =>
-        let hz := hfield.2 K hK hKV
-        ⟨hz.1, hg.eventually hz.2.1, hz.2.2.comp hg⟩⟩
-  refine ⟨hgood.mono fun n hn => hn.2.2.2.2.2.1, ?_⟩
-  obtain ⟨C', hC'⟩ := Asymptotics.isBigO_iff_isBigOWith.mp hf.2
-  refine Asymptotics.IsBigO.of_bound C' ?_
-  filter_upwards [hC'.bound, hid] with n hn heq
-  simpa only [comp_apply, show g n = n from heq] using hn
+  obtain ⟨s, hs⟩ := select_eventually hex
+  exact ⟨s, select_eventually hs⟩
 
 private theorem inverse_derivative {D V : Set ℂ} {Ψ : ℂ → ℂ}
     (hΨ : DiskSpec.UnivalentOn D Ψ) (hsub : V ⊆ Ψ '' D)
@@ -249,51 +169,6 @@ private theorem old_marks_in_trim {d : ℕ} {f : Rat d} {μ : SphereCoefficient 
   · change |A.zPlus.re| < _ ∧ _ < A.zPlus.im ∧ A.zPlus.im < _
     exact ⟨by linarith, by linarith, by linarith⟩
 
-private theorem marked_le_two_steps {d : ℕ} {f : Rat d} {μ : SphereCoefficient univ}
-    {ν : UnitPhase} {I : OppositeInitialData} {A : OppositeChoice}
-    (hI : IsOppositeInitialData f μ ν I) (hA : IsOppositeChoice f I A)
-    (hsmall : I.a₀ < 1 / 10000)
-    {z : ℂ} (hz : disk z (1 / 4) ⊆ oppositeRectangle A 0)
-    (hc : A.change z = I.cStar) :
-    ∃ h : I.cStar ∈ chartReturnDomain f A.exactTime I.domain I.chart,
-      markedDisplacement f I A.exactTime h ≤ 2 * A.a := by
-  obtain ⟨ha, ha₀, hba, hb₀, hsign, _, _, hCs, hbudget, _, _, _, _, hder, hstep, _⟩ := hA
-  let w := z + (A.sign * A.a : ℝ)
-  have hnorm : ‖w - z‖ = A.a := by
-    simp only [w, add_sub_cancel_left, Complex.norm_real, Real.norm_eq_abs, abs_mul, abs_of_pos ha]
-    rcases hsign with h | h <;> simp [h]
-  have hz0 : z ∈ oppositeRectangle A 0 := hz (Metric.mem_ball_self (by norm_num))
-  have hw0 : w ∈ oppositeRectangle A 0 := hz (by
-    change dist w z < 1 / 4
-    rw [dist_eq_norm, hnorm]
-    linarith)
-  have hr := Real.sqrt_nonneg A.a
-  obtain ⟨hU, hmap, hact⟩ := hstep
-  have hzV : z ∈ oppositeRectangle A (-(6 * A.b + 4 * Real.sqrt A.a)) :=
-    rect_antitone A (by linarith) hz0
-  have hzI : I.cStar ∈ I.domain := hc ▸ (hU hzV).2
-  have hwI : A.change w ∈ I.domain := (hmap hzV).2
-  have heq : ratIterate f A.exactTime (I.chart I.cStar) = I.chart (A.change w) := by
-    simpa only [RtOppDataSpec.oppositeChart, comp_apply, hc, w] using hact z hzV
-  let h : I.cStar ∈ chartReturnDomain f A.exactTime I.domain I.chart :=
-    ⟨hzI, _, hwI, heq.symm⟩
-  refine ⟨h, ?_⟩
-  change ‖chartInverse I.domain I.chart (ratIterate f A.exactTime (I.chart I.cStar)) -
-    I.cStar‖ ≤ 2 * A.a
-  rw [heq, show chartInverse I.domain I.chart (I.chart (A.change w)) = A.change w from
-    hI.1.2.leftInvOn_invFunOn hwI, ← hc]
-  let V := oppositeRectangle A (-(8 * A.b + 5 * Real.sqrt A.a))
-  have hZ : z ∈ V := rect_antitone A (by linarith) hz0
-  have hW : w ∈ V := rect_antitone A (by linarith) hw0
-  have hLip := (rect_convex A (-(8 * A.b + 5 * Real.sqrt A.a))).norm_image_sub_le_of_norm_deriv_le
-    (fun x hx => hCs.1.2 x (hbudget hx)) (C := 2) (fun x hx => by
-      have hh := (max_le_iff.mp (hder x hx)).2
-      have ht := norm_add_le (deriv A.change x - 1) (1 : ℂ)
-      rw [sub_add_cancel, norm_one] at ht
-      linarith) hZ hW
-  simpa only [hnorm] using hLip
-
-
 private theorem near_translation_in_coords {d : ℕ} {f : Rat d}
     {U W : Set ℂ} {P : ℂ → S} {p : ℕ} {v : ℂ} {ε : ℝ}
     (hP : InjOn P U) (h : ChartPowerNearTranslation f p U P W v ε) {z : ℂ}
@@ -306,7 +181,7 @@ private theorem near_translation_in_coords {d : ℕ} {f : Rat d}
     exact hP.leftInvOn_invFunOn hw
   dsimp only
   rw [he']
-  exact ⟨hw, he, by convert hb using 1 <;> abel⟩
+  exact ⟨hw, he, by convert hb using 1; abel_nf⟩
 
 private theorem direction_small_angle (direction : OpDirectionSpec.oppositeStepDirection_type)
     {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg} {μ : SphereCoefficient univ}
@@ -337,10 +212,13 @@ private theorem direction_small_angle (direction : OpDirectionSpec.oppositeStepD
   obtain ⟨C, hC, hsteps⟩ := hstep
   have ht : Tendsto (fun n => a n ^ 5) (freeFilter F) (𝓝 0) := by
     simpa using (ha.pow 5).mono_left hF
-  have hdir := direction_along direction F ρ P center p q U V d t (fun n => a n ^ 5)
-    ν hμ hρ hν (hF (hgood.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+  have hdir := direction_eventually
+    (r := ρ) (P := P) (center := center) (p := p) (q := q)
+    (U := U) (V := V) (d := d) (t := t) (e := fun n => a n ^ 5) (ν := ν)
+    direction F hμ hρ
+    (hF (hgood.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
       h.2.2.2.2.1, pow_pos h.2.2.2.2.2.1 _, h.2.2.2.2.2.2⟩))
-    ht (hL.mono_left hF) ⟨C, hC, hF hsteps⟩ (coefficient_mono hF hfield)
+    ht (hL.mono_left hF) ⟨C, hC, hF hsteps⟩ hν (coefficient_mono hF hfield)
   obtain ⟨M, hM⟩ := Asymptotics.isBigO_iff_isBigOWith.mp hdir.2
   have hMa : Tendsto (fun n => M * a n) (freeFilter F) (𝓝 0) := by
     simpa using (ha.mono_left hF).const_mul M
@@ -373,7 +251,7 @@ private theorem select_comparison_step {d : ℕ} {f : Rat d}
     obtain ⟨hd, hm, he⟩ := hA.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     refine ⟨A.exactTime, t, hA.2.2.2.2.2.1, ht.ge, by rw [ht]; linarith,
       ?_, hsub.trans hd, ?_⟩
-    · convert mul_nonpos_of_nonpos_of_nonneg h ha.le using 1 <;> dsimp [t] <;> ring
+    · convert mul_nonpos_of_nonpos_of_nonneg h ha.le using 1; dsimp [t]; ring
     · intro z hz
       refine ⟨z + (t : ℂ), hm (hsub hz), he z (hsub hz), ?_⟩
       rw [add_sub_cancel_left, sub_self, norm_zero]
@@ -434,7 +312,7 @@ private theorem real_step_error {a : ℝ} {m w z : ℂ} (ha : 0 < a)
     apply Complex.ext <;> simp
   calc
     ‖w - z - (m.re : ℂ)‖ = ‖(w - z - m) + (m - (m.re : ℂ))‖ := by
-      congr 1 <;> abel
+      congr 1; abel
     _ ≤ ‖w - z - m‖ + |m.im| := by
       simpa [heq, norm_mul, Complex.norm_I, Complex.norm_real] using
         norm_add_le (w - z - m) (m - (m.re : ℂ))
@@ -524,7 +402,7 @@ private theorem straightens_return
     · intro z hz
       rw [hrect, add_zero] at hz
       have he : ‖M z - z - m‖ ≤ (A.a ^ 4 / 4) * ‖m‖ := by
-        convert (hcoord z hz).2.2 using 1 <;> abel
+        convert (hcoord z hz).2.2 using 1; abel_nf
       simpa [RtRectangleDefSpec.rectangleStepVector, phase] using
         (real_step_error ha ha₁ hm hangle he).2
   obtain ⟨Ψ, hΨ, him, hmaps, hconj, hclose⟩ := hstraight c phase X Y _ _ _ M hinput
@@ -969,7 +847,7 @@ theorem improveOppositeChoice_conditional
     intro z hz
     exact (he'.2 z hz).trans (by
       have hh := mul_le_mul_of_nonneg_right hen (norm_nonneg (m n))
-      convert hh using 1 <;> ring)
+      convert hh using 1; ring)
   have hnear : ∀ᶠ n in atTop, ChartPowerNearTranslation f (p n) (U n) (P n) (R n (10 * r n))
       (m n) ((a n) ^ 5 * ‖m n‖) := hnear_of (by
     have he := exp_eventually_le_pow (hA.mono fun _ h => h.1) ha (K := K) hc
@@ -982,14 +860,11 @@ theorem improveOppositeChoice_conditional
     exact he.mono fun _ hh => hh.trans (by ring_nf; exact le_rfl))
   let Comp n j t := 0 < j ∧ a n ≤ |t| ∧ |t| ≤ 2 * a n ∧ t * (m n).re ≤ 0 ∧
     ChartPowerNearTranslation f j (U n) (P n) (R n 0) (t : ℂ) (2 * (a n) ^ 6)
-  let compare (n : ℕ) := if h : ∃ pair : ℕ × ℝ, Comp n pair.1 pair.2 then h.choose else (1, 1)
-  let j n := (compare n).1
-  let t n := (compare n).2
-  have hcompare : ∀ᶠ n in atTop, Comp n (j n) (t n) := by
+  have hcmp : ∀ᶠ n in atTop, ∃ j t, Comp n j t := by
     filter_upwards [hA, hbal] with n hn hbn
-    obtain ⟨k, v, h⟩ := select_comparison_step hn hbn (m n)
-    have hex : ∃ pair : ℕ × ℝ, Comp n pair.1 pair.2 := ⟨(k, v), h⟩
-    simpa only [j, t, compare, dite_eq_left hex] using hex.choose_spec
+    exact select_comparison_step hn hbn (m n)
+  obtain ⟨j, hj⟩ := select_eventually hcmp
+  obtain ⟨t, hcompare⟩ := select_eventually hj
   have hdata : ∀ᶠ n in atTop, 0 < p n ∧ 0 < j n ∧ m n ≠ 0 ∧
       ‖m n‖ ≤ 2 * oppositeReturnGamma * a n ∧
       a n ≤ |t n| ∧ |t n| ≤ 2 * a n ∧ t n * (m n).re ≤ 0 := by
@@ -1004,42 +879,31 @@ theorem improveOppositeChoice_conditional
   have hFlim : Tendsto (fun n => 64 * C' * r n ^ 3) atTop (𝓝 0) :=
     by simpa using (hr.pow 3).const_mul (64 * C')
   have hrlim : Tendsto (fun n => r n / 4) atTop (𝓝 0) := by simpa using hr.div_const 4
-  let Outcome n B := IsOppositeChoice f (I n) B ∧
-    B.a ≤ 2 * oppositeReturnGamma * a n ∧ Real.sqrt B.a < r n / 1000 ∧
-    a n ≤ B.b ∧ B.b ≤ 2 * a n ∧
-    oppositeRectangle B (-(8 * B.b + 5 * Real.sqrt B.a)) ⊆ R n (15 * r n) ∧
-    2 * B.a < a n / 2
-  have hex : ∀ᶠ n in atTop, ∃ B, Outcome n B := by
-    filter_upwards [hI.2.2.1, hA, a₀_small hI, hdata, hnear', hcompare, hangle,
-      hrlim.eventually (gt_mem_nhds hr₀),
-      hεlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 1024 by norm_num)),
-      hElim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 8 by norm_num)),
-      hFlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 16 by norm_num))]
-      with n hin han hsmall hn hret' hcomp hang hrn hε hE hF
-    have hap : 0 < a n := han.1
-    obtain ⟨hε', hE', hF'⟩ := straightening_budget hap (Real.sqrt_pos.mpr hap)
-      (Real.sq_sqrt hap.le) hε hE hF
-    obtain ⟨hmre, Ψ, hΨ, him, hmaps, hconj, hclose⟩ :=
-      straightens_return hstraight hin han hsmall hrn hε' hn.2.2.1 hn.2.2.2.1 hang hret'
-    have hmag := (Complex.abs_re_le_norm _).trans hn.2.2.2.1
-    obtain ⟨B, hB, hBa, hBb, hBr, hBrect⟩ := choice_from_straightening
-      hin han hsmall hn.1 hcomp.1 hmre hmag hcomp.2.1 hcomp.2.2.1 hcomp.2.2.2.1
-      hE' hF' hret' hcomp.2.2.2.2 hΨ him hmaps hconj hclose
-    refine ⟨B, hB, by rwa [hBa], hBr, by rw [hBb]; exact hcomp.2.1,
-      by rw [hBb]; exact hcomp.2.2.1, hBrect, ?_⟩
-    have hgamma : 4 * oppositeReturnGamma < (1 : ℝ) / 2 := by
-      norm_num [oppositeReturnGamma, RtOppDataSpec.oppositeReturnGamma]
-    rw [hBa]
-    nlinarith only [mul_lt_mul_of_pos_right hgamma hap, hmag]
-  let B n := if h : ∃ B, Outcome n B then h.choose else A n
-  have hB : ∀ᶠ n in atTop, Outcome n (B n) := by
-    filter_upwards [hex] with n hn
-    simpa only [B, dite_eq_left hn] using hn.choose_spec
-  filter_upwards [hB, hI.2.2.1, a₀_small hI, centralGoodCenter hI (hB.mono fun _ h => h.1)]
-    with n hBn hin hsmall hcenter
-  obtain ⟨h, hm⟩ := marked_le_two_steps hin hBn.1 hsmall hcenter.2.1 hcenter.1
-  exact ⟨B n, hBn.1, hBn.2.1, hBn.2.2.1, hBn.2.2.2.1, hBn.2.2.2.2.1,
-    hBn.2.2.2.2.2.1, h, hm, hBn.2.2.2.2.2.2⟩
+  have hb : ∀ᶠ n in atTop, (I n).b₀ ≤ 1 / 100 :=
+    (hI.2.2.2.1.eventually (gt_mem_nhds (by norm_num : (0 : ℝ) < 1 / 100))).mono
+      (fun _ h => h.le)
+  filter_upwards [hI.2.2.1, hb, hA, a₀_small hI, hdata, hnear', hcompare, hangle,
+    hrlim.eventually (gt_mem_nhds hr₀),
+    hεlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 1024 by norm_num)),
+    hElim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 8 by norm_num)),
+    hFlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 16 by norm_num))]
+    with n hin hbn han hsmall hn hret' hcomp hang hrn hε hE hF
+  have hap : 0 < a n := han.1
+  obtain ⟨hε', hE', hF'⟩ := straightening_budget hap (Real.sqrt_pos.mpr hap)
+    (Real.sq_sqrt hap.le) hε hE hF
+  obtain ⟨hmre, Ψ, hΨ, him, hmaps, hconj, hclose⟩ :=
+    straightens_return hstraight hin han hsmall hrn hε' hn.2.2.1 hn.2.2.2.1 hang hret'
+  have hmag := (Complex.abs_re_le_norm _).trans hn.2.2.2.1
+  obtain ⟨B, hB, hBa, hBb, hBr, hBrect⟩ := choice_from_straightening
+    hin han hsmall hn.1 hcomp.1 hmre hmag hcomp.2.1 hcomp.2.2.1 hcomp.2.2.2.1
+    hE' hF' hret' hcomp.2.2.2.2 hΨ him hmaps hconj hclose
+  obtain ⟨h, _, hm⟩ := markedDisplacementBounds f μ ν (I n) hin hbn B hB
+  refine ⟨B, hB, by rwa [hBa], hBr, by rw [hBb]; exact hcomp.2.1,
+    by rw [hBb]; exact hcomp.2.2.1, hBrect, h, hm, ?_⟩
+  have hgamma : 4 * oppositeReturnGamma < (1 : ℝ) / 2 := by
+    norm_num [oppositeReturnGamma, RtOppDataSpec.oppositeReturnGamma]
+  rw [hBa]
+  nlinarith only [mul_lt_mul_of_pos_right hgamma hap, hmag]
 
 end YeChenII
 

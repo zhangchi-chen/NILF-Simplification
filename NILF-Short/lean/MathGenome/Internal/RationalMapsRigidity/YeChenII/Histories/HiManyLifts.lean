@@ -1,3 +1,4 @@
+import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch10.ClassicalDomains
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiManyLifts
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiRescaled
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
@@ -508,23 +509,13 @@ private theorem rightHalfPlane_eq : rightHalfPlane = orientedHalfPlane 0 Complex
   ext z
   simp [rightHalfPlane, orientedHalfPlane, Complex.mul_im]
 
+open private inverse_pair_cover from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
+
 private theorem biholomorphic_cover {V U : Set ℂ} {p q : ℂ → ℂ}
     (h : D12Complex.BiholomorphicPair V U p q) :
     CoverdefsSpec.IsPlaneHolomorphicCover V U p := by
-  let e := D12Complex.PlanarEquivalences.biholomorphicPairHomeomorph h
-  refine ⟨h.1, h.2.1.1, ⟨h.2.2.1, e.surjective, ?_⟩, ?_⟩
-  · change IsCoveringMap e
-    intro x
-    apply IsEvenlyCovered.to_isEvenlyCovered_preimage (I := Unit)
-    refine ⟨inferInstance, univ, trivial, isOpen_univ, by simp, ?_⟩
-    let H : ↥(e ⁻¹' (univ : Set ↥U)) ≃ₜ ↥(univ : Set ↥U) × Unit :=
-      (Homeomorph.setCongr (preimage_univ : e ⁻¹' univ = univ)).trans
-        ((Homeomorph.Set.univ V).trans (e.trans ((Homeomorph.Set.univ U).symm.trans
-          (Homeomorph.prodUnique ↥(univ : Set ↥U) Unit).symm)))
-    exact ⟨H, fun _ => rfl⟩
-  · intro x hx
-    exact ⟨V, U, q, h.1.1, h.2.1.1, hx, h.2.2.1 hx, Subset.rfl, Subset.rfl,
-      h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2, h.2.1⟩
+  exact inverse_pair_cover (M := .plane) (N := .plane)
+    h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2
 
 private theorem distance_of_disk_pair {C : Set ℂ} {p q : ℂ → ℂ}
     (h : D12Complex.BiholomorphicPair DiskSpec.unitDisk C p q)
@@ -539,9 +530,7 @@ private theorem distance_of_disk_pair {C : Set ℂ} {p q : ℂ → ℂ}
       (fun z hz => (h.1.2 z hz).continuousAt.continuousWithinAt)
   have h0 : (0 : ℂ) ∈ DiskSpec.unitDisk := Metric.mem_ball_self zero_lt_one
   have hp0 := h.2.2.1 h0
-  have hc : connectedComponentIn C (p 0) = C :=
-    Subset.antisymm (connectedComponentIn_subset _ _)
-      (hC.subset_connectedComponentIn hp0 Subset.rfl)
+  have hc : connectedComponentIn C (p 0) = C := hC.connectedComponentIn hp0
   have hcover : RadiusSpec.PointedDiskCover (M := .plane) C (p 0) p :=
     ⟨hp0, by rw [hc]; exact biholomorphic_cover h, rfl⟩
   have hd := distance_lift hcover (q x) (h.2.2.2.1 hx) y (hc.symm ▸ hy)
@@ -600,18 +589,8 @@ theorem puncturePath : puncturePath_type := by
       rw [rightHalfPlane_eq]
       exact (halfPlaneMetric 0 Complex.I (by simp)).1
     have hpq : D12Complex.BiholomorphicPair D C (Ψ ∘ P) (Q ∘ Φ) := by
-      refine ⟨Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .plane)
-        hH.2.1 hΦ.2.1 hH.2.2.2.1,
-        Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .plane)
-          hΦ.1 hH.1 hΦ.2.2.1, hΦ.2.2.2.1.comp hH.2.2.2.1, hH.2.2.1.comp hΦ.2.2.1, ?_, ?_⟩
-      · intro z hz
-        change Q (Φ (Ψ (P z))) = z
-        rw [hΦ.2.2.2.2.2 (hH.2.2.2.1 hz)]
-        exact hH.2.2.2.2.2 hz
-      · intro z hz
-        change Ψ (P (Q (Φ z))) = z
-        rw [hH.2.2.2.2.1 (hΦ.2.2.1 hz)]
-        exact hΦ.2.2.2.2.1 hz
+      exact D12Complex.ClassicalDomains.biholomorphicPair_symm
+        (D12Complex.ClassicalDomains.biholomorphicPair_comp hΦ hH)
     have haH : (ν : ℂ) ∈ rightHalfPlane := by simpa [rightHalfPlane] using hν
     have hbH := deckCoordinate_mem m haH
     change CoverdefsSpec.planeHyperbolicDistance C (Ψ (ν : ℂ))

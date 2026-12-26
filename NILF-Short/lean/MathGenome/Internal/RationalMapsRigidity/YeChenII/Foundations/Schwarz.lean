@@ -1,3 +1,4 @@
+import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch10.ClassicalDomains
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.Schwarz
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch06.SchwarzPick
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch10.ElementaryMaps
@@ -425,33 +426,13 @@ open D12Complex.ElementaryMaps (cayley_denominator cayley_biholomorphicPair)
 private lemma orientedHalfPlane_pair (o u : ℂ) (hu : u ≠ 0) :
     BiholomorphicPair (orientedHalfPlane o u) 𝔻
       (halfPlaneToDisk o u) (halfPlaneFromDisk o u) := by
-  let F : ℂ → ℂ := fun z => u * (z - o)
-  let G : ℂ → ℂ := fun z => o + u⁻¹ * z
-  have hm : MapsTo F (orientedHalfPlane o u) D12Complex.upperHalfPlane := fun _ hz => hz
-  have hGF (z : ℂ) : G (F z) = z := by simp [G, F, hu]
-  have hFG (z : ℂ) : F (G z) = z := by simp [G, F, hu]
-  have hp := cayley_biholomorphicPair
-  have hmap : MapsTo (halfPlaneToDisk o u) (orientedHalfPlane o u) 𝔻 :=
-    fun _ hz => (inDisk_iff _).mpr (hp.2.2.1 (hm hz))
-  have hback : MapsTo (halfPlaneFromDisk o u) 𝔻 (orientedHalfPlane o u) := by
-    intro w hw
-    change 0 < (F (G (cayleyInverse w))).im
-    rw [hFG]
-    exact hp.2.2.2.1 ((inDisk_iff _).mp hw)
-  have hF (z : ℂ) : DifferentiableAt ℂ F z := (differentiableAt_id.sub_const o).const_mul u
-  have hG (z : ℂ) : DifferentiableAt ℂ G z := (differentiableAt_id.const_mul u⁻¹).const_add o
-  refine ⟨⟨?_, fun z hz => (hp.1.2 (F z) (hm hz)).comp z (hF z)⟩,
-    ⟨isOpen_ball, fun w hw => (hG _).comp w (hp.2.1.2 w ((inDisk_iff _).mp hw))⟩,
-    hmap, hback, ?_, ?_⟩
-  · exact isOpen_lt continuous_const (Complex.continuous_im.comp (continuous_const.mul
-      (continuous_id.sub continuous_const)))
-  · intro z hz
-    change G (cayleyInverse (cayley (F z))) = z
-    rw [hp.2.2.2.2.1 (hm hz), hGF]
-  · intro w hw
-    change cayley (F (G (cayleyInverse w))) = w
-    rw [hFG]
-    exact hp.2.2.2.2.2 ((inDisk_iff _).mp hw)
+  have hp := D12Complex.ClassicalDomains.halfPlane_biholomorphicPair
+    o u⁻¹ (inv_ne_zero hu)
+  have he : D12Complex.unitDisk = 𝔻 := Set.ext fun z => (inDisk_iff z).symm
+  have hz (z : ℂ) : (z - o) / u⁻¹ = u * (z - o) := by
+    rw [div_inv_eq_mul, mul_comm]
+  simp only [he, hz] at hp
+  exact hp
 
 private lemma cayley_density {w : ℂ} (hw : w ∈ D12Complex.upperHalfPlane) :
     diskDensity (cayley w) * ‖deriv cayley w‖ = 1 / w.im := by

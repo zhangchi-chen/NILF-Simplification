@@ -1,3 +1,4 @@
+import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch10.ClassicalDomains
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiInterior
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiRoot
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiShiftCut
@@ -262,43 +263,23 @@ private theorem lag_radius_limit {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
 
 open private biholomorphic_cover rightHalfPlane_eq from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiManyLifts
 
-private theorem compose_plane_pairs {U V W : Set ℂ} {P Pinv Q Qinv : ℂ → ℂ}
-    (hP : D12Complex.BiholomorphicPair U V P Pinv)
-    (hQ : D12Complex.BiholomorphicPair V W Q Qinv) :
-    D12Complex.BiholomorphicPair U W (Q ∘ P) (Pinv ∘ Qinv) := by
-  refine ⟨Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .plane)
-    hP.1 hQ.1 hP.2.2.1,
-    Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .plane)
-    hQ.2.1 hP.2.1 hQ.2.2.2.1, hQ.2.2.1.comp hP.2.2.1,
-    hP.2.2.2.1.comp hQ.2.2.2.1, ?_, ?_⟩
-  · intro z hz
-    change Pinv (Qinv (Q (P z))) = z
-    rw [hQ.2.2.2.2.1 (hP.2.2.1 hz), hP.2.2.2.2.1 hz]
-  · intro z hz
-    change Q (P (Pinv (Qinv z))) = z
-    rw [hP.2.2.2.2.2 (hQ.2.2.2.1 hz), hQ.2.2.2.2.2 hz]
+open D12Complex.ClassicalDomains (biholomorphicPair_comp biholomorphicPair_symm)
 
 private theorem puncture_hyperbolic {C : Set ℂ} {Φ Ψ : ℂ → ℂ}
     (hΦ : D12Complex.BiholomorphicPair C rightHalfPlane Φ Ψ)
     (hC : IsPreconnected C) : IsPlaneHyperbolic C := by
   let P := SchwarzSpec.halfPlaneFromDisk 0 Complex.I
   let Q := SchwarzSpec.halfPlaneToDisk 0 Complex.I
-  have hpq : D12Complex.BiholomorphicPair unitDisk rightHalfPlane P Q := by
+  have hH : D12Complex.BiholomorphicPair rightHalfPlane unitDisk Q P := by
     rw [rightHalfPlane_eq]
-    have h := (halfPlaneMetric 0 Complex.I (by simp)).1
-    exact ⟨h.2.1, h.1, h.2.2.2.1, h.2.2.1, h.2.2.2.2.2, h.2.2.2.2.1⟩
-  have hψ : D12Complex.BiholomorphicPair rightHalfPlane C Ψ Φ :=
-    ⟨hΦ.2.1, hΦ.1, hΦ.2.2.2.1, hΦ.2.2.1, hΦ.2.2.2.2.2, hΦ.2.2.2.2.1⟩
-  have hPC := compose_plane_pairs hpq hψ
+    exact (halfPlaneMetric 0 Complex.I (by simp)).1
+  have hPC := biholomorphicPair_symm (biholomorphicPair_comp hΦ hH)
   refine ⟨hΦ.1.1, fun x hx => ?_⟩
   let a := Q (Φ x)
   obtain ⟨ha, _, hzero⟩ := diskAutomorphism_normalized a (hPC.2.2.2.1 hx)
-  have ha' : D12Complex.BiholomorphicPair unitDisk unitDisk
-      (D12Complex.DiskPhiInv a) (D12Complex.DiskPhi a) :=
-    ⟨ha.2.1, ha.1, ha.2.2.2.1, ha.2.2.1, ha.2.2.2.2.2, ha.2.2.2.2.1⟩
   refine ⟨(Ψ ∘ P) ∘ D12Complex.DiskPhiInv a, hx, ?_, ?_⟩
   · rw [hC.connectedComponentIn hx]
-    exact biholomorphic_cover (compose_plane_pairs ha' hPC)
+    exact biholomorphic_cover (biholomorphicPair_comp (biholomorphicPair_symm ha) hPC)
   · change (Ψ ∘ P) (D12Complex.DiskPhiInv a 0) = x
     rw [hzero]
     exact hPC.2.2.2.2.2 hx

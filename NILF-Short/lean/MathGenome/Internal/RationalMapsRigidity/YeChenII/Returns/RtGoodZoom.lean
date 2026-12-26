@@ -1,3 +1,5 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtGoodZoom
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOppData
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Change
@@ -11,6 +13,8 @@ open scoped Topology NNReal ENNReal
 noncomputable section
 
 namespace YeChenII
+
+open private rect_convex rect_antitone from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 
 namespace GoodZoomProof
 
@@ -39,35 +43,15 @@ private theorem disk_in_rectangle {A : OppositeChoice} {x : ℂ} {m : ℝ}
   rw [abs_lt] at hi
   exact ⟨by linarith, by linarith, by linarith⟩
 
-private theorem rectangle_convex (A : OppositeChoice) (t : ℝ) : Convex ℝ (oppositeRectangle A t) := by
-  let H := 3 / 2 + 24 * Real.sqrt A.a - t
-  let L := A.zMinus.im - 20 * Real.sqrt A.a + t
-  let U := A.zPlus.im + 20 * Real.sqrt A.a - t
-  have heq : oppositeRectangle A t =
-      Complex.reCLM ⁻¹' Ioo (-H) H ∩ Complex.imCLM ⁻¹' Ioo L U := by
-    ext x
-    change (|x.re| < H ∧ L < x.im ∧ x.im < U) ↔
-      (-H < x.re ∧ x.re < H) ∧ L < x.im ∧ x.im < U
-    rw [abs_lt]
-  rw [heq]
-  exact ((convex_Ioo _ _).linear_preimage Complex.reCLM.toLinearMap).inter
-    ((convex_Ioo _ _).linear_preimage Complex.imCLM.toLinearMap)
-
 private abbrev budgetRectangle (A : OppositeChoice) : Set ℂ :=
   oppositeRectangle A (-(8 * A.b + 5 * Real.sqrt A.a))
-
-private theorem rectangle_mono_trim {A : OppositeChoice} {s t : ℝ} (h : s ≤ t) :
-    oppositeRectangle A t ⊆ oppositeRectangle A s := by
-  intro x hx
-  rcases hx with ⟨hx, hl, hu⟩
-  exact ⟨by linarith, by linarith, by linarith⟩
 
 private theorem rectangle_subset_budget {d : ℕ} {f : RatdefsSpec.Rat d}
     {I : OppositeInitialData} {A : OppositeChoice} (hA : IsOppositeChoice f I A) :
     oppositeRectangle A 0 ⊆ budgetRectangle A := by
   have ha := hA.1
   have hb := hA.2.2.1
-  exact rectangle_mono_trim (by linarith [Real.sqrt_nonneg A.a])
+  exact rect_antitone A (by linarith [Real.sqrt_nonneg A.a])
 
 private theorem budget_rectangle_data {d : ℕ} {f : RatdefsSpec.Rat d}
     {I : OppositeInitialData} {A : OppositeChoice} (hA : IsOppositeChoice f I A) :
@@ -90,7 +74,7 @@ private theorem change_distance {d : ℕ} {f : RatdefsSpec.Rat d}
   have hhol := hA.2.2.2.2.2.2.2.1.1
   simp only [dist_eq_norm]
   apply Convex.norm_image_sub_le_of_norm_deriv_le
-    (fun z hz => differentiable_of_holomorphic hhol (hdom hz)) _ (rectangle_convex A _) hx hy
+    (fun z hz => differentiable_of_holomorphic hhol (hdom hz)) _ (rect_convex A _) hx hy
   intro z hz
   calc
     ‖deriv A.change z‖ = ‖(deriv A.change z - 1) + 1‖ := by rw [sub_add_cancel]

@@ -1,3 +1,5 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtEarliest
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Maps
 import Mathlib.NumberTheory.DiophantineApproximation.Basic
@@ -15,6 +17,9 @@ open RtOppDataSpec
 open DiskSpec (S PlaneSphereUnivalentOn)
 open RatdefsSpec (Rat)
 local notation "ratIterate" => RatdefsSpec.ratIterate
+
+open private componentwiseNonconstant_of_injOn degree_one_of_injOn inverse_holomorphic from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 
 private theorem bounded_approximation (a b₁ : ℝ) (ha : 0 < a)
     (hlo : a ≤ b₁) (hhi : b₁ ≤ 2 * a) :
@@ -118,80 +123,6 @@ private theorem repeat_step {d : ℕ} {f : Rat d} {U : Set ℂ} {P : ℂ → S}
         _ ≤ ‖w - y - v‖ + ‖y - z - (n : ℂ) * v‖ := norm_add_le _ _
         _ ≤ ((n + 1 : ℕ) : ℝ) * e := by push_cast; linarith
 
-private theorem plane_componentwise {U : Set ℂ} {F : ℂ → S}
-    (hU : IsOpen U) (hi : InjOn F U) : ComponentwiseNonconstant U F := by
-  intro x hx hconst
-  have hnear := connectedComponentIn_mem_nhds (hU.mem_nhds hx)
-  have hnear' : ∀ᶠ y in 𝓝[≠] x, y ∈ connectedComponentIn U x :=
-    nhdsWithin_le_nhds hnear
-  obtain ⟨y, hy, hne⟩ := (hnear'.and self_mem_nhdsWithin).exists
-  exact hne (hi (connectedComponentIn_subset U x hy) hx (hconst hy))
-
-private theorem degree_le_one_of_injOn {M N : Model} {U : Set M.Point}
-    {F : M.Point → N.Point} (hf : Holomorphic U F) (hn : ComponentwiseNonconstant U F)
-    (hi : InjOn F U) {x : M.Point} (hx : x ∈ U) :
-    degree F x ≤ 1 := by
-  let c := chosenChart M x
-  let d := chosenChart N (F x)
-  obtain ⟨r, W, φ, ψ, hr, hdeg, _, hW, _, _, _, _, hcount, _⟩ :=
-    Germs.power_normal_form c d hf hn hx (Germs.chart_valid M x) (Germs.chart_valid N (F x))
-  let ρ := r ^ degree F x
-  have hρ : 0 < ρ := pow_pos hr _
-  let w := chart d (F x) + ((ρ / 2 : ℝ) : ℂ)
-  have hw : w ∈ Metric.ball (chart d (F x)) ρ := by
-    rw [Metric.mem_ball, dist_eq_norm]
-    dsimp [w]
-    rw [add_sub_cancel_left, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (by positivity)]
-    linarith
-  have hne : w ≠ chart d (F x) := by
-    intro he
-    have : (ρ / 2 : ℝ) = 0 := by simpa [w] using congrArg Complex.re he
-    linarith
-  obtain ⟨hfin, hcard⟩ := hcount w hw hne
-  rw [← hcard]
-  apply (Set.ncard_le_one hfin).2
-  intro a ha b hb
-  have ha' := (hW ha.1).2
-  have hb' := (hW hb.1).2
-  change (chart c).symm a ∈ U ∧ F ((chart c).symm a) ∈ (chart d).source at ha'
-  change (chart c).symm b ∈ U ∧ F ((chart c).symm b) ∈ (chart d).source at hb'
-  apply (chart c).symm.injOn
-    (hW ha.1).1 (hW hb.1).1
-  exact hi ha'.1 hb'.1 ((chart d).injOn ha'.2 hb'.2 (ha.2.trans hb.2.symm))
-
-private theorem coord_return_holomorphic {U V : Set ℂ} {P F : ℂ → S} {M : ℂ → ℂ}
-    (hP : PlaneSphereUnivalentOn U P) (hF : DiskSpec.PlaneSphereHolomorphicOn V F)
-    (hM : MapsTo M V U) (heq : EqOn F (P ∘ M) V) :
-    DiskSpec.HolomorphicOn V M := by
-  have hP₀ : Holomorphic (M := .plane) (N := .sphere) U P := hP.1
-  have hF₀ : Holomorphic (M := .plane) (N := .sphere) V F := hF
-  have hU := ((Germs.holomorphic_iff (M := .plane) (N := .sphere) U P).mp hP₀).1
-  have hVF := (Germs.holomorphic_iff (M := .plane) (N := .sphere) V F).mp hF₀
-  refine ⟨hVF.1, ?_⟩
-  intro z hz
-  have hw := hM hz
-  have hdeg : degree (M := .plane) (N := .sphere) P (M z) = 1 := by
-    have hn := plane_componentwise hU hP.2
-    have hle := degree_le_one_of_injOn hP₀ hn hP.2 hw
-    obtain ⟨_, _, _, _, _, hpos, _⟩ :=
-      Germs.power_normal_form (M := .plane) (N := .sphere) () (chosenChart .sphere (P (M z))) hP₀ hn hw
-        (Germs.chart_valid .plane (M z)) (Germs.chart_valid .sphere (P (M z)))
-    omega
-  obtain ⟨W, K, g, hwW, hwK, hWU, _, hg, _, hgW, _, hinv⟩ :=
-    Germs.local_inverse (M := .plane) (N := .sphere) hP₀ hw hdeg
-  have hg' := (Germs.holomorphic_iff (M := .sphere) (N := .plane) K g).mp hg
-  have hK : F z ∈ K := (heq hz).symm ▸ hwK
-  let V' := V ∩ F ⁻¹' K
-  have hcont : ContinuousOn F V := fun x hx => (hVF.2 x hx).1.continuousWithinAt
-  have hV' : IsOpen V' := hcont.isOpen_inter_preimage hVF.1 hg'.1
-  have hz' : z ∈ V' := ⟨hz, hK⟩
-  have hF' : Holomorphic (M := .plane) (N := .sphere) V' F :=
-    (Germs.holomorphic_iff (M := .plane) (N := .sphere) V' F).mpr ⟨hV', fun x hx => hVF.2 x hx.1⟩
-  have hcomp := Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane) hF' hg (fun _ hx => hx.2 : MapsTo F V' K)
-  apply (show DiskSpec.HolomorphicOn V' (g ∘ F) from hcomp).2 z hz' |>.congr_of_eventuallyEq
-  filter_upwards [hV'.mem_nhds hz'] with x hx
-  exact (hP.2 (hWU (hgW hx.2)) (hM hx.1) ((hinv hx.2).trans (heq hx.1))).symm
-
 private theorem rat_prefix_holomorphic {d : ℕ} (f : Rat d) (l : ℕ)
     {V : Set ℂ} {P : ℂ → S} (hP : DiskSpec.PlaneSphereHolomorphicOn V P) :
     DiskSpec.PlaneSphereHolomorphicOn V (ratIterate f l ∘ P) := by
@@ -240,7 +171,7 @@ private theorem critical_omission {d : ℕ} (f : Rat d) {P : ℂ → S}
   have hF : PlaneSphereUnivalentOn V F := hpref l hl.le
   have hF' : Holomorphic (M := .plane) (N := .sphere) V F := hF.1
   have hV := ((Germs.holomorphic_iff (M := .plane) (N := .sphere) V F).mp hF').1
-  have hn := plane_componentwise hV hF.2
+  have hn := componentwiseNonconstant_of_injOn (M := .plane) (N := .sphere) hV hF.2
   have hf : Holomorphic (M := .sphere) (N := .sphere) univ f.val := rat_holomorphic f
   have hnf : ComponentwiseNonconstant (univ : Set S) f.val := by
     intro x _ he
@@ -253,13 +184,12 @@ private theorem critical_omission {d : ℕ} (f : Rat d) {P : ℂ → S}
     rfl
   have hG : PlaneSphereUnivalentOn V (f.val ∘ F) := he ▸ hpref (l + 1) (by omega)
   have hG' : Holomorphic (M := .plane) (N := .sphere) V (f.val ∘ F) := hG.1
-  have hle := degree_le_one_of_injOn hG' (plane_componentwise hV hG.2) hG.2 hz
-  rw [Germs.degree_comp (M := .plane) (N := .sphere) (P := .sphere) hF' hf (mapsTo_univ _ _) hn hnf hz] at hle
-  obtain ⟨_, _, _, _, _, hpos, _⟩ :=
-    Germs.power_normal_form (M := .plane) (N := .sphere) () (chosenChart .sphere (F z)) hF' hn hz
-      (Germs.chart_valid .plane z) (Germs.chart_valid .sphere (F z))
+  have hdeg := degree_one_of_injOn (M := .plane) (N := .sphere) hG' hG.2 hz
+  rw [Germs.degree_comp (M := .plane) (N := .sphere) (P := .sphere)
+    hF' hf (mapsTo_univ _ _) hn hnf hz,
+    degree_one_of_injOn (M := .plane) (N := .sphere) hF' hF.2 hz, one_mul] at hdeg
   have hc' : 1 < degree (M := .sphere) (N := .sphere) f.val (F z) := hc.2
-  nlinarith
+  exact hc'.ne hdeg.symm
 
 private theorem opposite_chart_univalent (I : OppositeInitialData) (A : OppositeChoice)
     (hI : PlaneSphereUnivalentOn I.domain I.chart)
@@ -420,8 +350,10 @@ theorem earliest_opposite_return : earliest_opposite_return_type := by
     intro t ht'
     exact ⟨rect_open A t, fun z hz => hP.1.2 z (hnear.1 (rect_antitone A ht' hz))⟩
   have hMh : DiskSpec.HolomorphicOn (oppositeRectangle A r) M :=
-    coord_return_holomorphic hP (rat_prefix_holomorphic f q (hPsmall r le_rfl))
-      (fun z hz => (hM z hz).1) (fun z hz => (hM z hz).2.1)
+    Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane)
+      (rat_prefix_holomorphic f q (hPsmall r le_rfl))
+      (inverse_holomorphic (M := .plane) (N := .sphere) hP.1 hP.2)
+      (fun z hz => ⟨M z, (hM z hz).1, (hM z hz).2.1.symm⟩)
   have hE : E < r := by
     have haR : A.a ≤ r := by linarith
     have hγa := mul_le_mul_of_nonneg_right hγ₁ ha.le

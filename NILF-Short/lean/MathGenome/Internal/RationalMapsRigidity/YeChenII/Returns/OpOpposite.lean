@@ -68,6 +68,8 @@ private theorem selectOppositeInitialSequence
     exact setIntegral_mono_set ((hn.2.2.sub hconst).norm)
       (Eventually.of_forall fun _ => norm_nonneg _) hKQ.eventuallyLE
 
+open private select_eventually from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBalance
+
 theorem oppositeTranslationsImpossible_conditional
     (improve : RtImprovementSpec.improveOppositeChoice_type) :
     OpOppositeSpec.oppositeTranslationsImpossible_type := by
@@ -76,29 +78,17 @@ theorem oppositeTranslationsImpossible_conditional
   obtain ⟨_, _, _, _, I, _, _, hI, _, _⟩ :=
     initialMarks hd f μ l D P ν jMinus jPlus a b hpair
   obtain ⟨k, hseq⟩ := selectOppositeInitialSequence hI
-  let data := I ∘ k
-  let minimizes (n : ℕ) (A : OppositeChoice) :=
-    IsMarkedDisplacementMinimum f (data n) A ∧
-      ∃ hret : (data n).cStar ∈
-          chartReturnDomain f A.exactTime (data n).domain (data n).chart,
-        A.a / 2 ≤ markedDisplacement f (data n) A.exactTime hret ∧
-        markedDisplacement f (data n) A.exactTime hret ≤ 2 * A.a
-  have hmin : ∀ᶠ n in atTop, ∃ A, minimizes n A :=
-    eventuallyMarkedDisplacementMinimum f hd μ atTop ν data hseq
-  let A (n : ℕ) : OppositeChoice :=
-    if h : ∃ A, minimizes n A then h.choose
-    else ⟨0, 0, 1, univ, id, 0, 0, 0, 0⟩
-  have hA : ∀ᶠ n in atTop, minimizes n (A n) := by
-    filter_upwards [hmin] with n hn
-    simpa only [A, dite_eq_left hn] using hn.choose_spec
+  have hmin := eventuallyMarkedDisplacementMinimum f hd μ atTop ν (I ∘ k) hseq
+  let _ : Nonempty OppositeChoice := by
+    obtain ⟨_, A, _⟩ := hmin.exists
+    exact ⟨A⟩
+  obtain ⟨A, hA⟩ := select_eventually hmin
   have hB := improve hseq (hA.mono fun _ hn => hn.1.1)
-  have hfalse : ∀ᶠ n : ℕ in atTop, False := by
-    filter_upwards [hA, hB] with n hAn hBn
-    obtain ⟨⟨_, hretA, hminimal⟩, ⟨_, hlower, _⟩⟩ := hAn
-    obtain ⟨B, hBadm, _, _, _, _, _, hretB, hupper, hstrict⟩ := hBn
-    obtain ⟨_, hle⟩ := hminimal B hBadm
-    exact (not_lt_of_ge (hlower.trans (hle.trans hupper))) hstrict
-  exact hfalse.exists.elim (fun _ h => h)
+  obtain ⟨n, hAn, hBn⟩ := (hA.and hB).exists
+  obtain ⟨⟨_, _, hminimal⟩, _, hlower, _⟩ := hAn
+  obtain ⟨B, hBadm, _, _, _, _, _, _, hupper, hstrict⟩ := hBn
+  obtain ⟨_, hle⟩ := hminimal B hBadm
+  exact (not_lt_of_ge (hlower.trans (hle.trans hupper))) hstrict
 
 end YeChenII
 

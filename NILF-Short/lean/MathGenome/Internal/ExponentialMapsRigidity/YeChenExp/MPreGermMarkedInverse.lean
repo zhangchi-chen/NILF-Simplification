@@ -133,28 +133,16 @@ private theorem rescaled_inverse_branch {c y₀ y₁ k : ℂ} {i : ℕ} {V : Set
   · change g (A (y₀ / k)) / k = y₁ / k
     rw [hA0, hg.2.1]
 
-private theorem transfer_shift_multiplier {F : Filter ℕ} {c : ℂ}
-    (T t : ℕ → ℕ) (ys yt yT : ℕ → ℂ)
-    (hc : c ≠ 0)
-    (hmarks : ∀ᶠ n in F,
-      (f c)^[t n] (ys n) = yT n ∧ (f c)^[T n] (ys n) = yt n)
-    (hratio : Tendsto (fun n => deriv ((f c)^[t n]) (ys n) /
-      deriv ((f c)^[t n]) (yt n)) F (𝓝 1))
-    (hshift : Tendsto (fun n => deriv ((f c)^[T n]) (ys n)) F (𝓝 1)) :
-    Tendsto (fun n => deriv ((f c)^[T n]) (yT n)) F (𝓝 1) := by
-  have hlim := hshift.div hratio (one_ne_zero : (1 : ℂ) ≠ 0)
-  rw [div_one] at hlim
-  refine hlim.congr' ?_
-  filter_upwards [hmarks] with n hn
-  have h := derivative_commutation c (T n) (t n) (ys n)
-  change deriv ((f c)^[T n]) ((f c)^[t n] (ys n)) * deriv ((f c)^[t n]) (ys n) =
-    deriv ((f c)^[t n]) ((f c)^[T n] (ys n)) * deriv ((f c)^[T n]) (ys n) at h
-  rw [hn.1, hn.2] at h
-  have hd (z : ℂ) := (iterate_conformal hc (t n)).2 z (mem_univ z)
-  change deriv ((f c)^[T n]) (ys n) /
-    (deriv ((f c)^[t n]) (ys n) / deriv ((f c)^[t n]) (yt n)) = _
-  rw [div_div_eq_mul_div, mul_comm]
-  exact (div_eq_iff (hd (ys n))).mpr h.symm
+private theorem shift_slope_eq {c : ℂ} (T t : ℕ) (ys yt yT : ℂ)
+    (hc : c ≠ 0) (hs : (f c)^[t] ys = yT) (ht : (f c)^[T] ys = yt) :
+    deriv ((f c)^[T]) yT = deriv ((f c)^[T]) ys /
+      (deriv ((f c)^[t]) ys / deriv ((f c)^[t]) yt) := by
+  have he := derivative_commutation c T t ys
+  change deriv ((f c)^[T]) ((f c)^[t] ys) * deriv ((f c)^[t]) ys =
+    deriv ((f c)^[t]) ((f c)^[T] ys) * deriv ((f c)^[T]) ys at he
+  rw [hs, ht] at he
+  rw [div_div_eq_mul_div, mul_comm (deriv ((f c)^[T]) ys)]
+  exact (eq_div_iff ((iterate_conformal hc t).2 ys (mem_univ ys))).mpr he
 
 private theorem derivative_ratio_in_chart {F : Filter ℕ} {c : ℂ}
     (t : ℕ → ℕ) (χ : ℕ → ℂ → ℂ) (z : ℕ → ℂ) (R S : ℝ)
@@ -204,12 +192,81 @@ private theorem uniform_relative_charts_of_small_charts
     relativeWidth c Γ (x n) (q n) m i ≤ relativeWidth c Γ (x n) (q n) m i at hder
   linarith only [hder, hw]
 
-private theorem marked_inverse_of_relative_charts
-    (shift : vanishing_width_shift_multiplier_type)
-    (charts : ∀ c μ Γ U r m x q ζ, RelativeOrbitHistory c μ Γ U r x q ζ →
-      UniformRelativeCharts c Γ U m x q) :
-    vanishing_width_marked_inverse_type := by
-  intro c μ Γ U r m x q ζ h
+open private disk_simplyConnected from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MetricLaws
+open private chart_mark_norm_lt from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MShiftRotations
+open private lagComponent lagPoint_mem from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private lagPiece_mapsTo_iterate from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CStep
+
+private theorem shift_slope_le {A B : Set ℂ} {x z : ℂ} {g χ ψ : ℂ → ℂ}
+    (ha : IsRiemannComponent A x) (ea : connectedComponentIn A x = A)
+    (hb : IsRiemannComponent B (g x)) (eb : connectedComponentIn B (g x) = B)
+    (hx : IsRiemannComponent B x) (ex : connectedComponentIn B x = B)
+    (hg : Differentiable ℂ g) (hm : MapsTo g A B)
+    (hp : BiholomorphicPair unitDisk B χ ψ) (h0 : χ 0 = g x) (he : χ z = x)
+    (hz : ‖z‖ < 1 / 2)
+    (hd : 1 / 2 < ‖deriv χ z / deriv χ 0‖)
+    (hr : 1 / 2 < conformalRadius A x / conformalRadius B x) :
+    ‖deriv g x‖ ≤ 8 := by
+  have hv : z ∈ unitDisk := mem_ball_zero_iff.mpr (hz.trans (by norm_num))
+  have hproper : unitDisk ≠ univ := by
+    intro h
+    have h1 : (1 : ℂ) ∈ unitDisk := h ▸ mem_univ _
+    have := mem_ball_zero_iff.mp h1
+    simp at this
+  have hu : IsRiemannComponent unitDisk z := isRiemannComponent_of_domain isOpen_ball disk_simplyConnected hproper hv
+  have eu := disk_simplyConnected.isPathConnected.isConnected.isPreconnected.connectedComponentIn hv
+  have hcv := conformalRadius_covariance (f := χ) hu (show IsRiemannComponent B (χ z)
+    from he.symm ▸ hx) ⟨ψ, by rw [eu, he, ex]; exact hp⟩
+  rw [he, conformalRadius_unitDisk hv] at hcv
+  have hr0 := conformalRadius_eq_norm_deriv hb (eb.symm ▸ hp) h0
+  have hp0 := conformalRadius_pos hb
+  rw [hr0] at hp0
+  rw [norm_div] at hd
+  have hd' : 1 / 2 * ‖deriv χ 0‖ ≤ ‖deriv χ z‖ := ((lt_div_iff₀ hp0).mp hd).le
+  have hz' : (1 : ℝ) / 2 ≤ 1 - ‖z‖ ^ 2 := by nlinarith [norm_nonneg z]
+  have hcomp : Specs.YeChenExp.Geometry.conformalRadius B (g x) / 4 ≤ Specs.YeChenExp.Geometry.conformalRadius B x := by
+    rw [hr0, hcv]
+    calc
+      _ = 1 / 2 * ‖deriv χ 0‖ * (1 / 2) := by ring
+      _ ≤ _ := mul_le_mul hd' hz' (by norm_num) (norm_nonneg _)
+  have hA : IsOpen A := ha.1
+  have hsp := conformalRadius_comp_le (f := g) ha hb
+    (by rw [ea]; exact ⟨hA, fun v _ => hg v⟩) (by rw [ea, eb]; exact hm)
+  have hl := (lt_div_iff₀ (conformalRadius_pos hx)).mp hr
+  apply le_of_mul_le_mul_right _ (conformalRadius_pos ha)
+  linarith only [hsp, hcomp, hl]
+
+private theorem inverse_of_close_shift
+    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {m : ℕ} {x : ℕ → ℂ} {q : ℕ → ℕ} {ζ : ℂ}
+    {ε w C : ℝ} {a b T l hlast : ℕ → ℕ} (s : ℕ → ℕ)
+    (h : Specs.YeChenExp.MVanishingData.VanishingWidthHistory c μ Γ U r m x q ζ)
+    (hc : UniformRelativeCharts c Γ U m x q) (hw : 0 < w)
+    (hthird : Specs.YeChenExp.MShiftProximity.ThirdsSelection
+      c Γ U m x q ε w C a b T l hlast)
+    (hst : ∀ᶠ n in freeFilter U, l n + T n ≤ s n ∧ s n ≤ hlast n ∧
+      PuzzleActive c Γ (x n) (q n) m (s n))
+    (hdist : Tendsto (fun n =>
+      hyperbolicDistance (lagPiece c Γ (x n) (q n) m (s n - T n))
+        (lagPoint c (x n) (q n) (s n - T n)) (lagPoint c (x n) (q n) (s n)))
+      (freeFilter U) (𝓝 0)) :
+    let F := freeFilter U
+    let y := fun n => lagPoint c (x n) (q n)
+    let G := Specs.YeChenExp.Scales.rescaledIterate c r T
+    let u := fun n => y n 0 / (r n : ℂ)
+    let v := fun n => y n (T n) / (r n : ℂ)
+    ∃ (ρ : ℝ) (J : ℕ → ℂ → ℂ), 0 < ρ ∧
+      (∀ᶠ n in F, 1 ≤ T n ∧ T n < q n ∧ w ≤ relativeWidth c Γ (x n) (q n) m (T n)) ∧
+      Tendsto u F (𝓝 ζ) ∧ Tendsto v F (𝓝 ζ) ∧
+      (∀ᶠ n in F, Differentiable ℂ (G n) ∧
+        Specs.YeChenExp.Base.UnivalentOn (ball (u n) ρ) (J n) ∧
+        RightInvOn (J n) (G n) (ball (u n) ρ) ∧ J n (u n) = v n) ∧
+      (Tendsto (fun n => deriv ((f c)^[T n]) (y n (s n))) F (𝓝 1) →
+        Tendsto (fun n => deriv (G n) (v n)) F (𝓝 1)) ∧
+      (Tendsto (fun n => lagRadius c Γ (x n) (q n) m (s n) /
+        conformalRadius (lagPiece c Γ (x n) (q n) m (s n - T n)) (y n (s n))) F (𝓝 1) →
+        ∀ᶠ n in F, ‖deriv (G n) (v n)‖ ≤ 16) := by
+  dsimp only
   let F := Specs.YeChenExp.Limits.freeFilter U
   let y := fun n => lagPoint c (x n) (q n)
   let W := fun n => relativeWidth c Γ (x n) (q n) m
@@ -218,25 +275,48 @@ private theorem marked_inverse_of_relative_charts
   have hζ : ζ ≠ 0 := h.1.2.2.2.1
   have haLim : Tendsto (fun n => y n 0 / (r n : ℂ)) F (𝓝 ζ) := h.1.2.2.2.2.2.1
   have hr0 (n : ℕ) : (r n : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hr n).ne'
-  obtain ⟨ε, w, C, _, hw, _, a, b, T, l, hlast, s, e, hthird, _, hst, _, χs, ψs,
-    χ, ψ, K, _, hpair, _, _, _, _, hI, _, hshift⟩ := shift c μ Γ U r m x q ζ h
-  obtain ⟨R, S, d, B, hR, hS, hd, _, hcharts⟩ := charts c μ Γ U r m x q ζ h.1
+  obtain ⟨R, S, d, B, hR, hS, hd, _, hcharts⟩ := hc
   let t := fun n => s n - T n
+  let V := fun n => lagPiece c Γ (x n) (q n) m
+  let χ := fun n => (normalizedRiemannPair (V n (t n)) (y n (t n))).1
+  let ψ := fun n => (normalizedRiemannPair (V n (t n)) (y n (t n))).2
   let z := fun n => ψ n (y n (s n))
   let L := fun n => relativeLagMap c (x n) (q n) (t n) (χ n)
-  have hunit : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
-  have hz : Tendsto z F (𝓝 0) := by
-    have hlim := (hI.2.2 isCompact_singleton (singleton_subset_iff.mpr hunit)).2.tendsto_at
-      (mem_singleton (0 : ℂ))
-    change Tendsto (fun n => ψ n (χs n 0)) F (𝓝 0) at hlim
-    exact hlim.congr' (hpair.mono fun n hn => hn.2.2.2.2.2.2.1)
   have hlags : ∀ᶠ n in F,
       1 ≤ T n ∧ T n < q n ∧ w ≤ W n (T n) ∧
       1 ≤ a n ∧ a n ≤ t n ∧ t n ≤ s n ∧ s n < q n ∧ T n + t n = s n := by
     filter_upwards [hthird.1, hst] with n hn hs
+    obtain ⟨hls, hsh, _⟩ := hs
     rcases hn with ⟨ha, hal, hlh, hhb, hbq, hT, haT, haW, hwT, hWT, _⟩
     exact ⟨hT, by omega, hwT.trans hWT, ha, by dsimp [t]; omega,
       Nat.sub_le _ _, by omega, by dsimp [t]; omega⟩
+  have hpair : ∀ᶠ n in F, IsLagRiemannPair c Γ (x n) (q n) m (t n) (χ n) (ψ n) := by
+    filter_upwards [hlags, hcharts] with n hn hh
+    have htq : t n ≤ q n := by omega
+    obtain ⟨hdm, he⟩ := lagComponent hΓ hh.2.1 htq (lagPoint_mem hh.2.1 htq)
+    obtain ⟨_, hp, h0, _⟩ := normalized_riemann_pair hdm
+    rw [he] at hp
+    exact ⟨hp, h0⟩
+  have hmem : ∀ᶠ n in F, y n (s n) ∈ V n (t n) := by
+    filter_upwards [hthird.1, hst, hcharts] with n hn hs hh
+    obtain ⟨_, hal, _, hhb, hbq, _, _, _, _, _, _, _, _, hsub⟩ := hn
+    obtain ⟨hls, hsh, hact⟩ := hs
+    exact (hsub (s n) (by omega) (by omega) hact).2 (lagPoint_mem hh.2.1 (by omega))
+  have hz : Tendsto z F (𝓝 0) := by
+    apply Metric.tendsto_nhds.mpr
+    intro e he
+    let δ := min (e / 2) (1 / 2)
+    have hδ : 0 < δ := lt_min (half_pos he) (by norm_num)
+    have hδ₁ : δ < 1 := (min_le_right _ _).trans_lt (by norm_num)
+    have hδe : δ < e := (min_le_left _ _).trans_lt (half_lt_self he)
+    have hδa := Real.artanh_pos ⟨hδ, hδ₁⟩
+    have hnear := hdist.eventually_lt_const
+      (show (0 : ℝ≥0∞) < ENNReal.ofReal (2 * Real.artanh δ) by positivity)
+    filter_upwards [hnear, hpair, hlags, hcharts] with n hn hp hl hh
+    have htq : t n ≤ q n := by omega
+    have heq := (lagComponent hΓ hh.2.1 htq (lagPoint_mem hh.2.1 htq)).2
+    rw [dist_zero_right]
+    exact (chart_mark_norm_lt hp.1 heq hp.2 hδ hδ₁ hn).trans hδe
   have hW : ∀ᶠ n in F, W n (t n) ≤ 1 := by
     filter_upwards [hlags, hthird.1, hcharts] with n hn ht hc
     have hyz : y n 0 ≠ 0 := by
@@ -257,18 +337,8 @@ private theorem marked_inverse_of_relative_charts
     · simpa only [show s n - t n = T n by omega] using
         lag_iterate_mark c (x n) (q n) (s n) (t n) hts hsq.le
     · simpa using lag_iterate_mark c (x n) (q n) (t n) (t n) le_rfl (by omega)
-  have hχz : ∀ᶠ n in F, χ n (z n) = y n (s n) ∧ χ n 0 = y n (t n) := by
-    filter_upwards [hpair, hst] with n hp hs
-    have heq : puzzlePiece c Γ (m + t n) (y n (s n)) =
-        lagPiece c Γ (x n) (q n) m (t n) := hs.2.2.2.2.2.2.2
-    have hmem : y n (s n) ∈ lagPiece c Γ (x n) (q n) m (t n) := by
-      rw [← heq]
-      exact mem_connectedComponentIn (by
-        have hnonempty : (lagPiece c Γ (x n) (q n) m (t n)).Nonempty :=
-          ⟨χ n 0, hp.2.1.1.2.2.1 hunit⟩
-        rw [← heq] at hnonempty
-        exact connectedComponentIn_nonempty_iff.mp hnonempty)
-    exact ⟨hp.2.1.1.2.2.2.2.2 hmem, hp.2.1.2⟩
+  have hχz : ∀ᶠ n in F, χ n (z n) = y n (s n) ∧ χ n 0 = y n (t n) :=
+    (hpair.and hmem).mono fun _ hh => ⟨hh.1.1.2.2.2.2.2 hh.2, hh.1.2⟩
   have hlocal : ∀ᶠ n in F,
       Specs.YeChenExp.Base.UnivalentOn (ball 0 R) (L n) ∧
       L n 0 = 0 ∧ ‖deriv (L n) 0‖ ≤ B ∧
@@ -276,10 +346,10 @@ private theorem marked_inverse_of_relative_charts
     filter_upwards [hlags, hW, hcharts, hpair] with n hn hwt hh hp
     have ht : 1 ≤ t n := hn.2.2.2.1.trans hn.2.2.2.2.1
     have htq : t n ≤ q n := by omega
-    obtain ⟨hL, hft⟩ := (hh.2.2 (t n) ht htq).2 (χ n) (ψ n) hp.2.1
+    obtain ⟨hL, hft⟩ := (hh.2.2 (t n) ht htq).2 (χ n) (ψ n) hp
     refine ⟨hL, ?_, hft hwt⟩
     change (f c)^[t n - 1] (χ n 0) - y n 1 = 0
-    have hχ0 : χ n 0 = y n (t n) := hp.2.1.2
+    have hχ0 : χ n 0 = y n (t n) := hp.2
     rw [hχ0, lag_iterate_mark c (x n) (q n) (t n) (t n - 1) (by omega) htq,
       show t n - (t n - 1) = 1 by omega, sub_self]
   have hLlim := moving_univalent_value L z R B hR
@@ -292,7 +362,7 @@ private theorem marked_inverse_of_relative_charts
     refine hlim.congr' ?_
     filter_upwards [hlags, hmarks, hpair, hχz] with n hn hm hp hzχ
     have ht : 1 ≤ t n := hn.2.2.2.1.trans hn.2.2.2.2.1
-    have he := relativeLagMap_exp ht (by omega : t n ≤ q n) hp.2.1 (z n)
+    have he := relativeLagMap_exp ht (by omega : t n ≤ q n) hp (z n)
     change (f c)^[t n] (χ n (z n)) = y n 0 * Complex.exp (L n (z n)) at he
     rw [hzχ.1, hm.1] at he
     change y n 0 / (r n : ℂ) * Complex.exp (L n (z n)) = y n (T n) / (r n : ℂ)
@@ -303,9 +373,15 @@ private theorem marked_inverse_of_relative_charts
     apply (derivative_ratio_in_chart t χ z 1 S zero_lt_one hS hz hΓ.1 ?_).congr'
     · exact hχz.mono (fun n hn => by dsimp only; rw [hn.1, hn.2])
     · filter_upwards [hpair, hlocal] with n hp hl
-      exact ⟨⟨hp.2.1.1.1, hp.2.1.1.2.2.2.2.1.injOn⟩, hl.2.2.2⟩
-  have hder := transfer_shift_multiplier T t (fun n => y n (s n)) (fun n => y n (t n))
-    (fun n => y n (T n)) hΓ.1 (hmarks.mono fun _ hn => ⟨hn.1, hn.2.1⟩) hratio hshift
+      exact ⟨⟨hp.1.1, hp.1.2.2.2.2.1.injOn⟩, hl.2.2.2⟩
+  let D' := fun n => deriv ((f c)^[t n]) (y n (s n)) / deriv ((f c)^[t n]) (y n (t n))
+  let d₀ := fun n => deriv ((f c)^[T n]) (y n (s n))
+  have hscaled : (fun n => deriv (Specs.YeChenExp.Scales.rescaledIterate c r T n)
+      (y n (T n) / (r n : ℂ))) =ᶠ[F] (fun n => d₀ n / D' n) := by
+    filter_upwards [hmarks] with n hn
+    change deriv (rescaledIterate c r T n) (y n (T n) / (r n : ℂ)) = d₀ n / D' n
+    rw [deriv_rescaledIterate c r T n _ (hr n).ne', mul_comm, div_mul_cancel₀ _ (hr0 n)]
+    exact shift_slope_eq (T n) (t n) (y n (s n)) (y n (t n)) (y n (T n)) hΓ.1 hn.1 hn.2.1
   let D := min (d / 2) (1 / 2)
   have hD : 0 < D := lt_min (half_pos hd) (by norm_num)
   let R₀ := D * min 1 w
@@ -352,12 +428,53 @@ private theorem marked_inverse_of_relative_charts
       Differentiable ℂ (Specs.YeChenExp.Scales.rescaledIterate c r T n) := fun z =>
     ((hasDerivAt_iterate c (T n) ((r n : ℂ) * z)).differentiableAt.comp z
       (differentiableAt_id.const_mul (r n : ℂ))).div_const _
-  have hscaled : Tendsto (fun n => deriv (Specs.YeChenExp.Scales.rescaledIterate c r T n)
-      (y n (T n) / (r n : ℂ))) F (𝓝 1) := hder.congr fun n => by
-    rw [show Specs.YeChenExp.Scales.rescaledIterate c r T n = rescaledIterate c r T n by rfl,
-      deriv_rescaledIterate c r T n _ (hr n).ne', mul_comm, div_mul_cancel₀ _ (hr0 n)]
-  exact ⟨T, w, ρ, J, hw, hρ, hlags.mono (fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.1⟩),
-    haLim, hyT, hscaled, hJ.mono fun n hn => ⟨hdiff n, hn⟩⟩
+  refine ⟨ρ, J, hρ, hlags.mono (fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.1⟩),
+    haLim, hyT, hJ.mono (fun n hn => ⟨hdiff n, hn⟩), ?_, ?_⟩
+  · intro hshift
+    have hlim := hshift.div hratio (one_ne_zero : (1 : ℂ) ≠ 0)
+    rw [div_one] at hlim
+    exact hlim.congr' hscaled.symm
+  · intro hrad
+    have hχ := moving_deriv_ratio χ z 1 zero_lt_one
+      (hpair.mono fun _ hp => ⟨hp.1.1, hp.1.2.2.2.2.1.injOn⟩) hz
+    have hhalf : (1 : ℝ) / 2 < ‖(1 : ℂ)‖ := by norm_num
+    filter_upwards [hscaled, hlags, hcharts, hmarks, hpair, hmem, hχz,
+      hratio.norm.eventually_const_lt hhalf, hχ.norm.eventually_const_lt hhalf,
+      hz.norm.eventually_lt_const (by norm_num : ‖(0 : ℂ)‖ < 1 / 2),
+      hrad.eventually_const_lt (by norm_num : (1 : ℝ)/2 < 1)]
+      with n he hl hh hm hp hx hχn hd' hdn hzn hrn
+    obtain ⟨_, _, _, _, _, hts, hsq, heq⟩ := hl
+    have hst' : s n - t n = T n := by omega
+    have hmap := lagPiece_mapsTo_iterate hh.2.1 hts hsq.le
+    rw [hst'] at hmap
+    obtain ⟨ha, ea⟩ := lagComponent hΓ hh.2.1 hsq.le (lagPoint_mem hh.2.1 hsq.le)
+    obtain ⟨hb, eb⟩ := lagComponent hΓ hh.2.1 (hts.trans hsq.le)
+      (lagPoint_mem hh.2.1 (hts.trans hsq.le))
+    obtain ⟨hc', ec⟩ := lagComponent hΓ hh.2.1 (hts.trans hsq.le) hx
+    have hbound : ‖d₀ n‖ ≤ 8 := by
+      refine shift_slope_le (g := (f c)^[T n]) (z := z n) (x := y n (s n))
+        (B := V n (t n)) (χ := χ n) (ψ := ψ n) ha ea
+        (by rw [hm.2.1]; exact hb) (by rw [hm.2.1]; exact eb) hc' ec
+        (fun v => (hasDerivAt_iterate c (T n) v).differentiableAt)
+        hmap hp.1 (hp.2.trans hm.2.1.symm) hχn.1 hzn hdn hrn
+    change 1 / 2 < ‖D' n‖ at hd'
+    change deriv (Specs.YeChenExp.Scales.rescaledIterate c r T n)
+      (y n (T n) / (r n : ℂ)) = d₀ n / D' n at he
+    rw [he, norm_div]
+    exact (div_le_iff₀ (by linarith : 0 < ‖D' n‖)).mpr (by linarith only [hd', hbound])
+
+private theorem marked_inverse_of_relative_charts
+    (shift : vanishing_width_shift_multiplier_type)
+    (charts : ∀ c μ Γ U r m x q ζ, RelativeOrbitHistory c μ Γ U r x q ζ →
+      UniformRelativeCharts c Γ U m x q) :
+    vanishing_width_marked_inverse_type := by
+  intro c μ Γ U r m x q ζ h
+  obtain ⟨ε, w, C, _, hw, _, a, b, T, l, hlast, s, e, hthird, _, hst, hdist,
+    _, _, _, _, _, _, _, _, _, _, _, _, _, hshift⟩ := shift c μ Γ U r m x q ζ h
+  obtain ⟨ρ, J, hρ, hlags, ha, hb, hbranch, htransfer, _⟩ :=
+    inverse_of_close_shift s h (charts c μ Γ U r m x q ζ h.1) hw hthird
+      (hst.mono fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.1⟩) hdist
+  exact ⟨T, w, ρ, J, hw, hρ, hlags, ha, hb, htransfer hshift, hbranch⟩
 
 /-- Transfer the shift multiplier and construct an inverse on a disk of uniform radius. -/
 theorem vanishing_width_marked_inverse_conditional

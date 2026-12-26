@@ -1,3 +1,4 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtBalance
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.OpDirection
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
@@ -22,47 +23,18 @@ open GermSpec (Holomorphic Model)
 open private inverse_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 
-namespace BalanceProof
+open private rect_open rect_move rect_antitone opposite_chart_univalent rat_prefix_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 
-private theorem rectangle_open (A : OppositeChoice) (s : ℝ) :
-    IsOpen (oppositeRectangle A s) :=
-  (isOpen_lt Complex.continuous_re.abs continuous_const).inter
-    ((isOpen_lt continuous_const Complex.continuous_im).inter
-      (isOpen_lt Complex.continuous_im continuous_const))
+namespace BalanceProof
 
 private theorem rectangle_move {A : OppositeChoice} {s t : ℝ} {z w : ℂ}
     (hz : z ∈ oppositeRectangle A s) (hw : ‖w - z‖ ≤ s - t) :
     w ∈ oppositeRectangle A t := by
-  have hr := (Complex.abs_re_le_norm (w - z)).trans hw
-  have hi := (Complex.abs_im_le_norm (w - z)).trans hw
-  rw [Complex.sub_re] at hr
-  rw [Complex.sub_im] at hi
-  have h := (abs_add_le (w.re - z.re) z.re).trans (add_le_add_left hr _)
-  rw [sub_add_cancel] at h
-  obtain ⟨hx, hy, hy'⟩ := hz
-  have hi' := abs_le.mp hi
-  exact ⟨by linarith, by linarith [hi'.1], by linarith [hi'.2]⟩
+  simpa only [sub_sub_cancel] using (rect_move hz hw)
 
 private theorem rectangle_subset {A : OppositeChoice} {s t : ℝ} (h : t ≤ s) :
     oppositeRectangle A s ⊆ oppositeRectangle A t :=
-  fun _ hz => rectangle_move hz (by simpa using sub_nonneg.mpr h)
-
-private theorem chart_univalent {deg : ℕ} {f : Rat deg} {μ : CoefficientSpec.SphereCoefficient univ}
-    {ν : DiskSpec.UnitPhase} {I : OppositeInitialData} {A : OppositeChoice}
-    (hi : IsOppositeInitialData f μ ν I) (ha : IsOppositeChoice f I A) :
-    PlaneSphereUnivalentOn (oppositeChartDomain I A) (oppositeChart I A) := by
-  let U := oppositeChartDomain I A
-  have hc : Holomorphic (M := .plane) (N := .plane) A.changeDomain A.change :=
-    ha.2.2.2.2.2.2.2.1.1
-  have hp : Holomorphic (M := .plane) (N := .sphere) I.domain I.chart := hi.1.1
-  have hco := (Germs.holomorphic_iff (M := .plane) (N := .plane) _ _).mp hc
-  have hU : IsOpen U := (continuousOn_of_forall_continuousAt fun z hz => (hco.2 z hz).1)
-    |>.isOpen_inter_preimage hco.1
-      ((Germs.holomorphic_iff (M := .plane) (N := .sphere) _ _).mp hp).1
-  refine ⟨Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .sphere)
-    (holomorphic_restrict hc hU fun z hz => hz.1) hp (fun z hz => hz.2), ?_⟩
-  intro z hz w hw eq
-  exact ha.2.2.2.2.2.2.2.1.2 hz.1 hw.1 (hi.1.2 hz.2 hw.2 eq)
+  rect_antitone A h
 
 private theorem chart_near_holomorphic {deg : ℕ} {f : Rat deg} {j : ℕ} {U V : Set ℂ}
     {P : ℂ → S} {v : ℂ} {ε : ℝ} (hP : PlaneSphereUnivalentOn U P) (hV : IsOpen V)
@@ -81,12 +53,9 @@ private theorem chart_near_holomorphic {deg : ℕ} {f : Rat deg} {j : ℕ} {U V 
     exact ⟨hw, heq, hnorm⟩
   have hi : Holomorphic (M := .sphere) (N := .plane) (P '' U) (chartInverse U P) :=
     inverse_holomorphic hP.1 hP.2
-  obtain ⟨g, hg⟩ := rat_iterate f j
-  have hg' : Holomorphic (M := .sphere) (N := .sphere) univ g.val := rat_holomorphic g
-  rw [hg] at hg'
   have hf : Holomorphic (M := .plane) (N := .sphere) V F :=
-    Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .sphere)
-      (holomorphic_restrict hP.1 hV h.1) hg' (mapsTo_univ _ _)
+    rat_prefix_holomorphic f j
+      (holomorphic_restrict (M := .plane) (N := .sphere) hP.1 hV h.1)
   have hBH : DiskSpec.HolomorphicOn V B :=
     Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane) hf hi
       (fun z hz => ⟨B z, (hB z hz).1, (hB z hz).2.1.symm⟩)
@@ -458,40 +427,45 @@ private theorem direction_eventually {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg}
   exact ⟨hgood.mono fun _ hn => hn.2.2.2.2.2.1,
     hres.2.congr' (equal (fun n => |(d n).im| / ‖d n‖)) (equal e)⟩
 
+private theorem exp_eventually_le_pow {l : Filter ℕ} {a : ℕ → ℝ}
+    (ha : ∀ᶠ n in l, 0 < a n) (ha₀ : Tendsto a l (𝓝 0)) {K c δ : ℝ}
+    (hc : 0 < c) (hδ : 0 < δ) (m : ℕ) :
+    ∀ᶠ n in l, K * Real.exp (-c / Real.sqrt (a n)) ≤ δ * (a n) ^ m := by
+  have hr : Tendsto (fun n => Real.sqrt (a n)) l (𝓝 0) := by
+    simpa [Function.comp_def] using (Real.continuous_sqrt.tendsto 0).comp ha₀
+  have hx : Tendsto (fun n => c / Real.sqrt (a n)) l atTop :=
+    by
+      have hpos : Tendsto (fun n => Real.sqrt (a n)) l (𝓝[>] (0 : ℝ)) :=
+        tendsto_nhdsWithin_iff.mpr ⟨hr, ha.mono fun _ h => Real.sqrt_pos.mpr h⟩
+      simpa only [div_eq_mul_inv, Pi.inv_apply] using hpos.inv_tendsto_nhdsGT_zero.const_mul_atTop hc
+  have hl := (Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero (2 * m)).comp hx
+  have hk := hl.const_mul K
+  rw [mul_zero] at hk
+  filter_upwards [ha, hk.eventually (ge_mem_nhds (mul_pos hδ (pow_pos hc _)))] with n hn h
+  have hrn := Real.sqrt_pos.mpr hn
+  change K * ((c / Real.sqrt (a n)) ^ (2 * m) * Real.exp (-(c / Real.sqrt (a n)))) ≤
+    δ * c ^ (2 * m) at h
+  have hpow : Real.sqrt (a n) ^ (2 * m) = a n ^ m := by
+    rw [pow_mul, Real.sq_sqrt hn.le]
+  rw [div_pow, hpow, ← neg_div] at h
+  have hpos := pow_pos hn m
+  have hcpos := pow_pos hc (2 * m)
+  have hm := mul_le_mul_of_nonneg_right h (div_nonneg hpos.le hcpos.le)
+  convert hm using 1 <;> field_simp
+
 private theorem exponential_small {l : Filter ℕ} {a : ℕ → ℝ}
     (ha : ∀ᶠ n in l, 0 < a n) (ht : Tendsto a l (𝓝 0)) :
     let ε := fun n => Real.exp (-(2 * Real.pi) / Real.sqrt (a n))
     Tendsto ε l (𝓝 0) ∧ ∀ M : ℝ, ∀ᶠ n in l, M * ε n ≤ a n ^ 6 := by
   dsimp only
-  have hs : Tendsto (fun n => Real.sqrt (a n)) l (𝓝 0) := by
-    simpa [Function.comp_def] using (Real.continuous_sqrt.tendsto 0).comp ht
-  have hi : Tendsto (fun n => (Real.sqrt (a n))⁻¹) l atTop :=
-    tendsto_inv_nhdsGT_zero.comp
-      (tendsto_nhdsWithin_iff.mpr ⟨hs, ha.mono fun n hn => Real.sqrt_pos.2 hn⟩)
-  have hπ : 0 < 2 * Real.pi := by positivity
-  have hix : Tendsto (fun n => (2 * Real.pi) / Real.sqrt (a n)) l atTop := by
-    simpa only [div_eq_mul_inv] using hi.const_mul_atTop hπ
-  constructor
-  · convert Real.tendsto_exp_neg_atTop_nhds_zero.comp hix using 1
-    ext n
-    simp [div_eq_mul_inv]
-  · intro M
-    have h := ((Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 12).comp hix).const_mul
-      (M / (2 * Real.pi) ^ (12 : ℕ))
-    rw [mul_zero] at h
-    have hh := h.eventually (gt_mem_nhds (show (0 : ℝ) < 1 by norm_num))
-    filter_upwards [ha, hh] with n hn hex
-    have hr : 0 < √(a n) := Real.sqrt_pos.2 hn
-    have heq : M / (2 * Real.pi) ^ (12 : ℕ) *
-        ((2 * Real.pi / √(a n)) ^ (12 : ℕ) * Real.exp (-(2 * Real.pi / √(a n)))) =
-        M * Real.exp (-(2 * Real.pi) / √(a n)) / (a n) ^ (6 : ℕ) := by
-      rw [show (a n) ^ (6 : ℕ) = (√(a n)) ^ (12 : ℕ) by
-        rw [show (12 : ℕ) = 2 * 6 by decide, pow_mul, Real.sq_sqrt hn.le]]
-      simp only [div_pow, neg_div]
-      field_simp
-    change _ * (_ ^ (12 : ℕ) * _) < 1 at hex
-    rw [heq] at hex
-    exact (div_lt_iff₀ (pow_pos hn _)).mp hex |>.le.trans (by simp)
+  have h (M : ℝ) : ∀ᶠ n in l,
+      M * Real.exp (-(2 * Real.pi) / Real.sqrt (a n)) ≤ a n ^ 6 := by
+    simpa only [one_mul] using exp_eventually_le_pow ha ht (K := M)
+      (show 0 < 2 * Real.pi by positivity) (show (0 : ℝ) < 1 by norm_num) 6
+  have h6 : ∀ᶠ n in l, Real.exp (-(2 * Real.pi) / Real.sqrt (a n)) ≤ a n ^ 6 := by
+    simpa only [one_mul] using h 1
+  exact ⟨squeeze_zero' (Eventually.of_forall fun _ => (Real.exp_pos _).le) h6
+    (by simpa using ht.pow 6), h⟩
 
 private theorem select_eventually {α β : Type*} [Nonempty β] {l : Filter α} {p : α → β → Prop}
     (h : ∀ᶠ n in l, ∃ x, p n x) : ∃ g : α → β, ∀ᶠ n in l, p n (g n) := by
@@ -562,13 +536,13 @@ theorem balanceOppositeSteps_conditional
           ‖Bd.1 z - z - Bd.2‖ ≤ 4 * b n * ε n) := by
     filter_upwards [hsmall, hcenter] with n hn hc
     obtain ⟨hAn, hIn, ⟨han, hbn⟩, ha₁, hη⟩ := hn
-    have hP := chart_univalent hIn hAn
+    have hP := opposite_chart_univalent (I n) (A n) hIn.1 hAn.2.2.2.2.2.2.2.1
     have hWV : W n ⊆ V n := rectangle_subset (by linarith [Real.sqrt_nonneg (a n)])
     have hBW : ChartPowerNearTranslation f (A n).oppositeTime (D n) (P n) (V n)
         (-(σ n * b n : ℝ) : ℂ) ((I n).η * b n) := by
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hB⟩ := hAn
       exact hB
-    obtain ⟨B, hB, hhol, hnorm⟩ := chart_near_holomorphic hP (rectangle_open (A n) (-(6 * b n + 4 * r n))) hBW
+    obtain ⟨B, hB, hhol, hnorm⟩ := chart_near_holomorphic hP (rect_open (A n) (-(6 * b n + 4 * r n))) hBW
     have herr : ∀ z ∈ V n, ‖B z - z + (σ n * b n : ℝ)‖ ≤ (I n).η * b n := by
       intro z hz
       simpa only [sub_neg_eq_add, Complex.ofReal_neg] using hnorm z hz
@@ -638,7 +612,7 @@ theorem balanceOppositeSteps_conditional
         hT.1 (rectangle_subset (by linarith [Real.sqrt_nonneg (a n), hAn.1, hAn.2.2.1])
           (hc.2.1 (show dist z (center n) < 1 / 4 from
             (show dist z (center n) < 1 / 8 from hz).trans (by norm_num))))
-      have hP := chart_univalent hIn hAn
+      have hP := opposite_chart_univalent (I n) (A n) hIn.1 hAn.2.2.2.2.2.2.2.1
       exact ⟨⟨holomorphic_restrict (M := .plane) (N := .sphere) hP.1 Metric.isOpen_ball hsub, hP.2.mono hsub⟩,
         hAn.2.2.2.2.2.2.1, hAn.2.2.2.2.2.1, hbn.2.2.2.1, hbn.2.2.2.2.1,
         Real.exp_pos _, hbn.2.2.2.2.2⟩

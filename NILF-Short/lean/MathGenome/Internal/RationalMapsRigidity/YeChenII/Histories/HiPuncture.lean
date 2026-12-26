@@ -13,6 +13,9 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
 noncomputable section
 
 namespace YeChenII
+open D12Complex.HalfplaneAutomorphisms (pair_comp pair_symm)
+open private orientedHalfPlane_pair from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Schwarz
+
 namespace HiPuncture
 
 open Set Filter MeasureTheory
@@ -282,7 +285,7 @@ private theorem log_stolz_limit {H L : ℂ → ℂ} {θ : ℝ} {w : ℂ}
 
 private def halfPlane : Set ℂ := {w | 0 < w.re}
 private def diskCoordinate (w : ℂ) : ℂ := (w - 1) / (w + 1)
-private def halfPlaneCoordinate (w : ℂ) : ℂ := (1 + w) / (1 - w)
+private def halfPlaneCoordinate := SchwarzSpec.halfPlaneFromDisk 0 Complex.I
 
 private theorem diskCoordinate_denominator {w : ℂ} (hw : 0 ≤ w.re) : w + 1 ≠ 0 := by
   intro h
@@ -307,79 +310,19 @@ private theorem diskCoordinate_boundary {w : ℂ} (hw : w.re = 0) :
 
 private theorem coordinatePair :
     BiholomorphicPair halfPlane unitDisk diskCoordinate halfPlaneCoordinate := by
-  have hd (w : ℂ) (hw : w ∈ halfPlane) := diskCoordinate_denominator (show 0 < w.re from hw).le
-  have hi (w : ℂ) (hw : w ∈ unitDisk) : 1 - w ≠ 0 := by
-    intro h
-    have hn := mem_ball_zero_iff.mp hw
-    rw [(sub_eq_zero.mp h).symm, norm_one] at hn
-    exact (lt_irrefl _ hn)
-  have hm : MapsTo diskCoordinate halfPlane unitDisk := by
-    intro w hw
-    have hp : 0 < w.re := hw
-    apply mem_ball_zero_iff.mpr
-    rw [diskCoordinate, norm_div, div_lt_one (norm_pos_iff.mpr (hd w hw))]
-    nlinarith [norm_add_sq_sub_norm_sub_sq w, norm_nonneg (w - 1), norm_nonneg (w + 1)]
-  have hmi : MapsTo halfPlaneCoordinate unitDisk halfPlane := by
-    intro w hw
-    change 0 < ((1 + w) / (1 - w)).re
-    rw [Complex.div_re, ← add_div, ← Complex.sq_norm, div_pos_iff_of_pos_right (sq_pos_of_pos (norm_pos_iff.mpr (hi w hw)))]
-    have hn := mem_ball_zero_iff.mp hw
-    have hh := Complex.sq_norm w
-    simp only [Complex.normSq_apply] at hh
-    simp only [Complex.add_re, Complex.sub_re, Complex.add_im, Complex.sub_im,
-      Complex.one_re, Complex.one_im]
-    nlinarith [norm_nonneg w]
-  refine ⟨⟨isOpen_lt continuous_const Complex.continuous_re, fun w hw => ?_⟩,
-    ⟨Metric.isOpen_ball, fun w hw => ?_⟩, hm, hmi, ?_, ?_⟩
-  · exact (differentiableAt_id.sub_const 1).div (differentiableAt_id.add_const 1) (hd w hw)
-  · exact (differentiableAt_const 1 |>.add differentiableAt_id).div
-      (differentiableAt_const 1 |>.sub differentiableAt_id) (hi w hw)
-  · intro w hw
-    change (1 + diskCoordinate w) / (1 - diskCoordinate w) = w
-    rw [div_eq_iff (hi _ (hm hw))]
-    unfold diskCoordinate
-    field_simp [hd w hw]
-    ring
-  · intro w hw
-    change (halfPlaneCoordinate w - 1) / (halfPlaneCoordinate w + 1) = w
-    rw [div_eq_iff (hd _ (hmi hw))]
-    unfold halfPlaneCoordinate
-    field_simp [hi w hw]
-    ring
-
-private theorem pair_comp {A B C : Set ℂ} {f fi g gi : ℂ → ℂ}
-    (hf : BiholomorphicPair A B f fi) (hg : BiholomorphicPair B C g gi) :
-    BiholomorphicPair A C (g ∘ f) (fi ∘ gi) := by
-  rcases hf with ⟨hf, hfi, hm, hmi, hl, hr⟩
-  rcases hg with ⟨hg, hgi, hn, hni, hL, hR⟩
-  exact ⟨⟨hf.1, fun z hz => (hg.2 _ (hm hz)).comp z (hf.2 z hz)⟩,
-    ⟨hgi.1, fun z hz => (hfi.2 _ (hni hz)).comp z (hgi.2 z hz)⟩, hn.comp hm, hmi.comp hni,
-    fun z hz => show fi (gi (g (f z))) = z by rw [hL (hm hz), hl hz],
-    fun z hz => show g (f (fi (gi z))) = z by rw [hr (hni hz), hR hz]⟩
-
-private theorem pair_symm {A B : Set ℂ} {f g : ℂ → ℂ} (h : BiholomorphicPair A B f g) :
-    BiholomorphicPair B A g f :=
-  ⟨h.2.1, h.1, h.2.2.2.1, h.2.2.1, h.2.2.2.2.2, h.2.2.2.2.1⟩
-
-private theorem normalize_disk {α : ℝ} (hα : 0 < α) :
-    BiholomorphicPair (disk 0 α) unitDisk (fun z => z / (α : ℂ)) (fun z => z * (α : ℂ)) := by
-  have hne : (α : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hα.ne'
-  refine ⟨⟨Metric.isOpen_ball, fun z _ => differentiableAt_id.div_const _⟩,
-    ⟨Metric.isOpen_ball, fun z _ => differentiableAt_id.mul_const _⟩, ?_, ?_, ?_, ?_⟩
-  · intro z hz
-    change z ∈ Metric.ball (0 : ℂ) α at hz
-    apply mem_ball_zero_iff.mpr
-    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hα, div_lt_one hα]
-    exact mem_ball_zero_iff.mp hz
-  · intro z hz
-    change z * (α : ℂ) ∈ Metric.ball (0 : ℂ) α
-    apply mem_ball_zero_iff.mpr
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hα]
-    exact mul_lt_of_lt_one_left hα (mem_ball_zero_iff.mp hz)
-  · intro z _
-    exact div_mul_cancel₀ z hne
-  · intro z _
-    exact mul_div_cancel_right₀ z hne
+  have h := orientedHalfPlane_pair 0 Complex.I Complex.I_ne_zero
+  have eH : SchwarzSpec.orientedHalfPlane 0 Complex.I = halfPlane := by
+    ext z
+    simp [SchwarzSpec.orientedHalfPlane, halfPlane, Complex.mul_im]
+  have eF : SchwarzSpec.halfPlaneToDisk 0 Complex.I = diskCoordinate := by
+    funext z
+    change (Complex.I * (z - 0) - Complex.I) / (Complex.I * (z - 0) + Complex.I) =
+      (z - 1) / (z + 1)
+    rw [sub_zero, show Complex.I * z - Complex.I = Complex.I * (z - 1) by ring,
+      show Complex.I * z + Complex.I = Complex.I * (z + 1) by ring,
+      mul_div_mul_left _ _ Complex.I_ne_zero]
+  rw [eH, eF] at h
+  exact h
 
 private theorem lift_injective {C : Set ℂ} {F Φ : ℂ → ℂ} {Γ : AffinePermGroup}
     (hC : IsDomain C) (hsc : IsSimplyConnected C) (hproper : C ≠ univ)
@@ -474,7 +417,11 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
     ∃ M Mi Φ Φi : ℂ → ℂ, BiholomorphicPair (disk 0 α) unitDisk M Mi ∧ M a = 0 ∧
       BiholomorphicPair C halfPlane Φ Φi ∧ EqOn (M ∘ F) (fun z => Complex.exp (-Φ z)) C := by
   let b := a / (α : ℂ)
-  have hN := normalize_disk hα
+  have hN : BiholomorphicPair (disk 0 α) unitDisk
+      (fun z => z / (α : ℂ)) (fun z => (α : ℂ) * z) := by
+    have h := D12Complex.ClassicalDomains.disk_biholomorphicPair 0 α hα
+    simp only [D12Complex.HalfplaneAutomorphisms.unitDisk_eq_ball, sub_zero, zero_add] at h
+    exact h
   have hb' : b ∈ unitDisk := hN.2.2.1 ha
   let M := DiskPhi b ∘ fun z => z / (α : ℂ)
   have hM := pair_comp hN (D12Complex.DiskAutomorphisms.phi_biholomorphicPair b hb')

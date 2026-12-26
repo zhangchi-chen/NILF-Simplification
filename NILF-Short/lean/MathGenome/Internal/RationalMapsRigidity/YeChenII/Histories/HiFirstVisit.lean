@@ -97,6 +97,196 @@ private theorem bounded_coordinate_limit (u : FreeUltrafilter) (T : ℝ) {z : �
   exact ⟨ζ, by simpa only [Metric.mem_closedBall, dist_zero_right] using hζ, hlim⟩
 
 
+section
+open DiskSpec RatdefsSpec DynSpec DegreeDefsSpec CoefficientSpec FieldsSpec
+open HiActiveDefsSpec
+
+set_option maxHeartbeats 1200000 in
+private theorem landing_of_early_good
+    {d : ℕ} (hd : 2 ≤ d) (f : Rat d) (x : S) (H : Fin 2 → Set S)
+    (u : FreeUltrafilter) (b : ℕ → ℕ) (μ : SphereCoefficient univ)
+    (k : S → SphereCoordinate) (phase : S → UnitPhase) (σ aStar R a δ lam : ℝ)
+    (t : S → ℝ) (D : ℕ → ℕ) (hsetup : IsFirstEntrySetup f x H b σ aStar R)
+    (hx : x ∈ juliaSet f) (havoid : ∀ j, ratIterate f j x ∉ criticalSet univ f.val)
+    (ht : IsFirstEntryTestSizes f x H u b μ k phase aStar t)
+    (hret : IsRetainedFirstEntryTest f x H u b μ k phase aStar t lam)
+    (hslack : IsFirstEntrySlack f x aStar a δ t)
+    (hD : ∀ n, IsFirstEntryDepth f x H u b a n (D n))
+    (hegood : ∀ᶠ n in freeFilter u,
+      ∃ j < (HiTestsSpec.badFirstVisit f x H u b a n).untopD 0,
+        ∃ p ∈ firstEntryGood f x H u b,
+          criticalCoordinateDistance p (ratIterate f j x) ≤
+            ENNReal.ofReal (δ * firstEntryUnit f x H u b n (D n) lam t R p)) :
+    ∃ (p q : S) (L : ℕ → ℕ) (z : ℕ → ℂ) (ϖ : ℂ) (γ : ℝ),
+      p ∈ firstEntryGood f x H u b ∧ q ∈ activeCriticalSet f x ∧
+      Tendsto z (freeFilter u) (𝓝 ϖ) ∧ ‖ϖ‖ ≤ lam * t q ∧ 0 < γ ∧
+      ∀ᶠ n in freeFilter u,
+        let M := firstEntryCutoff f x H u b n (D n) lam t p
+        1 ≤ L n ∧ (L n : WithTop ℕ) < badFirstVisit f x H u b a n ∧
+        criticalCoordinateDistance p (ratIterate f (L n) x) ≤
+          ENNReal.ofReal (δ * firstEntryUnit f x H u b n (D n) lam t R p) ∧
+        (∀ j < L n, ∀ c ∈ firstEntryGood f x H u b,
+          ENNReal.ofReal (δ * firstEntryUnit f x H u b n (D n) lam t R c) <
+            criticalCoordinateDistance c (ratIterate f j x)) ∧
+        1 ≤ M ∧ M < D n ∧ firstEntryHit f x H (b n) lam t p = (M : WithTop ℕ) ∧
+        A (k q) (phase q) q (maxLevelRadius f H (b n) q) (z n) = ratIterate f M p ∧
+        ‖z n‖ ≤ lam * t q ∧
+        ∀ j, 1 ≤ j → j < M → ∀ c ∈ activeCriticalSet f x,
+          γ * maxLevelRadius f H (b n) c ≤ sphericalDist (ratIterate f j p) c := by
+  classical
+  let : NeBot (freeFilter u) := inferInstanceAs (NeBot u.val.toFilter)
+  let good := firstEntryGood f x H u b
+  let active := activeCriticalSet f x
+  let r (n : ℕ) (c : S) := maxLevelRadius f H (b n) c
+  let m (n : ℕ) (c : S) := firstEntryCutoff f x H u b n (D n) lam t c
+  let s (n : ℕ) (c : S) := firstEntryUnit f x H u b n (D n) lam t R c
+  let Q (n : ℕ) := (HiTestsSpec.badFirstVisit f x H u b a n).untopD 0
+  let goodHit (n j : ℕ) (c : S) :=
+    criticalCoordinateDistance c (ratIterate f j x) ≤ ENNReal.ofReal (δ * s n c)
+  have hH := hsetup.1
+  have hb := hsetup.2.1
+  have haStar := hsetup.2.2.2.1
+  have hR := hsetup.2.2.2.2.1
+  have hRbound := hsetup.2.2.2.2.2.1
+  have hδ := hslack.2.2.1
+  have hδ1 := hslack.2.2.2.1
+  have hlam : 0 < lam := (half_pos haStar).trans hret.1
+  have hdisj : Disjoint (forwardOrbit f x) (criticalSet univ f.val) := by
+    refine disjoint_left.2 ?_
+    rintro _ ⟨j, rfl⟩ hc
+    exact havoid j hc
+  obtain ⟨_, _, hJulia, _⟩ := orbitAvoid hd f x hx hdisj
+  have hactiveJ {c : S} (hc : c ∈ active) : c ∈ juliaSet f := hJulia hc.1
+  have hfactive : active.Finite := active_finite hd f x
+  have hfgood : good.Finite := hfactive.subset fun _ hc => hc.1
+  obtain ⟨hrpos, hrmono, _, _⟩ := maxLevelRadius_properties f x H hH
+  have hbound (n : ℕ) (c : S) : r n c ≤ R :=
+    max_le (hRbound 0 _ _) (hRbound 1 _ _)
+  have hunits (n : ℕ) (c : S) (hc : c ∈ criticalSet univ f.val) :
+      (0 < s n c ∧ s n c ≤ R ∧ ∀ i, twoLevelRadius f H i (b n + m n c) c ≤ s n c) ∧
+      ∀ j : ℕ, 1 ≤ j → j < m n c → ∀ q ∈ active,
+        ENNReal.ofReal (lam * t q * r n q) < criticalCoordinateDistance q (ratIterate f j c) :=
+    firstEntryUnitTests f x H u b σ aStar R n (D n) lam t hsetup c hc
+  have hgoodUnit (n : ℕ) {c : S} (hc : c ∈ good) :
+      s n c = maxLevelRadius f H (b n + m n c) c := by
+    change HiTestsSpec.firstEntryUnit f x H u b n (D n) lam t R c = _
+    rw [HiTestsSpec.firstEntryUnit, ite_eq_left hc.1]
+    rfl
+  have hQ (n : ℕ) : HiTestsSpec.badFirstVisit f x H u b a n = (Q n : WithTop ℕ) := by
+    obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.mp (hD n).2.1
+    change HiTestsSpec.badFirstVisit f x H u b a n =
+      ((HiTestsSpec.badFirstVisit f x H u b a n).untopD 0 : ℕ)
+    rw [← hj]
+    rfl
+
+  -- Select fixed labels and retain the first good time at each index.
+  let L (n : ℕ) := (firstVisitTime (fun j => ∃ p ∈ good, goodHit n j p)).untopD 0
+  have hL : ∀ᶠ n in freeFilter u,
+      (∃ p ∈ good, goodHit n (L n) p) ∧ L n < Q n ∧
+        ∀ j < L n, ∀ c ∈ good, ¬ goodHit n j c := by
+    filter_upwards [hegood] with n ⟨j, hj, hvisit⟩
+    let hit (j : ℕ) := ∃ p ∈ good, goodHit n j p
+    have hfin : firstVisitTime hit ≠ ⊤ := fun he =>
+      (firstVisitTime_eq_top hit).mp he j hvisit
+    obtain ⟨l, hl⟩ := WithTop.ne_top_iff_exists.mp hfin
+    have hLl : L n = l := by
+      change (firstVisitTime hit).untopD 0 = l
+      rw [← hl]
+      rfl
+    obtain ⟨hv, hfirst⟩ := (firstVisitTime_eq_coe hit l).mp hl.symm
+    rw [hLl]
+    exact ⟨hv, (le_of_not_gt fun hh => hfirst j hh hvisit).trans_lt hj,
+      fun j' hj' c hc hh => hfirst j' hj' ⟨c, hc, hh⟩⟩
+  obtain ⟨p, hp, hpvisit⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val) hfgood).mp
+    (hL.mono fun _ hn => hn.1)
+  have hLpos : ∀ᶠ n in freeFilter u, 1 ≤ L n := by
+    have hne : ratIterate f 0 x ≠ p := by
+      intro he
+      apply havoid 0
+      rw [he]
+      exact hp.1.2
+    have hdpos : 0 < sphericalDist (ratIterate f 0 x) p := by
+      let : MetricSpace S := sphericalSpace
+      rw [← sphericalSpace_dist]
+      exact dist_pos.mpr hne
+    have htend := (max_radius_tendsto hH (hactiveJ hp.1) hb).const_mul δ
+    have hsmall := ((tendsto_order.mp (show Tendsto (fun n => δ * r n p) atTop (𝓝 0)
+        by simpa only [mul_zero] using htend)).2 _ hdpos).filter_mono u.property
+    filter_upwards [hpvisit, hsmall] with n hn hs
+    by_contra! he
+    have h0 : L n = 0 := Nat.lt_one_iff.mp he
+    change criticalCoordinateDistance p (ratIterate f (L n) x) ≤ ENNReal.ofReal (δ * s n p) at hn
+    rw [h0, hgoodUnit n hp] at hn
+    exact (not_le_of_gt (ofReal_lt_critical_distance hne hs)) (hn.trans
+      (ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left
+        (hrmono p (Nat.le_add_right _ _)) hδ.le)))
+  have hOrbit : ∀ᶠ n in freeFilter u,
+      1 ≤ m n p ∧ m n p < D n ∧
+      firstEntryHit f x H (b n) lam t p = (m n p : WithTop ℕ) ∧
+      ∃ q ∈ active, criticalCoordinateDistance q (ratIterate f (m n p) p) ≤
+        ENNReal.ofReal (lam * t q * r n q) := by
+    filter_upwards [hL, hpvisit] with n hl hvp
+    have hcut (h : m n p = D n) : False := by
+      have hstrict := (hD n).2.2 p hp (L n) (by rw [hQ n]; exact WithTop.coe_le_coe.mpr hl.2.1.le)
+      change criticalCoordinateDistance p (ratIterate f (L n) x) ≤ ENNReal.ofReal (δ * s n p) at hvp
+      rw [hgoodUnit n hp, h] at hvp
+      exact (not_le_of_gt hstrict) (hvp.trans (ENNReal.ofReal_le_ofReal
+        (mul_le_of_le_one_left (hrpos p _).le hδ1.le)))
+    have hmin : m n p = min ((firstEntryHit f x H (b n) lam t p).untopD (D n)) (D n) := by
+      change HiTestsSpec.firstEntryCutoff f x H u b n (D n) lam t p = _
+      rw [HiTestsSpec.firstEntryCutoff, ite_eq_left hp]
+    have hmD : m n p < D n := lt_of_le_of_ne (by rw [hmin]; exact min_le_right ..) hcut
+    let J := firstEntryHit f x H (b n) lam t p
+    have hJfin : J ≠ ⊤ := by
+      intro he
+      apply hcut
+      simpa [J, he] using hmin
+    obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.mp hJfin
+    have hmm : m n p = j := by
+      change m n p = min (J.untopD (D n)) (D n) at hmin
+      rw [← hj, WithTop.untopD_coe] at hmin
+      have hjD : j ≤ D n := by by_contra! h; exact hcut (hmin.trans (min_eq_right h.le))
+      exact hmin.trans (min_eq_left hjD)
+    rw [hmm]
+    have hh := ((firstVisitTime_eq_coe _ j).mp hj.symm).1
+    exact ⟨hh.1, hmm ▸ hmD, hj.symm, hh.2⟩
+  obtain ⟨q, hq, hqvisit⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val) hfactive).mp
+    (hOrbit.mono fun _ hn => hn.2.2.2)
+  have htq := test_size_pos ht hq
+  have hcoord : ∀ᶠ n in freeFilter u, ∃ z : ℂ,
+      A (k q) (phase q) q (r n q) z = ratIterate f (m n p) p ∧ ‖z‖ ≤ lam * t q :=
+    hqvisit.mono fun n hn => chart_coordinate_of_le (k q) (phase q) (ht.1 q hq)
+      (hrpos q _) (mul_nonneg hlam.le htq.le) (by simpa only [mul_comm] using hn)
+  let z (n : ℕ) : ℂ := if hz : ∃ w : ℂ,
+      A (k q) (phase q) q (r n q) w = ratIterate f (m n p) p ∧ ‖w‖ ≤ lam * t q
+    then hz.choose else 0
+  have hz : ∀ᶠ n in freeFilter u,
+      A (k q) (phase q) q (r n q) (z n) = ratIterate f (m n p) p ∧ ‖z n‖ ≤ lam * t q :=
+    hcoord.mono fun n hn => by simpa only [z, dite_eq_left hn] using hn.choose_spec
+  obtain ⟨ϖ, hϖ, hlim⟩ := bounded_coordinate_limit u _ (hz.mono fun _ hn => hn.2)
+  have hθevent : ∀ᶠ θ : ℝ in 𝓝[>] (0 : ℝ), ∀ c ∈ active, θ < lam * t c :=
+    (eventually_all_finite hfactive).2 fun c hc =>
+      eventually_nhdsWithin_of_eventually_nhds (eventually_lt_nhds (mul_pos hlam (test_size_pos ht hc)))
+  obtain ⟨θ, hθ, hθbound⟩ := ((show ∀ᶠ θ : ℝ in 𝓝[>] (0 : ℝ), 0 < θ from
+    self_mem_nhdsWithin).and hθevent).exists
+  obtain ⟨κ, hκ, hclear⟩ := coordinate_clearance (θ * R) (mul_pos hθ hR)
+  refine ⟨p, q, L, z, ϖ, κ * θ, hp, hq, hlim, hϖ, mul_pos hκ hθ, ?_⟩
+  filter_upwards [hL, hpvisit, hLpos, hOrbit, hz] with n hl hpv hLp ho hz'
+  refine ⟨hLp, ?_, hpv, fun j hj c hc => lt_of_not_ge (hl.2.2 j hj c hc),
+    ho.1, ho.2.1, ho.2.2.1, hz'.1, hz'.2, ?_⟩
+  · change (L n : WithTop ℕ) < HiTestsSpec.badFirstVisit f x H u b a n
+    rw [hQ n]
+    exact WithTop.coe_lt_coe.mpr hl.2.1
+  · intro j hj hjm c hc
+    rw [mul_assoc]
+    apply hclear _ (mul_nonneg hθ.le (hrpos c _).le)
+      (mul_le_mul_of_nonneg_left (hbound n c) hθ.le)
+    exact (ENNReal.ofReal_le_ofReal
+      (mul_le_mul_of_nonneg_right (hθbound c hc).le (hrpos c _).le)).trans_lt
+      ((hunits n p hp.1.2).2 j hj hjm c hc)
+
+end
+
 set_option maxHeartbeats 1200000 in
 theorem firstEntryFirstVisit_conditional :
     TrEntrySpec.historyEntryWitness_type → firstEntryFirstVisit_type := by
@@ -116,11 +306,9 @@ theorem firstEntryFirstVisit_conditional :
   have hH := hsetup.1
   have hb := hsetup.2.1
   have hsep := hsetup.2.2.1
-  have haStar := hsetup.2.2.2.1
   have hR := hsetup.2.2.2.2.1
-  have hRbound := hsetup.2.2.2.2.2.1
+  have hslack' := hslack
   obtain ⟨ha, ha', hδ, hδ1, hδa, _⟩ := hslack
-  have hlam : 0 < lam := (half_pos haStar).trans hret.1
   have hdisj : Disjoint (forwardOrbit f x) (criticalSet univ f.val) := by
     refine disjoint_left.2 ?_
     rintro _ ⟨j, rfl⟩ hc
@@ -128,11 +316,8 @@ theorem firstEntryFirstVisit_conditional :
   obtain ⟨_, _, hJulia, ε, hε, hinactive, _⟩ := orbitAvoid hd f x hx hdisj
   have hactiveJ {c : S} (hc : c ∈ active) : c ∈ juliaSet f := hJulia hc.1
   have hfactive : active.Finite := active_finite hd f x
-  have hfgood : good.Finite := hfactive.subset fun _ hc => hc.1
   have hfbad : bad.Finite := hfactive.subset sdiff_subset
-  obtain ⟨hrpos, hrmono, _, _⟩ := maxLevelRadius_properties f x H hH
-  have hbound (n : ℕ) (c : S) : r n c ≤ R :=
-    max_le (hRbound 0 _ _) (hRbound 1 _ _)
+  obtain ⟨hrpos, _, _, _⟩ := maxLevelRadius_properties f x H hH
   have hunits (n : ℕ) (c : S) (hc : c ∈ criticalSet univ f.val) :
       (0 < s n c ∧ s n c ≤ R ∧ ∀ i, twoLevelRadius f H i (b n + m n c) c ≤ s n c) ∧
       ∀ j : ℕ, 1 ≤ j → j < m n c → ∀ q ∈ active,
@@ -142,11 +327,6 @@ theorem firstEntryFirstVisit_conditional :
     change HiTestsSpec.firstEntryUnit f x H u b n (D n) lam t R c = _
     rw [HiTestsSpec.firstEntryUnit, ite_eq_left hc.1, HiTestsSpec.firstEntryCutoff, ite_eq_right hc.2,
       Nat.add_zero]
-    rfl
-  have hgoodUnit (n : ℕ) {c : S} (hc : c ∈ good) :
-      s n c = maxLevelRadius f H (b n + m n c) c := by
-    change HiTestsSpec.firstEntryUnit f x H u b n (D n) lam t R c = _
-    rw [HiTestsSpec.firstEntryUnit, ite_eq_left hc.1]
     rfl
   have hQ (n : ℕ) : HiTestsSpec.badFirstVisit f x H u b a n = (Q n : WithTop ℕ) := by
     obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.mp (hD n).2.1
@@ -330,111 +510,8 @@ theorem firstEntryFirstVisit_conditional :
       hζdisk hsource γ hγ hmarks
     exact hq.2 ⟨hq.1, B, hB.mono fun n ⟨I, hI⟩ => ⟨(data.history n).length, I, hI.1⟩⟩
 
-  -- Select fixed labels and retain the first good time at each index.
-  let L (n : ℕ) := (firstVisitTime (fun j => ∃ p ∈ good, goodHit n j p)).untopD 0
-  have hL : ∀ᶠ n in freeFilter u,
-      (∃ p ∈ good, goodHit n (L n) p) ∧ L n < Q n ∧
-        ∀ j < L n, ∀ c ∈ good, ¬ goodHit n j c := by
-    filter_upwards [hegood] with n ⟨j, hj, hvisit⟩
-    let hit (j : ℕ) := ∃ p ∈ good, goodHit n j p
-    have hfin : firstVisitTime hit ≠ ⊤ := fun he =>
-      (firstVisitTime_eq_top hit).mp he j hvisit
-    obtain ⟨l, hl⟩ := WithTop.ne_top_iff_exists.mp hfin
-    have hLl : L n = l := by
-      change (firstVisitTime hit).untopD 0 = l
-      rw [← hl]
-      rfl
-    obtain ⟨hv, hfirst⟩ := (firstVisitTime_eq_coe hit l).mp hl.symm
-    rw [hLl]
-    exact ⟨hv, (le_of_not_gt fun hh => hfirst j hh hvisit).trans_lt hj,
-      fun j' hj' c hc hh => hfirst j' hj' ⟨c, hc, hh⟩⟩
-  obtain ⟨p, hp, hpvisit⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val) hfgood).mp
-    (hL.mono fun _ hn => hn.1)
-  have hLpos : ∀ᶠ n in freeFilter u, 1 ≤ L n := by
-    have hne : ratIterate f 0 x ≠ p := by
-      intro he
-      apply havoid 0
-      change ratIterate f 0 x ∈ criticalSet univ f.val
-      rw [he]
-      exact hp.1.2
-    have hdpos : 0 < sphericalDist (ratIterate f 0 x) p := by
-      let : MetricSpace S := sphericalSpace
-      rw [← sphericalSpace_dist]
-      exact dist_pos.mpr hne
-    have htend := (max_radius_tendsto hH (hactiveJ hp.1) hb).const_mul δ
-    have hsmall := ((tendsto_order.mp (show Tendsto (fun n => δ * r n p) atTop (𝓝 0)
-        by simpa only [mul_zero] using htend)).2 _ hdpos).filter_mono u.property
-    filter_upwards [hpvisit, hsmall] with n hn hs
-    by_contra! he
-    have h0 : L n = 0 := Nat.lt_one_iff.mp he
-    change criticalCoordinateDistance p (ratIterate f (L n) x) ≤ ENNReal.ofReal (δ * s n p) at hn
-    rw [h0, hgoodUnit n hp] at hn
-    exact (not_le_of_gt (ofReal_lt_critical_distance hne hs)) (hn.trans
-      (ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left
-        (hrmono p (Nat.le_add_right _ _)) hδ.le)))
-  have hOrbit : ∀ᶠ n in freeFilter u,
-      1 ≤ m n p ∧ m n p < D n ∧
-      firstEntryHit f x H (b n) lam t p = (m n p : WithTop ℕ) ∧
-      ∃ q ∈ active, criticalCoordinateDistance q (ratIterate f (m n p) p) ≤
-        ENNReal.ofReal (lam * t q * r n q) := by
-    filter_upwards [hL, hpvisit] with n hl hvp
-    have hcut (h : m n p = D n) : False := by
-      have hstrict := (hD n).2.2 p hp (L n) (by rw [hQ n]; exact WithTop.coe_le_coe.mpr hl.2.1.le)
-      change criticalCoordinateDistance p (ratIterate f (L n) x) ≤ ENNReal.ofReal (δ * s n p) at hvp
-      rw [hgoodUnit n hp, h] at hvp
-      exact (not_le_of_gt hstrict) (hvp.trans (ENNReal.ofReal_le_ofReal
-        (mul_le_of_le_one_left (hrpos p _).le hδ1.le)))
-    have hmin : m n p = min ((firstEntryHit f x H (b n) lam t p).untopD (D n)) (D n) := by
-      change HiTestsSpec.firstEntryCutoff f x H u b n (D n) lam t p = _
-      rw [HiTestsSpec.firstEntryCutoff, ite_eq_left hp]
-    have hmD : m n p < D n := lt_of_le_of_ne (by rw [hmin]; exact min_le_right ..) hcut
-    let J := firstEntryHit f x H (b n) lam t p
-    have hJfin : J ≠ ⊤ := by
-      intro he
-      apply hcut
-      simpa [J, he] using hmin
-    obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.mp hJfin
-    have hmm : m n p = j := by
-      change m n p = min (J.untopD (D n)) (D n) at hmin
-      rw [← hj, WithTop.untopD_coe] at hmin
-      have hjD : j ≤ D n := by by_contra! h; exact hcut (hmin.trans (min_eq_right h.le))
-      exact hmin.trans (min_eq_left hjD)
-    rw [hmm]
-    have hh := ((firstVisitTime_eq_coe _ j).mp hj.symm).1
-    exact ⟨hh.1, hmm ▸ hmD, hj.symm, hh.2⟩
-  obtain ⟨q, hq, hqvisit⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val) hfactive).mp
-    (hOrbit.mono fun _ hn => hn.2.2.2)
-  have htq := test_size_pos ht hq
-  have hcoord : ∀ᶠ n in freeFilter u, ∃ z : ℂ,
-      A (k q) (phase q) q (r n q) z = ratIterate f (m n p) p ∧ ‖z‖ ≤ lam * t q :=
-    hqvisit.mono fun n hn => chart_coordinate_of_le (k q) (phase q) (ht.1 q hq)
-      (hrpos q _) (mul_nonneg hlam.le htq.le) (by simpa only [mul_comm] using hn)
-  let z (n : ℕ) : ℂ := if hz : ∃ w : ℂ,
-      A (k q) (phase q) q (r n q) w = ratIterate f (m n p) p ∧ ‖w‖ ≤ lam * t q
-    then hz.choose else 0
-  have hz : ∀ᶠ n in freeFilter u,
-      A (k q) (phase q) q (r n q) (z n) = ratIterate f (m n p) p ∧ ‖z n‖ ≤ lam * t q :=
-    hcoord.mono fun n hn => by simpa only [z, dite_eq_left hn] using hn.choose_spec
-  obtain ⟨ϖ, hϖ, hlim⟩ := bounded_coordinate_limit u _ (hz.mono fun _ hn => hn.2)
-  have hθevent : ∀ᶠ θ : ℝ in 𝓝[>] (0 : ℝ), ∀ c ∈ active, θ < lam * t c :=
-    (eventually_all_finite hfactive).2 fun c hc =>
-      eventually_nhdsWithin_of_eventually_nhds (eventually_lt_nhds (mul_pos hlam (test_size_pos ht hc)))
-  obtain ⟨θ, hθ, hθbound⟩ := ((show ∀ᶠ θ : ℝ in 𝓝[>] (0 : ℝ), 0 < θ from
-    self_mem_nhdsWithin).and hθevent).exists
-  obtain ⟨κ, hκ, hclear⟩ := coordinate_clearance (θ * R) (mul_pos hθ hR)
-  refine ⟨p, q, L, z, ϖ, κ * θ, hp, hq, hlim, hϖ, mul_pos hκ hθ, ?_⟩
-  filter_upwards [hL, hpvisit, hLpos, hOrbit, hz] with n hl hpv hLp ho hz'
-  refine ⟨hLp, ?_, hpv, fun j hj c hc => lt_of_not_ge (hl.2.2 j hj c hc),
-    ho.1, ho.2.1, ho.2.2.1, hz'.1, hz'.2, ?_⟩
-  · rw [hQ n]
-    exact WithTop.coe_lt_coe.mpr hl.2.1
-  · intro j hj hjm c hc
-    rw [mul_assoc]
-    apply hclear _ (mul_nonneg hθ.le (hrpos c _).le)
-      (mul_le_mul_of_nonneg_left (hbound n c) hθ.le)
-    exact (ENNReal.ofReal_le_ofReal
-      (mul_le_mul_of_nonneg_right (hθbound c hc).le (hrpos c _).le)).trans_lt
-      ((hunits n p hp.1.2).2 j hj hjm c hc)
+  exact landing_of_early_good hd f x H u b μ k phase σ aStar R a δ lam t D
+    hsetup hx havoid ht hret hslack' hD hegood
 
 end YeChenII
 
