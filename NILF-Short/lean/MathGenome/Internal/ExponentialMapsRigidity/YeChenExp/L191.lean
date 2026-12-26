@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L191
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L181
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LWidthReturn
@@ -15,18 +16,8 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 
-private theorem width_factor_bounds {t : ℝ} (ht : 0 ≤ t) :
-    0 ≤ CLossDef.B t ∧ CLossDef.B t ≤ 1 := by
-  by_cases ht0 : t = 0
-  · simp [CLossDef.B, ht0]
-  · rw [CLossDef.B, ite_eq_right ht0]
-    have hs := Real.sinh_pos_iff.mpr (lt_of_le_of_ne ht (Ne.symm ht0))
-    exact ⟨div_nonneg ht hs.le, (div_le_one hs).mpr (Real.self_le_sinh_iff.mpr ht)⟩
-
-private theorem relative_width_nonneg (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m i : ℕ) :
-    0 ≤ CWidthDef.relativeWidth c Γ x q m i := by
-  exact mul_nonneg ENNReal.toReal_nonneg
-    (Finset.prod_nonneg fun _ _ => (width_factor_bounds ENNReal.toReal_nonneg).1)
+open private B_bounds from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
+open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 
 private theorem relative_width_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m : ℕ) :
     Antitone (CWidthDef.relativeWidth c Γ x q m) := by
@@ -37,8 +28,8 @@ private theorem relative_width_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m 
   · intro k hk
     obtain ⟨hl, hu⟩ := Finset.mem_Ico.mp hk
     exact Finset.mem_Ico.mpr ⟨hl, hu.trans_le hij⟩
-  · exact fun _ _ => (width_factor_bounds ENNReal.toReal_nonneg).1
-  · exact fun _ _ _ => (width_factor_bounds ENNReal.toReal_nonneg).2
+  · exact fun _ _ => (B_bounds ENNReal.toReal_nonneg).1.le
+  · exact fun _ _ _ => (B_bounds ENNReal.toReal_nonneg).2
 
 private theorem uniform_source {μ : ℂ → ℂ} {x : ℕ → ℂ}
     (hpoint : ∀ n, Field.IsLebesguePoint μ (x n) ∧ ‖μ (x n)‖ = 1)
@@ -99,7 +90,7 @@ theorem commonInverseRadius_conditional
       change Tendsto (fun n => (ENNReal.ofReal (W n (i n)) : EReal)) l (𝓝 (V.lim : EReal)) at ht
       refine ht.congr fun n => ?_
       rw [EReal.coe_ennreal_ofReal, max_eq_left]
-      exact relative_width_nonneg c Γ (x n) (q n) m (i n)
+      exact relativeWidth_nonneg c Γ (x n) (q n) m (i n)
   · intro hbound
     obtain ⟨D, s, hs, hD, hmark, hconv, hratio, hsep, hb⟩ := getReturn hbound
     have hpositive : LReturns.PositiveTime U D := hD.mono fun _ hn => hn.1

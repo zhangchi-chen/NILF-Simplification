@@ -263,22 +263,7 @@ open Specs.YeChenExp.LSmallCrossing (historyFilter innerIndex)
 open Specs.YeChenExp.CInverse (IsLagInverse)
 open Specs.YeChenExp.CHistoryDef (IsAffineInverseHistory normalizedBranch)
 
-open private B_bounds from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
-
-private theorem record_width_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m : ℕ) :
-    Antitone (relativeWidth c Γ x q m) := by
-  intro i j hij
-  unfold relativeWidth
-  apply mul_le_mul_of_nonneg_left _ ENNReal.toReal_nonneg
-  have hB (k : ℕ) :
-      0 < Specs.YeChenExp.CLossDef.B
-        (Specs.YeChenExp.CHeightDef.lagHeight c Γ x q m k).toReal ∧
-      Specs.YeChenExp.CLossDef.B
-        (Specs.YeChenExp.CHeightDef.lagHeight c Γ x q m k).toReal ≤ 1 := by
-    exact B_bounds ENNReal.toReal_nonneg
-  exact Finset.prod_le_prod_of_subset_of_le_one₀
-    (fun k hk => Finset.mem_Ico.mpr ⟨(Finset.mem_Ico.mp hk).1, (Finset.mem_Ico.mp hk).2.trans_le hij⟩)
-    (fun k _ => (hB k).1.le) (fun k _ _ => (hB k).2)
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 
 private def record_encoded {Y : Type*} (f : ℕ × ℕ → Y) : ℕ → Y :=
   f ∘ Nat.unpair
@@ -954,7 +939,7 @@ theorem closestReturnCommutes_conditional
     have h₂p'' : W p.2 (J p) ≤ 2 * (e p / 4) := by
       simpa only [e', x', q', J, record_encoded, comp_apply, record_unpair_pair] using
         h₂p'.2.2.2.2.2.1
-    exact record_band_order (record_width_antitone c Γ (x p.2) (Q p.2) m)
+    exact record_band_order (relative_width_antitone c Γ (x p.2) (Q p.2) m)
       hp.1 rfl h₁p'.1 h₁p'.2 h₂p''
   have hprepare : ∀ᶠ n in F', 0 < e' n ∧ lagPoint c (x' n) (q' n) 0 ≠ 0 ∧
       PuzzleAdmissible c Γ (x' n) (q' n) m ∧ d' n < I n := by
@@ -1003,7 +988,7 @@ theorem closestReturnCommutes_conditional
       ball_subset_ball (mul_le_mul_of_nonneg_right ht₀ hep.le)
     have hρ (j : ℕ) (hj : 1 ≤ j) (hjl : j ≤ l p) : t * e p ≤ ρ p.2 j := by
       have hmin : e p ≤ min 1 (W p.2 j) := le_min he1.le
-        (record_width_antitone c Γ (x p.2) (Q p.2) m hjl)
+        (relative_width_antitone c Γ (x p.2) (Q p.2) m hjl)
       have hbound := (hm.2.2 j hj (hjl.trans hl'.2)).2.2.1
       rw [hcenter] at hbound
       have hρpos := (hm.1.2.2.2 j hj (hjl.trans hl'.2)).1

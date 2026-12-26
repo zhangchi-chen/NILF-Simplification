@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LThreshold
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntryBounds
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMarkedBranches
@@ -33,59 +34,9 @@ private theorem real_zero_of_bounds {ι : Type*} {F : Filter ι} {g : ι → ℝ
     Tendsto g F (𝓝 0) :=
   tendsto_order.2 ⟨fun _ h => hn.mono fun _ hp => h.trans_le hp, hb⟩
 
-private theorem width_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m : ℕ) :
-    Antitone (relativeWidth c Γ x q m) := by
-  intro i j hij
-  unfold relativeWidth
-  apply mul_le_mul_of_nonneg_left _ ENNReal.toReal_nonneg
-  have bounds (t : ℝ) (ht : 0 ≤ t) :
-      0 ≤ Specs.YeChenExp.CLossDef.B t ∧ Specs.YeChenExp.CLossDef.B t ≤ 1 := by
-    change 0 ≤ (if t = 0 then 1 else t / Real.sinh t) ∧
-      (if t = 0 then 1 else t / Real.sinh t) ≤ 1
-    by_cases he : t = 0
-    · simp [he]
-    · rw [ite_eq_right he]
-      have hp := lt_of_le_of_ne ht (Ne.symm he)
-      have hs := Real.sinh_pos_iff.mpr hp
-      exact ⟨(div_pos hp hs).le, (div_le_one hs).mpr (Real.self_le_sinh_iff.mpr ht)⟩
-  apply Finset.prod_le_prod_of_subset_of_le_one₀
-  · intro t ht
-    exact Finset.mem_Ico.mpr ⟨(Finset.mem_Ico.mp ht).1, (Finset.mem_Ico.mp ht).2.trans_le hij⟩
-  · exact fun t _ => (bounds _ ENNReal.toReal_nonneg).1
-  · exact fun t _ _ => (bounds _ ENNReal.toReal_nonneg).2
-
-private theorem width_nonneg (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m i : ℕ) :
-    0 ≤ relativeWidth c Γ x q m i := by
-  unfold relativeWidth
-  apply mul_nonneg ENNReal.toReal_nonneg
-  apply Finset.prod_nonneg
-  intro j _
-  change 0 ≤ (if (lagHeight c Γ x q m j).toReal = 0 then 1 else
-    (lagHeight c Γ x q m j).toReal / Real.sinh (lagHeight c Γ x q m j).toReal)
-  split
-  · exact zero_le_one
-  · exact div_nonneg ENNReal.toReal_nonneg (Real.sinh_nonneg_iff.mpr ENNReal.toReal_nonneg)
-
-private theorem lagPoint_suffix (c x : ℂ) {q t j : ℕ} (ht : t ≤ q) (hj : j ≤ t) :
-    lagPoint c (lagPoint c x q t) t j = lagPoint c x q j := by
-  change (Exp.f c)^[t - j] ((Exp.f c)^[q - t] x) = (Exp.f c)^[q - j] x
-  rw [← Function.iterate_add_apply, show t - j + (q - t) = q - j by omega]
-
-private theorem width_suffix (c : ℂ) (Γ : Set ℂ) (x : ℂ) {q t j : ℕ} (m : ℕ)
-    (ht : t ≤ q) (hj : j ≤ t) :
-    relativeWidth c Γ (lagPoint c x q t) t m j = relativeWidth c Γ x q m j := by
-  have eqHeight (k : ℕ) (hk : k ≤ t) :
-      lagHeight c Γ (lagPoint c x q t) t m k = lagHeight c Γ x q m k := by
-    change Geometry.green (puzzlePiece c Γ (m + k) (lagPoint c (lagPoint c x q t) t k)) 0
-      (lagPoint c (lagPoint c x q t) t k) =
-        Geometry.green (puzzlePiece c Γ (m + k) (lagPoint c x q k)) 0 (lagPoint c x q k)
-    rw [lagPoint_suffix c x ht hk]
-  unfold relativeWidth
-  rw [eqHeight 0 (Nat.zero_le _)]
-  congr 1
-  apply Finset.prod_congr rfl
-  intro k hk
-  rw [eqHeight k ((Finset.mem_Ico.mp hk).2.le.trans hj)]
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
+open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallCrossing
 
 -- The two stages are kept separate so the scale-selection argument uses
 -- only the marked-history estimates and the exact crossing interface.
@@ -173,7 +124,7 @@ private theorem threshold_before_crossing
       ENNReal.toReal_strict_mono ENNReal.ofReal_ne_top hlt
   obtain ⟨hWQ, hwidth, hiInf, _⟩ := infimum reg boundary scale source radius distribution m marked
   have he : Tendsto e F (𝓝 0) := by
-    refine real_zero_of_bounds (Eventually.of_forall fun p => width_nonneg c Γ _ _ m _) fun ε hε => ?_
+    refine real_zero_of_bounds (Eventually.of_forall fun p => relativeWidth_nonneg c Γ _ _ m _) fun ε hε => ?_
     have hlt : (⨅ i : {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
         limUnder (freeFilter U) (fun n => (W n (i.val n) : EReal))) < (ε : EReal) := by
       have hiInf' : (⨅ i : {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
@@ -183,7 +134,7 @@ private theorem threshold_before_crossing
     obtain ⟨i, hi⟩ := iInf_lt_iff.mp hlt
     have hsmall := liftInner (V := V) ((hwidth i.val i.property).2.eventually_lt_const hi)
     filter_upwards [hpass i.val i.property.1, hsmall] with p hp hs
-    exact (width_antitone c Γ _ _ m hp.le).trans_lt (EReal.coe_lt_coe_iff.mp hs)
+    exact (relative_width_antitone c Γ _ _ m hp.le).trans_lt (EReal.coe_lt_coe_iff.mp hs)
   have hstar (h : ℕ) : 0 < eStar h ∧
       Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h)) :=
     hwidth (fun n => l (h,n)) ⟨(hrow h).1, (hrow h).2⟩
@@ -199,7 +150,7 @@ private theorem threshold_before_crossing
       exact ⟨δ, by exact_mod_cast hp, ((hstar h).2.eventually_const_lt hl).mono
         fun n hn => EReal.coe_lt_coe_iff.mp hn⟩
     have hn : ∀ᶠ p in F, 0 ≤ W p.2 (Q p.2) / e p :=
-      Eventually.of_forall fun p => div_nonneg (width_nonneg c Γ _ _ m _) (width_nonneg c Γ _ _ m _)
+      Eventually.of_forall fun p => div_nonneg (relativeWidth_nonneg c Γ _ _ m _) (relativeWidth_nonneg c Γ _ _ m _)
     refine real_zero_of_bounds hn fun ε hε => eventually_curry_iff.mpr ?_
     apply Eventually.of_forall
     intro h
@@ -276,7 +227,7 @@ theorem closestReturnThreshold_conditional
       (hall n (scale.1 n) hn (x n) (marked.2.1 n)).1
   let fpair : ℕ × ℕ → ℕ := Nat.pairEquiv
   let q (k : ℕ) := l (Nat.unpair k)
-  let z (k : ℕ) := lagPoint c (x (Nat.unpair k).2) (Q (Nat.unpair k).2) (q k)
+  let z (k : ℕ) := CPuzzleDef.lagPoint c (x (Nat.unpair k).2) (Q (Nat.unpair k).2) (q k)
   let v' (k : ℕ) := v (Nat.unpair k)
   let J := historyFilter U (some V)
   let R (k : ℕ) := r (Nat.unpair k).2
@@ -286,24 +237,24 @@ theorem closestReturnThreshold_conditional
   have hunpack {P : ℕ → Prop} (h : ∀ᶠ k in J, P k) : ∀ᶠ p in F, P (fpair p) :=
     hmap.eventually h
   have hadm : ∀ᶠ k in J, 1 ≤ q k ∧ PuzzleAdmissible c Γ (z k) (q k) m ∧
-      0 < v' k ∧ relativeWidth c Γ (z k) (q k) m (q k) < v' k ∧
-      ∀ j, 1 ≤ j → j ≤ q k → α * R k ≤ ‖lagPoint c (z k) (q k) j‖ := by
+      0 < v' k ∧ CWidthDef.relativeWidth c Γ (z k) (q k) m (q k) < v' k ∧
+      ∀ j, 1 ≤ j → j ≤ q k → α * R k ≤ ‖CPuzzleDef.lagPoint c (z k) (q k) j‖ := by
     change ∀ᶠ k in map fpair F, _
     rw [eventually_map]
     filter_upwards [hlag, hepos, hu, liftInner (V := V) hpre] with p hl hpe hup hprev
     simp only [q, z, v', R, hpair]
     refine ⟨hl.1, ?_, add_pos hpe hup.1, ?_, ?_⟩
     · intro j hj
-      change PuzzlePieceDefined c Γ (m + j) (lagPoint c (lagPoint c (x p.2) (Q p.2) (l p)) (l p) j)
-      rw [lagPoint_suffix c _ hl.2 hj]
+      change PuzzlePieceDefined c Γ (m + j) (CPuzzleDef.lagPoint c (CPuzzleDef.lagPoint c (x p.2) (Q p.2) (l p)) (l p) j)
+      rw [lagPoint_truncate c _ hl.2 hj]
       have hav := (source.2.2.2.2.1 (x p.2) (marked.2.1 p.2)).2.2.1
       change (Exp.f c)^[m + j] ((Exp.f c)^[Q p.2 - j] (x p.2)) ∉ Γ
       rw [← Function.iterate_add_apply]
       exact hav _
-    · rw [width_suffix c Γ _ m hl.2 le_rfl]
+    · rw [relativeWidth_truncate (m := m) c Γ _ hl.2]
       exact lt_add_of_pos_right _ hup.1
     · intro j hj hjl
-      rw [lagPoint_suffix c _ hl.2 hjl]
+      rw [lagPoint_truncate c _ hl.2 hjl]
       exact (hprev (Q p.2 - j) (by omega)).le
   have hz : Tendsto (fun k => lagPoint c (z k) (q k) 0 / (R k : ℂ)) J (𝓝 w) := by
     change Tendsto _ (map fpair F) _
@@ -313,7 +264,7 @@ theorem closestReturnThreshold_conditional
       exact liftInner (V := V) (P := fun n => n ∈ A) hA
     refine (marked.2.2.comp hsnd).congr' ?_
     filter_upwards [hlag] with p hl
-    simp only [z, q, R, Function.comp_apply, hpair, lagPoint_suffix c _ hl.2 (Nat.zero_le _)]
+    simp only [z, q, R, Function.comp_apply, hpair, lagPoint_truncate c _ hl.2 (Nat.zero_le _)]
     exact (rescaledLagPoint_firstEntry c r α p.2 (x p.2)).symm
   have hv' : Tendsto v' J (𝓝 0) := by
     change Tendsto _ (map fpair F) _
@@ -349,10 +300,10 @@ theorem closestReturnThreshold_conditional
       simpa only [q, k, hpair] using hDle.trans_lt ht
     have hmark := (hinverse (D k) hDle).2.1
     have hmark' : h k (D k) 0 = lagPoint c (x p.2) (Q p.2) (D k) := by
-      simpa only [z, q, k, hpair, lagPoint_suffix c _ hl.2 (hDlt.le)] using hmark
+      simpa only [z, q, k, hpair, lagPoint_truncate c _ hl.2 (hDlt.le)] using hmark
     let y := lagPoint c (x p.2) (Q p.2) 0
     have hter : lagPoint c (z k) (q k) 0 = y := by
-      simp only [z, q, k, hpair, lagPoint_suffix c _ hl.2 (Nat.zero_le _), y]
+      simp only [z, q, k, hpair, lagPoint_truncate c _ hl.2 (Nat.zero_le _), y]
     have hQpos := (hentry p.2 (x p.2) (marked.2.1 p.2)).1
     have hy : y ≠ 0 := by
       change (Exp.f c)^[Q p.2 - 0] (x p.2) ≠ 0

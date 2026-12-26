@@ -1,6 +1,6 @@
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MSmallRadius
-import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MSmallCharts
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MUni
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MDoubling
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusCompare
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MarkedLog
@@ -16,66 +16,10 @@ open scoped ENNReal Topology
 namespace YeChenExp
 
 open Specs.YeChenExp
-open private lagComponent from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private lagComponent relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 open private iterate_lagPoint from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeightDef
 open private f_differentiable from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CStep
 open private zero_mem_unitDisk from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
-
-private theorem bounded_height_factor (M : ℝ) (hM : 0 < M) :
-    ∃ d : ℝ, 0 < d ∧ d ≤ 1 ∧ ∀ t : ℝ, 0 ≤ t → t ≤ M → d ≤ B t := by
-  let d := min 1 (1 / Real.cosh M)
-  have hd : 0 < d := lt_min zero_lt_one (one_div_pos.mpr (Real.cosh_pos M))
-  refine ⟨d, hd, min_le_left .., ?_⟩
-  intro t ht htm
-  by_cases hz : t = 0
-  · simp [B, Specs.YeChenExp.CLossDef.B, hz, d]
-  have hp : 0 < t := lt_of_le_of_ne ht (Ne.symm hz)
-  have hcosh : Real.sinh t ≤ t * Real.cosh t := by
-    obtain ⟨s, hs, he⟩ := exists_deriv_eq_slope Real.sinh hp
-      Real.continuous_sinh.continuousOn
-      (fun s _ => (Real.hasDerivAt_sinh s).differentiableAt.differentiableWithinAt)
-    rw [Real.deriv_sinh, Real.sinh_zero, sub_zero, sub_zero] at he
-    rw [← (eq_div_iff hp.ne').mp he, mul_comm]
-    apply mul_le_mul_of_nonneg_left _ ht
-    exact Real.cosh_le_cosh.mpr (by simpa [abs_of_pos hs.1, abs_of_pos hp] using hs.2.le)
-  have hsc : Real.sinh t ≤ t * Real.cosh M :=
-    hcosh.trans (mul_le_mul_of_nonneg_left (Real.cosh_le_cosh.mpr (by
-      rwa [abs_of_nonneg ht, abs_of_pos hM])) ht)
-  have hsin : 0 < Real.sinh t := Real.sinh_pos_iff.mpr hp
-  change d ≤ if t = 0 then 1 else t / Real.sinh t
-  rw [ite_eq_right hz]
-  exact (min_le_right _ _).trans ((div_le_div_iff₀ (Real.cosh_pos M) hsin).2 (by simpa using hsc))
-
-private theorem relative_length_tendsto
-    {F : Filter ℕ} {c : ℂ} {Γ : Set ℂ} {x : ℕ → ℂ} {q : ℕ → ℕ} {m : ℕ}
-    {M : ℝ} (hM : 0 < M)
-    (hu₀ : Tendsto (fun n => (lagHeight c Γ (x n) (q n) m 0).toReal) F atTop)
-    (hwidth : Tendsto (fun n => relativeWidth c Γ (x n) (q n) m (q n)) F (𝓝 0))
-    (hbounded : ∀ᶠ n in F, 1 ≤ q n ∧ ∀ i : ℕ, 1 ≤ i → i < q n →
-      lagHeight c Γ (x n) (q n) m i ≤ ENNReal.ofReal M) :
-    Tendsto q F atTop := by
-  obtain ⟨d, hd, hd₁, hfactor⟩ := bounded_height_factor M hM
-  refine tendsto_atTop.2 fun k => ?_
-  have hp : 0 < d ^ k := pow_pos hd k
-  filter_upwards [hbounded, (tendsto_atTop.1 hu₀) (2 / d ^ k),
-    hwidth.eventually (gt_mem_nhds (show (0 : ℝ) < 1 by norm_num))] with n hn hu hw
-  by_contra! hk
-  have hprod :
-      d ^ k ≤ ∏ j ∈ Finset.Ico 1 (q n), B (lagHeight c Γ (x n) (q n) m j).toReal := by
-    calc
-      d ^ k ≤ d ^ (Finset.Ico 1 (q n)).card :=
-        pow_le_pow_of_le_one hd.le hd₁ (by rw [Nat.card_Ico]; omega)
-      _ = ∏ _j ∈ Finset.Ico 1 (q n), d := (Finset.prod_const _).symm
-      _ ≤ _ := Finset.prod_le_prod₀ (fun _ _ => hd.le) fun j hj => by
-        obtain ⟨hj₁, hjq⟩ := Finset.mem_Ico.mp hj
-        exact hfactor _ ENNReal.toReal_nonneg (by
-          simpa [ENNReal.toReal_ofReal hM.le] using ENNReal.toReal_mono ENNReal.ofReal_ne_top
-            (hn.2 j hj₁ hjq))
-  have hu' : 2 ≤ (lagHeight c Γ (x n) (q n) m 0).toReal * d ^ k :=
-    (div_le_iff₀ hp).mp hu
-  have hge : 2 ≤ relativeWidth c Γ (x n) (q n) m (q n) :=
-    hu'.trans (mul_le_mul_of_nonneg_left hprod ENNReal.toReal_nonneg)
-  linarith
 
 open private disk_simplyConnected from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MetricLaws
 open private deriv_eq_of_eqOn_open from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Disk
@@ -186,51 +130,42 @@ private theorem logarithmic_disk_le_deriv
     A = ‖deriv P y‖ * (‖deriv g w‖ * A) := by rw [← mul_assoc, hprod, one_mul]
     _ ≤ ‖deriv P y‖ * ‖deriv χ 0‖ := mul_le_mul_of_nonneg_left hgBound (norm_nonneg _)
 
-private theorem radius_antitone_for_recurrent_orbit {c : ℂ} {Γ : Set ℂ}
-    (hb : PuzzleBoundary c Γ) (hr : Recurs c) :
-    Antitone (centralRadius c Γ) := by
-  have hd (n : ℕ) : PuzzlePieceDefined c Γ n 0 := recurs_centralOrbitAvoids hb hr n
-  have hzero (n : ℕ) : 0 ∈ centralPiece c Γ n := mem_connectedComponentIn (hd n)
-  have hR (n : ℕ) : IsRiemannComponent (centralPiece c Γ n) 0 := by
-    obtain ⟨ho, hs, hp⟩ := puzzlePiece_domain hb (hd n)
-    exact isRiemannComponent_of_domain ho.2.1 hs hp (hzero n)
-  intro a b hab
-  have hsub : centralPiece c Γ b ⊆ centralPiece c Γ a :=
-    puzzlePiece_nested hb hab ⟨0, hzero b, hzero a⟩
-  change Specs.YeChenExp.Geometry.conformalRadius (centralPiece c Γ b) 0 ≤
-    Specs.YeChenExp.Geometry.conformalRadius (centralPiece c Γ a) 0
-  simpa only [id_eq, deriv_id, norm_one, one_mul] using
-    (conformalRadius_comp_le (f := id) (hR b) (hR a)
-      ⟨(hR b).1.connectedComponentIn, fun _ _ => differentiableAt_id⟩
-      (connectedComponentIn_mono 0 hsub))
+open private terminalHeight_tendsto terminalPiece_eq from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
 
-/-- Prescribed chart constants give length divergence and an explicit upper
-radius bound, including at the source lag. -/
-private theorem small_width_radius_upper
+/-- At every positive lag of width at most one, including the source lag,
+the closest singular return is at most a fixed multiple of the scale. -/
+private theorem small_width_controls_return
     {c : ℂ} {Γ : Set ℂ} {U : Limits.FreeUltrafilter}
-    {r : ℕ → ℝ} {m : ℕ} {x : ℕ → ℂ} {q : ℕ → ℕ} {ζ : ℂ}
-    {a b₀ M R S d Z : ℝ}
+    {r : ℕ → ℝ} {m : ℕ} {x : ℕ → ℂ} {q : ℕ → ℕ} {ζ : ℂ} {Z : ℝ}
     (hrec : Recurs c) (hb : PuzzleBoundary c Γ) (hr : Scales.IsScale U r)
     (hqpos : ∀ᶠ n in Limits.freeFilter U, 1 ≤ q n)
     (hy₀ : Tendsto (fun n => lagPoint c (x n) (q n) 0 / (r n : ℂ))
       (Limits.freeFilter U) (𝓝 ζ))
-    (hZ : ‖ζ‖ ≤ Z) (hb₀ : 0 < b₀) (hM : 0 < M)
-    (htall : Tendsto (fun n => (lagHeight c Γ (x n) (q n) m 0).toReal)
-      (Limits.freeFilter U) atTop)
-    (hchart : MSmallCharts.SmallRelativeChartEstimates c Γ U m x q a b₀ M R S d)
-    (hvanish : Tendsto (fun n => relativeWidth c Γ (x n) (q n) m (q n))
-      (Limits.freeFilter U) (𝓝 0)) :
-    Tendsto q (Limits.freeFilter U) atTop ∧
+    (hZ : ‖ζ‖ ≤ Z)
+    (hadm : ∀ᶠ n in Limits.freeFilter U,
+      lagPoint c (x n) (q n) 0 ∈ centralPiece c Γ m ∧
+      PuzzleAdmissible c Γ (x n) (q n) m) :
     ∀ᶠ n in Limits.freeFilter U, ∀ i : ℕ, 1 ≤ i → i ≤ q n →
       relativeWidth c Γ (x n) (q n) m i ≤ 1 →
-      centralRadius c Γ (m + i) ≤ ((max 0 Z + 1) * Real.exp 5 / b₀) * r n := by
+      (b c i).toReal ≤ ((max 0 Z + 1) * Real.exp 5) * r n := by
+  have hrC : Tendsto (fun n => (r n : ℂ)) (Limits.freeFilter U) (𝓝 0) := by
+    simpa only [Function.comp_def, Complex.ofReal_zero] using
+      (Complex.continuous_ofReal.continuousAt (x := (0 : ℝ))).tendsto.comp hr.2
+  have hy : Tendsto (fun n => lagPoint c (x n) (q n) 0)
+      (Limits.freeFilter U) (𝓝 0) := by
+    have hh := hy₀.mul hrC
+    rw [mul_zero] at hh
+    exact hh.congr fun n => div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (hr.1 n).ne')
+  have havoid := centralOrbitAvoids_of_recurs c Γ hb hrec
+  have htall : Tendsto (fun n => (lagHeight c Γ (x n) (q n) m 0).toReal)
+      (Limits.freeFilter U) atTop :=
+    terminalHeight_tendsto hb havoid hy (hadm.mono fun _ hn => hn.1) hqpos
+  obtain ⟨E, hE, herr⟩ := relativeLagMap_deriv_error
+  have hdecay : Tendsto (fun n => Real.exp (-(lagHeight c Γ (x n) (q n) m 0).toReal))
+      (Limits.freeFilter U) (𝓝 0) :=
+    Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp htall)
+  have he := hdecay.eventually_lt_const (div_pos (by norm_num : (0 : ℝ) < 2) hE)
   obtain ⟨hrpos, hrzero⟩ := hr
-  obtain ⟨hcharts', herr⟩ := hchart
-  have hq : Tendsto q (Limits.freeFilter U) atTop := by
-    apply relative_length_tendsto hM htall hvanish
-    filter_upwards [hqpos, hcharts'] with n hn hc
-    exact ⟨hn, fun i hi hiq => (hc.2.2.1 i hi hiq).2.2⟩
-  obtain ⟨k, hk, _, hfactor⟩ := bounded_height_factor M hM
   let A : ℝ := 5
   let K : ℝ := (max 0 Z + 1) * Real.exp A
   let y₀ := fun n => lagPoint c (x n) (q n) 0
@@ -242,7 +177,7 @@ private theorem small_width_radius_upper
     change ‖y₀ n / (r n : ℂ)‖ < max 0 Z + 1 at hn
     rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hrpos n)] at hn
     exact ((div_lt_iff₀ (hrpos n)).1 hn).le
-  have hdefined : PuzzlePieceDefined c Γ m 0 := recurs_centralOrbitAvoids hb hrec m
+  have hdefined : PuzzlePieceDefined c Γ m 0 := havoid m
   have hopen := (puzzlePiece_domain hb hdefined).1.2.1
   have hmzero : (0 : ℂ) ∈ centralPiece c Γ m := mem_connectedComponentIn hdefined
   obtain ⟨ρ, hρ, hball⟩ := Metric.mem_nhds_iff.mp (hopen.mem_nhds hmzero)
@@ -250,32 +185,30 @@ private theorem small_width_radius_upper
     have ht : Tendsto (fun n => K * r n) (Limits.freeFilter U) (𝓝 (K * 0)) :=
       tendsto_const_nhds.mul hrzero
     exact ht.eventually (gt_mem_nhds (by simpa using hρ))
-  have hanti := radius_antitone_for_recurrent_orbit hb hrec
-  refine ⟨hq, ?_⟩
-  filter_upwards [(tendsto_atTop.1 hq) 2, hcharts', herr 1 zero_lt_one,
-    hnorm, hsmall, hvanish.eventually (gt_mem_nhds hk)] with n hqn hcn hen hyn hsn hwn
+  filter_upwards [hqpos, hadm, (tendsto_atTop.1 htall) 1, he, hnorm, hsmall]
+    with n hqn hcn ht hd hyn hsn
   have hbsmall (i : ℕ) (hi : 1 ≤ i) (hiq : i ≤ q n)
       (hWi : relativeWidth c Γ (x n) (q n) m i ≤ 1) : (b c i).toReal ≤ K * r n := by
     by_contra! hbi
     let V := lagPiece c Γ (x n) (q n) m i
     let y := lagPoint c (x n) (q n) i
-    have hVmem : y ∈ V := mem_connectedComponentIn (hcn.2.1 i hiq)
-    obtain ⟨hV, heqV⟩ := lagComponent hb hcn.2.1 hiq hVmem
+    have hVmem : y ∈ V := mem_connectedComponentIn (hcn.2 i hiq)
+    obtain ⟨hV, heqV⟩ := lagComponent hb hcn.2 hiq hVmem
     let χ := (normalizedRiemannPair V y).1
     let ψ := (normalizedRiemannPair V y).2
     have hχ : IsLagRiemannPair c Γ (x n) (q n) m i χ ψ := by
       obtain ⟨_, hp, hp₀, _⟩ := normalized_riemann_pair hV
       exact ⟨heqV ▸ hp, hp₀⟩
-    have hwidth := hen i hi hiq χ ψ hχ
-    have hderiv :
-        ‖deriv (relativeLagMap c (x n) (q n) i χ) 0‖ ≤ 4 := by
-      have hh := (abs_le.mp hwidth).2
-      change relativeWidth c Γ (x n) (q n) m i ≤ 1 at hWi
-      change ‖deriv (relativeLagMap c (x n) (q n) i χ) 0‖ / 2 -
-        relativeWidth c Γ (x n) (q n) m i ≤ _ at hh
-      rw [one_mul] at hh
-      have hhalf := (sub_le_iff_le_add.mp hh).trans (add_le_add hWi hWi)
-      exact (div_le_iff₀ (by norm_num : (0 : ℝ) < 2)).mp hhalf |>.trans (by norm_num)
+    have hwidth := herr hb hcn.2 hi hiq hχ (terminalPiece_eq hcn.1) ht
+    have hcoeff : E * Real.exp (-(lagHeight c Γ (x n) (q n) m 0).toReal) ≤ 2 := by
+      simpa [mul_comm] using ((lt_div_iff₀ hE).mp hd).le
+    have hupper := (abs_le.mp hwidth).2.trans
+      (mul_le_mul_of_nonneg_right hcoeff (relativeWidth_nonneg c Γ (x n) (q n) m i))
+    have hderiv : ‖deriv (relativeLagMap c (x n) (q n) i χ) 0‖ ≤ 4 := by
+      change ‖deriv (relativeLagMap c (x n) (q n) i χ) 0‖ -
+        2 * relativeWidth c Γ (x n) (q n) m i ≤
+        2 * relativeWidth c Γ (x n) (q n) m i at hupper
+      linarith only [hupper, hWi]
     have hform (w : ℂ) : f c w =
         y₀ n * Complex.exp (w - lagPoint c (x n) (q n) 1) := by
       have he : f c (lagPoint c (x n) (q n) 1) = y₀ n := by
@@ -298,181 +231,56 @@ private theorem small_width_radius_upper
           _ = _ := by unfold K; ring
       exact ⟨hball (by simpa [dist_zero_right] using hmag.trans_lt hsn), hmag.trans_lt hbi⟩
     have hA : 0 < A := by norm_num [A]
-    have hbound := logarithmic_disk_le_deriv hb hcn.2.1 hi hiq hA hproject hχ
+    have hbound := logarithmic_disk_le_deriv hb hcn.2 hi hiq hA hproject hχ
     linarith [show A = 5 from rfl]
-  have hradius (i : ℕ) (hi : 1 ≤ i) (hiq : i < q n)
-      (hWi : relativeWidth c Γ (x n) (q n) m i ≤ 1) :
-      centralRadius c Γ (m + i) ≤ K / b₀ * r n := by
-    have H : b₀ * centralRadius c Γ (m + i) ≤ (b c i).toReal :=
-      (hcn.2.2.1 i hi hiq).2.1
-    calc
-      centralRadius c Γ (m + i) ≤ (K * r n) / b₀ :=
-        (le_div_iff₀ hb₀).mpr (by rw [mul_comm]; exact H.trans (hbsmall i hi hiq.le hWi))
-      _ = K / b₀ * r n := by ring
-  intro i hi hiq hWi
-  by_cases hlt : i < q n
-  · exact hradius i hi hlt hWi
-  have he : i = q n := le_antisymm hiq (Nat.le_of_not_gt hlt)
-  let j := q n - 1
-  have hj : 1 ≤ j := by dsimp [j]; omega
-  have hjq : j < q n := by dsimp [j]; omega
-  have hfac : k ≤ B (lagHeight c Γ (x n) (q n) m j).toReal := by
-    apply hfactor _ ENNReal.toReal_nonneg
-    have hheight : lagHeight c Γ (x n) (q n) m j ≤ ENNReal.ofReal M :=
-      (hcn.2.2.1 j hj hjq).2.2
-    simpa [ENNReal.toReal_ofReal hM.le] using ENNReal.toReal_mono ENNReal.ofReal_ne_top hheight
-  let W := relativeWidth c Γ (x n) (q n) m
-  have hwstep : W (q n) = W j * B (lagHeight c Γ (x n) (q n) m j).toReal := by
-    have heq : q n = j + 1 := by dsimp [j]; omega
-    conv_lhs => rw [heq]
-    change (lagHeight c Γ (x n) (q n) m 0).toReal *
-        (∏ l ∈ Finset.Ico 1 (j + 1), B (lagHeight c Γ (x n) (q n) m l).toReal) =
-      ((lagHeight c Γ (x n) (q n) m 0).toReal *
-        ∏ l ∈ Finset.Ico 1 j, B (lagHeight c Γ (x n) (q n) m l).toReal) *
-        B (lagHeight c Γ (x n) (q n) m j).toReal
-    rw [Finset.prod_Ico_succ_top hj, mul_assoc]
-  have hwj : W j ≤ 1 := by
-    by_contra! hlt
-    have hle : k ≤ W (q n) := calc
-      k ≤ W j * k := by simpa using mul_le_mul_of_nonneg_right hlt.le hk.le
-      _ ≤ W (q n) := hwstep ▸ mul_le_mul_of_nonneg_left hfac (zero_le_one.trans hlt.le)
-    exact (not_le_of_gt hwn) hle
-  exact (hanti (by omega : m + j ≤ m + i)).trans (hradius j hj hjq hwj)
-
-open private next_record return_minimum return_toReal_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MUni
-
-private theorem central_radius_ge_disk {c : ℂ} {Γ : Set ℂ} {p : ℕ} {R : ℝ}
-    (hb : PuzzleBoundary c Γ) (hR : 0 < R)
-    (hmap : MapsTo ((f c)^[p]) (disk 0 R) Γᶜ) :
-    R ≤ centralRadius c Γ p := by
-  have hzero : (0 : ℂ) ∈ disk 0 R := Metric.mem_ball_self hR
-  have hd : PuzzlePieceDefined c Γ p 0 := hmap hzero
-  have hsub : disk 0 R ⊆ centralPiece c Γ p :=
-    (convex_ball (0 : ℂ) R).isPreconnected.subset_connectedComponentIn hzero hmap
-  obtain ⟨ho, hs, hp⟩ := puzzlePiece_domain hb hd
-  have hVzero : (0 : ℂ) ∈ centralPiece c Γ p := hsub hzero
-  have hbound := (conformalRadius_boundary_bounds ho.2.1 hs hp hVzero).1
-  obtain ⟨z, hz, _⟩ := exists_mem_frontier_infDist_compl_eq_dist hVzero hp
-  apply le_trans ((Metric.le_infDist ⟨z, hz⟩).2 ?_) hbound
-  intro w hw
-  have hfront : frontier (centralPiece c Γ p) ⊆ (centralPiece c Γ p)ᶜ := by
-    have hopen : IsOpen (centralPiece c Γ p) := ho.2.1
-    rw [frontier, hopen.interior_eq]
-    exact sdiff_subset_compl _ _
-  have hn : w ∉ disk 0 R := fun hw' => hfront hw (hsub hw')
-  change ¬ dist w 0 < R at hn
-  simpa only [dist_comm] using not_lt.mp hn
-
-private theorem eventually_radius_ge_closest_return {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
-    (hreg : MRegime.MRegime c μ) (hb : PuzzleBoundary c Γ)
-    {C κ : ℝ} (hκ : 0 < κ)
-    (hadj : ∀ n : ℕ, 2 ≤ n → (b c (n - 1)).toReal ≤ C * (b c n).toReal)
-    (hdisp : ∀ p : ℕ, 1 ≤ p → ∀ j : ℕ, j < p →
-      ∀ z ∈ disk 0 (κ * (b c p).toReal), ‖(f c)^[j] z - a c j‖ ≤ Real.log 2) :
-    ∀ᶠ N in atTop, κ / max 1 C * (b c N).toReal ≤ centralRadius c Γ N := by
-  have hd : PuzzlePieceDefined c Γ 0 0 := recurs_centralOrbitAvoids hb hreg.2 0
-  have hVzero : (0 : ℂ) ∈ centralPiece c Γ 0 := mem_connectedComponentIn hd
-  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp
-    ((puzzlePiece_domain hb hd).1.2.1.mem_nhds hVzero)
-  have hC : 0 < max 1 C := zero_lt_one.trans_le (le_max_left _ _)
-  have hsmall : ∀ᶠ N in atTop, b c N < ENNReal.ofReal (ε / 2) :=
-    hreg.2.eventually_lt_const (ENNReal.ofReal_pos.mpr (by positivity))
-  have hanti := radius_antitone_for_recurrent_orbit hb hreg.2
-  filter_upwards [eventually_ge_atTop 1, hsmall] with N hN hNs
-  obtain ⟨p, hNp, hp, hratio⟩ := next_record hb.1 hreg.2 hadj hN
-  have hp1 : 1 ≤ p := hp.1
-  have hap : (b c p).toReal = ‖a c p‖ := by
-    obtain ⟨j, hj1, hjp, hj⟩ := return_minimum c hp1
-    have he : j = p := by
-      by_contra hne
-      have hle := b_le_orbit_norm c hj1 (show j ≤ p - 1 by omega)
-      have hself := b_le_orbit_norm c hp1 le_rfl
-      exact hp.2.not_ge (hle.trans (by rw [← hj]; exact hself))
-    subst j
-    rw [hj, ENNReal.toReal_ofReal (norm_nonneg _)]
-  have hps : ‖a c p‖ < ε / 2 := by
-    have h := (b_antitone c hNp).trans_lt hNs
-    have ht := ENNReal.toReal_lt_toReal (b_finite c hp1).ne ENNReal.ofReal_ne_top |>.mpr h
-    simpa [hap, ENNReal.toReal_ofReal (show 0 ≤ ε / 2 by positivity)] using ht
-  have hmap : MapsTo ((f c)^[p]) (disk 0 (κ * (b c p).toReal)) Γᶜ := by
-    intro z hz
-    have hd := hdisp p hp1 (p - 1) (by omega) z hz
-    have hs : (f c)^[p] z =
-        a c p * Complex.exp ((f c)^[p - 1] z - a c (p - 1)) := by
-      have he : p - 1 + 1 = p := by omega
-      have hstep (w : ℂ) : (f c)^[p] w = f c ((f c)^[p - 1] w) := by
-        conv_lhs => rw [← he, iterate_succ_apply']
-      rw [hstep z, show a c p = (f c)^[p] 0 from rfl, hstep 0]
-      change c * Complex.exp _ = (c * Complex.exp ((f c)^[p - 1] 0)) *
-        Complex.exp (((f c)^[p - 1] z) - (f c)^[p - 1] 0)
-      rw [mul_assoc, ← Complex.exp_add]
-      congr 2
-      abel
-    have hnorm : ‖(f c)^[p] z‖ ≤ ‖a c p‖ * 2 := by
-      rw [hs, norm_mul, Complex.norm_exp]
-      apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
-      rw [← Real.exp_log (by norm_num : (0 : ℝ) < 2)]
-      exact Real.exp_le_exp.mpr ((Complex.re_le_norm _).trans hd)
-    apply connectedComponentIn_subset _ _ (hball _)
-    rw [Metric.mem_ball, dist_zero_right]
-    linarith
-  calc
-    κ / max 1 C * (b c N).toReal = κ * ((b c N).toReal / max 1 C) := by ring
-    _ ≤ κ * (b c p).toReal := mul_le_mul_of_nonneg_left
-      ((div_le_iff₀ hC).mpr (by simpa only [mul_comm] using hratio)) hκ.le
-    _ ≤ centralRadius c Γ p :=
-      central_radius_ge_disk hb (mul_pos hκ (return_toReal_pos hb.1 hp1)) hmap
-    _ ≤ centralRadius c Γ N := hanti hNp
-
-private theorem closest_return_fixed_offset {c : ℂ} {C : ℝ}
-    (hC : 0 ≤ C)
-    (hadj : ∀ n : ℕ, 2 ≤ n → (b c (n - 1)).toReal ≤ C * (b c n).toReal)
-    {N : ℕ} (hN : 1 ≤ N) (m : ℕ) :
-    (b c N).toReal ≤ C ^ m * (b c (N + m)).toReal := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    have h := hadj (N + m + 1) (by omega)
-    rw [Nat.add_sub_cancel] at h
-    calc
-      (b c N).toReal ≤ C ^ m * (b c (N + m)).toReal := ih
-      _ ≤ C ^ m * (C * (b c (N + m + 1)).toReal) :=
-        mul_le_mul_of_nonneg_left h (pow_nonneg hC _)
-      _ = _ := by rw [pow_succ, mul_assoc, Nat.add_assoc]
+  exact hbsmall
 
 theorem small_width_radius_uniform : MSmallRadius.small_width_radius_uniform_type := by
   intro c μ Γ m c₁ c₂ Z hreg hb hc₁ hc₂
-  obtain ⟨a, b₀, M, R, S, d, _, hb₀, hM, _, _, _, _, hcharts⟩ :=
-    small_relative_charts_uniform c μ Γ m c₁ c₂ Z hreg hb hc₁ hc₂
-  obtain ⟨C, hC, hadj⟩ := adjacent_return_bound c μ hreg
-  obtain ⟨κ, _, hκ, _, hU⟩ := return_univalence c μ hreg
-  have hcomp := eventually_radius_ge_closest_return hreg hb hκ hadj
-    (fun p hp => (hU p hp).1)
-  let k := κ / max 1 C
-  have hk : 0 < k := div_pos hκ (zero_lt_one.trans_le (le_max_left _ _))
-  obtain ⟨N₀, hN₀⟩ := eventually_atTop.mp hcomp
-  refine ⟨k * c₂ / C ^ m, (max 0 Z + 1) * Real.exp 5 / b₀, by positivity, by positivity, ?_⟩
+  obtain ⟨L, B, hL, hB, hrad⟩ := radius_compare c μ Γ hreg hb
+  obtain ⟨D, _, _, hD, _, _, hdouble⟩ := closest_return_doubling c μ hreg
+  let K := (max 0 Z + 1) * Real.exp 5
+  have hK : 0 < K := by unfold K; positivity
+  refine ⟨L * c₂ / D, B * K, by positivity, mul_pos hB hK, ?_⟩
   intro U r x q ζ hr hζne hZ hqpos hy₀ hinter heff hvanish
-  obtain ⟨htall, hestimates⟩ := hcharts U r x q ζ hr hζne hZ hqpos hy₀ hinter heff
-  obtain ⟨hq, hupper⟩ :=
-    small_width_radius_upper hreg.2 hb hr hqpos hy₀ hZ hb₀ hM htall hestimates hvanish
+  have hadm := eventually_central_admissible c μ Γ U r m x q ζ
+    ⟨hreg, hb, hr, hζne, hqpos, hy₀, ⟨c₁, hc₁, hinter⟩, ⟨c₂, hc₂, heff⟩⟩
+  have hs := small_width_controls_return hreg.2 hb hr hqpos hy₀ hZ hadm
+  have hKr : Tendsto (fun n => K * r n) (Limits.freeFilter U) (𝓝 0) := by
+    simpa only [mul_zero] using hr.2.const_mul K
+  -- Compare with a positive time even when N is zero, since b c 0 is infinite.
+  have hq : Tendsto q (Limits.freeFilter U) atTop := by
+    refine tendsto_atTop.2 fun N => ?_
+    have hp : 0 < (b c (N + 1)).toReal :=
+      ENNReal.toReal_pos (b_positive hb.1 (N + 1)).ne' (b_finite c (Nat.succ_pos N)).ne
+    filter_upwards [hqpos, hs, hvanish.eventually_lt_const zero_lt_one,
+      hKr.eventually_lt_const hp] with n hn hsn hwn hkn
+    by_contra! h
+    have hlo := ENNReal.toReal_mono (b_finite c hn).ne
+      (b_antitone c (show q n ≤ N + 1 by omega))
+    exact hkn.not_ge (hlo.trans (hsn (q n) hn le_rfl hwn.le))
   refine ⟨hq, ?_⟩
-  filter_upwards [hqpos, (tendsto_atTop.1 hq) N₀, heff, hupper] with n hqn hNn hbq hu
+  filter_upwards [hqpos, (tendsto_atTop.1 hq) m, heff, hs] with n hqn hm hbq hsn
   intro i hi hiq hWi
-  refine ⟨?_, hu i hi hiq hWi⟩
+  have hmi : 1 ≤ m + i := hi.trans (Nat.le_add_left i m)
   have hbqr : c₂ * r n ≤ (b c (q n)).toReal := by
     simpa [ENNReal.toReal_ofReal (mul_nonneg hc₂.le (hr.1 n).le)] using
-      ENNReal.toReal_mono ((b_finite c hqn).ne) hbq
-  have hoff := hbqr.trans (closest_return_fixed_offset hC.le hadj hqn m)
-  have hle : c₂ * r n / C ^ m ≤ (b c (m + q n)).toReal :=
-    (div_le_iff₀ (pow_pos hC _)).mpr
-      (by simpa only [Nat.add_comm, mul_comm] using hoff)
-  calc
-    k * c₂ / C ^ m * r n = k * (c₂ * r n / C ^ m) := by ring
-    _ ≤ k * (b c (m + q n)).toReal := mul_le_mul_of_nonneg_left hle hk.le
-    _ ≤ centralRadius c Γ (m + q n) := hN₀ _ (by omega)
-    _ ≤ centralRadius c Γ (m + i) :=
-      radius_antitone_for_recurrent_orbit hb hreg.2 (Nat.add_le_add_left hiq m)
+      ENNReal.toReal_mono (b_finite c hqn).ne hbq
+  have hlo : c₂ * r n / D ≤ (b c (m + i)).toReal := by
+    apply (div_le_iff₀ hD).mpr
+    rw [mul_comm _ D]
+    exact (hbqr.trans (hdouble (q n) hqn).2.1).trans
+      (mul_le_mul_of_nonneg_left (ENNReal.toReal_mono (b_finite c hmi).ne
+        (b_antitone c (show m + i ≤ 2 * q n by omega))) hD.le)
+  obtain ⟨hloR, hhiR⟩ := hrad (m + i) hmi
+  constructor
+  · calc
+      L * c₂ / D * r n = L * (c₂ * r n / D) := by ring
+      _ ≤ _ := (mul_le_mul_of_nonneg_left hlo hL.le).trans hloR
+  · have hhi := ENNReal.toReal_mono (b_finite c hi).ne
+      (b_antitone c (Nat.le_add_left i m))
+    rw [mul_assoc B]
+    exact hhiR.trans (mul_le_mul_of_nonneg_left (hhi.trans (hsn i hi hiq hWi)) hB.le)
 
 theorem small_width_radius : MSmallRadius.small_width_radius_type := by
   intro c μ Γ U r m x q ζ hh

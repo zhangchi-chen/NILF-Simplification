@@ -2,10 +2,8 @@ import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MThirds
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallRadius
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MVanishingData
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAvoid
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusCompare
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeight
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoTrapping
-import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch13.HarnackInequality
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSpacing
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRegime
@@ -387,123 +385,10 @@ private theorem halfOpen_trim_eq_energy (c x : ℂ) (Γ : Set ℂ) (q m i j T : 
     have h₂ : Ico (i + T) (j - 1 - T + 1) = ∅ := Ico_eq_empty (by omega)
     simp [halfOpenEnergy, h₁, h₂]
 
-open private green_growth puzzlePiece_riemannComponent from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeight
 open private iterate_lagPoint from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeightDef
 
-private theorem central_ball {V : Set ℂ} (hV : IsRiemannComponent V 0) :
-    ball (0 : ℂ) (conformalRadius V 0 / 4) ⊆ connectedComponentIn V 0 := by
-  let ψ := (normalizedRiemannPair V 0).1
-  obtain ⟨_, hp, hzero, _, _, _⟩ := normalized_riemann_pair hV
-  change ψ 0 = 0 at hzero
-  have hq := quarter ψ 0 1 zero_lt_one ⟨hp.1, hp.2.2.2.2.1.injOn⟩
-  rw [hzero, one_mul] at hq
-  exact hq.trans hp.2.2.1.image_subset
-
-/-- A large Green height at the mark and a nearby nonzero image of zero
-would make the iterate trap a closed disk. -/
-private theorem trapping_of_large_height {c : ℂ} (hc : c ≠ 0) {j : ℕ} (hj : 1 ≤ j)
-    {V : Set ℂ} (hV : IsRiemannComponent V 0)
-    {R t : ℝ} (hR : 0 < R) (_ht : 0 ≤ t) {y : ℂ}
-    (hy : ‖y‖ ≤ R / 8)
-    (hmap : Set.MapsTo ((f c)^[j]) (ball 0 (R / 4))
-      (connectedComponentIn V 0))
-    (hcentral : R ≤ conformalRadius V 0)
-    (hheight : (green V 0 ((f c)^[j] y)).toReal ≤ t)
-    (hsR : ‖a c j‖ ≤ R / 64)
-    (hsmall : 48 * (‖a c j‖ / R) * t ≤ Real.log (9 / 8)) :
-    Set.MapsTo ((f c)^[j]) (closedBall 0 (2 * ‖a c j‖)) (ball 0 (2 * ‖a c j‖)) := by
-  let s := ‖a c j‖
-  let g (z : ℂ) := (green V 0 ((f c)^[j] z)).toReal
-  have hnz (z : ℂ) : (f c)^[j] z ≠ 0 := iterate_ne_zero hc hj z
-  have hsource : 0 < R / 4 := by positivity
-  have hg : D12Complex.HarmonicOn (ball 0 (R / 4)) g :=
-    harmonic_pullback _ _ _ _ (planeGreen_harmonic hV)
-      ⟨isOpen_ball, fun z _ => (hasDerivAt_iterate c j z).differentiableAt⟩
-      (fun z hz => ⟨hmap hz, by simpa using hnz z⟩)
-  have hh := D12Complex.HarnackInequality.harnack_disk g 0 (R / 4) hsource hg
-    (fun _ _ => ENNReal.toReal_nonneg)
-  have hyball : y ∈ ball (0 : ℂ) (R / 4) := mem_ball_zero_iff.mpr (by linarith)
-  have hg₀ : g 0 ≤ 3 * t := by
-    have hlow := (hh y hyball).1
-    rw [sub_zero] at hlow
-    have hratio : (1 / 3 : ℝ) ≤ (R / 4 - ‖y‖) / (R / 4 + ‖y‖) := by
-      rw [le_div_iff₀ (by positivity)]
-      linarith
-    linarith [(mul_le_mul_of_nonneg_right hratio (ENNReal.toReal_nonneg : 0 ≤ g 0)).trans
-      (hlow.trans hheight)]
-  have hs₀ : 0 < s := norm_pos_iff.mpr (hnz 0)
-  have hRv := conformalRadius_pos hV
-  let e₀ := Real.exp (-g 0)
-  have he₀ : 0 < e₀ := Real.exp_pos _
-  have he₀₁ : e₀ ≤ 1 := Real.exp_le_one_iff.mpr (neg_nonpos.mpr ENNReal.toReal_nonneg)
-  have hsmall₀ : e₀ / (1 + e₀) ^ 2 ≤ s / conformalRadius V 0 := by
-    have h := (green_growth hV (hmap (mem_ball_self hsource)) (hnz 0)).1
-    rw [sub_zero] at h
-    exact h
-  have he₀small : e₀ ≤ 1 / 16 := by
-    have hm := (div_le_iff₀ (by positivity)).mp hsmall₀
-    have hh' : s / conformalRadius V 0 ≤ 1 / 64 := by
-      rw [div_le_iff₀ hRv]
-      linarith
-    have he : (1 + e₀) ^ 2 ≤ 4 := by nlinarith
-    have hprod := mul_le_mul hh' he (sq_nonneg (1 + e₀)) (by norm_num : 0 ≤ (1 / 64 : ℝ))
-    exact hm.trans (by norm_num at hprod ⊢; exact hprod)
-  intro z hz
-  have hzsmall : ‖z‖ ≤ 2 * s := mem_closedBall_zero_iff.mp hz
-  have hzball : z ∈ ball (0 : ℂ) (R / 4) := mem_ball_zero_iff.mpr (by linarith)
-  have hlow := (hh z hzball).1
-  rw [sub_zero] at hlow
-  have hdiff : g 0 - g z ≤ (8 * ‖z‖ / R) * g 0 := by
-    have hratio : 1 - 8 * ‖z‖ / R ≤ (R / 4 - ‖z‖) / (R / 4 + ‖z‖) := by
-      rw [le_div_iff₀ (by positivity)]
-      rw [show 1 - 8 * ‖z‖ / R = (R - 8 * ‖z‖) / R by field_simp,
-        div_mul_eq_mul_div, div_le_iff₀ hR]
-      nlinarith [sq_nonneg ‖z‖]
-    linarith [((mul_le_mul_of_nonneg_right hratio
-      (ENNReal.toReal_nonneg : 0 ≤ g 0))).trans hlow]
-  have hdiff' : g 0 - g z ≤ Real.log (9 / 8) := by
-    refine hdiff.trans (?_ : (8 * ‖z‖ / R) * g 0 ≤ _) 
-    apply le_trans _ hsmall
-    calc
-      _ ≤ (8 * (2 * s) / R) * (3 * t) := by gcongr
-      _ = _ := by ring
-  let e := Real.exp (-g z)
-  have he : e ≤ (9 / 8) * e₀ := by
-    have hh' := Real.exp_le_exp.mpr hdiff'
-    rw [Real.exp_sub, Real.exp_log (by norm_num : 0 < (9 / 8 : ℝ))] at hh'
-    change Real.exp (-g z) ≤ _
-    rw [Real.exp_neg, show e₀ = (Real.exp (g 0))⁻¹ by exact Real.exp_neg _]
-    calc
-      _ = (Real.exp (g 0) / Real.exp (g z)) * (Real.exp (g 0))⁻¹ := by
-        field_simp
-      _ ≤ _ := mul_le_mul_of_nonneg_right hh' (by positivity)
-  have he' : e ≤ 1 / 8 := by linarith
-  have hnorm := (green_growth hV (hmap hzball) (hnz z)).2
-  rw [sub_zero] at hnorm
-  change ‖(f c)^[j] z‖ / conformalRadius V 0 ≤ e / (1 - e) ^ 2 at hnorm
-  have hratio₁ : (1 - e) ^ 2 ≥ (7 / 8 : ℝ) ^ 2 := by
-    nlinarith [mul_nonneg (show 0 ≤ 1 / 8 - e by linarith) (show 0 ≤ 1 - e + 7 / 8 by linarith)]
-  have hratio₂ : (1 + e₀) ^ 2 ≤ (9 / 8 : ℝ) ^ 2 := by
-    nlinarith [mul_nonneg (show 0 ≤ 1 / 8 - e₀ by linarith) (show 0 ≤ 1 + e₀ + 9 / 8 by linarith)]
-  have ha : e₀ ≤ (9 / 8 : ℝ) ^ 2 * (s / conformalRadius V 0) := by
-    have hh' := (div_le_iff₀ (by positivity)).mp hsmall₀
-    simpa only [mul_comm (s / conformalRadius V 0)] using hh'.trans
-      (mul_le_mul_of_nonneg_left hratio₂ (div_nonneg hs₀.le hRv.le))
-  have hzbound : ‖(f c)^[j] z‖ / conformalRadius V 0 <
-      2 * s / conformalRadius V 0 := by
-    refine hnorm.trans_lt ?_
-    rw [div_lt_iff₀ (by positivity)]
-    have h₁ := mul_le_mul_of_nonneg_left ha (by norm_num : 0 ≤ (9 / 8 : ℝ))
-    have h₂ := mul_le_mul_of_nonneg_left hratio₁
-      (by positivity : 0 ≤ 2 * s / conformalRadius V 0)
-    refine (he.trans h₁).trans_lt (?_ : _ < _)
-    apply lt_of_lt_of_le _ h₂
-    rw [mul_div_assoc]
-    linarith [div_pos hs₀ hRv]
-  exact mem_ball_zero_iff.mpr ((div_lt_div_iff_of_pos_right hRv).mp hzbound)
-
-/-- The maximal positive-lag height argument of §14.2 also applies when
-the terminal modulus is bounded by a fixed multiple of the marked moduli. -/
+/-- Comparing disk avoidance and the central radius at the same depth
+controls the Green height at every nonzero interior mark. -/
 private theorem marked_height_bound {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
     (hreg : Specs.YeChenExp.MRegime.MRegime c μ) (hΓ : PuzzleBoundary c Γ)
     (m : ℕ) {K : ℝ} (hK : 1 ≤ K) :
@@ -512,167 +397,32 @@ private theorem marked_height_bound {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
       (∀ i, 1 ≤ i → i < q → lagPoint c x q i ≠ 0 ∧
         ‖lagPoint c x q 0‖ ≤ K * ‖lagPoint c x q i‖) →
       ∀ i, 1 ≤ i → i < q → (lagHeight c Γ x q m i).toReal ≤ M := by
-  have hc := hreg.1.1
-  have hKpos : 0 < K := zero_lt_one.trans_le hK
   obtain ⟨δ, hδ, hav⟩ := disk_avoidance c μ hreg
-  obtain ⟨C, hC, hadj⟩ := adjacent_return_bound c μ hreg
-  let D := C * K / δ
-  have hD : 0 < D := by positivity
+  obtain ⟨_, R, _, hR, hr⟩ := radius_compare c μ Γ hreg hΓ
   have hdef : ∀ k, PuzzlePieceDefined c Γ k 0 :=
     centralOrbitAvoids_of_recurs c Γ hΓ hreg.2
-  have hcr (i : ℕ) : IsRiemannComponent (centralPiece c Γ (m + i)) 0 :=
-    piece_riemann hΓ (hdef _) (mem_connectedComponentIn (hdef _))
-  have hr (i : ℕ) : 0 < centralRadius c Γ (m + i) := conformalRadius_pos (hcr i)
-  have hnh : ¬ Specs.YeChenExp.Exp.Hyperbolic ⟨c, hc⟩ :=
-    not_hyperbolic_of_all_repelling hreg.1.2.2.1
-  have hlog : 0 < Real.log (9 / 8) := Real.log_pos (by norm_num)
-  have he : Tendsto (fun t : ℝ => Real.exp (-t)) atTop (𝓝 0) := by
-    simpa using Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 0
-  have hte : Tendsto (fun t : ℝ => t * Real.exp (-t)) atTop (𝓝 0) := by
-    simpa using Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 1
-  obtain ⟨M, hM⟩ := eventually_atTop.1 (show ∀ᶠ t : ℝ in atTop,
-      Real.exp (-t) < min (1 / 32) (1 / (256 * D)) ∧
-      t * Real.exp (-t) < Real.log (9 / 8) / (192 * D) from
-    (he.eventually_lt_const (lt_min (by norm_num) (by positivity))).and
-      (hte.eventually_lt_const (by positivity)))
-  let M₁ := Real.sqrt (centralRadius c Γ (m + 1) / (δ * ‖c‖ / K))
-  refine ⟨max (max M M₁) 1, lt_of_lt_of_le zero_lt_one (le_max_right _ _), ?_⟩
+  refine ⟨Real.sqrt (R * (K / δ)) + 1, by positivity, ?_⟩
   intro x q ha hmarks i hi hiq
-  let u s := (lagHeight c Γ x q m s).toReal
-  let y s := lagPoint c x q s
-  obtain ⟨k, hk, hku⟩ := Finset.exists_max_image (Finset.Icc 1 (q - 1)) u
-    ⟨i, mem_Icc.mpr ⟨hi, by omega⟩⟩
-  have hki := mem_Icc.mp hk
-  have hkq : k < q := by omega
-  have hui : u i ≤ u k := hku i (mem_Icc.mpr ⟨hi, by omega⟩)
-  refine hui.trans ?_
-  have hyk := hmarks k hki.1 hkq
-  have hb : δ * (Specs.YeChenExp.Exp.b c k).toReal ≤ K * ‖y k‖ := by
-    have h := hav k k hki.1 le_rfl (y k)
-    have hiter : (f c)^[k] (y k) = y 0 := by
-      simpa only [Nat.sub_zero] using iterate_lagPoint c x (Nat.zero_le k) hkq.le
-    change δ * (Specs.YeChenExp.Exp.b c k).toReal ≤ max ‖y k‖ ‖(f c)^[k] (y k)‖ at h
-    rw [hiter] at h
-    exact h.trans (max_le (by
-      simpa only [one_mul] using mul_le_mul_of_nonneg_right hK (norm_nonneg (y k))) hyk.2)
-  by_cases hk₁ : k = 1
-  · subst k
-    refine le_trans ?_ ((le_max_right M M₁).trans (le_max_left _ _))
-    have hb₁ : (Specs.YeChenExp.Exp.b c 1).toReal = ‖c‖ := by
-      simp [Specs.YeChenExp.Exp.b, Specs.YeChenExp.Exp.a, Specs.YeChenExp.Exp.f]
-    rw [hb₁] at hb
-    exact (lagHeight_le_sqrt hΓ ha hkq.le hyk.1 (hdef _)).trans
-      (Real.sqrt_le_sqrt (div_le_div_of_nonneg_left (hr 1).le
-        (by positivity) ((div_le_iff₀ hKpos).mpr (by simpa only [mul_comm K] using hb))))
-  by_contra! hbig
-  let t := u k
-  have ht : 0 ≤ t := ENNReal.toReal_nonneg
-  have htM : M ≤ t := (le_max_left M M₁).trans ((le_max_left _ _).trans hbig.le)
-  obtain ⟨he₁, he₂⟩ := hM t htM
-  have hke : Real.exp (-t) < 1 / 32 := he₁.trans_le (min_le_left _ _)
-  have hkactive : PuzzleActive c Γ x q m k := by
-    by_contra hh
-    have hz := (lagHeight_inactive hΓ ha hkq.le hh).1
-    change lagHeight c Γ x q m k = 0 at hz
-    have htzero : t = 0 := by simp [t, u, hz]
-    norm_num [htzero] at hke
-  let R := centralRadius c Γ (m + k)
-  have hR : 0 < R := hr k
-  have hkp : lagPiece c Γ x q m k = centralPiece c Γ (m + k) :=
-    (puzzleActive_iff hkq.le (ha k hkq.le)).mp hkactive
-  obtain ⟨_, hcompU⟩ : IsRiemannComponent (centralPiece c Γ (m + k)) 0 ∧
-        connectedComponentIn (centralPiece c Γ (m + k)) 0 = centralPiece c Γ (m + k) :=
-      puzzlePiece_riemannComponent hΓ (hdef _) (mem_connectedComponentIn (hdef _))
-  have hyU : y k ∈ connectedComponentIn (centralPiece c Γ (m + k)) 0 := by
-    rw [hcompU, ← hkp]
-    exact mem_connectedComponentIn (ha k hkq.le)
-  have hg := (green_growth (hcr k) hyU hyk.1).2
-  have hteq : t = (green (centralPiece c Γ (m + k)) 0 (y k)).toReal := by
-    change (green (lagPiece c Γ x q m k) 0 (y k)).toReal = _
-    rw [hkp]
-  rw [sub_zero, ← hteq] at hg
-  change ‖y k‖ / R ≤ _ at hg
-  have hyR : ‖y k‖ / R ≤ 4 * Real.exp (-t) := by
-    refine hg.trans ?_
-    rw [div_le_iff₀ (sq_pos_of_pos (by linarith : 0 < 1 - Real.exp (-t)))]
-    have hhalf : Real.exp (-t) ≤ 1 / 2 := by linarith
-    have hsq : (1 / 2 : ℝ) ^ 2 ≤ (1 - Real.exp (-t)) ^ 2 := by
-      gcongr
-      linarith
-    nlinarith [mul_le_mul_of_nonneg_left hsq (Real.exp_pos (-t)).le]
-  have hyR' : ‖y k‖ ≤ R / 8 := by
-    have h := (div_le_iff₀ hR).mp hyR
-    nlinarith [mul_lt_mul_of_pos_right hke hR]
-  obtain ⟨j, hjmem, hmin⟩ := Finset.exists_mem_eq_inf _
-    (Finset.nonempty_Icc.mpr (show 1 ≤ k - 1 by omega))
-    (fun j => ENNReal.ofReal ‖a c j‖)
-  obtain ⟨hj, hjk⟩ := mem_Icc.mp hjmem
-  let s := ‖a c j‖
-  have hs : 0 < s := norm_pos_iff.mpr (iterate_ne_zero hc hj 0)
-  have hseq : (Specs.YeChenExp.Exp.b c (k - 1)).toReal = s := by
-    change ((Finset.Icc 1 (k - 1)).inf fun j => ENNReal.ofReal ‖a c j‖).toReal = s
-    rw [hmin, ENNReal.toReal_ofReal (norm_nonneg _)]
-  have hsle : s ≤ D * ‖y k‖ := by
-    rw [← hseq]
-    refine (hadj k (by omega)).trans ?_
-    have hbb := (le_div_iff₀ hδ).mpr (by simpa only [mul_comm δ] using hb)
-    calc
-      _ ≤ C * ((K * ‖y k‖) / δ) := mul_le_mul_of_nonneg_left hbb hC.le
-      _ = _ := by dsimp [D]; ring
-  have hsr : s / R ≤ 4 * D * Real.exp (-t) := by
-    calc
-      _ ≤ (D * ‖y k‖) / R := div_le_div_of_nonneg_right hsle hR.le
-      _ = D * (‖y k‖ / R) := mul_div_assoc _ _ _
-      _ ≤ _ := by linarith [mul_le_mul_of_nonneg_left hyR hD.le]
-  have hsR : s ≤ R / 64 := by
-    have hh := (lt_div_iff₀ (show 0 < 256 * D by positivity)).mp
-      (he₁.trans_le (min_le_right _ _))
-    have hsR' : s / R ≤ 1 / 64 := hsr.trans (by linarith)
-    linarith [(div_le_iff₀ hR).mp hsR']
-  have hsheight : 48 * (s / R) * t ≤ Real.log (9 / 8) := by
-    have hh := (lt_div_iff₀ (show 0 < 192 * D by positivity)).mp he₂
-    have h := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hsr
-      (by norm_num : 0 ≤ (48 : ℝ))) ht
-    calc
-      _ ≤ _ := h
-      _ = t * Real.exp (-t) * (192 * D) := by ring
-      _ ≤ _ := hh.le
-  let V := centralPiece c Γ (m + (k - j))
-  have hV := hcr (k - j)
-  obtain ⟨_, hcompV⟩ : IsRiemannComponent V 0 ∧ connectedComponentIn V 0 = V :=
-    puzzlePiece_riemannComponent hΓ (hdef _) (mem_connectedComponentIn (hdef _))
-  have hnest : centralPiece c Γ (m + k) ⊆ V :=
-    central_nested hΓ (Nat.add_le_add_left (Nat.sub_le k j) m) (hdef _)
-  have hball := central_ball (hcr k)
-  rw [hcompU] at hball
-  have hajV : a c j ∈ V :=
-    hnest (hball (mem_ball_zero_iff.mpr (show s < R / 4 by linarith)))
-  have htarget : puzzlePiece c Γ (m + (k - j)) (a c j) = V :=
-    (puzzlePiece_eq_of_mem hajV).symm
-  have htime : m + (k - j) + j = m + k := by omega
-  have hmap : Set.MapsTo ((f c)^[j]) (centralPiece c Γ (m + k)) V := by
-    have h := puzzlePiece_mapsTo (c := c) (Γ := Γ) (n := m + (k - j)) (k := j)
-      (z := 0) (hdef (m + (k - j) + j))
-    change Set.MapsTo _ (puzzlePiece c Γ (m + (k - j) + j) 0)
-      (puzzlePiece c Γ (m + (k - j)) (a c j)) at h
-    rwa [htime, htarget] at h
-  have hmark : (f c)^[j] (y k) = y (k - j) := by
-    have h := iterate_lagPoint c x (Nat.sub_le k j) hkq.le
-    rwa [show k - (k - j) = j by omega] at h
-  have hmarkmem : y (k - j) ∈ V := hmark ▸ hmap (hcompU ▸ hyU)
-  have hmarkpiece : lagPiece c Γ x q m (k - j) = V :=
-    (puzzlePiece_eq_of_mem hmarkmem).symm
-  have hmheight := hku (k - j) (mem_Icc.mpr ⟨by omega, by omega⟩)
-  have hheight : (green V 0 ((f c)^[j] (y k))).toReal ≤ t := by
-    rw [hmark]
-    rwa [← hmarkpiece]
-  have hRmono : R ≤ conformalRadius V 0 := by
-    have h := (central_log_antitone hΓ hdef m) (Nat.sub_le k j)
-    change -Real.log (conformalRadius V 0) ≤ -Real.log R at h
-    exact Real.strictMonoOn_log.le_iff_le hR (conformalRadius_pos hV) |>.mp (by linarith)
-  have htrap := trapping_of_large_height hc hj hV hR ht hyR'
-    (hcompV.symm ▸ hmap.mono_left hball) hRmono hheight hsR hsheight
-  exact no_trapping_closedBall hnh hj (by positivity : 0 < 2 * s) htrap
+  obtain ⟨hy, hnorm⟩ := hmarks i hi hiq
+  have hiter : (f c)^[i] (lagPoint c x q i) = lagPoint c x q 0 := by
+    simpa only [Nat.sub_zero] using iterate_lagPoint c x (Nat.zero_le i) hiq.le
+  have hv : δ * (Specs.YeChenExp.Exp.b c (m + i)).toReal ≤
+      max ‖lagPoint c x q i‖ ‖(f c)^[i] (lagPoint c x q i)‖ :=
+    hav (m + i) i hi (Nat.le_add_left i m) (lagPoint c x q i)
+  rw [hiter] at hv
+  have hmod : δ * (Specs.YeChenExp.Exp.b c (m + i)).toReal ≤ K * ‖lagPoint c x q i‖ :=
+    hv.trans (max_le (by
+      simpa only [one_mul] using
+        mul_le_mul_of_nonneg_right hK (norm_nonneg (lagPoint c x q i))) hnorm)
+  have hratio : centralRadius c Γ (m + i) / ‖lagPoint c x q i‖ ≤ R * (K / δ) := by
+    apply (div_le_iff₀ (norm_pos_iff.mpr hy)).mpr
+    refine (hr (m + i) (hi.trans (Nat.le_add_left i m))).2.trans ?_
+    rw [mul_assoc R]
+    apply mul_le_mul_of_nonneg_left _ hR.le
+    rw [div_mul_eq_mul_div, le_div_iff₀ hδ, mul_comm _ δ]
+    exact hmod
+  exact (lagHeight_le_sqrt hΓ ha hiq.le hy (hdef _)).trans
+    ((Real.sqrt_le_sqrt hratio).trans (le_add_of_nonneg_right zero_le_one))
 
 /-- The common shift and the three divergent energy intervals in §15.2,
 conditional on the small-width radius comparison. -/

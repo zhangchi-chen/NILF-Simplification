@@ -399,19 +399,33 @@ private theorem zero_lag_patch (hh : HasRescaledHistory h)
   ⟨⟨z, r, hr, rfl⟩, hsub.trans hCB, hT,
     fun w hw => ⟨hCB (hTC hw), hreg w hw⟩, h.F, hh.2.2.2.2.2.2.1, he⟩
 
-private theorem action_regular_fiber
+private theorem action_open_patch
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     (ha : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀)
-    {z w : ℂ} (hz : z ∈ rescaledFiberDomain_value h α)
-    (hw : w ∈ rescaledFiberDomain_value h α) (he : h.F z = h.F w)
-    (hdz : deriv h.F z ≠ 0) (hdw : deriv h.F w ≠ 0) :
-    ∃ p ∈ affineFiberGroup_value (rescaledFiberDomain_value h α) h.F, affineMap p z = w := by
+    {A B : Set ℂ} (hA : IsOpen A) (hB : IsOpen B)
+    (hAC : A ⊆ rescaledFiberDomain_value h α)
+    (hBC : B ⊆ rescaledFiberDomain_value h α)
+    (meet : (h.F '' A ∩ h.F '' B).Nonempty) :
+    ∃ (V : Set ℂ) (T : ℂ → ℂ) (x : ℂ),
+      IsRescaledLocalRelation (RescaledLag.zero h) V T ∧
+      V ⊆ rescaledFiberDomain_value h α ∧ MapsTo T V (rescaledFiberDomain_value h α) ∧
+      x ∈ V ∧ x ∈ A ∧ T x ∈ B := by
   let C := rescaledFiberDomain_value h α
   obtain ⟨hCB, ho, hc, _⟩ := action_domain α hs ha
   have hh := action_history hs
   have hfB : Holomorphic (M := .plane) (N := .plane) (HiRescaledSpec.RescaledHistory.kernel h) h.F := hh.2.2.2.2.2.2.1.1
   have hf : Holomorphic (M := .plane) (N := .plane) C h.F :=
     ⟨ho, fun x hx => hfB.2 x (hCB hx)⟩
+  have hn := action_nonconstant hh hCB ho hc
+  have hop := (Germs.open_image (M := .plane) (N := .plane) hf hn hA hAC).inter
+    (Germs.open_image (M := .plane) (N := .plane) hf hn hB hBC)
+  obtain ⟨t, ⟨⟨z, hzA, hzt⟩, ⟨w, hwB, hwt⟩⟩, ht⟩ :=
+    (((action_regular hh).image h.F).dense_compl ℂ).inter_open_nonempty _ hop meet
+  have hz := hAC hzA
+  have hw := hBC hwB
+  have he := hzt.trans hwt.symm
+  have hdz : deriv h.F z ≠ 0 := fun h0 => ht ⟨z, ⟨hCB hz, h0⟩, hzt⟩
+  have hdw : deriv h.F w ≠ 0 := fun h0 => ht ⟨w, ⟨hCB hw, h0⟩, hwt⟩
   have hloc (x : ℂ) (hx : x ∈ C) (hd : deriv h.F x ≠ 0) :=
     Germs.local_inverse (M := .plane) (N := .plane) hf hx
       (derivative_regular_degree hfB (rescaledLimit_nonconstant hh) (hCB hx) hd)
@@ -443,9 +457,7 @@ private theorem action_regular_fiber
     intro x hx y hy exy
     exact hlz.injOn (hD hx).2 (hD hy).2 ((heq hx).trans ((congrArg h.F exy).trans (heq hy).symm))
   have hrel := zero_lag_patch hh hCB hr hsub hT hTC (fun _ hx => (hD hx).1.2.2) heq
-  obtain ⟨a, b, hab, hcoeff, hC, hF⟩ := rescaledZeroLagRelation_automorphism α hs ha hrel hsub hTC
-  exact ⟨(a, b), ⟨hab, hC, hF⟩,
-    (hcoeff (mem_ball_self hr)).symm.trans hTw⟩
+  exact ⟨ball z r, T, z, hrel, hsub, hTC, mem_ball_self hr, hzA, hTw.symm ▸ hwB⟩
 
 private theorem action_full_fiber
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
@@ -461,52 +473,58 @@ private theorem action_full_fiber
   have hf : Holomorphic (M := .plane) (N := .plane) C h.F :=
     ⟨ho, fun x hx => hh.2.2.2.2.2.2.1.1.2 x (hCB hx)⟩
   have hn := action_nonconstant hh hCB ho hc
-  have hdense := ((action_regular hh).image h.F).dense_compl ℂ
-  obtain ⟨r, hr, hzr⟩ := Metric.isOpen_iff.mp ho z hz
-  obtain ⟨s, hsp, hws⟩ := Metric.isOpen_iff.mp ho w hw
-  let K := closedBall z (r / 2) ∪ closedBall w (s / 2)
-  have hK : IsCompact K := (isCompact_closedBall _ _).union (isCompact_closedBall _ _)
-  have hKC : K ⊆ C := union_subset
-    ((closedBall_subset_ball (half_lt_self hr)).trans hzr)
-    ((closedBall_subset_ball (half_lt_self hsp)).trans hws)
-  let S := {p ∈ Γ | ∃ x ∈ K, affineMap p x ∈ K}
-  have hS : S.Finite := (rescaledFiberGroup_geometry α hs ha).2.2.2.2.2.2 K hK hKC
-  let E : Set (ℂ × ℂ) := ⋃ p ∈ S, {xy | affineMap p xy.1 = xy.2}
-  have hE : IsClosed E := hS.isClosed_biUnion fun p _ =>
-    isClosed_eq (affine_eval_continuous.comp (continuous_const.prodMk continuous_fst)) continuous_snd
-  have hm : (z,w) ∈ closure E := by
-    apply Metric.mem_closure_iff.mpr
-    intro ε hε
-    let δ := min (ε / 2) (min (r / 2) (s / 2))
-    have hδ : 0 < δ := lt_min (half_pos hε) (lt_min (half_pos hr) (half_pos hsp))
-    have hzK : ball z δ ⊆ K := fun x hx =>
-      Or.inl (mem_closedBall.mpr ((mem_ball.mp hx).le.trans
-        ((min_le_right _ _).trans (min_le_left _ _))))
-    have hwK : ball w δ ⊆ K := fun x hx =>
-      Or.inr (mem_closedBall.mpr ((mem_ball.mp hx).le.trans
-        ((min_le_right _ _).trans (min_le_right _ _))))
-    let V := h.F '' ball z δ ∩ h.F '' ball w δ
-    have hVo : IsOpen V := (Germs.open_image (M := .plane) (N := .plane) hf hn
-      isOpen_ball (hzK.trans hKC)).inter
-      (Germs.open_image (M := .plane) (N := .plane) hf hn isOpen_ball (hwK.trans hKC))
-    have hVn : V.Nonempty :=
-      ⟨h.F z, mem_image_of_mem _ (mem_ball_self hδ),
-        he.symm ▸ mem_image_of_mem h.F (mem_ball_self hδ)⟩
-    obtain ⟨t, htV, ht⟩ := hdense.inter_open_nonempty V hVo hVn
-    obtain ⟨⟨x, hx, hxt⟩, ⟨y, hy, hyt⟩⟩ := htV
-    have reg {v : ℂ} (hv : v ∈ K) (het : h.F v = t) : deriv h.F v ≠ 0 :=
-      fun hd => ht ⟨v, ⟨hCB (hKC hv), hd⟩, het⟩
-    obtain ⟨p, hp, hpy⟩ := action_regular_fiber α hs ha
-      (hKC (hzK hx)) (hKC (hwK hy)) (hxt.trans hyt.symm)
-      (reg (hzK hx) hxt) (reg (hwK hy) hyt)
-    refine ⟨(x,y), ?_, ?_⟩
-    · exact mem_iUnion₂.mpr ⟨p, ⟨hp, x, hzK hx, hpy.symm ▸ hwK hy⟩, hpy⟩
-    · rw [dist_comm, Prod.dist_eq, max_lt_iff]
-      have hδε : δ < ε := (min_le_left _ _).trans_lt (half_lt_self hε)
-      exact ⟨(mem_ball.mp hx).trans hδε, (mem_ball.mp hy).trans hδε⟩
-  rw [hE.closure_eq] at hm
-  obtain ⟨p, hp, hpzw⟩ := mem_iUnion₂.mp hm
-  exact ⟨p, hp.1, hpzw⟩
+  have isolate (a : ℂ) (ha : a ∈ C) :
+      ∃ r > (0 : ℝ), ball a r ⊆ C ∧ ∀ t ∈ ball a r, h.F t = h.F a → t = a := by
+    let S := {t ∈ C | h.F t = h.F a}
+    have hS : IsDiscrete S :=
+      (Germs.discrete_fibers (M := .plane) (N := .plane) (h.F a) hf hn).1
+    obtain ⟨V, hV, heV⟩ := isDiscrete_iff_forall_mem_exists_isOpen.mp hS a ⟨ha, rfl⟩
+    have haV : a ∈ V := (show a ∈ V ∩ S by rw [heV]; simp).1
+    obtain ⟨r, hr, hsub⟩ := Metric.isOpen_iff.mp (hV.inter ho) a ⟨haV, ha⟩
+    refine ⟨r, hr, fun _ hx => (hsub hx).2, fun t ht het => ?_⟩
+    exact mem_singleton_iff.mp
+      (heV ▸ (show t ∈ V ∩ S from ⟨(hsub ht).1, (hsub ht).2, het⟩))
+  obtain ⟨r, hr, hzr, iz⟩ := isolate z hz
+  obtain ⟨s, hs', hws, iw⟩ := isolate w hw
+  let δ := min r s / 2
+  have hδ : 0 < δ := half_pos (lt_min hr hs')
+  have hδr : δ + δ ≤ r := (add_halves (min r s)).trans_le (min_le_left _ _)
+  have hδs : δ + δ ≤ s := (add_halves (min r s)).trans_le (min_le_right _ _)
+  have hA : ball z δ ⊆ C := (ball_subset_ball (by linarith : δ ≤ r)).trans hzr
+  have hB : ball w δ ⊆ C := (ball_subset_ball (by linarith : δ ≤ s)).trans hws
+  obtain ⟨V, T, x, hrel, hsub, hTC, hx, hxz, hyw⟩ :=
+    action_open_patch α hs ha isOpen_ball isOpen_ball hA hB
+      ⟨h.F z, ⟨z, mem_ball_self hδ, rfl⟩, ⟨w, mem_ball_self hδ, he.symm⟩⟩
+  obtain ⟨a, b, hab, heq, hC, hF⟩ :=
+    rescaledZeroLagRelation_automorphism α hs ha hrel hsub hTC
+  let p : ℝ × ℂ := (a, b)
+  have hp : p ∈ Γ := ⟨hab, hC, hF⟩
+  have hy : dist (affineMap p x) w < δ := by
+    rw [show affineMap p x = T x from (heq hx).symm]
+    exact mem_ball.mp hyw
+  have hx' : dist x z < δ := mem_ball.mp hxz
+  have scale (v t : ℂ) :
+      dist (affineMap p v) (affineMap p t) = ‖(p.1 : ℂ)‖ * dist v t := by
+    simp only [dist_eq_norm, affineMap, add_sub_add_right_eq_sub, ← mul_sub, norm_mul]
+  refine ⟨p, hp, ?_⟩
+  rcases le_total ‖(p.1 : ℂ)‖ 1 with hle | hge
+  · apply iw
+    · have h₁ : dist (affineMap p z) (affineMap p x) < δ := by
+        rw [scale, dist_comm z x]
+        exact (mul_le_of_le_one_left dist_nonneg hle).trans_lt hx'
+      exact mem_ball.mpr ((dist_triangle _ (affineMap p x) _).trans_lt
+        ((add_lt_add h₁ hy).trans_le hδs))
+    · exact (hp.2.2 hz).symm.trans he
+  · have hsur : affineMap p '' C = C := hp.2.1
+    obtain ⟨v, hv, hvw⟩ := (show w ∈ affineMap p '' C by rwa [hsur])
+    have h₁ : dist v x < δ := by
+      have hle : dist v x ≤ ‖(p.1 : ℂ)‖ * dist v x := le_mul_of_one_le_left dist_nonneg hge
+      rw [← scale, hvw, dist_comm w] at hle
+      exact hle.trans_lt hy
+    have hvz := iz v (mem_ball.mpr ((dist_triangle v x z).trans_lt
+      ((add_lt_add h₁ hx').trans_le hδr))) ((show h.F v = h.F (affineMap p v) from hp.2.2 hv).trans
+        ((congrArg h.F hvw).trans he.symm))
+    exact (congrArg (affineMap p) hvz.symm).trans hvw
 
 private theorem affine_group_degree {C : Set ℂ} {F : ℂ → ℂ}
     (hf : Holomorphic (M := .plane) (N := .plane) C F)

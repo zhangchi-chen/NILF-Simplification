@@ -563,11 +563,19 @@ private lemma sector_mapsTo_disk (ξ : ℂ) (r δ : ℝ) : annularSector ξ r δ
 
 open HiRescaledSpec
 
-/-- Boundary sectors for the affine fiber action, conditional on its geometry
-and transitivity on fibers. -/
-theorem rescaledFiberGroup_boundarySectors_conditional
+open private action_open_patch from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
+open private componentwiseNonconstant_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+
+private theorem sectors_of_open_images
     (geometry : rescaledFiberGroup_geometry_type)
-    (fibers : rescaledFiberGroup_fibers_type) :
+    (hit : ∀ {d : ℕ} {f : RatdefsSpec.Rat d} {u : LimitSpec.FreeUltrafilter}
+      {h : HiRescaledSpec.RescaledHistory f u} (α : ℝ),
+      (IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h) →
+      (h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀) →
+      let C := rescaledFiberDomain_value h α
+      ∀ A B : Set ℂ, IsOpen A → IsOpen B → A ⊆ C → B ⊆ C →
+        (h.F '' A ∩ h.F '' B).Nonempty →
+        ∃ p ∈ affineFiberGroup_value C h.F, ∃ z ∈ A, (p.1 : ℂ) * z + p.2 ∈ B) :
     rescaledFiberGroup_boundarySectors_type := by
   intro d f u h α hcase hα C Γ ψ φ hψ
   obtain ⟨_, hi, hm, hv, hd, _, _⟩ := geometry (h := h) α hcase hα
@@ -608,13 +616,47 @@ theorem rescaledFiberGroup_boundarySectors_conditional
     refine ⟨⟨sector_open ξ hr, fun z hz => ?_⟩, ?_⟩
     · exact (hlim.1.2 _ (hC (hψ.2.2.1 (hS hz)))).comp z (hψ.1.2 z (hS hz))
     · intro x hx y hy hxy
-      obtain ⟨⟨p, hp, he⟩, _⟩ := (fibers (h := h) α hcase hα).1
-        (ψ x) (hψ.2.2.1 (hS hx)) (ψ y) (hψ.2.2.1 (hS hy)) hxy
-      have hp' := orbit hx hy p hp he
-      apply hψ.2.2.2.2.1.injOn (hS hx) (hS hy)
-      simpa [hp'] using he
+      by_contra hne
+      obtain ⟨A, B, hA, hB, hxA, hyB, hdAB⟩ := t2_separation hne
+      have hop (V : Set ℂ) (ho : IsOpen V) : IsOpen (ψ '' (S₀ ∩ V)) :=
+        Germs.open_image (M := .plane) (N := .plane) hψ.1
+          (componentwiseNonconstant_of_injOn (M := .plane) (N := .plane)
+            hψ.1.1 hψ.2.2.2.2.1.injOn)
+          ((sector_open ξ (δ := δ) hr).inter ho) (inter_subset_left.trans hS)
+      have hsub (V : Set ℂ) : ψ '' (S₀ ∩ V) ⊆ C := by
+        rintro _ ⟨v, hv, rfl⟩
+        exact hψ.2.2.1 (hS hv.1)
+      have hmeet : (h.F '' (ψ '' (S₀ ∩ A)) ∩ h.F '' (ψ '' (S₀ ∩ B))).Nonempty :=
+        ⟨h.F (ψ x), ⟨ψ x, ⟨x, ⟨hx, hxA⟩, rfl⟩, rfl⟩,
+          ⟨ψ y, ⟨y, ⟨hy, hyB⟩, rfl⟩, hxy.symm⟩⟩
+      obtain ⟨p, hp, _, ⟨v, hv, rfl⟩, w, hw, hwv⟩ :=
+        hit (h := h) α hcase hα _ _ (hop A hA) (hop B hB) (hsub A) (hsub B) hmeet
+      have hp' := orbit hv.1 hw.1 p hp hwv.symm
+      have hvw : v = w := hψ.2.2.2.2.1.injOn (hS hv.1) (hS hw.1)
+        (by simpa [hp'] using hwv.symm)
+      exact Set.disjoint_left.mp hdAB hv.2 (hvw.symm ▸ hw.2)
+
+/-- Boundary sectors for the affine fiber action, conditional on its geometry
+and transitivity on fibers. -/
+theorem rescaledFiberGroup_boundarySectors_conditional
+    (geometry : rescaledFiberGroup_geometry_type)
+    (fibers : rescaledFiberGroup_fibers_type) :
+    rescaledFiberGroup_boundarySectors_type := by
+  apply sectors_of_open_images geometry
+  intro d f u h α hs ha C A B _ _ hAC hBC hmeet
+  obtain ⟨_, ⟨x, hx, hxt⟩, ⟨y, hy, hyt⟩⟩ := hmeet
+  obtain ⟨p, hp, he⟩ := ((fibers (h := h) α hs ha).1
+    x (hAC hx) y (hBC hy) (hxt.trans hyt.symm)).1
+  exact ⟨p, hp, x, hx, he.symm ▸ hy⟩
+
+theorem _root_.«YeChenII».«rescaledFiberGroup_boundarySectors» : _root_.«YeChenII».«HiSectorsSpec».«rescaledFiberGroup_boundarySectors_type» := by
+  apply sectors_of_open_images rescaledFiberGroup_geometry
+  intro d f u h α hs ha C A B hA hB hAC hBC hmeet
+  obtain ⟨V, T, x, hrel, hsub, hTC, hx, hxA, hyB⟩ :=
+    action_open_patch α hs ha hA hB hAC hBC hmeet
+  obtain ⟨a, b, hab, heq, hC, hF⟩ :=
+    rescaledZeroLagRelation_automorphism α hs ha hrel hsub hTC
+  rw [heq hx] at hyB
+  exact ⟨(a, b), ⟨hab, hC, hF⟩, x, hxA, hyB⟩
 
 end YeChenII
-
-theorem _root_.«YeChenII».«rescaledFiberGroup_boundarySectors» : _root_.«YeChenII».«HiSectorsSpec».«rescaledFiberGroup_boundarySectors_type» :=
-  @_root_.«YeChenII».«rescaledFiberGroup_boundarySectors_conditional» (@_root_.«YeChenII».«rescaledFiberGroup_geometry») (@_root_.«YeChenII».«rescaledFiberGroup_fibers»)

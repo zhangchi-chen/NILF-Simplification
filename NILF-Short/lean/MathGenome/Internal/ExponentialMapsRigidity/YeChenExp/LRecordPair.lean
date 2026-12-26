@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecordPair
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSeparated
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSmallReturns
@@ -17,17 +18,7 @@ open Specs.YeChenExp
 open Base CPuzzleDef CWidthDef LEntries LMarkedBranches Limits Scales
 open LRecordPair LSeparated
 
-private theorem effective_of_eventually_le {c : ℂ} {U : FreeUltrafilter}
-    {r : ℕ → ℝ} {i j : ℕ → ℕ} (hj : j ∈ effectiveTimes c U r)
-    (hij : ∀ᶠ n in freeFilter U, i n ≤ j n) : i ∈ effectiveTimes c U r := by
-  have hb : Antitone (Exp.b c) := by
-    intro m n hmn
-    unfold Exp.b
-    refine Finset.le_inf fun k hk => Finset.inf_le ?_
-    simp only [Finset.mem_Icc] at hk ⊢
-    exact ⟨hk.1, hk.2.trans hmn⟩
-  obtain ⟨δ, hδ, hbnd⟩ := hj
-  exact ⟨δ, hδ, (hbnd.and hij).mono fun n ⟨h, hle⟩ => h.trans (hb hle)⟩
+open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 
 private theorem firstLag_far {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ} {α : ℝ}
     {x : ℕ → ℂ} {w : ℂ} (hc : c ≠ 0) (hr : IsScale U r)
@@ -117,17 +108,6 @@ private theorem choose_records (Δ : ℕ → ℝ) {v : ℝ} {J : ℕ}
   refine lt_of_le_of_ne (hle j hj hjT) ?_
   intro heq
   exact hjp.not_ge (Nat.find_min' hmin ⟨hj, hjT, heq.symm.trans hpmin⟩)
-
-private theorem minimum_eq_of_minimizer (c x : ℂ) (r : ℝ) (Q i p : ℕ)
-    (hp : 1 ≤ p) (hpi : p ≤ i)
-    (hmin : ∀ j, 1 ≤ j → j ≤ i →
-      ‖rescaledLagPoint c x r Q p - rescaledLagPoint c x r Q 0‖ ≤
-      ‖rescaledLagPoint c x r Q j - rescaledLagPoint c x r Q 0‖) :
-    minimumReturnDistance c x r Q i =
-      ‖rescaledLagPoint c x r Q p - rescaledLagPoint c x r Q 0‖ := by
-  rw [minimumReturnDistance, dite_eq_left (hp.trans hpi)]
-  exact le_antisymm (Finset.inf'_le _ (Finset.mem_Icc.mpr ⟨hp, hpi⟩))
-    (Finset.le_inf' _ _ fun j hj => hmin j (Finset.mem_Icc.mp hj).1 (Finset.mem_Icc.mp hj).2)
 
 private def threshold (h : ℕ) : ℝ := ((max 1 h : ℕ) : ℝ)⁻¹
 
@@ -228,8 +208,8 @@ private theorem consecutiveReturnRecords_conditional
     choose p T hpT using hex
     have hpair := (hJgood.and hfar).mono fun n ⟨hn, hf⟩ =>
       hpT n ⟨hn.1, hn.2.1, hn.2.2, hf⟩
-    refine ⟨p, T, effective_of_eventually_le hJ (hpair.mono fun _ hn => hn.2.1.le.trans hn.2.2.1),
-      effective_of_eventually_le hJ (hpair.mono fun _ hn => hn.2.2.1), ?_⟩
+    refine ⟨p, T, effectiveTime_of_eventually_le hJ (hpair.mono fun _ hn => hn.2.1.le.trans hn.2.2.1),
+      effectiveTime_of_eventually_le hJ (hpair.mono fun _ hn => hn.2.2.1), ?_⟩
     exact (hpair.and hJgood).mono fun _ ⟨hn, hj⟩ =>
       ⟨hn.1, hn.2.1, hn.2.2.1.trans hj.2.1, hn.2.2.2⟩
   choose p₀ T₀ hrecords using hraw
@@ -248,7 +228,7 @@ private theorem consecutiveReturnRecords_conditional
   let T (k : ℕ × ℕ) := T₀ (max H k.1) k.2
   let u (k : ℕ × ℕ) := Δ k.2 (p k)
   let e (k : ℕ × ℕ) := relativeWidth c Γ (x k.2) (Q k.2) m (T k)
-  let s (h : ℕ) := (limUnder (freeFilter U) fun n => (u (h, n) : EReal)).toReal
+  let s (h : ℕ) := limUnder (freeFilter U) (fun n => u (h, n))
   have hrow (h : ℕ) := hrecords (max H h)
   have hrowBound (h : ℕ) : ∀ᶠ n in freeFilter U, u (h, n) ≤ 1 := by
     have hJlt := hbefore J (hH₀ _ ((le_max_right 1 H₀).trans (le_max_left H h))).le hδgood
@@ -258,34 +238,18 @@ private theorem consecutiveReturnRecords_conditional
   have hscale (h : ℕ) : 0 < s h ∧
       Tendsto (fun n => u (h, n)) (freeFilter U) (𝓝 (s h)) ∧
       Tendsto (fun n => u (h, n) / s h) (freeFilter U) (𝓝 1) := by
-    let j n := p (h, n)
-    let d n := (minimumReturnDistance c (x n) (r n) (Q n) (j n) : EReal)
-    obtain ⟨hdpos, hdlim⟩ :=
-      separated hreg hΓ hr hE hα hν m hx j (hrow h).1 ((hrow h).2.2.mono fun _ hn => hn.1)
-    have heq : d =ᶠ[freeFilter U] fun n => (u (h, n) : EReal) := by
-      filter_upwards [(hrow h).2.2] with n hn
-      have hmin := minimum_eq_of_minimizer c (x n) (r n) (Q n) (j n) (j n) hn.1 le_rfl
-        (fun k hk hkj => by
-          rw [hdist, hdist]
-          exact (hn.2.2.2.2.1 k hk (hkj.trans_lt hn.2.1)).2)
-      exact congrArg (fun t : ℝ => (t : EReal)) (hmin.trans (hdist n (j n)))
-    have hlim := hdlim.congr' heq
-    have htop : limUnder (freeFilter U) d ≠ ⊤ := by
-      have hb : limUnder (freeFilter U) d ≤ ((1 : ℝ) : EReal) :=
-        le_of_tendsto hlim ((hrowBound h).mono fun _ hn => EReal.coe_le_coe_iff.mpr hn)
-      exact ne_of_lt (hb.trans_lt (EReal.coe_lt_top 1))
-    have hbot : limUnder (freeFilter U) d ≠ ⊥ := ne_bot_of_gt hdpos
-    have hlim_eq : limUnder (freeFilter U) (fun n => (u (h, n) : EReal)) =
-        limUnder (freeFilter U) d := hlim.limUnder_eq
-    have hs_eq : s h = (limUnder (freeFilter U) d).toReal := congrArg EReal.toReal hlim_eq
-    have hspos : 0 < s h := by
-      rw [hs_eq, ← EReal.coe_lt_coe_iff, EReal.coe_toReal htop hbot]
-      exact hdpos
-    have hslim : Tendsto (fun n => u (h, n)) (freeFilter U) (𝓝 (s h)) := by
-      rw [hs_eq]
-      simpa only [Function.comp_def, EReal.toReal_coe] using
-        (EReal.tendsto_toReal htop hbot).comp hlim
-    exact ⟨hspos, hslim, by simpa [hspos.ne'] using hslim.div_const (s h)⟩
+    let v := fun n => u (h, n)
+    have hI : ∀ᶠ n in freeFilter U, v n ∈ Icc (threshold (max H h)) 1 := by
+      filter_upwards [hrowBound h, (hrow h).2.2] with n hn hrec
+      exact ⟨(hrec.2.2.2.2.1 (p (h, n)) hrec.1 hrec.2.1).1.le, hn⟩
+    obtain ⟨d, hd, hlim⟩ := isCompact_Icc.ultrafilter_le_nhds'
+      (U.1.map v) (show Icc (threshold (max H h)) 1 ∈ U.1.map v from
+        Ultrafilter.mem_map.mpr hI)
+    change Tendsto v (freeFilter U) (𝓝 d) at hlim
+    have hs : s h = d := hlim.limUnder_eq
+    have hpos := (threshold_pos _).trans_le hd.1
+    rw [hs]
+    exact ⟨hpos, hlim, by simpa [hpos.ne'] using hlim.div_const d⟩
   have hthreshold : Tendsto (fun h => threshold (max H h)) atTop (𝓝 0) :=
     threshold_tendsto.congr' ((eventually_ge_atTop H).mono fun _ hh => by simp only [max_eq_right hh])
   have hs : Tendsto s atTop (𝓝 0) := by

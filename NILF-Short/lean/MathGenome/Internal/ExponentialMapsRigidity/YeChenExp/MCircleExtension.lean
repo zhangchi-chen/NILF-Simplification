@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MCircleExtension
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCircleAnalyticExtension
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCircleIsolatedCutoffExclusion
@@ -7,6 +8,8 @@ open Set
 open Specs.YeChenExp.MSingularSet (cutoffSingularSet)
 
 namespace YeChenExp
+
+open private regularLocus_subset_cutoffComplement from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MLimitSheets
 
 /-- The continuation covering contains the whole regular component that meets the
 initial disk. -/
@@ -25,21 +28,13 @@ theorem rescaledIterate_limitCover_contains_component :
   have hExceptional : ((insert 0 S)ᶜ)ᶜ.Countable := by
     simpa only [compl_compl] using hCount.insert (0 : ℂ)
   have hzD : z ∈ D := Metric.mem_ball_self hρ
-  obtain ⟨K, _, _, hRegular, hNonzero, hBase, _, hOpenImage⟩ :=
+  obtain ⟨K, _, _, hRegular, _, hBase, _, _⟩ :=
     rescaledIterate_holomorphic_extension_of_no_cluster hRegime hScale hPositive hWopen
       (isOpen_regularLocus U r μ).connectedComponentIn isPreconnected_connectedComponentIn
       ⟨z, hDA hzD, hDW hzD⟩ (connectedComponentIn_subset _ _) hCover hLimit hv hExceptional hNoCluster
-  have hDetect (x : ℂ) (hx : x ∈ A) : K x ∉ S ↔ x ∈ W := by
-    have h := hBase x hx
-    change (K x ∉ insert 0 S ↔ x ∈ W) at h
-    simpa only [mem_insert_iff, hNonzero x hx, false_or] using h
-  have hAW : A ⊆ W := by
-    by_contra hFail
-    have hClosed : IsClosed S := isClosed_singularSet c U r _
-    obtain ⟨x, hxA, _, hxS, hxIsolated⟩ :=
-      isolated_omitted_value_of_not_subset hClosed hCount hOpenImage hDetect hFail
-    exact isolated_cutoff_value_not_regular c μ Γ U r hRegime hPuzzle hScale
-      (δ.1 : ℝ) hδ (K x) hxS hxIsolated (hRegular hxA)
+  have hRX := regularLocus_subset_cutoffComplement
+    (regularLocus_disjoint_closedSingularSet c μ Γ U r hRegime hPuzzle hScale).1 δ
+  have hAW : A ⊆ W := fun x hx => (hBase x hx).mp (hRX (hRegular hx))
   exact ⟨δ, hCutoff, W, H, hWopen, hWconn, hAW, hHG, hCover, hLimit,
     fun x hx => hMaps ⟨hAW hx, hx⟩⟩
 

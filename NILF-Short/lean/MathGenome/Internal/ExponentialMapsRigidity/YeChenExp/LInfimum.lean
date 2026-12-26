@@ -1,3 +1,5 @@
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallCrossing
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LInfimum
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L191
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L231
@@ -15,41 +17,8 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 
-private theorem relativeWidth_nonneg (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m i : ℕ) :
-    0 ≤ CWidthDef.relativeWidth c Γ x q m i := by
-  unfold CWidthDef.relativeWidth
-  refine mul_nonneg ENNReal.toReal_nonneg (Finset.prod_nonneg fun j _ => ?_)
-  unfold CLossDef.B
-  split
-  · exact zero_le_one
-  · exact div_nonneg ENNReal.toReal_nonneg
-      (Real.sinh_nonneg_iff.mpr ENNReal.toReal_nonneg)
-
-private theorem lagPoint_truncate (c x : ℂ) (q i j : ℕ) (hi : i ≤ q) (hj : j ≤ i) :
-    CPuzzleDef.lagPoint c (CPuzzleDef.lagPoint c x q i) i j =
-      CPuzzleDef.lagPoint c x q j := by
-  unfold CPuzzleDef.lagPoint
-  rw [← Function.iterate_add_apply]
-  congr 2
-  omega
-
-/-- Truncating at lag `i` keeps all the marks, pieces, and height factors
-that enter its width. -/
-private theorem relativeWidth_truncate (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m i : ℕ)
-    (hi : i ≤ q) :
-    CWidthDef.relativeWidth c Γ (CPuzzleDef.lagPoint c x q i) i m i =
-      CWidthDef.relativeWidth c Γ x q m i := by
-  have hheight (j : ℕ) (hj : j ≤ i) :
-      CHeightDef.lagHeight c Γ (CPuzzleDef.lagPoint c x q i) i m j =
-        CHeightDef.lagHeight c Γ x q m j := by
-    unfold CHeightDef.lagHeight CPuzzleDef.lagPiece
-    rw [lagPoint_truncate c x q i j hi hj]
-  unfold CWidthDef.relativeWidth
-  rw [hheight 0 (Nat.zero_le i)]
-  congr 1
-  apply Finset.prod_congr rfl
-  intro j hj
-  rw [hheight j (Finset.mem_Ico.mp hj).2.le]
+open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallCrossing
 
 theorem markedWidthInfimum_conditional
     (hcriterion : L191.commonInverseRadius_type)
@@ -133,7 +102,7 @@ theorem markedWidthInfimum_conditional
     filter_upwards [hwidth, hnear, hlags] with n hbound hclose hlag
     intro j hj hjQ ht
     have hpoint (k : ℕ) (hk : k ≤ j) :=
-      lagPoint_truncate c (x n) (Q n) j k hjQ hk
+      lagPoint_truncate c (x n) hjQ hk
     have hadm' : CPuzzleDef.PuzzleAdmissible c Γ
         (CPuzzleDef.lagPoint c (x n) (Q n) j) j m := by
       intro k hk
@@ -142,7 +111,7 @@ theorem markedWidthInfimum_conditional
     have hbound' := hbound _ _ hj hadm'
       (by rwa [hpoint 0 (Nat.zero_le _)])
       (fun k hk hk' => by rw [hpoint k hk'.le]; exact hlag k hk (hk'.le.trans hjQ)) ht
-    rw [relativeWidth_truncate c Γ (x n) (Q n) m j hjQ] at hbound'
+    rw [relativeWidth_truncate (m := m) c Γ (x n) hjQ] at hbound'
     exact hbound'
   have hpositive (i : ℕ → ℕ) (hi : i ∈ I) :
       0 < L i ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 (L i)) := by

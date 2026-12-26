@@ -942,25 +942,11 @@ private theorem assemble_chart {c : ℂ} {Γ : Set ℂ} {r : ℕ → ℝ}
       (Metric.ball_subset_ball (mul_le_mul_of_nonneg_right (min_le_right _ _) hp.2.1.le))
     exact transport_shift hp.1 hmap' (hP j hj)
 
-open private B_bounds from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
-
-private theorem relativeWidth_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m : ℕ) :
-    Antitone (relativeWidth c Γ x q m) := by
-  intro i j hij
-  unfold relativeWidth
-  apply mul_le_mul_of_nonneg_left _ ENNReal.toReal_nonneg
-  apply Finset.prod_le_prod_of_subset_of_le_one₀
-  · intro k hk
-    obtain ⟨hlo, hhi⟩ := Finset.mem_Ico.mp hk
-    exact Finset.mem_Ico.mpr ⟨hlo, hhi.trans_le hij⟩
-  · intro k _
-    exact (B_bounds (t := (CHeightDef.lagHeight c Γ x q m k).toReal) ENNReal.toReal_nonneg).1.le
-  · intro k _ _
-    exact (B_bounds (t := (CHeightDef.lagHeight c Γ x q m k).toReal) ENNReal.toReal_nonneg).2
-
 end CommonShiftProof
 
 namespace YeChenExp
+
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 
 open CommonShiftProof Specs.YeChenExp Specs.YeChenExp.LCommonShift
 
@@ -1069,8 +1055,8 @@ theorem commonShift_conditional
   have hk₂ : k p ≤ I₂ p := min_le_right _ _
   have hld₁ : d p ≤ I₁ p + D₁ p := by have := hdp.2.trans_le hk₁; omega
   have hld₂ : d p ≤ I₂ p + D₂ p := by have := hdp.2.trans_le hk₂; omega
-  refine ⟨hdp.1, hdp.2, hw₁lo.trans (relativeWidth_antitone c Γ (X p) (Q p) m hk₁),
-    hw₂lo.trans (relativeWidth_antitone c Γ (x' p) (q p) m hk₂), ?_, ?_, ?_⟩
+  refine ⟨hdp.1, hdp.2, hw₁lo.trans (relative_width_antitone c Γ (X p) (Q p) m hk₁),
+    hw₂lo.trans (relative_width_antitone c Γ (x' p) (q p) m hk₂), ?_, ?_, ?_⟩
   · rcases le_total (I₁ p) (I₂ p) with h | h
     · exact (min_le_left _ _).trans (by simpa only [k, min_eq_left h] using hw₁hi)
     · exact (min_le_right _ _).trans (by simpa only [k, min_eq_right h] using hw₂hi)

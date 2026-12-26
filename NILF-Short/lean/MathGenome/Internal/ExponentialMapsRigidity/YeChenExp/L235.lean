@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L235
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntryBounds
@@ -15,28 +16,7 @@ namespace YeChenExp
 open Base CPuzzleDef LCommonShift LEntries Limits
   LMarkedBranches Scales
 
-private theorem relativeWidth_antitone (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m : ℕ) :
-    Antitone (CWidthDef.relativeWidth c Γ x q m) := by
-  intro i j hij
-  unfold Specs.YeChenExp.CWidthDef.relativeWidth
-  apply mul_le_mul_of_nonneg_left _ ENNReal.toReal_nonneg
-  have hb (k : ℕ) :
-      0 ≤ CLossDef.B (CHeightDef.lagHeight c Γ x q m k).toReal ∧
-      CLossDef.B (CHeightDef.lagHeight c Γ x q m k).toReal ≤ 1 := by
-    let u := (CHeightDef.lagHeight c Γ x q m k).toReal
-    have hu : 0 ≤ u := ENNReal.toReal_nonneg
-    change 0 ≤ CLossDef.B u ∧ CLossDef.B u ≤ 1
-    by_cases h : u = 0
-    · simp [CLossDef.B, h]
-    have hup : 0 < u := lt_of_le_of_ne hu (Ne.symm h)
-    have hs := Real.sinh_pos_iff.mpr hup
-    simp only [CLossDef.B, ite_eq_right h]
-    exact ⟨div_nonneg hu hs.le, (div_le_one hs).mpr (Real.self_le_sinh_iff.mpr hu)⟩
-  exact Finset.prod_le_prod_of_subset_of_le_one₀
-    (fun k hk => by
-      simp only [Finset.mem_Ico] at hk ⊢
-      exact ⟨hk.1, hk.2.trans_le hij⟩)
-    (fun k _ => (hb k).1) (fun k _ _ => (hb k).2)
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 
 private theorem markedInverses_agree {w a : ℂ} {R S : ℝ} {f g h : ℂ → ℂ}
     (haR : a ∈ Base.disk w R) (haS : a ∈ Base.disk w S)
@@ -180,7 +160,7 @@ theorem commonInverseBranch_conditional (continuation : LCommonContinuation.comm
       linarith
     have hTk : T p ≤ k := by
       by_contra! h
-      exact hlt.not_ge (relativeWidth_antitone c Γ (x p.2) (Q p) m h.le)
+      exact hlt.not_ge (relative_width_antitone c Γ (x p.2) (Q p) m h.le)
     rcases hc with ⟨_, _, _, _, _, _, _, _, _, _, ha, hz, hbranches⟩
     have hk : k ≤ J₁ p + A₁ p := (min_le_left _ _).trans (Nat.le_add_right ..)
     obtain ⟨hu, hm, hmap, hinv⟩ := hbranches (T p) (hTk.trans hk)
@@ -219,7 +199,7 @@ theorem commonInverseBranch_conditional (continuation : LCommonContinuation.comm
       linarith
     have hTk : T p ≤ k := by
       by_contra! h
-      exact hwlt.not_ge (relativeWidth_antitone c Γ (x p.2) (Q p) m h.le)
+      exact hwlt.not_ge (relative_width_antitone c Γ (x p.2) (Q p) m h.le)
     obtain ⟨hu, hmark, _, hinv⟩ := hlag (T p) (hTk.trans hk₁)
     have hinv' : EqOn (pairIterate c r p (T p) ∘ g p (T p)) id
         (Base.disk w (σ * e p)) := by

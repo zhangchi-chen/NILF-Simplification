@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCutoffWidth
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntrySupport
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
@@ -14,15 +15,7 @@ open Specs.YeChenExp.CPuzzleDef (PuzzleAdmissible lagPoint)
 open Specs.YeChenExp.LEntries (entryFixedPoints)
 open Specs.YeChenExp.Limits (freeFilter)
 
-private theorem relativeWidth_nonneg (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m i : ℕ) :
-    0 ≤ Specs.YeChenExp.CWidthDef.relativeWidth c Γ x q m i := by
-  unfold Specs.YeChenExp.CWidthDef.relativeWidth
-  refine mul_nonneg ENNReal.toReal_nonneg (Finset.prod_nonneg fun j _ => ?_)
-  unfold Specs.YeChenExp.CLossDef.B
-  split
-  · exact zero_le_one
-  · exact div_nonneg ENNReal.toReal_nonneg
-      (Real.sinh_nonneg_iff.mpr ENNReal.toReal_nonneg)
+open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 
 /-- Derive the fixed-cutoff width estimate from the parabolic-germ theorem. -/
 theorem cutoffWidth_conditional
@@ -89,7 +82,9 @@ theorem cutoffWidth_conditional
     apply Metric.tendsto_nhds.mpr
     intro ε hε
     filter_upwards [hselected, hρlim.eventually (gt_mem_nhds hε)] with n hn hsmall
-    rw [Real.dist_eq, sub_zero, abs_of_nonneg (relativeWidth_nonneg c Γ (x n) (q n) m (q n))]
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg
+      (show 0 ≤ CWidthDef.relativeWidth c Γ (x n) (q n) m (q n) from
+        relativeWidth_nonneg c Γ (x n) (q n) m (q n))]
     exact hn.2.2.2.2.2.trans hsmall
   obtain ⟨T, width, η, G, _, hη, htime, hEff, _, _, hconv, hUniv, hFixed, _, _⟩ :=
     (parabolicGerm c U r hr).1 μ Γ m x q w hvanish

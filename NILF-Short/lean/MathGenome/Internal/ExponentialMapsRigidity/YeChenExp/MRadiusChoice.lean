@@ -437,10 +437,11 @@ private theorem radial_deriv_decay {ξ ξ₀ w : ℂ} {s : ℝ} {F : ℂ → ℂ
     ((show ∀ᶠ ρ : ℝ in 𝓝[<] 1, ρ < 1 from self_mem_nhdsWithin).mono
       fun ρ hρ => mul_nonneg (sub_nonneg.mpr hρ.le) (norm_nonneg _)) hbound
 
-theorem source_cap_radius_choice_conditional
+private theorem radius_choice_of_countable
     (henergy : source_cap_energy_type) (hlower : source_cap_lower_bound_type)
     (hsingle : cap_single_energy_type)
-    (hstar : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
+    (hcount : ∀ (c : ℂ) (μ : ℂ → ℂ), MRegime.MRegime c μ →
+      ∀ U r, Scales.IsScale U r → (singularCandidateSet c U r).Countable) :
     source_cap_radius_choice_type := by
   classical
   intro c μ Γ U r m H F hcap ξ₀ hξ₀ s hs hs'
@@ -474,11 +475,10 @@ theorem source_cap_radius_choice_conditional
     rw [norm_inv, inv_eq_one_div, le_div_iff₀ hpos] at hle
     exact (le_div_iff₀ hb).mpr (by simpa [mul_comm] using hle)
   have hfinite := ae_all_iff.mpr (fun N : ℕ => ae_radial_deriv_on_bounded_image hsec hf N)
-  have hcount := (hstar c μ hcap.1.1).1 U r hcap.1.2.2.1
   have haway : ∀ᵐ θ ∂(volume.restrict (arcAngles I)),
       ∀ v ∈ singularCandidateSet c U r,
         ∃ b > 0, ∀ ρ ∈ Ico a 1, b ≤ ‖F (radialPoint ρ θ) - v‖ := by
-    apply (ae_ball_iff hcount).mpr
+    apply (ae_ball_iff (hcount c μ hcap.1.1 U r hcap.1.2.2.1)).mpr
     intro v hv
     refine ae_single_lower hsingle hsec
       ⟨⟨hf.1.1, fun z hz => (hf.1.2 z hz).sub_const v⟩, ?_⟩
@@ -510,7 +510,22 @@ theorem source_cap_radius_choice_conditional
   exact ⟨I, a, hI, hsec, hcommon, direction θ, hθ, hc, w, hwmem, hw,
     radial_deriv_decay (hI hθ) hf hw⟩
 
+theorem source_cap_radius_choice_conditional
+    (henergy : source_cap_energy_type) (hlower : source_cap_lower_bound_type)
+    (hsingle : cap_single_energy_type)
+    (hstar : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
+    source_cap_radius_choice_type := by
+  exact radius_choice_of_countable henergy hlower hsingle (fun c μ hreg => (hstar c μ hreg).1)
+
 end YeChenExp
 
-theorem _root_.«YeChenExp».«source_cap_radius_choice» : _root_.«Specs».«YeChenExp».«MRadiusChoice».«source_cap_radius_choice_type» :=
-  @_root_.«YeChenExp».«source_cap_radius_choice_conditional» (@_root_.«YeChenExp».«source_cap_energy») (@_root_.«YeChenExp».«source_cap_lower_bound») (@_root_.«YeChenExp».«cap_single_energy») (@_root_.«YeChenExp».«singular_candidate_set_countable_and_cutoff_bound»)
+theorem _root_.«YeChenExp».«source_cap_radius_choice» : _root_.«Specs».«YeChenExp».«MRadiusChoice».«source_cap_radius_choice_type» := by
+  refine YeChenExp.radius_choice_of_countable YeChenExp.source_cap_energy
+    YeChenExp.source_cap_lower_bound YeChenExp.cap_single_energy ?_
+  intro c μ hreg U r hr
+  unfold YeChenExp.singularCandidateSet Specs.YeChenExp.MSingularSet.singularCandidateSet
+  apply Set.Countable.insert
+  apply Set.countable_iUnion
+  intro δ
+  exact (YeChenExp.countability_and_exclusion_of_identity_limits c μ U r hreg hr).2.1
+    (δ.1 : ℝ) (Rat.cast_pos.mpr δ.2)

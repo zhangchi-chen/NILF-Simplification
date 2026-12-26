@@ -21,27 +21,8 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 open CWidthDef LEntries LMarkedBranches LSmallCrossing Scales
-open private B_bounds from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CWidthLoss
-
-private theorem return_width_antitone (c x : ℂ) (Γ : Set ℂ) (q m : ℕ) :
-    Antitone (CWidthDef.relativeWidth c Γ x q m) := by
-  intro i j hij
-  unfold CWidthDef.relativeWidth
-  apply mul_le_mul_of_nonneg_left _ ENNReal.toReal_nonneg
-  apply Finset.prod_le_prod_of_subset_of_le_one₀
-  · intro k hk
-    simp only [Finset.mem_Ico] at hk ⊢
-    exact ⟨hk.1, hk.2.trans_le hij⟩
-  · intro k _
-    exact (B_bounds ENNReal.toReal_nonneg).1.le
-  · intro k _ _
-    exact (B_bounds ENNReal.toReal_nonneg).2
-
-private theorem return_effective_of_le {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {i j : ℕ → ℕ} (hi : i ∈ effectiveTimes c U r)
-    (h : ∀ᶠ n in freeFilter U, j n ≤ i n) : j ∈ effectiveTimes c U r := by
-  obtain ⟨δ, hδ, hi⟩ := hi
-  exact ⟨δ, hδ, (hi.and h).mono fun n hn => hn.1.trans (b_antitone c hn.2)⟩
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
+open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 
 private theorem choose_return_rows {c : ℂ} {U : FreeUltrafilter} {r η : ℕ → ℝ}
     {Q : ℕ → ℕ} {W : ℕ → ℕ → ℝ}
@@ -141,7 +122,7 @@ private theorem return_history_selection
       Filter.eventually_curry_iff.mpr (Eventually.of_forall fun _ => horbit)
     filter_upwards [hrows, horbit'] with p hp ho
     exact ⟨ho.1, ho.2.1, hη p.1,
-      (return_width_antitone c (x p.2) Γ (Q p.2) m hp.2.1).trans_lt hp.2.2, ho.2.2⟩
+      (relative_width_antitone c Γ (x p.2) (Q p.2) m hp.2.1).trans_lt hp.2.2, ho.2.2⟩
   have hmark : Tendsto (fun p : ℕ × ℕ => y p.2 0 / (r p.2 : ℂ)) L (𝓝 w) := by
     exact return_pair_lim (V := V) hx.2.2
   have hv := return_outer_lim (V := V) (U := U) hηlim
@@ -174,7 +155,7 @@ private theorem return_history_selection
       simpa [v, unpack, t, W, innerIndex, Nat.pairEquiv, uncurry, Nat.unpair_pair] using ((hb.2.2.2.2.2.2.2 _).mpr hlmem).2.2.1
     have hli : l (t p) < i p.1 p.2 := by
       by_contra! h
-      have hmono := return_width_antitone c (x p.2) Γ (Q p.2) m h
+      have hmono := relative_width_antitone c Γ (x p.2) (Q p.2) m h
       exact (not_lt_of_ge (hwl.trans hmono)) hp.2.2
     omega
   let D' j n := if 1 ≤ D (t (j,n)) ∧ D (t (j,n)) ≤ i j n then D (t (j,n)) else 1
@@ -188,7 +169,7 @@ private theorem return_history_selection
     · exact ⟨htest.1, htest.2, hn.2⟩
     · exact ⟨le_rfl, hn⟩
   refine ⟨i, D', fun p => h (t p), d, hd, fun j =>
-    ⟨(hi j).1, return_effective_of_le (hi j).1 ((hDrow j).mono fun _ hn => hn.2.1),
+    ⟨(hi j).1, effectiveTime_of_eventually_le (hi j).1 ((hDrow j).mono fun _ hn => hn.2.1),
       hDrow j⟩, ?_, ?_, ?_⟩
   · filter_upwards [hs, hD'] with p hs hD
     rw [hD]
@@ -564,7 +545,7 @@ theorem smallReturns_conditional
     ((hle.and hDL).and hbranch) hmarks.1 hmarks.2
   let e n := D (k n) n
   have he : e ∈ effectiveTimes c U r :=
-    return_effective_of_le hj (hk.mono fun _ hn => hn.1.1)
+    effectiveTime_of_eventually_le hj (hk.mono fun _ hn => hn.1.1)
   have hepos : ∀ᶠ n in freeFilter U, 1 ≤ e n := hk.mono fun _ hn => hn.1.2.1
   obtain ⟨_, hwidth, _, hjQ⟩ := infimum hreg hΓ hr hE hα hν m hx
   have hjpos : ∀ᶠ n in freeFilter U, 1 ≤ j n :=
@@ -575,7 +556,7 @@ theorem smallReturns_conditional
   have hW : ∀ᶠ n in freeFilter U, δ ≤ W n (e n) := by
     filter_upwards [hk, hjW.2.eventually_const_lt hδW] with n hk hw
     exact (EReal.coe_lt_coe_iff.mp hw).le.trans
-      (return_width_antitone c (x n) Γ (Q n) m hk.1.1)
+      (relative_width_antitone c Γ (x n) (Q n) m hk.1.1)
   obtain ⟨H, c₀, C, _, hc₀, _, hbounds⟩ :=
     markedRescaledBranchBounds c μ Γ E m U r α ν w hreg hΓ hE hr hα
   let R := c₀ * min 1 δ

@@ -567,8 +567,15 @@ end HiPuncture
 
 open Set DiskSpec HiDiscreteAffineSpec HiPuncture HiRescaledSpec
 
-theorem rescaledFiberPuncture_conditional :
-    HiActionSpec.rescaledFiberGroup_fibers_type →
+open private action_full_fiber from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
+
+private theorem puncture_of_orbits :
+    (∀ {d : ℕ} {f : RatdefsSpec.Rat d} {u : LimitSpec.FreeUltrafilter}
+      {h : HiRescaledSpec.RescaledHistory f u} (α : ℝ),
+      IsPositiveRescaledHistory h → ‖h.F 0‖ < α → α < h.α₀ →
+      let C := HiActionSpec.rescaledFiberDomain_value h α
+      ∀ z ∈ C, ∀ w ∈ C, h.F z = h.F w →
+        ∃ p ∈ HiActionSpec.affineFiberGroup_value C h.F, (p.1 : ℂ) * z + p.2 = w) →
     HiActionSpec.rescaledFiberGroup_geometry_type →
     HiInnerSpec.rescaledFiberInner_type →
     HiPunctureSpec.rescaledFiberPuncture_type := by
@@ -599,7 +606,7 @@ theorem rescaledFiberPuncture_conditional :
   have hce : HiActionSpec.rescaledFiberDomain_value h α = C := by
     simp [HiActionSpec.rescaledFiberDomain_value, hp.2.1, C]
   have hgeom := geometry (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)
-  have hfib := fibers (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)
+  have hfib := fibers (h := h) α hp h₀ hα
   dsimp only at hgeom hfib
   rw [hce] at hgeom hfib
   obtain ⟨_, hid, hmul, hinv, hd, _, _⟩ := hgeom
@@ -611,14 +618,26 @@ theorem rescaledFiberPuncture_conditional :
     exact (hp.2.2 hz).symm
   have htrans : ∀ z ∈ C, ∀ w ∈ C, h.F z = h.F w → ∃ g ∈ Γ, g z = w := by
     intro z hz w hw he
-    obtain ⟨p, hp, hzw⟩ := (hfib.1 z hz w hw he).1
+    obtain ⟨p, hp, hzw⟩ := hfib z hz w hw he
     exact ⟨affinePerm p.1 p.2 hp.1, ⟨p, hp, affinePerm_apply _ _ _⟩, hzw⟩
   have hψ' := pair_symm hψ
   exact puncture ((norm_nonneg _).trans_lt h₀) hC hsc hproper
     ⟨hC.2.1, fun z hz => hF.2 z (hCsub hz).1⟩ hm hΓ hpres htrans hψ'
     (inner (h := h) α hp h₀ hα ψ φ hψ').2.2 ha ha'
 
-end YeChenII
+theorem rescaledFiberPuncture_conditional :
+    HiActionSpec.rescaledFiberGroup_fibers_type →
+    HiActionSpec.rescaledFiberGroup_geometry_type →
+    HiInnerSpec.rescaledFiberInner_type →
+    HiPunctureSpec.rescaledFiberPuncture_type := by
+  intro fibers
+  refine puncture_of_orbits ?_
+  intro d f u h α hp h₀ hα C z hz w hw he
+  exact ((fibers (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)).1 z hz w hw he).1
 
-theorem _root_.«YeChenII».«rescaledFiberPuncture» : _root_.«YeChenII».«HiPunctureSpec».«rescaledFiberPuncture_type» :=
-  @_root_.«YeChenII».«rescaledFiberPuncture_conditional» (@_root_.«YeChenII».«rescaledFiberGroup_fibers») (@_root_.«YeChenII».«rescaledFiberGroup_geometry») (@_root_.«YeChenII».«rescaledFiberInner»)
+theorem _root_.«YeChenII».«rescaledFiberPuncture» : _root_.«YeChenII».«HiPunctureSpec».«rescaledFiberPuncture_type» := by
+  refine puncture_of_orbits ?_ rescaledFiberGroup_geometry rescaledFiberInner
+  intro d f u h α hp h₀ hα C z hz w hw he
+  exact action_full_fiber α (Or.inl hp) (fun _ => ⟨h₀, hα⟩) hz hw he
+
+end YeChenII

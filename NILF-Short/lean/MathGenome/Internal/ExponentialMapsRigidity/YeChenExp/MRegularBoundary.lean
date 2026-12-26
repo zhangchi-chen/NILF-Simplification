@@ -110,18 +110,19 @@ private theorem regularity_at_univalent_limit_center
 
 /-- Conditional proof of (17.1) using the continuous-limit exclusion, the
 boundary-germ construction, and the countability and accumulation results. -/
-theorem regularLocus_disjoint_closedSingularSet_conditional
+private theorem regular_boundary_of_cutoffs
     (exclude : M143.no_scaled_continuous_limit_type)
     (boundary : MBoundaryGerm.boundaryGerm_type)
     (accumulation : MStarAccumulation.singularCandidateSet_accumulation_type)
-    (countable : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
+    (hcut : ∀ (c : ℂ) (μ : ℂ → ℂ) (U : FreeUltrafilter) (r : ℕ → ℝ),
+      MRegime.MRegime c μ → IsScale U r → ∀ δ : PositiveRational,
+        (cutoffSingularSet c U r (δ.1 : ℝ)).Countable) :
     Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type := by
   intro c μ Γ U r hregime hΓ hr
   let S := singularCandidateSet c U r
   let A := {z : ℂ | z ∉ regularLocus U r μ ∧ AccPt z (𝓟 S)}
   have hzero := zero_notMem_regularLocus exclude hregime hΓ hr
   obtain ⟨_, hunbounded, hacc⟩ := accumulation c μ U r hregime hr
-  have hcount : S.Countable := (countable c μ hregime).1 U r hr
   have hS : S ⊆ closure A := by
     intro w hw
     by_cases hw₀ : w = 0
@@ -130,12 +131,10 @@ theorem regularLocus_disjoint_closedSingularSet_conditional
     have hwunion : w ∈ ⋃ δ : PositiveRational, cutoffSingularSet c U r (δ.val : ℝ) :=
       (mem_insert_iff.mp hw).resolve_left hw₀
     obtain ⟨δ, hwδ⟩ := mem_iUnion.mp hwunion
-    have hδS : cutoffSingularSet c U r (δ.val : ℝ) ⊆ S := fun z hz =>
-      mem_insert_of_mem _ (mem_iUnion.mpr ⟨δ, hz⟩)
     apply Metric.mem_closure_iff.mpr
     intro ε hε
     obtain ⟨R, hR, hRε, hR₀, hdisj⟩ := exists_small_disk_avoiding_sphere
-      (hcount.mono hδS) hw₀ hε
+      (hcut c μ U r hregime hr δ) hw₀ hε
     obtain ⟨j, p, hp, _, _, _, s, _, _, _, ρ, L, C, hρ, _, _, _, H, hH, hHp, hconv, hmap⟩ :=
       boundary c μ Γ 0 U r δ w R hregime hΓ hr hR hR₀
         ⟨w, mem_ball_self hR, hwδ⟩ hdisj
@@ -161,7 +160,22 @@ theorem regularLocus_disjoint_closedSingularSet_conditional
     exact ⟨q, ⟨hq.1, subset_closure hq.2⟩, hne⟩
   · exact ⟨p, ⟨hpW, mem_closure_iff_clusterPt.mpr hpA.2.clusterPt⟩, hpz⟩
 
+theorem regularLocus_disjoint_closedSingularSet_conditional
+    (exclude : M143.no_scaled_continuous_limit_type)
+    (boundary : MBoundaryGerm.boundaryGerm_type)
+    (accumulation : MStarAccumulation.singularCandidateSet_accumulation_type)
+    (countable : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
+    Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type := by
+  refine regular_boundary_of_cutoffs exclude boundary accumulation ?_
+  intro c μ U r hreg hr δ
+  exact ((countable c μ hreg).1 U r hr).mono
+    (fun _ hz => mem_insert_of_mem _ (mem_iUnion.mpr ⟨δ, hz⟩))
+
 end YeChenExp
 
 theorem _root_.«YeChenExp».«regularLocus_disjoint_closedSingularSet» : _root_.«Specs».«YeChenExp».«MRegularBoundary».«regularLocus_disjoint_closedSingularSet_type» :=
-  @_root_.«YeChenExp».«regularLocus_disjoint_closedSingularSet_conditional» (@_root_.«YeChenExp».«no_scaled_continuous_limit») (@_root_.«YeChenExp».«boundaryGerm») (@_root_.«YeChenExp».«singularCandidateSet_accumulation») (@_root_.«YeChenExp».«singular_candidate_set_countable_and_cutoff_bound»)
+  YeChenExp.regular_boundary_of_cutoffs YeChenExp.no_scaled_continuous_limit
+    YeChenExp.boundaryGerm YeChenExp.singularCandidateSet_accumulation
+    (fun c μ U r hreg hr δ =>
+      (YeChenExp.countability_and_exclusion_of_identity_limits c μ U r hreg hr).2.1
+        (δ.1 : ℝ) (Rat.cast_pos.mpr δ.2))
