@@ -7,6 +7,12 @@
 | I · 指数族 | 35 页命题 13.6，93–94 页附录 E.4 | [PDF](Part-I/main.pdf) · [TeX](Part-I/main.tex) · [逐行对照](Part-I/from-short-1.diff) |
 | II · 有理映射 | 77–78 页第 17 节 | [PDF](Part-II/main.pdf) · [TeX](Part-II/main.tex) · [逐行对照](Part-II/from-short-1.diff) |
 
+## I　固定中心与单周期的面积证明
+
+[数学推导和复核步骤](https://github.com/zhangchi-chen/NILF-Simplification/blob/ffc6a64848e5283de98a6f50075b8889300142df/fixed-center/README.md) · [Lean 入口](https://github.com/zhangchi-chen/NILF-Simplification/blob/ffc6a64848e5283de98a6f50075b8889300142df/NILF-Short/lean/MathGenome/Internal/ExponentialMapsRigidity/FixedCenter/FixedRecords.lean) · [核验数据](https://github.com/zhangchi-chen/NILF-Simplification/blob/ffc6a64848e5283de98a6f50075b8889300142df/fixed-center/evidence.json)
+
+相对第 10 轮，固定中心路线将 Part I 无不变线场的可达项目定理从 8,102 减到 7,898，最长直接依赖链从 82 层减到 78 层。取一个周期即可取得大于 1.002 的局部面积增益。先逐个中心固定尺度，再取有限覆盖并按结束时间选取标签，即可推出面积矛盾。已检查原命题与新命题的 Lean 类型相同，并重放七个新模块。两版共存增加 1,661 有效行，独立记录，不计入主看板。下文关于命题 13.6 的越线方案仍独立待验。
+
 ## I　按首次越线深度选择逆支
 
 命题 13.5 的网格估计仍作为独立结果保留。命题 13.6 从命题 12.1 的零点积聚出发即可应用，见 §14。原 TeX 的 thm:8.5 和 thm:8.6 对应印刷编号 13.5 和 13.6。这里固定映射、线场和正面积集合。命题 13.6 的假设改弱，移除了统一过冲界。原来的式子标签 eq:8.5 随之删除。
