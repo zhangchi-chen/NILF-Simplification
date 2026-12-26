@@ -1,0 +1,7 @@
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SinglePeriod
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.ProofGain
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SectionDepth
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedGain
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FiniteArea
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.RowGeometry
+MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedRecords

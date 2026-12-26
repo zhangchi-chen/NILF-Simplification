@@ -1,0 +1,20 @@
+import MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedRecords
+#print axioms SinglePeriod.decay
+#print axioms SinglePeriod.gain
+#print axioms SinglePeriod.univalent_gain
+#print axioms YeChenExp.ShortProof.depth_from_sections
+#print axioms YeChenExp.ShortProof.uniform_short
+#print axioms YeChenExp.FixedFinish.finite_area
+#print axioms YeChenExp.FixedFinish.contradiction_of_centers
+#print axioms YeChenExp.FixedFinish.finish
+#print axioms YeChenExp.FixedFinish.fixed_ball
+#print axioms YeChenExp.FixedFinish.completed_to_depth
+#print axioms YeChenExp.FixedFinish.closed_slices
+#print axioms YeChenExp.FixedFinish.same_disk_setup
+#print axioms YeChenExp.FixedFinish.completed_sections
+#print axioms YeChenExp.FixedFinish.control_on_row
+#print axioms YeChenExp.FixedFinish.back_of_completed
+#print axioms YeChenExp.FixedFinish.freeze
+#print axioms YeChenExp.FixedFinish.centers_of_records
+#print axioms YeChenExp.FixedFinish.proposed_no_standing
+#print axioms YeChenExp.FixedFinish.fixed_center_nilf

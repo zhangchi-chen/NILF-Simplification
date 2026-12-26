@@ -1,0 +1,283 @@
+{
+  "base": "57eb34bf440027f93828f8d9e23d7c1c609a6d71",
+  "lean": "leanprover/lean4:v4.35.0",
+  "spec": "Specs.YeChenExp.NoInvariantLineFields.no_invariant_line_fields_type",
+  "old_root": "YeChenExp.no_invariant_line_fields",
+  "new_root": "YeChenExp.FixedFinish.fixed_center_nilf",
+  "identical_types": true,
+  "effective_lines_added": 1661,
+  "count": [
+    8102,
+    7898
+  ],
+  "removed": 262,
+  "added": 58,
+  "modules_no_longer_contributing_theorems": [
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L251",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L252",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LAreaBound",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCommonContinuation",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCommonShift",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCompetingDerivative",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCompetition",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCover",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LMovingDisks",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LOrder",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecoverLabels",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRowData",
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSelectedStretch",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L235",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L251",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L252",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LChooseRow",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCommonContinuation",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCommonShift",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LContradiction",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCover",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingCharts",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LOrder",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSecondWidth",
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields"
+  ],
+  "module_theorem_counts": {
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FiniteArea": [
+      0,
+      11
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedGain": [
+      0,
+      6
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedRecords": [
+      0,
+      7
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.ProofGain": [
+      0,
+      3
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.RowGeometry": [
+      0,
+      22
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SectionDepth": [
+      0,
+      3
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SinglePeriod": [
+      0,
+      3
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L251": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L252": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LAreaBound": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCommonContinuation": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCommonShift": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCompetingDerivative": [
+      3,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCompetition": [
+      6,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCover": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LMovingDisks": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LOrder": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecoverLabels": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRowData": [
+      1,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSelectedStretch": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHalf": [
+      20,
+      21
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CInverse": [
+      21,
+      19
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPropagate": [
+      20,
+      19
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L235": [
+      3,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L251": [
+      16,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L252": [
+      11,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": [
+      11,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LBranchBounds": [
+      13,
+      10
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LChooseRow": [
+      14,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCommonContinuation": [
+      22,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCommonShift": [
+      48,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCompetingDerivative": [
+      21,
+      12
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LContradiction": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCover": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LHeights": [
+      22,
+      2
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftData": [
+      0,
+      2
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization": [
+      42,
+      40
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingCharts": [
+      10,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingDisks": [
+      28,
+      10
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LOrder": [
+      9,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": [
+      5,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSecondWidth": [
+      10,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSelectedStretch": [
+      24,
+      7
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": [
+      2,
+      0
+    ],
+    "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Ultra": [
+      11,
+      10
+    ]
+  },
+  "depth": [
+    82,
+    78
+  ],
+  "longest_paths": [
+    1200,
+    1200
+  ],
+  "proof_sha256": {
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SinglePeriod": "63d624b3f987dbd16d3600891d3cfaa331eddb8738c21e101bf5e8c0e8f80f9c",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.ProofGain": "17872ed529ba67b9df41a114672cbc43c489c37514ba8039e3a44a2f85f0c043",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.SectionDepth": "ffcd062d70d2bb90981ef49faba5bc38737eb008e7aea3b9e6b623ce294c220d",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedGain": "808050ac71dfbcb81a1fa9d7413bbf7ec09b84e4ef116c710b26dbfc23a4485a",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FiniteArea": "37bba9f606d83e224b36c16db52136161a759a737f05cf74fe8c6918dcd23295",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.RowGeometry": "741d3c67d187439d510e30611b37cfa958d1f0141509854308b8aa722207010e",
+    "MathGenome.Internal.ExponentialMapsRigidity.FixedCenter.FixedRecords": "9b8dee0a101317ffd6689cb315e7a48f9629724c3a34d497df22a167dbc39de2"
+  },
+  "kernel_source_sha256": "626f060e1cc4122896176cf260d990c030b4cb3705d45ea4765a5998eb8e1f06",
+  "checks": {
+    "full": {
+      "kernel": "PASS modules 7, safe entries 96 (including 0 renamed duplicates), excluded 0 unsafe or partial entries, no links from safe declarations.",
+      "kernel_sha256": "3dad91f5ad42606aef834d30e91dc507c6424a016a77e42c81a950b5c5a0d41b",
+      "axioms_sha256": "8f45c6814dbaddbf75ce9ac34bc42bc2d3b4cea7d33441aad26b58917469fd94"
+    },
+    "stripped": {
+      "kernel": "PASS modules 7, safe entries 96 (including 0 renamed duplicates), excluded 0 unsafe or partial entries, no links from safe declarations.",
+      "kernel_sha256": "3dad91f5ad42606aef834d30e91dc507c6424a016a77e42c81a950b5c5a0d41b",
+      "axioms_sha256": "8f45c6814dbaddbf75ce9ac34bc42bc2d3b4cea7d33441aad26b58917469fd94"
+    }
+  },
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "required": [
+    "SinglePeriod.decay",
+    "SinglePeriod.gain",
+    "SinglePeriod.univalent_gain",
+    "YeChenExp.ShortProof.depth_from_sections",
+    "YeChenExp.ShortProof.uniform_short",
+    "YeChenExp.FixedFinish.finite_area",
+    "YeChenExp.FixedFinish.contradiction_of_centers",
+    "YeChenExp.FixedFinish.finish",
+    "YeChenExp.FixedFinish.fixed_ball",
+    "YeChenExp.FixedFinish.completed_to_depth",
+    "YeChenExp.FixedFinish.closed_slices",
+    "YeChenExp.FixedFinish.same_disk_setup",
+    "YeChenExp.FixedFinish.completed_sections",
+    "YeChenExp.FixedFinish.control_on_row",
+    "YeChenExp.FixedFinish.back_of_completed",
+    "YeChenExp.FixedFinish.freeze",
+    "YeChenExp.FixedFinish.centers_of_records",
+    "YeChenExp.FixedFinish.proposed_no_standing",
+    "YeChenExp.FixedFinish.fixed_center_nilf"
+  ],
+  "excluded_from_chart": true
+}
