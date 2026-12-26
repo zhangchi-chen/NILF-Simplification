@@ -3,6 +3,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClImplicit
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Params
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Cycles
 import Mathlib.Analysis.Complex.LocallyUniformLimit
+import Mathlib.Analysis.Complex.Schwarz
 import Mathlib.Analysis.Normed.Group.FunctionSeries
 
 noncomputable section
@@ -12,29 +13,6 @@ open scoped Topology
 namespace YeChenII
 
 open ClKoenigsSpec
-
-private theorem norm_fderiv_le_cauchy {E : Type*}
-    [NormedAddCommGroup E] [NormedSpace ℂ E] {f : E → ℂ} {x : E} {r M : ℝ}
-    (hr : 0 < r) (hM : 0 ≤ M) (hf : DifferentiableOn ℂ f (closedBall x r))
-    (hb : ∀ y ∈ closedBall x r, ‖f y‖ ≤ M) :
-    ‖fderiv ℂ f x‖ ≤ M / r := by
-  apply ContinuousLinearMap.opNorm_le_of_unit_norm (div_nonneg hM hr.le)
-  intro v hv
-  let line := fun z : ℂ => x + z • v
-  have hl (z : ℂ) : HasDerivAt line v z := by
-    simpa [line] using ((hasDerivAt_id z).smul_const v).const_add x
-  have hx : line 0 = x := by simp [line]
-  have hm : MapsTo line (closedBall 0 r) (closedBall x r) := by
-    intro z hz
-    simpa [line, mem_closedBall, dist_eq_norm, norm_smul, hv] using hz
-  have hd := hf.comp (fun z _ => (hl z).differentiableAt.differentiableWithinAt) hm
-  have hdf : HasFDerivAt f (fderiv ℂ f x) (line 0) := by
-    rw [hx]
-    exact (hf.differentiableAt (closedBall_mem_nhds _ hr)).hasFDerivAt
-  have hc := Complex.norm_deriv_le_of_forall_mem_sphere_norm_le hr
-    ⟨hd.mono ball_subset_closedBall, hd.continuousOn.mono closure_ball_subset_closedBall⟩
-    (fun z hz => hb (line z) (hm (sphere_subset_closedBall hz)))
-  rwa [(hdf.comp_hasDerivAt 0 (hl 0)).deriv] at hc
 
 private theorem differentiableOn_of_uniform_limit {E : Type*}
     [NormedAddCommGroup E] [NormedSpace ℂ E]
@@ -58,23 +36,24 @@ private theorem differentiableOn_of_uniform_limit {E : Type*}
   have hC : UniformCauchySeqOn D atTop (ball x r) := by
     rw [Metric.uniformCauchySeqOn_iff]
     intro ε hε
-    have hεr : 0 < ε * r / 4 := by positivity
-    obtain ⟨N, hN⟩ := eventually_atTop.mp
-      (Metric.tendstoUniformlyOn_iff.mp hf _ hεr)
+    obtain ⟨N, hN⟩ := Metric.uniformCauchySeqOn_iff.mp hf.uniformCauchySeqOn
+      (ε * r / 4) (by positivity)
     refine ⟨N, fun n hn m hm y hy => ?_⟩
     have hyU := hsub y hy (mem_closedBall_self hr.le)
     have hdiff : fderiv ℂ (F n - F m) y = D n y - D m y :=
       ((hF n).differentiableAt (hU.mem_nhds hyU)).hasFDerivAt.sub
         ((hF m).differentiableAt (hU.mem_nhds hyU)).hasFDerivAt |>.fderiv
-    have hnorm := norm_fderiv_le_cauchy hr (show 0 ≤ ε * r / 2 by positivity)
-      (((hF n).sub (hF m)).mono (hsub y hy)) (fun z hz => by
-        change ‖F n z - F m z‖ ≤ ε * r / 2
-        rw [← dist_eq_norm]
-        have h₁ := hN n hn z (hsub y hy hz)
-        have h₂ := hN m hm z (hsub y hy hz)
-        linarith [dist_triangle (F n z) (f z) (F m z), dist_comm (F n z) (f z)])
+    -- Schwarz applied to the difference on a ball about y controls its derivative.
+    have hnorm (z : E) (hz : z ∈ closedBall y r) : ‖(F n - F m) z‖ < ε * r / 4 := by
+      simpa only [Pi.sub_apply, dist_eq_norm] using hN n hn m hm z (hsub y hy hz)
     rw [dist_eq_norm, ← hdiff]
-    exact hnorm.trans_lt ((div_lt_iff₀ hr).mpr (by nlinarith))
+    refine (Complex.norm_fderiv_le_div_of_mapsTo_ball
+      (((hF n).sub (hF m)).mono (ball_subset_closedBall.trans (hsub y hy)))
+      (R₂ := ε * r / 2) ?_ hr).trans_lt ((div_lt_iff₀ hr).mpr (by nlinarith))
+    intro z hz
+    rw [mem_closedBall, dist_eq_norm]
+    exact (norm_sub_le _ _).trans (by
+      linarith [hnorm z (ball_subset_closedBall hz), hnorm y (mem_closedBall_self hr.le)])
   have hball : ball x r ⊆ U := fun y hy => hsub y hy (mem_closedBall_self hr.le)
   have hex : ∀ y ∈ ball x r, ∃ l, Tendsto (fun n => D n y) atTop (𝓝 l) :=
     fun y hy => cauchy_iff_exists_le_nhds.mp (hC.cauchy_map hy) |>.elim
@@ -91,7 +70,7 @@ private theorem differentiableOn_of_uniform_limit {E : Type*}
 
 
 private theorem centered_quadratic {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
-    [FiniteDimensional ℂ E] {b₀ : E} {R ρ : ℝ} {G : E × ℂ → ℂ}
+    {b₀ : E} {R ρ : ℝ} {G : E × ℂ → ℂ}
     (hR : 0 < R) (hρ : 0 < ρ)
     (hG : DifferentiableOn ℂ G (ball b₀ R ×ˢ ball 0 ρ))
     (hzero : ∀ b ∈ ball b₀ R, G (b, 0) = 0) :
@@ -103,77 +82,44 @@ private theorem centered_quadratic {E : Type*} [NormedAddCommGroup E] [NormedSpa
   have hopen : IsOpen U := isOpen_ball.prod isOpen_ball
   let e : E × ℂ := (b₀, 0)
   have he : e ∈ U := ⟨mem_ball_self hR, mem_ball_self hρ⟩
-  have hc := (holomorphicFDerivContinuous hopen hG).continuousAt (hopen.mem_nhds he)
-  let M := ‖fderiv ℂ G e‖ + 1
-  have hM : 0 < M := by dsimp [M]; positivity
-  have hlocal : ∀ᶠ x in 𝓝 e, x ∈ U ∧ ‖fderiv ℂ G x‖ < M :=
-    (show ∀ᶠ x in 𝓝 e, x ∈ U from hopen.mem_nhds he).and (hc.norm.eventually_lt continuousAt_const (by dsimp [M]; linarith))
-  obtain ⟨δ, hδ, hδU⟩ := Metric.mem_nhds_iff.mp hlocal
-  let q := min (min R ρ) (δ / 3)
-  have hq : 0 < q := lt_min (lt_min hR hρ) (by positivity)
+  -- On a small product ball, continuity gives a uniform bound on G.
+  -- Apply Schwarz first to G and then to its divided difference.
+  obtain ⟨δ, hδ, hδG⟩ := Metric.continuousAt_iff.mp
+    (hG.continuousOn.continuousAt (hopen.mem_nhds he)) 1 one_pos
+  let q := min (min R ρ) δ
+  have hq : 0 < q := lt_min (lt_min hR hρ) hδ
   have hqR : q ≤ R := (min_le_left _ _).trans (min_le_left _ _)
   have hqρ : q ≤ ρ := (min_le_left _ _).trans (min_le_right _ _)
-  have hp (b : E) (hb : b ∈ ball b₀ q) (z : ℂ) (hz : ‖z‖ ≤ 2 * q) :
-      (b, z) ∈ U ∧ ‖fderiv ℂ G (b, z)‖ < M := by
-    apply hδU
-    rw [mem_ball, Prod.dist_eq, max_lt_iff, dist_zero_right]
-    have hqδ : q ≤ δ / 3 := min_le_right _ _
-    rw [mem_ball] at hb
-    exact ⟨by linarith, by linarith⟩
-  have hs (b : E) (hb : b ∈ ball b₀ q) :
-      DifferentiableOn ℂ (fun z => G (b, z)) (ball 0 (2 * q)) := by
-    exact hG.comp ((differentiableOn_const b).prodMk differentiableOn_id)
-      (fun z hz => (hp b hb z (by simpa using (mem_ball.mp hz).le)).1)
-  let C := M / (q / 2)
+  let C := 2 * (1 / q) / q
   have hC : 0 < C := by dsimp [C]; positivity
-  have hDb (b : E) (hb : b ∈ ball b₀ q) (z : ℂ) (hz : z ∈ ball (0 : ℂ) (2 * q)) :
-      ‖deriv (fun w => G (b, w)) z‖ ≤ M := by
-    have hpair := hp b hb z (by simpa using (mem_ball.mp hz).le)
-    have hline : HasDerivAt (fun w : ℂ => (b, w)) (0, 1) z :=
-      (hasDerivAt_const z b).prodMk (hasDerivAt_id z)
-    have hd := ((hG.differentiableAt (hopen.mem_nhds hpair.1)).hasFDerivAt).comp_hasDerivAt z hline
-    change ‖deriv (G ∘ Prod.mk b) z‖ ≤ M
-    rw [hd.deriv]
-    exact ((fderiv ℂ G (b, z)).le_opNorm (0, 1)).trans (by simpa [Prod.norm_def] using hpair.2.le)
   have hQ : ∀ b ∈ ball b₀ q, ∀ z ∈ ball (0 : ℂ) q,
       ‖G (b, z) - deriv (fun w => G (b, w)) 0 * z‖ ≤ C * ‖z‖ ^ 2 := by
     intro b hb z hz
     let g := fun w : ℂ => G (b, w)
-    have hg : DifferentiableOn ℂ g (ball 0 (2 * q)) := hs b hb
-    have hg' := (hg.analyticOnNhd isOpen_ball).deriv.differentiableOn
-    have hd' (w : ℂ) (hw : w ∈ closedBall 0 ‖z‖) : ‖deriv (deriv g) w‖ ≤ C := by
-      have hsub : closedBall w (q / 2) ⊆ ball 0 (2 * q) := by
-        intro v hv
-        rw [mem_closedBall] at hw hv
-        rw [mem_ball] at hz ⊢
-        simp only [dist_zero_right] at hw hz ⊢
-        have ht := dist_triangle v w (0 : ℂ)
-        simp only [dist_zero_right] at ht
-        linarith
-      rw [norm_deriv_eq_norm_fderiv]
-      exact norm_fderiv_le_cauchy (half_pos hq) hM.le (hg'.mono hsub)
-        (fun v hv => hDb b hb v (hsub hv))
-    have hsub : closedBall (0 : ℂ) ‖z‖ ⊆ ball 0 (2 * q) := by
-      apply closedBall_subset_ball
-      simpa using (mem_ball.mp hz).trans (show q < 2 * q by linarith)
-    have h₀ : 0 ∈ closedBall (0 : ℂ) ‖z‖ := mem_closedBall_self (norm_nonneg _)
-    have hz' : z ∈ closedBall (0 : ℂ) ‖z‖ := by simp [mem_closedBall]
-    have hdiff (w : ℂ) (hw : w ∈ closedBall 0 ‖z‖) :
-        ‖deriv g w - deriv g 0‖ ≤ C * ‖z‖ := by
-      have h := Convex.norm_image_sub_le_of_norm_deriv_le
-        (fun v hv => hg'.differentiableAt (isOpen_ball.mem_nhds (hsub hv))) hd'
-        (convex_closedBall _ _) h₀ hw
-      simp only [sub_zero] at h
-      exact h.trans (mul_le_mul_of_nonneg_left (by simpa [mem_closedBall] using hw) hC.le)
-    let A := fun w => g w - deriv g 0 * w
-    have hA (v : ℂ) (hv : v ∈ closedBall 0 ‖z‖) :
-        HasDerivAt A (deriv g v - deriv g 0) v := by
-      simpa [A, Pi.sub_def] using (hg.differentiableAt (isOpen_ball.mem_nhds (hsub hv))).hasDerivAt.sub
-        ((hasDerivAt_id v).const_mul (deriv g 0))
-    have h := (convex_closedBall (0 : ℂ) ‖z‖).norm_image_sub_le_of_norm_hasDerivWithin_le
-      (fun v hv => (hA v hv).hasDerivWithinAt) hdiff h₀ hz'
+    have hg : DifferentiableOn ℂ g (ball 0 q) :=
+      hG.comp ((differentiableOn_const b).prodMk differentiableOn_id)
+        (fun _ hw => ⟨ball_subset_ball hqR hb, ball_subset_ball hqρ hw⟩)
     have hg0 : g 0 = 0 := hzero b (ball_subset_ball hqR hb)
-    simpa [A, hg0, g, pow_two, mul_assoc] using h
+    have hmap : MapsTo g (ball 0 q) (closedBall (g 0) 1) := by
+      intro w hw
+      have hdist : dist (b, w) e < δ := by
+        rw [Prod.dist_eq]
+        exact (max_lt (mem_ball.mp hb) (mem_ball.mp hw)).trans_le (min_le_right _ _)
+      rw [mem_closedBall, hg0, ← hzero b₀ (mem_ball_self hR)]
+      exact (hδG hdist).le
+    have hD := (Complex.differentiableOn_dslope (ball_mem_nhds 0 hq)).mpr hg
+    have hbound := fun w hw => Complex.norm_dslope_le_div_of_mapsTo_ball hg hmap (z := w) hw
+    have hmapD : MapsTo (dslope g 0) (ball 0 q) (closedBall (dslope g 0 0) (2 * (1 / q))) := by
+      intro w hw
+      rw [mem_closedBall, dist_eq_norm]
+      exact (norm_sub_le _ _).trans (by linarith [hbound w hw, hbound 0 (mem_ball_self hq)])
+    have h := Complex.dist_le_div_mul_dist_of_mapsTo_ball hD hmapD hz
+    rw [dist_eq_norm, dist_zero_right, dslope_same] at h
+    have heq : g z = z * dslope g 0 z := by
+      simpa [hg0, smul_eq_mul] using (sub_smul_dslope g 0 z).symm
+    change ‖g z - deriv g 0 * z‖ ≤ _
+    rw [heq, mul_comm (deriv g 0), ← mul_sub, norm_mul]
+    exact (mul_le_mul_of_nonneg_left h (norm_nonneg z)).trans_eq (by dsimp [C]; ring)
   refine ⟨q, hq, hqR, hqρ, C, hC, ?_, hQ⟩
   let a := fun n : ℕ => q / 2 / ((n : ℝ) + 1)
   have ha (n : ℕ) : 0 < a n := by dsimp [a]; positivity
