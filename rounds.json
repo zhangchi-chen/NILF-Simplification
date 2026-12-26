@@ -131,5 +131,65 @@
     "edges_sha256": "9e823bc72275265be5da5cf0123b3337c3e5ac91969873ea6b963948ffeacb84",
     "core": 16758,
     "core_sha256": "757446b6280ecc045634bc8cbf82ae4d93f045268e4ca4b769f471260a1fe0c0"
+  },
+  {
+    "commit": "f7e37b63ae37ca8d3b4357213977101523997617",
+    "date": "2026-12-26T16:12:34+08:00",
+    "i": 188235,
+    "ii": 221429,
+    "p": 409664,
+    "t": 752305,
+    "a": 410629,
+    "reachable": 18609,
+    "lines_i": 186138,
+    "lines_ii": 218105,
+    "lines": 404243,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8241,
+      "YeChenExp.isOpen_dense_hyperbolic": 7833,
+      "YeChenII.main_rigidity": 8430,
+      "YeChenII.hyperbolic_open_and_dense": 9819,
+      "Combined": 18609
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "e29d51a12a3dcbd3021047c83fa99083dbb1fb84ad3c82c5ee0cc5b0650f5906",
+    "core": 16671,
+    "core_sha256": "f3f1c5a152d8f6792388ca4a69ab38f7fa86c9bf93651b7f1f3d3aca86ae7156",
+    "replay": 60,
+    "entries": 1358,
+    "notes": [
+      "Part I · 已知不变线场时直接保留该系数。变形得到非双曲参数圆盘后，只取周期点排斥和 Julia 集为全平面，省去借周期点运动重建第二个线场。NILF 少依赖 87 个项目定理。",
+      "Part I · 密度证明复用非双曲内点给出线场的引理。逆向构造在这里仍有用，四项合并去重后的定理数不变。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DenseHyperbolic": "54bbcd9978da2b9d9f5741f0a8efe63826fd47aa24d571a13bb79a5165d9ef68",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldConsequences": "111462baa08056649d9646e47fa3e0b435b8ebd8a57aceae9812fb32a0c689ac",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence": "b31a516aef066c6349dfcee9c4970c85ee6d99608ba2cfbe534d19b7932ef170",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": "87c6fb7cff925f64aa01892b3e05452bbbe504a8797842dc923e4fc4fe7dd113",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+    },
+    "evidence_sha256": {
+      "audit": "2cd90003c1b0d244f18e4587c0b4de67b0f01481de5397ee45aac55e685c3d86",
+      "kernel": "cc6b9b9be33f1598dc5a244bdb0b12fb49803055ff7ab077667c727293aec87b",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "ae709fb9420b88e06a3f102acee3cb46729dcd4dcce111d59487f0a074430cf5",
+      "I-AllTerms": "8346ea43a68362a1595768b2b37b683205149f6d67a0324cd66f856f8e706a9f",
+      "II-AllTerms": "0417070828fd04053f2741bb31ab513d704fcc84a9a537f584890fbea1970f7c",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "2b9bc1793b24f80720ba5777b2094d7ad6c6a132d65ffbf922533b23aff7fba8",
+      "strip": "7c49758794a748c3a758f9bb5745c9861e6d673e3be97be34bd4fa0a8ac869a4",
+      "score": "9ecb980b9ff73dce05a8a8328e5a095fbe2f55636a072ee63704fcbf7b5aabf4"
+    }
   }
 ]
