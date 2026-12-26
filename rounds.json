@@ -1,0 +1,87 @@
+[
+  {
+    "commit": "83d743aa50654fe62cfe37ae260fd33ab77c4896",
+    "date": "2026-12-24T23:34:47+08:00",
+    "i": 188451,
+    "ii": 221606,
+    "p": 410057,
+    "t": 752698,
+    "a": 411022,
+    "reachable": 18633,
+    "replay": 3411,
+    "notes": [
+      "入库基线。两篇论文共用一套依赖，四个主定理和六个核验入口均已检查。"
+    ]
+  },
+  {
+    "commit": "41313043269562e2c2c01bef09eebcc60e4e9801",
+    "date": "2026-12-26T12:14:58+08:00",
+    "i": 188313,
+    "ii": 221551,
+    "p": 409864,
+    "t": 752505,
+    "a": 410829,
+    "reachable": 18619,
+    "replay": 55,
+    "entries": 1135,
+    "notes": [
+      "Part I · 推论 11.2　用统一的共形半径上界控制相对位移，省去按终点是否向左逃逸的分类讨论。",
+      "Part II · 分离历史　用完整带的宽度估计直接排除零时刻，省去重新构造两个端点。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3"
+    },
+    "evidence_sha256": {
+      "audit": "8eccc4faa99b994cb3bcdcd43edcb24b3d094e79c62d655f4409fd41c4b04000",
+      "kernel": "915cb031494d0947e8e95e19c3a9e18269bb1249cdc977e1e9f16a9c62d2116d",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "282f29c6cc37d881b2200d7c155ae8fe6b8313e3586cd838457f507f082dcb92",
+      "I-AllTerms": "db5215121ce8c36770602b75915d57010d73461e2ab1043cff29322f6062f204",
+      "II-AllTerms": "ac0c67c530ce352cc012ec65fa0ab68ab8f1ac3987340e061c79cec5d6817034",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "d142ad027d2a381a4b60cad678254bd3376c88e60511f7dd35cc83e9d7e3495a",
+      "strip": "8408b7b124cdea777ea313ddf69e807ddee7480d0225ffdee5c7dcc1404001fc",
+      "score": "a1f8deb0ebed93751a5c659383faeeda00a9672d5831cd31e9ce718c2f8dce4d"
+    }
+  },
+  {
+    "commit": "9a8731b80886d507250cc6b3a69d5240b9a95e7c",
+    "date": "2026-12-26T14:35:57+08:00",
+    "i": 188246,
+    "ii": 221429,
+    "p": 409675,
+    "t": 752316,
+    "a": 410640,
+    "reachable": 18609,
+    "replay": 58,
+    "entries": 1348,
+    "notes": [
+      "Part I · §20.4　标签恢复和面积估计共用同一个凸域。选中标签的点集等于命中集扣除所有更早的命中集。",
+      "Part II · Koenigs 线性化　对映射和差商各用一次 Schwarz 引理，直接得到一致二次余项界，省去估计二阶导数的步骤。",
+      "Part II · 周期乘子　把周期切成两段，用复数乘法交换律统一换坐标和沿周期移动。此处简化用于双曲性开稠密定理。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+    },
+    "evidence_sha256": {
+      "audit": "94316a35f2100295fca4f25fe9defeda6dcbf7e68080e1dc1edc278ec7e37164",
+      "kernel": "2fbee5ccd00c347858d40d4af6c2c1aa0ab79234112600f113433bc50ae47c4d",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "ae709fb9420b88e06a3f102acee3cb46729dcd4dcce111d59487f0a074430cf5",
+      "I-AllTerms": "3f29801bc8966b7677f926bfdf2579664b30dbbf321d8dcfbe9892c14ac6f70f",
+      "II-AllTerms": "0417070828fd04053f2741bb31ab513d704fcc84a9a537f584890fbea1970f7c",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "e7401977d07f4d71aa6a4df8ac663adedc6d4b73067b22d8470425c239cb98fa",
+      "strip": "c1926b6402256d1683d5167d4a585fe4b876c7921307d86ed712368a0e5ec84c",
+      "score": "7423cda6cb357430eff35f1b2e52b3722b47a00b55407aa38aeb4f178f05278e"
+    }
+  }
+]

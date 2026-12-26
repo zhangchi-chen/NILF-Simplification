@@ -1,0 +1,27 @@
+# 维护进度看板
+
+进度分支只保存可复核的简化记录和渲染工具。维护者在受信的本地环境更新，GitHub 负责私库展示。已打开的页面需要刷新。候选提交通过本地检查并同步时才加入一条记录，不监听合作者的日常推送。
+
+## 数据与边界
+
+1. 只追加与上一点有祖先关系的已验证提交。各轮从同一个固定基线计算，平行方案不能相加。独立备选需先在新的整合候选上重跑检查。
+2. 审核者先核对数学变化、来源及公开规格，完成 Lean 编译、去注释检查、内核重放、联合导入、依赖、公理和计分。磁盘上的审核日志应来自受信的构建过程。脚本做一致性检查，不能代替独立的数学审核或抵御伪造日志。
+3. 程序只读 Git 中的源码，按锁定的基线计分器复算各篇分数，核对有改动的文件及其编译记录，保留源码和证据文件的 SHA-256。它不执行候选仓库的程序。增删文件、修改规格、调整计分范围时应另行评审。
+4. 提交仅包含生成后的看板和记录。不要上传缓存、密钥或完整本机日志。不要从日常推送中直接采信分数，也不要将本分支合入论文主线。
+
+## 追加一轮
+
+在同一个完整克隆中保留独立的 progress 工作树。当前环境位于 work/NILF-progress。使用 Python 3.10 以上版本和 Pillow。默认字体为 Windows 微软雅黑，其他系统可指定 NILF_FONT、NILF_FONT_BOLD 为中文字体路径。图中时间取候选提交的时间。
+
+```powershell
+# 在 progress 工作树内，替换为本轮实际值
+python -B board.py --append <40位候选提交SHA> --audit ../simp/core/roundN --note "Part I · 具体改动" --note "Part II · 具体改动"
+python -B board.py --check
+git diff --stat
+git add -- README.md trend.png rounds.json
+git commit -m "Record verified NILF simplification"
+```
+
+审核目录沿用第二、三轮的格式，包含 audit.log、score.log、strip.log、kernel.log、kernel/queue.txt 和相应的联合与分篇检查日志。编译记录默认取同级 logs/next2.模块名.json。可用 --logs 指定目录。检查失败先查构建记录，不要手改分数或跳过检查。仅运行 `python -B board.py` 可由本地台账重新渲染。
+
+若候选尚未推送，在共享的 Git 克隆中用一次 `git push --atomic origin try/codex/short-N:refs/heads/try/codex/short-N progress:refs/heads/progress` 同步两个分支。已在私库的候选只需单独推送 progress。发布前检查远端仍为原私库，核对两条分支的远端提交与本地一致。不要强推。
