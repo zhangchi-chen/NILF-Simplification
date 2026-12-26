@@ -18,48 +18,7 @@ open Base CPuzzleDef LCommonShift LEntries Limits
 
 open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 
-private theorem markedInverses_agree {w a : ℂ} {R S : ℝ} {f g h : ℂ → ℂ}
-    (haR : a ∈ Base.disk w R) (haS : a ∈ Base.disk w S)
-    (hg : Base.UnivalentOn (Base.disk w R) g) (hh : Base.UnivalentOn (Base.disk w S) h)
-    (hmark : g a = h a)
-    (hfg : EqOn (f ∘ g) id (Base.disk w R))
-    (hfh : EqOn (f ∘ h) id (Base.disk w S)) :
-    EqOn g h (Base.disk w R ∩ Base.disk w S) := by
-  let B : Set ℂ := Base.disk w R ∩ Base.disk w S
-  have ha : a ∈ B := ⟨haR, haS⟩
-  have ho : IsOpen B := isOpen_ball.inter isOpen_ball
-  have hconn : IsPreconnected B := ((convex_ball _ _).inter (convex_ball _ _)).isPreconnected
-  have hgA : AnalyticOnNhd ℂ g B :=
-    (show DifferentiableOn ℂ g B from
-      fun z hz => (hg.1.2 z hz.1).differentiableWithinAt).analyticOnNhd ho
-  have hhA : AnalyticOnNhd ℂ h B :=
-    (show DifferentiableOn ℂ h B from
-      fun z hz => (hh.1.2 z hz.2).differentiableWithinAt).analyticOnNhd ho
-  apply hgA.eqOn_of_preconnected_of_eventuallyEq hhA hconn ha
-  have hopen : 𝓝 (g a) ≤ map g (𝓝 a) := by
-    refine ((hgA a ha).eventually_constant_or_nhds_le_map_nhds).resolve_left ?_
-    intro heq
-    have hs : ∀ᶠ z in 𝓝 a, z = a := by
-      filter_upwards [heq, ho.mem_nhds ha] with z hz hzB
-      exact hg.2 hzB.1 haR hz
-    obtain ⟨ε, hε, hsub⟩ := Metric.mem_nhds_iff.mp hs
-    have hz : a + (ε / 2 : ℝ) ∈ Metric.ball a ε := by
-      rw [mem_ball, dist_eq_norm]
-      simp only [add_sub_cancel_left, Complex.norm_real, Real.norm_eq_abs]
-      rw [abs_of_pos (half_pos hε)]
-      linarith
-    have he : a + (ε / 2 : ℝ) = a := hsub hz
-    have he' : ((ε / 2 : ℝ) : ℂ) = 0 := by simpa using he
-    exact (half_pos hε).ne' (Complex.ofReal_eq_zero.mp he')
-  have hmem : g '' B ∈ 𝓝 (g a) :=
-    hopen (Filter.mem_map.2 (mem_of_superset (ho.mem_nhds ha) (fun z hz => mem_image_of_mem g hz)))
-  have hnear : ∀ᶠ z in 𝓝 a, h z ∈ g '' B :=
-    (hhA a ha).continuousAt.eventually_mem (hmark ▸ hmem)
-  filter_upwards [hnear, ho.mem_nhds ha] with z hzg hz
-  obtain ⟨u, hu, he⟩ := hzg
-  have eq : u = z := (hfg hu.1).symm.trans ((congrArg f he).trans (hfh hz.2))
-  simpa only [eq] using he
-
+open private rescaled_inverse_eqOn from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M152
 private theorem littleO_mem_disk {ι : Type} {F : Filter ι} {a : ι → ℂ} {w : ℂ}
     {e : ι → ℝ} {ρ : ℝ} (hρ : 0 < ρ) (he : ∀ᶠ p in F, 0 < e p)
     (ha : (fun p => a p - w) =o[F] e) :
@@ -90,45 +49,22 @@ theorem commonInverseBranch_conditional (continuation : LCommonContinuation.comm
   have hTlim : ∀ᶠ p in F, 1 ≤ T p ∧ T p ≤ Q p :=
     show ∀ᶠ h in freeFilter V, ∀ᶠ n in l, 1 ≤ T (h, n) ∧ T (h, n) ≤ Q (h, n) from
       Eventually.of_forall fun h => (hT h).2
-  have hαpos : 0 < α := zero_lt_one.trans hα.1.1
-  let b₀ := min α (α * Real.exp (-1))
-  have hb₀ : 0 < b₀ := lt_min hαpos (mul_pos hαpos (Real.exp_pos _))
-  obtain ⟨δ, hδ, hrecords⟩ := firstEntryRecordBounds hΓ.1 hE hα 1 zero_lt_one
-  have hLower : ∀ᶠ p in F, ∀ j ≤ Q p, b₀ * r p.2 ≤ ‖lagPoint c (x p.2) (Q p) j‖ := by
-    filter_upwards [liftInner (hr.2.eventually_lt_const hδ)] with p hp
-    obtain ⟨hprev, hlow, _⟩ := hrecords p.2 (hr.1 p.2) hp (x p.2) (hx.2.1 p.2)
-    intro j hj
-    by_cases hzero : j = 0
-    · subst j
-      have h := (min_le_right α _).trans hlow
-      change b₀ ≤ ‖lagPoint c (x p.2) (Q p) 0 / (r p.2 : ℂ)‖ at h
-      rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr.1 p.2)] at h
-      exact (le_div_iff₀ (hr.1 p.2)).mp h
-    · exact (mul_le_mul_of_nonneg_right (min_le_left _ _) (hr.1 p.2).le).trans
-        (hprev (Q p - j) (Nat.sub_lt (by omega) (Nat.pos_of_ne_zero hzero))).le
-  have hepos : ∀ᶠ p in F, 0 < e p := by
-    let P := centralPiece c Γ m
-    have hd := recurs_centralOrbitAvoids hΓ hreg.2 m
-    have hz : (0 : ℂ) ∈ P := mem_connectedComponentIn hd
-    have hopen : IsOpen P := (puzzlePiece_domain hΓ hd).1.2.1
-    obtain ⟨t, ht, htP⟩ := Metric.mem_nhds_iff.mp (hopen.mem_nhds hz)
-    have hsmall : ∀ᶠ n in l, α * r n < t :=
-      (tendsto_const_nhds.mul hr.2).eventually_lt_const (by simpa using ht)
-    filter_upwards [liftInner hsmall, hTlim, hLower] with p hp ht' hl
-    let y := lagPoint c (x p.2) (Q p) 0
-    have hy : y ∈ P := by
-      apply htP
-      rw [mem_ball, dist_zero_right]
-      exact ((firstEntryTime hE hr hα p.2 (x p.2) (hx.2.1 p.2)).2.1).trans_lt hp
-    have hy₀ : y ≠ 0 := norm_pos_iff.mp ((mul_pos hb₀ (hr.1 p.2)).trans_le (hl 0 (Nat.zero_le _)))
-    have hadm := (puzzleAdmissible_iff c Γ (x p.2) (Q p) m).2
-      (connectedComponentIn_subset _ _ hy)
-    have heq : lagPiece c Γ (x p.2) (Q p) m 0 = P := (connectedComponentIn_eq hy).symm
-    have hactive : 0 ∈ CPuzzleDef.lagPiece c Γ (x p.2) (Q p) m 0 := by
-      rw [show CPuzzleDef.lagPiece c Γ (x p.2) (Q p) m 0 = P from heq]
-      exact hz
-    exact (width_steps true c Γ (x p.2) (Q p) m hΓ hadm
-      (fun _ => ⟨hactive, hy₀⟩)).1 (T p) ht'.1 ht'.2
+  obtain ⟨_, c₀, _, _, hc₀, _, hbounds⟩ :=
+    markedRescaledBranchBounds c μ Γ E m U r α ν w hreg hΓ hE hr hα
+  let Good (p : ℕ × ℕ) (J : ℂ → ℂ) :=
+    let B := Base.disk (Y p 0) (c₀ * min 1 (e p))
+    Base.UnivalentOn B J ∧ J (Y p 0) = Y p (T p) ∧
+      MapsTo (fun z => (r p.2 : ℂ) * J z) B
+        (lagPiece c Γ (x p.2) (Q p) m (T p)) ∧
+      EqOn (pairIterate c r p (T p) ∘ J) id B
+  have hraw : ∀ᶠ p in F, 0 < e p ∧ ∃ J, Good p J := by
+    filter_upwards [liftInner (hbounds x hx), hTlim] with p hp ht
+    obtain ⟨_, h, hb, _⟩ := hp
+    obtain ⟨_, hR, _, hu, hm, hi, hmap, _, _⟩ := hb.2.2 (T p) ht.1 ht.2
+    change 0 < c₀ * min 1 (e p) at hR
+    exact ⟨(lt_min_iff.mp (pos_of_mul_pos_right hR hc₀.le)).2,
+      rescaledHistoryBranch (r p.2) (Y p 0) h (T p), hu, hm, hmap, hi⟩
+  have hepos : ∀ᶠ p in F, 0 < e p := hraw.mono fun _ h => h.1
   have hsSmall : (fun p : ℕ × ℕ => s p.1) =o[F] e :=
     isLittleO_of_tendsto' (hepos.mono fun _ hp hzero => (hp.ne' hzero).elim) hsrat
   have haSmall : (fun p => Y p 0 - w) =o[F] e := by
@@ -141,31 +77,32 @@ theorem commonInverseBranch_conditional (continuation : LCommonContinuation.comm
     filter_upwards [hnear] with n hn
     rw [Real.norm_eq_abs, abs_of_pos (hs h), ← dist_eq_norm]
     exact hn.le
-  -- Compare the first history with itself to choose the branch independently of later tests.
-  obtain ⟨J₁, A₁, J₂, _, g₀, _, ρ, hρ, hcross₀, _, hcommon₀, _, _, _⟩ :=
-    continuation (V := V) hreg hΓ hr hE hα hν m hx T hT he Q
-      (fun p => x p.2) b₀ (fun p => hx.2.1 p.2) hb₀ haSmall hLower
-  let γ (p : ℕ × ℕ) := g₀ p (T p)
+  let ρ := c₀ / 2
+  have hρ : 0 < ρ := half_pos hc₀
+  let γ (p : ℕ × ℕ) := if h : ∃ J, Good p J then h.choose else id
   have hγ : ∀ᶠ p in F,
       let B := Base.disk w (ρ * e p)
       Y p 0 ∈ B ∧ Base.UnivalentOn B (γ p) ∧ γ p (Y p 0) = Y p (T p) ∧
       MapsTo (fun z => (r p.2 : ℂ) * γ p z) B
         (lagPiece c Γ (x p.2) (Q p) m (T p)) ∧
       EqOn (pairIterate c r p (T p) ∘ γ p) id B := by
-    filter_upwards [hcross₀.1, hcommon₀] with p hc hp
-    let k := min (J₁ p) (J₂ p)
-    rcases hp with ⟨hpos, _, _, _, _, hmin, _, _⟩
-    have hlt : W p k < e p := by
-      rw [min_self] at hmin
+    filter_upwards [hraw, he.eventually_lt_const zero_lt_one,
+      littleO_mem_disk hρ hepos haSmall] with p hp hs ha
+    have hg : Good p (γ p) := by
+      simpa only [γ, dite_eq_left hp.2] using hp.2.choose_spec
+    obtain ⟨hu, hm, hmapped, hi⟩ := hg
+    have hsub : Base.disk w (ρ * e p) ⊆
+        Base.disk (Y p 0) (c₀ * min 1 (e p)) := by
+      intro z hz
+      rw [min_eq_right hs.le]
+      refine mem_ball.mpr ((dist_triangle z w (Y p 0)).trans_lt ?_)
+      rw [dist_comm w (Y p 0)]
+      have h₁ := mem_ball.mp hz
+      have h₂ := mem_ball.mp ha
+      dsimp only [ρ] at h₁ h₂
       linarith
-    have hTk : T p ≤ k := by
-      by_contra! h
-      exact hlt.not_ge (relative_width_antitone c Γ (x p.2) (Q p) m h.le)
-    rcases hc with ⟨_, _, _, _, _, _, _, _, _, _, ha, hz, hbranches⟩
-    have hk : k ≤ J₁ p + A₁ p := (min_le_left _ _).trans (Nat.le_add_right ..)
-    obtain ⟨hu, hm, hmap, hinv⟩ := hbranches (T p) (hTk.trans hk)
-    exact ⟨ha, hu, hm, hmap, by
-      simpa only [Nat.sub_zero, hz] using hinv 0 (Nat.zero_le _)⟩
+    exact ⟨ha, ⟨⟨isOpen_ball, fun z hz => hu.1.2 z (hsub hz)⟩, hu.2.mono hsub⟩,
+      hm, hmapped.mono_left hsub, hi.mono hsub⟩
   let Z (p : ℕ × ℕ) (q : ℕ) (x' : ℂ) := _root_.«Specs».«YeChenExp».«LMarkedBranches».«rescaledLagPoint» c x' (r p.2) q
   let Lower (p : ℕ × ℕ) (q : ℕ) (x' : ℂ) (b : ℝ) :=
     ∀ j ≤ q, b * r p.2 ≤ ‖lagPoint c x' q j‖
@@ -204,8 +141,15 @@ theorem commonInverseBranch_conditional (continuation : LCommonContinuation.comm
     have hinv' : EqOn (pairIterate c r p (T p) ∘ g p (T p)) id
         (Base.disk w (σ * e p)) := by
       simpa only [Nat.sub_zero, hzero] using hinv 0 (Nat.zero_le _)
-    have hagree := markedInverses_agree hg.1 ha₁ hg.2.1 hu
-      (hg.2.2.1.trans hmark.symm) hg.2.2.2.2 hinv'
+    have hagree : EqOn (γ p) (g p (T p))
+        (Base.disk w (ρ * e p) ∩ Base.disk w (σ * e p)) :=
+      rescaled_inverse_eqOn (r := r) (i := p.2) (l := fun _ => T p)
+        hΓ.1 (hr.1 p.2).ne' ((convex_ball _ _).inter (convex_ball _ _)).isPreconnected
+        (x := Y p 0) ⟨hg.1, ha₁⟩
+        (fun z hz => (hg.2.1.1.2 z hz.1).continuousAt.continuousWithinAt)
+        (fun z hz => (hu.1.2 z hz.2).continuousAt.continuousWithinAt)
+        (hg.2.2.2.2.mono inter_subset_left) (hinv'.mono inter_subset_right)
+        (hg.2.2.1.trans hmark.symm)
     exact ⟨hTk.trans (hk₂.trans hq₂), haρ,
       ((hlag' (T p) (hTk.trans hk₂)).2.1).symm.trans
         (((hEq (T p) hTk haσ).symm).trans ((hagree ⟨haρ, haσ⟩).symm))⟩

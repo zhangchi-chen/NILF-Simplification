@@ -20,50 +20,21 @@ private theorem smallDisplacement_fixes_finset {A : ℂ → ℂ} {Z : Finset ℂ
     (hcard : Z.card = N) (hn : 0 < N)
     (hmaps : ∀ z ∈ Z, A z ∈ Z)
     (hclose : ∀ x ∈ Z, ∀ y ∈ Z,
-      ‖(A y - y) - (A x - x)‖ ≤ (1 / (2 * (N.factorial : ℝ))) * ‖y - x‖) :
+      ‖(A y - y) - (A x - x)‖ ≤ (1 / (N : ℝ)) * ‖y - x‖) :
     ∀ z ∈ Z, A z = z := by
   classical
-  let k := N.factorial
-  let ε : ℝ := 1 / (2 * k)
-  have hk : 0 < k := Nat.factorial_pos _
-  have hkR : (0 : ℝ) < k := by exact_mod_cast hk
-  have hε : 0 ≤ ε := by positivity
-  have hhalf : ε * (k : ℝ) = 1 / 2 := by dsimp [ε]; field_simp
-  have hεlt : ε < 1 := by
-    have : (1 : ℝ) ≤ k := by exact_mod_cast hk
-    nlinarith
-  let B : Z → Z := fun z => ⟨A z, hmaps z z.property⟩
-  have hinj : Injective B := by
-    intro x y heq
-    have hxy : A (x : ℂ) = A (y : ℂ) := congrArg Subtype.val heq
-    have H := hclose x x.property y y.property
-    have he : A (y : ℂ) - (y : ℂ) - (A (x : ℂ) - (x : ℂ)) = -((y : ℂ) - x) := by
-      rw [hxy]; ring
-    rw [he, norm_neg] at H
-    change ‖(y : ℂ) - x‖ ≤ ε * ‖(y : ℂ) - x‖ at H
-    apply Subtype.ext
-    by_contra hne
-    have hp : 0 < ‖(y : ℂ) - x‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (fun h => hne h.symm))
-    nlinarith
-  have hper (z : Z) : B^[k] z = z := by
-    have hh := (mem_periodicPts_iff_isPeriodicPt_factorial_card (f := B)).mp
-      (hinj.mem_periodicPts z)
-    simpa [IsPeriodicPt, IsFixedPt, Fintype.card_coe, hcard, k] using hh
-  have hsem : Semiconj (Subtype.val : Z → ℂ) B A := fun _ => rfl
   obtain ⟨x, hx, hmax⟩ := Z.exists_max_image (fun z => ‖A z - z‖)
     (Finset.card_pos.mp (hcard ▸ hn))
   let M := ‖A x - x‖
-  have hM : 0 ≤ M := norm_nonneg _
   let p (i : ℕ) := A^[i] x
-  have hpZ (i : ℕ) : p i ∈ Z := by
-    change A^[i] (↑(⟨x, hx⟩ : Z) : ℂ) ∈ Z
-    rw [← hsem.iterate_right i ⟨x, hx⟩]
-    exact (B^[i] ⟨x, hx⟩).property
   have hp0 : p 0 = x := rfl
   have hpS (i : ℕ) : p (i + 1) = A (p i) := iterate_succ_apply' _ _ _
-  have hpk : p k = x := by
-    change A^[k] (↑(⟨x, hx⟩ : Z) : ℂ) = x
-    rw [← hsem.iterate_right k ⟨x, hx⟩, hper]
+  have hpZ (i : ℕ) : p i ∈ Z := by
+    induction i with
+    | zero => exact hx
+    | succ i ih =>
+      rw [hpS]
+      exact hmaps _ ih
   have hlen (i : ℕ) : ‖p i - x‖ ≤ (i : ℝ) * M := by
     induction i with
     | zero => simp [hp0]
@@ -72,37 +43,27 @@ private theorem smallDisplacement_fixes_finset {A : ℂ → ℂ} {Z : Finset ℂ
         ‖p (i + 1) - x‖ ≤ ‖p (i + 1) - p i‖ + ‖p i - x‖ := norm_sub_le_norm_sub_add_norm_sub ..
         _ ≤ M + (i : ℝ) * M := add_le_add (by rw [hpS]; exact hmax _ (hpZ i)) ih
         _ = (↑(i + 1) : ℝ) * M := by push_cast; ring
-  have herr (i : ℕ) (hi : i ≤ k) :
-      ‖(p i - x) - i • (A x - x)‖ ≤ (i : ℝ) * (M / 2) := by
-    induction i with
-    | zero => simp [hp0]
-    | succ i ih =>
-      have hb := hclose x hx (p i) (hpZ i)
-      change ‖(A (p i) - p i) - (A x - x)‖ ≤ ε * ‖p i - x‖ at hb
-      have hbound : ‖(p (i + 1) - p i) - (A x - x)‖ ≤ M / 2 := by
-        rw [hpS]
-        have hi' : (i : ℝ) ≤ k := by exact_mod_cast (show i ≤ k by omega)
-        calc
-          _ ≤ ε * ‖p i - x‖ := hb
-          _ ≤ ε * ((i : ℝ) * M) := mul_le_mul_of_nonneg_left (hlen i) hε
-          _ ≤ ε * ((k : ℝ) * M) :=
-            mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hi' hM) hε
-          _ = M / 2 := by rw [← mul_assoc, hhalf]; ring
-      have he : (p (i + 1) - x) - (i + 1) • (A x - x) =
-          ((p (i + 1) - p i) - (A x - x)) + ((p i - x) - i • (A x - x)) := by
-        rw [succ_nsmul]; abel
-      rw [he]
-      exact (norm_add_le _ _).trans (by
-        push_cast
-        linarith [ih (by omega)])
-  have hzero := herr k le_rfl
-  rw [hpk, sub_self, zero_sub, norm_neg, ← Nat.cast_smul_eq_nsmul ℝ, norm_smul, Real.norm_of_nonneg (Nat.cast_nonneg _)] at hzero
-  change (k : ℝ) * M ≤ (k : ℝ) * (M / 2) at hzero
-  have hM0 : M = 0 := by nlinarith
   intro z hz
-  apply sub_eq_zero.mp
-  apply norm_eq_zero.mp
-  exact le_antisymm ((hmax z hz).trans hM0.le) (norm_nonneg _)
+  by_contra hne
+  let d := A x - x
+  have hd : 0 < ‖d‖ := (norm_pos_iff.mpr (sub_ne_zero.mpr hne)).trans_le (hmax z hz)
+  have hs : StrictMono (fun i : Fin (N + 1) => (p i.val / d).re) := by
+    apply Fin.strictMono_iff_lt_succ.mpr
+    intro i
+    have he : ‖((p (i.val + 1) - p i.val) - d) / d‖ < 1 := by
+      rw [norm_div, div_lt_one hd, hpS]
+      refine (hclose x hx _ (hpZ i.val)).trans_lt ?_
+      rw [one_div, inv_mul_lt_iff₀ (by positivity)]
+      exact (hlen i.val).trans_lt (mul_lt_mul_of_pos_right (by exact_mod_cast i.isLt) hd)
+    have hr := (abs_lt.mp ((Complex.abs_re_le_norm _).trans_lt he)).1
+    rw [sub_div, sub_div, div_self (norm_pos_iff.mp hd), Complex.sub_re,
+      Complex.sub_re, Complex.one_re] at hr
+    change (p i.val / d).re < (p (i.val + 1) / d).re
+    linarith
+  have hc := Fintype.card_le_of_injective
+    (fun i : Fin (N + 1) => (⟨p i.val, hpZ _⟩ : Z))
+    (fun i j e => hs.injective (congrArg (fun y : Z => ((y : ℂ) / d).re) e))
+  simp [Fintype.card_coe, hcard] at hc
 
 private theorem differentiableAt_recordForward (c : ℂ) (r e : ℝ) (a : ℂ) (j : ℕ) (z : ℂ) :
     DifferentiableAt ℂ (recordForward c r e a j) z := by
@@ -337,7 +298,7 @@ private theorem recordZeroControl_on_disk {F : Filter (ℕ × ℕ)} [F.NeBot]
     (hAloc.deriv (Eventually.of_forall fun p => (hAh p).differentiableOn) isOpen_ball)
     (closedBall 0 t) hctS (isCompact_closedBall 0 t)
   have hfixes : ∀ᶠ p in F, ∀ z ∈ Z p, A p z = z := by
-    let ε : ℝ := 1 / (2 * (N.factorial : ℝ))
+    let ε : ℝ := 1 / (N : ℝ)
     have hε : 0 < ε := by dsimp [ε]; positivity
     filter_upwards [hZ, hcomm, hshrink (t / 2) (half_pos ht),
       uniform_norm_sub hUA (half_pos ht), uniform_norm_sub hAd hε] with p hp hpc hpz hpa hpd

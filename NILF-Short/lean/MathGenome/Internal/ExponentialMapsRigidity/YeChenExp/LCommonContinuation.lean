@@ -25,7 +25,7 @@ private theorem extend_shift_equality {w : ℂ} {R : ℝ} (hR : 0 < R)
     {d k : ℕ} (hd : 0 < d) {g g' : ℕ → ℂ → ℂ}
     (hg : ∀ j ≤ k, UnivalentOn (disk w R) (g j))
     (hg' : ∀ j ≤ k, UnivalentOn (disk w R) (g' j))
-    (hsmall : MapsTo (g d) (disk w (R / 2)) (disk w R))
+    (hsmall : g d w ∈ disk w R)
     (hbase : ∀ j ≤ d, EqOn (g j) (g' j) (disk w R))
     (hstep : ∀ j ≤ k - d,
       EqOn (g (j + d)) (g j ∘ g d) (disk w R) ∧
@@ -41,45 +41,17 @@ private theorem extend_shift_equality {w : ℂ} {R : ℝ} (hR : 0 < R)
     have he := ih (j - d) hlt (by omega)
     obtain ⟨hs, hs'⟩ := hstep (j - d) (by omega)
     rw [Nat.sub_add_cancel (by omega : d ≤ j)] at hs hs'
-    have hhalf : EqOn (g j) (g' j) (disk w (R / 2)) := by
-      intro z hz
-      have hz' : z ∈ disk w R := ball_subset_ball (by linarith) hz
-      exact (hs hz').trans ((he (hsmall hz)).trans (hs' hz').symm)
+    have hw : w ∈ disk w R := mem_ball_self hR
+    have hn : ∀ᶠ z in 𝓝 w, g d z ∈ disk w R :=
+      ((hg d (by omega)).1.2 w hw).continuousAt.eventually_mem
+        (isOpen_ball.mem_nhds hsmall)
     have ha (f : ℂ → ℂ) (hf : UnivalentOn (disk w R) f) :
         AnalyticOnNhd ℂ f (disk w R) :=
       DifferentiableOn.analyticOnNhd (fun z hz => (hf.1.2 z hz).differentiableWithinAt) isOpen_ball
-    exact (ha _ (hg j hj)).eqOn_of_preconnected_of_eventuallyEq
-      (ha _ (hg' j hj)) (convex_ball w R).isPreconnected (mem_ball_self hR)
-      (Filter.mem_of_superset (ball_mem_nhds w (half_pos hR)) hhalf)
-
-private theorem shift_maps_half {ι : Type*} {F : Filter ι} {e : ι → ℝ}
-    {w : ℂ} {ρ : ℝ} (hρ : 0 < ρ) (he : ∀ᶠ p in F, 0 < e p)
-    {g : ι → ℂ → ℂ}
-    (hg : CompactConvergesOn F (fun _ => disk 0 ρ) (disk 0 ρ)
-      (fun p z => (g p (w + (e p : ℂ) * z) - w) / (e p : ℂ)) id) :
-    ∀ᶠ p in F, MapsTo (g p) (disk w (ρ * e p / 2)) (disk w (ρ * e p)) := by
-  have hu := (hg (isCompact_closedBall (0 : ℂ) (ρ / 2))
-    (closedBall_subset_ball (by linarith : ρ / 2 < ρ))).2
-  filter_upwards [he, Metric.tendstoUniformlyOn_iff.mp hu (ρ / 2) (half_pos hρ)] with p hp hclose
-  intro z hz
-  have hcast : (e p : ℂ) ≠ 0 := by exact_mod_cast hp.ne'
-  let u := (z - w) / (e p : ℂ)
-  have hzu : w + (e p : ℂ) * u = z := by dsimp [u]; field_simp; ring
-  have hn (v : ℂ) : ‖(v - w) / (e p : ℂ)‖ = dist v w / e p := by
-    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hp, dist_eq_norm]
-  have hzu' : ‖u‖ ≤ ρ / 2 := by
-    change dist z w < _ at hz
-    rw [hn]
-    apply (div_le_iff₀ hp).mpr
-    linarith
-  have hh := hclose u (mem_closedBall_zero_iff.mpr hzu')
-  rw [hzu] at hh
-  change dist u ((g p z - w) / (e p : ℂ)) < ρ / 2 at hh
-  rw [dist_comm] at hh
-  have hb := norm_le_norm_sub_add ((g p z - w) / (e p : ℂ)) u
-  rw [← dist_eq_norm, hn] at hb
-  change dist (g p z) w < _
-  exact (div_lt_iff₀ hp).mp (by linarith)
+    apply (ha _ (hg j hj)).eqOn_of_preconnected_of_eventuallyEq
+      (ha _ (hg' j hj)) (convex_ball w R).isPreconnected hw
+    filter_upwards [isOpen_ball.mem_nhds hw, hn] with z hz hnz
+    exact (hs hz).trans ((he hnz).trans (hs' hz).symm)
 
 private theorem crossing_agreement
     {c : ℂ} {Γ : Set ℂ} {r : ℕ → ℝ} {m : ℕ} {w : ℂ}
@@ -103,7 +75,17 @@ private theorem crossing_agreement
       let k := min (I p) (I' p)
       (∀ j ≤ k, EqOn (g p j) (g' p j) (disk w (ρ * e p))) ∧
       lagPiece c Γ (X p) (Q p) m k = lagPiece c Γ (X' p) (Q' p) m k := by
-  filter_upwards [he, h.1, h'.1, shift_maps_half hρ he hnear, hshift] with p hp hp₁ hp₂ hm hs
+  have hcenter : ∀ᶠ p in F,
+      g p (min (D p) (D' p)) w ∈ disk w (ρ * e p) := by
+    have hsub : ({0} : Set ℂ) ⊆ disk 0 ρ := singleton_subset_iff.mpr (mem_ball_self hρ)
+    have h0 := (hnear isCompact_singleton hsub).2.tendsto_at (mem_singleton (0 : ℂ))
+    filter_upwards [he, h0.eventually (ball_mem_nhds (0 : ℂ) hρ)] with p hp hn
+    change dist _ w < ρ * e p
+    rw [dist_eq_norm]
+    simpa only [widthChartMap, id_eq, mul_zero, add_zero, mem_ball,
+      dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hp.le,
+      div_lt_iff₀ hp] using hn
+  filter_upwards [he, h.1, h'.1, hcenter, hshift] with p hp hp₁ hp₂ hm hs
   let k := min (I p) (I' p)
   have hk₁ : k ≤ I p + D p := le_trans (min_le_left ..) (Nat.le_add_right ..)
   have hk₂ : k ≤ I' p + D' p := le_trans (min_le_right ..) (Nat.le_add_right ..)
@@ -237,6 +219,8 @@ private theorem disk_probe_limits {ι : Type*} {F : Filter ι}
 
 
 open private centered_chart_height from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private exists_marked_chart from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CInverse
+open private relativeDerivative_norm from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
 
 private theorem central_chart {c : ℂ} {Γ : Set ℂ} (hΓ : PuzzleBoundary c Γ)
     (hrec : Specs.YeChenExp.Exp.Recurs c) (m : ℕ) :
@@ -310,7 +294,6 @@ private theorem width_normalization {c : ℂ} {Γ : Set ℂ} {r : ℕ → ℝ}
     filter_upwards [hdata, hcentr, hηlim.eventually_lt_const (Real.exp_pos (-1))] with p hp hc hsmall
     obtain ⟨hadm, hk, hkq, hW, ha, hg, hmark, hinv⟩ := hp
     let W := Specs.YeChenExp.CWidthDef.relativeWidth c Γ (x p) (q p) m (k p)
-    let P := lagPiece c Γ (x p) (q p) m (k p)
     have hr' : (r p.2 : ℂ) ≠ 0 := by exact_mod_cast (hr p.2).ne'
     have hphys : (r p.2 : ℂ) * g p (a p) = y p := by
       rw [hmark]
@@ -324,41 +307,20 @@ private theorem width_normalization {c : ℂ} {Γ : Set ℂ} {r : ℕ → ℝ}
     have hy₀ : y₀ p ≠ 0 := by
       change (f c)^[q p - 0] (x p) ≠ 0
       exact iterate_ne_zero hΓ.1 (by omega) _
-    have hdp := hadm _ hkq
-    obtain ⟨hdom, hsc, hpr⟩ := puzzlePiece_domain hΓ hdp
-    have hym : y p ∈ P := mem_connectedComponentIn hdp
-    have hry := isRiemannComponent_of_domain hdom.2.1 hsc hpr hym
-    let χ := (normalizedRiemannPair P (y p)).1
-    let ψ := (normalizedRiemannPair P (y p)).2
-    obtain ⟨_, hχψ, hχ0, _⟩ := normalized_riemann_pair hry
-    rw [hdom.2.2.connectedComponentIn hym] at hχψ
-    have hχ : IsLagRiemannPair c Γ (x p) (q p) m (k p) χ ψ := ⟨hχψ, hχ0⟩
-    have hzero : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
+    obtain ⟨χ, ψ, hχ⟩ := exists_marked_chart hΓ hadm hkq
     let L := relativeLagMap c (x p) (q p) (k p) χ
-    have hL0 : L 0 = 0 := by
-      change (f c)^[k p - 1] (χ 0) - lagPoint c (x p) (q p) 1 = 0
-      rw [show χ 0 = y p from hχ0]
-      change (f c)^[k p - 1] ((f c)^[q p - k p] (x p)) - (f c)^[q p - 1] (x p) = 0
-      rw [← iterate_add_apply, show k p - 1 + (q p - k p) = q p - 1 by omega, sub_self]
-    have hL : DifferentiableAt ℂ L 0 :=
-      ((hasDerivAt_iterate c (k p - 1) (χ 0)).differentiableAt.comp 0
-        (hχψ.1.2 0 hzero)).sub_const _
-    have hleft := ((hasDerivAt_iterate c (k p) (χ 0)).differentiableAt.hasDerivAt.comp 0
-      (hχψ.1.2 0 hzero).hasDerivAt)
-    have hright := (Complex.hasDerivAt_exp (L 0)).comp 0 hL.hasDerivAt |>.const_mul (y₀ p)
-    have hder := hleft.unique (hright.congr_of_eventuallyEq (Eventually.of_forall fun z =>
-      (inverseLagMap_bounds.1 hk hkq hχ z)))
-    rw [show χ 0 = y p from hχ0, hL0, Complex.exp_zero, one_mul] at hder
-    have hnorm := congrArg norm hder
-    rw [norm_mul, norm_mul] at hnorm
-    have hrad : lagRadius c Γ (x p) (q p) m (k p) = ‖deriv χ 0‖ := rfl
+    let R := lagRadius c Γ (x p) (q p) m (k p)
+    have hyne := norm_ne_zero_iff.mpr hy₀
+    have hd := relativeDerivative_norm hΓ hadm hk hkq hχ
+    change R * ‖deriv ((f c)^[k p]) (y p)‖ / (2 * ‖y₀ p‖) = ‖deriv L 0‖ / 2 at hd
+    have hnorm : R * ‖deriv ((f c)^[k p]) (y p)‖ = ‖y₀ p‖ * ‖deriv L 0‖ := by
+      have ht := (div_eq_div_iff (mul_ne_zero two_ne_zero hyne) two_ne_zero).mp hd
+      linarith
     have hA : A p = ‖deriv L 0‖ / W := by
-      dsimp only [A]
-      rw [hrad]
-      apply (div_eq_div_iff (by positivity) hW.ne').mpr
-      change ‖deriv (f c)^[k p] (y p)‖ * ‖deriv χ 0‖ = ‖y₀ p‖ * ‖deriv L 0‖ at hnorm
-      change ‖deriv χ 0‖ * W = ‖deriv L 0‖ * (‖y₀ p‖ * ‖deriv (g p) (a p)‖ * W)
-      linear_combination - (‖deriv χ 0‖ * W) * hFn + (‖deriv (g p) (a p)‖ * W) * hnorm
+      change R / (‖y₀ p‖ * ‖deriv (g p) (a p)‖ * W) = _
+      apply (div_eq_div_iff
+        (mul_ne_zero (mul_ne_zero hyne hg'.ne') hW.ne') hW.ne').mpr
+      linear_combination -(R * W) * hFn + (‖deriv (g p) (a p)‖ * W) * hnorm
     obtain ⟨_, _, hheight, _⟩ :=
       centered_chart_height hΓ hadm (by omega : 0 < q p) (hc.symm ▸ hpair) hφ
     have hhigh : 1 ≤ (lagHeight c Γ (x p) (q p) m 0).toReal := by
@@ -584,19 +546,10 @@ theorem commonContinuation_conditional (hcommon : commonShift_type) : commonCont
       show z₀ p = (r p.2 : ℂ) * a' p from (hrscale p 0 (x' p) (q p)).symm]
     simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr.1 p.2)]
     exact mul_div_mul_left _ _ (hr.1 p.2).ne'
-  have hbn : ∀ᶠ p in F, b ≤ ‖a' p‖ := by
-    filter_upwards [havoid] with p hp
-    change b ≤ ‖lagPoint c (x' p) (q p) 0 / (r p.2 : ℂ)‖
-    simpa [norm_div, Complex.norm_real, abs_of_pos (hr.1 p.2), le_div_iff₀ (hr.1 p.2)]
-      using hp 0 (Nat.zero_le _)
-  have : NeBot (freeFilter U) := U.1.neBot
-  have : NeBot (freeFilter V) := V.1.neBot
-  have : NeBot F := by
-    refine ⟨fun hbot => ?_⟩
-    have hfalse : ∀ᶠ _ in F, False := by rw [hbot]; exact eventually_bot
-    obtain ⟨_, hi⟩ := (eventually_curry_iff.mp hfalse).exists
-    exact hi.exists.choose_spec
-  have hw : ‖w‖ ≠ 0 := (hb.trans_le (ge_of_tendsto ha'L.norm hbn)).ne'
+  have hw : ‖w‖ ≠ 0 := by
+    have hwα : ‖w‖ = α := (entrySupportCircle hreg.1.1 hE hr hα hν).2.2.2 hx.1
+    rw [hwα]
+    exact (zero_lt_one.trans hα.1.1).ne'
   have hynorm : Tendsto (fun p => ‖y₀ p‖ / ‖z₀ p‖) F (𝓝 1) := by
     have hl := haL.norm.div ha'L.norm hw
     rw [div_self hw] at hl

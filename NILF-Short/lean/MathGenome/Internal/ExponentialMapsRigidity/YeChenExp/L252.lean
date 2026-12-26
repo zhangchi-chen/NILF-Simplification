@@ -1,3 +1,5 @@
+import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.KoebeLimit
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L252
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LCompetingDerivative
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Koebe
@@ -21,82 +23,45 @@ open Specs.YeChenExp.LMovingDisks
 open Specs.YeChenExp.CAnnulusDef
 open Specs.YeChenExp.CReturnDef
 
+open private controlled_on_compact from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.KoebeLimit
+
 /-- Extend the two-point disk estimate along the fixed stretch interval. -/
 private theorem intervalDistortion {R : Set ℂ} {N : ℝ}
     (hR : IsOpen R) (hIR : (fun v : ℝ => (v : ℂ)) '' Icc 1 N ⊆ R) :
     ∃ C : ℝ, 1 ≤ C ∧ ∀ B : ℂ → ℂ, Specs.YeChenExp.Base.UnivalentOn R B →
       ∀ v ∈ Icc (1 : ℝ) N, ∀ t ∈ Icc (1 : ℝ) N,
         ‖B (t : ℂ) - B (v : ℂ)‖ ≤ C * ‖deriv B (v : ℂ)‖ := by
-  obtain ⟨d, hd, hthick⟩ := (isCompact_Icc.image Complex.continuous_ofReal).exists_cthickening_subset_open
-    hR hIR
-  obtain ⟨_, C, _, hC, hkoebe⟩ := koebe_twoPoint (1/2) (by norm_num) (by norm_num)
-  let L := max 1 (C * (1 + d))
-  have hL : 1 ≤ L := le_max_left _ _
-  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt ((N - 1)/(d / 2)) (show (1 : ℝ) < 2 by norm_num)
-  refine ⟨L ^ (2 ^ n : ℕ), one_le_pow₀ hL, ?_⟩
-  intro B hB
-  have hlocal (v : ℝ) (hv : v ∈ Icc 1 N) (t : ℝ) (hvt : |t-v| ≤ d/2) :
-      ‖deriv B (t : ℂ)‖ + ‖B (t : ℂ) - B (v : ℂ)‖ ≤ L * ‖deriv B (v : ℂ)‖ := by
-    have hsubset : Metric.ball (v : ℂ) d ⊆ R :=
-      (Metric.ball_subset_closedBall.trans (Metric.closedBall_subset_cthickening (mem_image_of_mem _ hv) _)).trans hthick
-    have hunit : Specs.YeChenExp.Base.UnivalentOn (Specs.YeChenExp.Base.disk (v : ℂ) d) B :=
-      ⟨⟨Metric.isOpen_ball, fun z hz => hB.1.2 z (hsubset hz)⟩, hB.2.mono hsubset⟩
-    have ht : (t : ℂ) ∈ Metric.closedBall (v : ℂ) ((1/2) * d) := by
-      simpa [Metric.mem_closedBall, dist_eq_norm, ← Complex.ofReal_sub, one_div, div_eq_inv_mul] using hvt
-    have hv' : (v : ℂ) ∈ Metric.closedBall (v : ℂ) ((1/2) * d) := by
-      apply Metric.mem_closedBall_self
-      positivity
-    obtain ⟨hderiv, hquot⟩ := hkoebe B (v : ℂ) d hd hunit (v : ℂ) hv' (t : ℂ) ht
-    have hdiff : ‖B (t : ℂ) - B (v : ℂ)‖ ≤ C * ‖deriv B (v : ℂ)‖ * d := by
-      by_cases he : (v : ℂ) = (t : ℂ)
-      · rw [he, sub_self, norm_zero]
-        positivity
-      · have hnorm : ‖(t : ℂ) - (v : ℂ)‖ ≤ d := by
-          rw [← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
-          linarith
-        have hpos : 0 < ‖(t : ℂ) - (v : ℂ)‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm he))
-        have hh := (hquot he).2
-        rw [norm_div, div_le_iff₀ hpos] at hh
-        exact hh.trans (mul_le_mul_of_nonneg_left hnorm (by positivity))
-    calc
-      _ ≤ C * ‖deriv B (v : ℂ)‖ + C * ‖deriv B (v : ℂ)‖ * d := add_le_add hderiv.2 hdiff
-      _ = (C * (1 + d)) * ‖deriv B (v : ℂ)‖ := by ring
-      _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_right _ _) (norm_nonneg _)
-  -- Each bisection multiplies the two distortion constants.
-  have hind (k : ℕ) (v t : ℝ) (hv : v ∈ Icc 1 N) (ht : t ∈ Icc 1 N)
-      (hvt : |t-v| ≤ (2 : ℝ)^k * (d/2)) :
-      ‖deriv B (t : ℂ)‖ + ‖B (t : ℂ) - B (v : ℂ)‖ ≤
-        L ^ (2 ^ k : ℕ) * ‖deriv B (v : ℂ)‖ := by
-    induction k generalizing v t with
-    | zero => simpa using hlocal v hv t (by simpa using hvt)
-    | succ k ih =>
-      let z := (v+t)/2
-      have hz : z ∈ Icc 1 N := ⟨by dsimp [z]; linarith [hv.1, ht.1], by dsimp [z]; linarith [hv.2, ht.2]⟩
-      have hzv : |z-v| ≤ (2 : ℝ)^k * (d/2) := by
-        have he : z-v = (t-v)/2 := by dsimp [z]; ring
-        rw [he, abs_div, abs_of_pos (by norm_num : (0:ℝ)<2)]
-        rw [pow_succ] at hvt
-        linarith
-      have htz : |t-z| ≤ (2 : ℝ)^k * (d/2) := by
-        have he : t-z = z-v := by dsimp [z]; ring
-        rwa [he]
-      let P := L ^ (2 ^ k : ℕ)
-      have hP : 1 ≤ P := one_le_pow₀ hL
-      have htr := norm_sub_le_norm_sub_add_norm_sub (B (t : ℂ)) (B (z : ℂ)) (B (v : ℂ))
-      have h₁ := ih v z hv hz hzv
-      have h₂ := ih z t hz ht htz
-      have h₃ : ‖B (z : ℂ) - B (v : ℂ)‖ ≤ P * ‖B (z : ℂ) - B (v : ℂ)‖ :=
-        le_mul_of_one_le_left (norm_nonneg _) hP
-      have h₄ := mul_le_mul_of_nonneg_left h₁ (zero_le_one.trans hP)
-      rw [pow_succ (2 : ℕ), pow_mul]
-      change _ ≤ P ^ 2 * _
-      rw [pow_two]
-      rw [mul_add, ← mul_assoc] at h₄
-      linarith
-  intro v hv t ht
-  have hvt : |t-v| ≤ N-1 := abs_le.mpr ⟨by linarith [hv.2, ht.1], by linarith [hv.1, ht.2]⟩
-  have hh := hind n v t hv ht (hvt.trans ((div_lt_iff₀ (half_pos hd)).mp hn).le)
-  linarith [norm_nonneg (deriv B (t : ℂ))]
+  let K := (fun v : ℝ => (v : ℂ)) '' Icc 1 N
+  by_cases hK : K.Nonempty
+  swap
+  · exact ⟨1, le_rfl, fun _ _ v hv _ _ => (hK ⟨(v : ℂ), v, hv, rfl⟩).elim⟩
+  obtain ⟨x, hx⟩ := hK
+  let V := connectedComponentIn R x
+  have hxV : x ∈ V := mem_connectedComponentIn (hIR hx)
+  have hd : D12Complex.IsDomain V :=
+    ⟨⟨x, hxV⟩, hR.connectedComponentIn, isPreconnected_connectedComponentIn⟩
+  have hconn : IsPreconnected K :=
+    isPreconnected_Icc.image _ Complex.continuous_ofReal.continuousOn
+  have hKV : K ⊆ V := hconn.subset_connectedComponentIn hx hIR
+  let F := {B : ℂ → ℂ | Specs.YeChenExp.Base.UnivalentOn R B}
+  obtain ⟨c, C, hc, hC, hb⟩ := controlled_on_compact (⊤ : Filter F) (fun _ => R) V
+    Subtype.val (fun _ => x) x hd hxV tendsto_const_nhds
+    (Eventually.of_forall fun B => B.2)
+    (fun _ _ hu => Eventually.of_forall fun _ => hu.trans (connectedComponentIn_subset R x))
+    K (isCompact_Icc.image Complex.continuous_ofReal) hKV
+  refine ⟨max 1 (2*C/c), le_max_left _ _, ?_⟩
+  intro B hB v hv t ht
+  have H := eventually_top.mp hb (⟨B, hB⟩ : F)
+  have hv' := H (v : ℂ) ⟨v, hv, rfl⟩
+  have ht' := H (t : ℂ) ⟨t, ht, rfl⟩
+  calc
+    _ ≤ ‖B (t : ℂ) - B x‖ + ‖B (v : ℂ) - B x‖ := by
+      rw [norm_sub_rev (B (v : ℂ)) (B x)]
+      exact norm_sub_le_norm_sub_add_norm_sub _ _ _
+    _ ≤ C * ‖deriv B x‖ + C * ‖deriv B x‖ := add_le_add ht'.1 hv'.1
+    _ = 2*C/c * (c * ‖deriv B x‖) := by field_simp; ring
+    _ ≤ _ := mul_le_mul (le_max_right _ _) hv'.2.1 (by positivity)
+      (zero_le_one.trans (le_max_left _ _))
 
 /-- A path that starts in an open chart cannot leave the image of the test ball
 if its projection avoids the projected sphere. -/

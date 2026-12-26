@@ -74,33 +74,27 @@ private theorem source_liftLebesgueSet {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → 
   rw [abs_of_nonneg hn]
   exact (le_csSup (hδsub ht).1 ⟨x, hx, rfl⟩).trans_lt (hδsub ht).2
 
-theorem entrySupport_subset_closedSingularSet_conditional
-    (hComponent : Specs.YeChenExp.L181.returnDomain_component_type)
-    (hInverse : Specs.YeChenExp.L191.commonInverseRadius_type)
-    (hRotation : Specs.YeChenExp.L202.exclusion_of_rotations_type)
-    (hParabolic : Specs.YeChenExp.L205.limiting_automorphisms_parabolic_type)
-    (hArea : Specs.YeChenExp.L221.fixed_disk_vanishing_area_type) :
-    Specs.YeChenExp.L231.entrySupport_subset_closedSingularSet_type := by
-  intro c Γ E μ U r α ν hreg hΓ hE hr hα hν
-  let : NeBot (freeFilter U) := U.1.neBot
-  have hc := hreg.1.1
-  have hcircle := (entrySupportCircle hc hE hr hα hν).2.2.2
-  have havoid : ∀ w ∈ entrySupport ν, w ∉ singularCandidateSet c U r := by
-    intro w hw hsing
-    exact hα.2 ⟨w, Or.inr hsing, hcircle hw⟩
-  have hsubset : entrySupport ν ⊆ closedSingularSet c U r := by
-    intro w hw
-    by_contra hout
-    have hwα : ‖w‖ = α := hcircle hw
-    have hαpos : 0 < α := zero_lt_one.trans hα.1.1
-    have hw₀ : w ≠ 0 := by
-      intro hz
-      simp [hz] at hwα
-      linarith
-    obtain ⟨hpositive, x, hx, hxlim⟩ := entrySupportApproximation hE.2.1 hν w hw
+private theorem marked_entry_excludes_component
+    (hRotation : L202.exclusion_of_rotations_type)
+    (hParabolic : L205.limiting_automorphisms_parabolic_type)
+    (hArea : L221.fixed_disk_vanishing_area_type)
+    {c a w : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : Limits.FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ} {d : ℕ → ℕ} {x : ℕ → ℂ}
+    (hΓ : CPuzzleDef.PuzzleBoundary c Γ) (hE : LEntries.FirstEntrySource c Γ μ E)
+    (hr : Scales.IsScale U r) (hα : LEntries.IsEntryRadius c U r α)
+    (hν : LEntries.IsEntryDistributionLimit c U r α E ν)
+    (hw : w ∈ LEntries.entrySupport ν) (hx : ∀ n, x n ∈ E)
+    (hxlim : Tendsto (fun n => LEntries.rescaledFirstEntry c r α n (x n))
+      (Limits.freeFilter U) (𝓝 w))
+    (hdata : LComponentData.LComponentData c μ U r d a) :
+    w ∉ returnComponent c U r d a := by
+    intro hwA
+    let : NeBot (freeFilter U) := U.1.neBot
+    have hc := hΓ.1
+    have hwα : ‖w‖ = α := (entrySupportCircle hc hE hr hα hν).2.2.2 hw
+    have hpositive := (entrySupportApproximation hE.2.1 hν w hw).1
+    let A := returnComponent c U r d a
     let q (n : ℕ) := orbitFirstEntryTime c r α n (x n)
-    have hq : ∀ᶠ n in freeFilter U, 1 ≤ q n :=
-      Eventually.of_forall fun n => (firstEntryTime hE hr hα n (x n) (hx n)).1
     have hrecord (ε : ℝ) (hε : 0 < ε) :
         ∀ᶠ n in freeFilter U, ∀ j ≤ q n, ‖w‖ - ε ≤ ‖normalizedOrbit c r x n j‖ := by
       filter_upwards [uniform_first_entry_lower_bound hc hE hr hα hε] with n hn
@@ -110,42 +104,6 @@ theorem entrySupport_subset_closedSingularSet_conditional
       exact hn (x n) (hx n) j hj
     obtain ⟨hbounded, hpoints, hmean⟩ := source_liftLebesgueSet hE
     obtain ⟨b, hb⟩ := hbounded.exists_norm_le
-    obtain ⟨a, ha, haball⟩ := Metric.isOpen_iff.mp isClosed_closure.isOpen_compl 0 hE.2.2.2.1
-    have hlower (v : ℂ) (hv : v ∈ E) : a ≤ ‖v‖ := by
-      apply le_of_not_gt
-      intro h
-      apply haball (show v ∈ Metric.ball (0 : ℂ) a by simpa [Metric.mem_ball] using h)
-      exact subset_closure hv
-    have hxUniform : ∃ a b : ℝ, 0 < a ∧ (∀ n, a ≤ ‖x n‖ ∧ ‖x n‖ ≤ b) ∧
-        ∀ ε > 0, ∃ δ > 0, ∀ n s, 0 < s → s < δ → |Field.meanNormError μ (x n) s| < ε := by
-      refine ⟨a, b, ha, fun n => ⟨hlower _ (hx n), hb _ (hx n)⟩, ?_⟩
-      intro ε hε
-      obtain ⟨δ, hδ, hestimate⟩ := hmean ε hε
-      exact ⟨δ, hδ, fun n s hs hsδ => hestimate s ⟨hs, hsδ⟩ _ (hx n)⟩
-    have hlag : ∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in freeFilter U, ∀ i, 1 ≤ i → i ≤ q n →
-        κ * r n ≤ ‖CPuzzleDef.lagPoint c (x n) (q n) i‖ := by
-      refine ⟨α / 2, by positivity, ?_⟩
-      filter_upwards [uniform_first_entry_lower_bound hc hE hr hα (show 0 < α / 2 by positivity)]
-        with n hn
-      intro i _ _
-      apply (le_div_iff₀ (hr.1 n)).mp
-      have hj := hn (x n) (hx n) (q n - i) (Nat.sub_le _ _)
-      change α / 2 ≤ ‖(Exp.f c)^[q n - i] (x n)‖ / r n
-      linarith
-    have hterminal : Tendsto (fun n => CPuzzleDef.lagPoint c (x n) (q n) 0 / (r n : ℂ))
-        (freeFilter U) (𝓝 w) := by
-      simp only [CPuzzleDef.lagPoint, Nat.sub_zero]
-      exact hxlim
-    have hwidth := hInverse c μ Γ U r x q 0 w hreg hΓ hr
-      (fun n => ⟨(hpoints _ (hx n)).2, (hpoints _ (hx n)).1⟩)
-      (Or.inr hxUniform) hq hw₀ hterminal hlag
-    obtain ⟨D, s, hs, hD, _, hDlim, hDlower, _⟩ := hwidth.2.2 (hwidth.1.mp hout)
-    have hwD : w ∈ identityConvergenceSet c U r D :=
-      mem_sUnion.mpr ⟨Metric.ball w s, ⟨w, s, hs, rfl, hDlim⟩, Metric.mem_ball_self hs⟩
-    obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
-      hComponent hreg hΓ hr hw₀ (hD.mono fun _ hn => hn.1) hwD hDlower
-    let A := returnComponent c U r d w
-    have hwA : w ∈ A := mem_connectedComponentIn hwd
     have hrotation := hRotation hdata
       ⟨E, hbounded, hx, fun v hv => ⟨(hpoints v hv).2, (hpoints v hv).1⟩,
         fun ε hε => by
@@ -187,6 +145,72 @@ theorem entrySupport_subset_closedSingularSet_conditional
       simpa only [ENNReal.zero_div] using
         ENNReal.Tendsto.div_const hlim (Or.inr hE.2.2.1.ne')
     exact hpos.not_ge (hprop.trans ((liminf_le_liminf hle).trans_eq hnormalized.liminf_eq))
+
+theorem entrySupport_subset_closedSingularSet_conditional
+    (hComponent : Specs.YeChenExp.L181.returnDomain_component_type)
+    (hInverse : Specs.YeChenExp.L191.commonInverseRadius_type)
+    (hRotation : Specs.YeChenExp.L202.exclusion_of_rotations_type)
+    (hParabolic : Specs.YeChenExp.L205.limiting_automorphisms_parabolic_type)
+    (hArea : Specs.YeChenExp.L221.fixed_disk_vanishing_area_type) :
+    Specs.YeChenExp.L231.entrySupport_subset_closedSingularSet_type := by
+  intro c Γ E μ U r α ν hreg hΓ hE hr hα hν
+  let : NeBot (freeFilter U) := U.1.neBot
+  have hc := hreg.1.1
+  have hcircle := (entrySupportCircle hc hE hr hα hν).2.2.2
+  have havoid : ∀ w ∈ entrySupport ν, w ∉ singularCandidateSet c U r := by
+    intro w hw hsing
+    exact hα.2 ⟨w, Or.inr hsing, hcircle hw⟩
+  have hsubset : entrySupport ν ⊆ closedSingularSet c U r := by
+    intro w hw
+    by_contra hout
+    have hwα : ‖w‖ = α := hcircle hw
+    have hαpos : 0 < α := zero_lt_one.trans hα.1.1
+    have hw₀ : w ≠ 0 := by
+      intro hz
+      simp [hz] at hwα
+      linarith
+    obtain ⟨_, x, hx, hxlim⟩ := entrySupportApproximation hE.2.1 hν w hw
+    let q (n : ℕ) := orbitFirstEntryTime c r α n (x n)
+    have hq : ∀ᶠ n in freeFilter U, 1 ≤ q n :=
+      Eventually.of_forall fun n => (firstEntryTime hE hr hα n (x n) (hx n)).1
+    obtain ⟨hbounded, hpoints, hmean⟩ := source_liftLebesgueSet hE
+    obtain ⟨b, hb⟩ := hbounded.exists_norm_le
+    obtain ⟨a, ha, haball⟩ := Metric.isOpen_iff.mp isClosed_closure.isOpen_compl 0 hE.2.2.2.1
+    have hlower (v : ℂ) (hv : v ∈ E) : a ≤ ‖v‖ := by
+      apply le_of_not_gt
+      intro h
+      apply haball (show v ∈ Metric.ball (0 : ℂ) a by simpa [Metric.mem_ball] using h)
+      exact subset_closure hv
+    have hxUniform : ∃ a b : ℝ, 0 < a ∧ (∀ n, a ≤ ‖x n‖ ∧ ‖x n‖ ≤ b) ∧
+        ∀ ε > 0, ∃ δ > 0, ∀ n s, 0 < s → s < δ → |Field.meanNormError μ (x n) s| < ε := by
+      refine ⟨a, b, ha, fun n => ⟨hlower _ (hx n), hb _ (hx n)⟩, ?_⟩
+      intro ε hε
+      obtain ⟨δ, hδ, hestimate⟩ := hmean ε hε
+      exact ⟨δ, hδ, fun n s hs hsδ => hestimate s ⟨hs, hsδ⟩ _ (hx n)⟩
+    have hlag : ∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in freeFilter U, ∀ i, 1 ≤ i → i ≤ q n →
+        κ * r n ≤ ‖CPuzzleDef.lagPoint c (x n) (q n) i‖ := by
+      refine ⟨α / 2, by positivity, ?_⟩
+      filter_upwards [uniform_first_entry_lower_bound hc hE hr hα (show 0 < α / 2 by positivity)]
+        with n hn
+      intro i _ _
+      apply (le_div_iff₀ (hr.1 n)).mp
+      have hj := hn (x n) (hx n) (q n - i) (Nat.sub_le _ _)
+      change α / 2 ≤ ‖(Exp.f c)^[q n - i] (x n)‖ / r n
+      linarith
+    have hterminal : Tendsto (fun n => CPuzzleDef.lagPoint c (x n) (q n) 0 / (r n : ℂ))
+        (freeFilter U) (𝓝 w) := by
+      simp only [CPuzzleDef.lagPoint, Nat.sub_zero]
+      exact hxlim
+    have hwidth := hInverse c μ Γ U r x q 0 w hreg hΓ hr
+      (fun n => ⟨(hpoints _ (hx n)).2, (hpoints _ (hx n)).1⟩)
+      (Or.inr hxUniform) hq hw₀ hterminal hlag
+    obtain ⟨D, s, hs, hD, _, hDlim, hDlower, _⟩ := hwidth.2.2 (hwidth.1.mp hout)
+    have hwD : w ∈ identityConvergenceSet c U r D :=
+      mem_sUnion.mpr ⟨Metric.ball w s, ⟨w, s, hs, rfl, hDlim⟩, Metric.mem_ball_self hs⟩
+    obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
+      hComponent hreg hΓ hr hw₀ (hD.mono fun _ hn => hn.1) hwD hDlower
+    exact marked_entry_excludes_component hRotation hParabolic hArea hΓ hE hr hα hν
+      hw hx hxlim hdata (mem_connectedComponentIn hwd)
   refine ⟨hsubset, fun w hw => ⟨hsubset hw, havoid w hw⟩, ?_⟩
   intro δ hδ
   exact disjoint_left.mpr fun _ hw hcut => havoid _ hw (cutoff_subset_candidates hreg.2 hr hδ hcut)

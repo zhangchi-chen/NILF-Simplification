@@ -188,7 +188,7 @@ open Specs.YeChenExp.CDepthDef (depthAngle depthDelta depthHalfPlane depthLogCha
 open Specs.YeChenExp.L213 (StretchNeighborhood)
 
 
-open private stretch_neighborhood_segment from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
+open private stretch_neighborhood_segment logLift_equations from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
 private theorem chart_of_stretch {param z x : ℂ} {s : ℕ} {D W : Set ℂ}
     {φ ψ J : ℂ → ℂ} {M : ℝ}
     (hφ : D12Complex.BiholomorphicPair D unitDisk φ ψ)
@@ -197,32 +197,9 @@ private theorem chart_of_stretch {param z x : ℂ} {s : ℕ} {D W : Set ℂ}
     (heq : EqOn (((Specs.YeChenExp.Exp.f param)^[s]) ∘ J) (depthLogChart φ ψ z) W) :
     ∃ C : CLiftChart M (((Specs.YeChenExp.Exp.f param)^[s]) ⁻¹' D)
       (φ ∘ ((Specs.YeChenExp.Exp.f param)^[s])) x, C.J = J := by
-  let e := fun V : ℂ =>
-    Complex.exp (Complex.I * (depthAngle φ z : ℂ) - (depthDelta φ z : ℂ) * V)
-  have he : MapsTo e W unitDisk := by
-    intro V hV
-    have hv : 0 < V.re := hhalf hV
-    change e V ∈ Metric.ball (0 : ℂ) 1
-    rw [mem_ball_zero_iff]
-    dsimp only [e]
-    rw [Complex.norm_exp, ← Real.exp_zero, Real.exp_lt_exp]
-    simp only [Complex.sub_re, Complex.mul_re, Complex.I_re, Complex.I_im,
-      Complex.ofReal_re, Complex.ofReal_im, mul_zero, zero_mul, sub_zero, zero_sub]
-    exact neg_neg_of_pos (mul_pos hδ hv)
-  have hpeq (V : ℂ) (hV : V ∈ W) :
-      ((Specs.YeChenExp.Exp.f param)^[s]) (J V) = ψ (e V) := by
-    dsimp only [e]
-    rw [mul_comm Complex.I (depthAngle φ z : ℂ)]
-    exact heq hV
-  refine ⟨⟨depthAngle φ z, depthDelta φ z, hδ, W, J, hseg, hun, ?_, hone, ?_⟩, rfl⟩
-  · intro V hV
-    change ((Specs.YeChenExp.Exp.f param)^[s]) (J V) ∈ D
-    rw [hpeq V hV]
-    exact hφ.2.2.2.1 (he hV)
-  · intro V hV
-    change φ (((Specs.YeChenExp.Exp.f param)^[s]) (J V)) = e V
-    rw [hpeq V hV]
-    exact hφ.2.2.2.2.2 (he hV)
+  have h := logLift_equations hφ hhalf hδ heq
+  exact ⟨⟨depthAngle φ z, depthDelta φ z, hδ, W, J, hseg, hun,
+    h.1, hone, h.2⟩, rfl⟩
 
 
 private theorem area_vanishes_from_lifted_stretches

@@ -1,3 +1,5 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiHalfplane
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Rigidity.ClDeckquot
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClDeck
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClRotation
@@ -245,7 +247,8 @@ theorem abelianDiskDeck_periods : abelianDiskDeck_periods_type := by
     obtain ⟨a, ha, hP⟩ := periods_in_chart hp hC false hforms hnt
     exact ⟨C, Ci, hC, false, a, ha, hP, deck_powers_in_chart hp hC hP⟩
 
-open private chart_inverse_continuous from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
+open private eqOn_holomorphic holomorphic_id from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Lift
+open private disk_deriv_eq id_norm cover_norm_pos inverse_pair_cover from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 
 private theorem holomorphic_of_local {A B : Model} {U : Set A.Point}
     {f : A.Point → B.Point} (hU : IsOpen U)
@@ -254,18 +257,7 @@ private theorem holomorphic_of_local {A B : Model} {U : Set A.Point}
   apply (Germs.holomorphic_iff U f).mpr
   refine ⟨hU, fun x hx => ?_⟩
   obtain ⟨W, g, hxW, hg, he⟩ := hloc x hx
-  obtain ⟨hW, hh⟩ := (Germs.holomorphic_iff W g).mp hg
-  have hWn : ∀ᶠ y in 𝓝 x, y ∈ W := hW.mem_nhds hxW
-  have heq : f =ᶠ[𝓝 x] g := hWn.mono fun _ hy => he hy
-  have h := hh x hxW
-  refine ⟨h.1.congr heq.symm, fun c d hc hd => ?_⟩
-  have hd' : g x ∈ (GermSpec.chart d).source := he hxW ▸ hd
-  apply (h.2 c d hc hd').congr
-  have hct : Tendsto (GermSpec.chart c).symm (𝓝 (GermSpec.chart c x)) (𝓝 x) := by
-    simpa only [(GermSpec.chart c).left_inv hc] using
-      (chart_inverse_continuous c ((GermSpec.chart c).map_source hc)).tendsto
-  exact (heq.symm.comp_tendsto hct).mono
-      fun z hz => congrArg (GermSpec.chart d) hz
+  exact eqOn_holomorphic (A := A) (E := B) hg ((Germs.holomorphic_iff W g).mp hg).1 he hxW
 
 private theorem cover_surj {U : Set S} {p : ℂ → S}
     (hp : IsPlaneSphereHolomorphicCover D U p) : SurjOn p D U := by
@@ -526,84 +518,29 @@ private theorem intertwining_integer_powers {d : Bool} {b : ℝ} {F : ℂ → �
     simpa only [sub_mul, Int.cast_sub, Int.cast_one, Int.cast_mul, one_mul] using
       hback hz (ih z hz)
 
-open D12Complex.HalfplaneAutomorphisms (RealCoefficients realFraction)
-open private intertwining_matrices translationMatrix det_translationMatrix fraction_translationMatrix
-  matrix_entries affine_fraction from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.ClCentralizer
+open private halfPlane_translation_not_reversed from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiHalfplane
 
 private theorem halfPlane_translation_cannot_reverse {b : ℝ} (hb : 0 < b)
     {F : ℂ → ℂ} (hF : IsBiholomorphism H H F)
     (he : EqOn (F ∘ act false b) (act false (-b) ∘ F) H) : False := by
-  obtain ⟨M, hM, hEq⟩ := (HalfplaneAutomorphisms.classification F).mp hF
-  obtain ⟨r, _, hr⟩ := intertwining_matrices
-    (P := translationMatrix b) (Q := translationMatrix (-b))
-    hM (by simp [det_translationMatrix]) (by simp [det_translationMatrix]) hEq (by
-      simpa only [halfPlaneAction, Bool.false_eq_true, ite_false, comp_def,
-        fraction_translationMatrix] using he)
-  have h00 := matrix_entries hr 0 0
-  have h01 := matrix_entries hr 0 1
-  have h10 := matrix_entries hr 1 0
-  have h11 := matrix_entries hr 1 1
-  simp [translationMatrix, Matrix.mul_apply, Fin.sum_univ_two] at h00 h01 h10 h11
-  have hc : M 1 0 = 0 := by
-    by_contra hn
-    have : r = 1 := sub_eq_zero.mp ((mul_eq_zero.mp
-      (show M 1 0 * (r-1) = 0 by linear_combination -h10)).resolve_left hn)
-    subst r
-    simp only [one_mul] at h11
-    exact hn ((mul_eq_zero.mp (show M 1 0 * b = 0 by linear_combination h11)).resolve_right hb.ne')
-  have hd : M 1 1 ≠ 0 := by
-    intro hn
-    simp [Matrix.det_fin_two, hc, hn] at hM
-  have hr₁ : r = 1 := by
-    rw [hc, zero_mul, zero_add] at h11
-    exact sub_eq_zero.mp ((mul_eq_zero.mp
-      (show M 1 1 * (r-1) = 0 by linear_combination -h11)).resolve_left hd)
-  subst r
-  simp only [one_mul] at h01
-  have had : M 0 0 = -M 1 1 := by
-    have hsum := (mul_eq_zero.mp (show (M 0 0 + M 1 1) * b = 0 by
-      linear_combination h01)).resolve_right hb.ne'
-    linarith
-  have hpos := (affine_fraction hM hc 0).1
-  rw [had, neg_div, div_self hd] at hpos
-  linarith
+  apply halfPlane_translation_not_reversed b hb.ne' hF
+  intro z hz
+  have h : F (z + (b : ℂ)) = F z + ((-b : ℝ) : ℂ) := he hz
+  simpa only [Complex.ofReal_neg, sub_eq_add_neg] using h
 
 private theorem halfPlane_dilation_reverse_order_two {b : ℝ} (hb : 0 < b)
     {F : ℂ → ℂ} (hF : IsBiholomorphism H H F)
     (he : EqOn (F ∘ act true b) (act true (-b) ∘ F) H) :
     EqOn (F ∘ F) id H := by
-  let M : RealCoefficients := !![0, -1; 1, 0]
-  let J := realFraction M
-  have hJform (z : ℂ) : J z = -1 / z := by simp [J, M, realFraction]
-  have hJp := HalfplaneAutomorphisms.positive_biholomorphicPair M
-    (by norm_num [M, Matrix.det_fin_two])
-  have hJH := hJp.2.2.1
-  have hFmap := biholo_mapsTo hF
-  have hJF : IsBiholomorphism H H (J ∘ F) := by
-    obtain ⟨Fi, hFi⟩ := hF
-    exact ⟨_, pair_comp hFi hJp⟩
-  have hcomm : EqOn (fun z => (J ∘ F) ((Real.exp b : ℂ) * z))
-      (fun z => (Real.exp b : ℂ) * (J ∘ F) z) H := by
-    intro z hz
-    have hbC : (Real.exp b : ℂ) ≠ 0 := by exact_mod_cast (Real.exp_pos b).ne'
-    have hz0 := Complex.slitPlane_ne_zero (slit_of_upper (hFmap hz))
-    change J (F (act true b z)) = (Real.exp b : ℂ) * J (F z)
-    rw [show F (act true b z) = act true (-b) (F z) from he hz, hJform, hJform]
-    simp only [halfPlaneAction, ite_true, Real.exp_neg, Complex.ofReal_inv]
-    field_simp
-  obtain ⟨s, hs, hJFs⟩ := (halfPlane_dilation_centralizer (Real.exp b) (Real.exp_pos b)
-    (fun hh => hb.ne' (Real.exp_injective (hh.trans Real.exp_zero.symm))) _ hJF).mp hcomm
-  have hJinv {z : ℂ} (hz : z ≠ 0) : J (J z) = z := by
-    rw [hJform, hJform]
-    field_simp
+  obtain ⟨s, hs, hform⟩ := halfPlane_dilation_reverser (Real.exp b) (Real.exp_pos b)
+    (fun h => hb.ne' (Real.exp_injective (h.trans Real.exp_zero.symm))) F hF (by
+      intro z hz
+      have h : F ((Real.exp b : ℂ) * z) = (Real.exp (-b) : ℂ) * F z := he hz
+      rwa [Real.exp_neg] at h)
   have hsC : (s : ℂ) ≠ 0 := by exact_mod_cast hs.ne'
-  have hform {z : ℂ} (hz : z ∈ H) : F z = -1 / ((s : ℂ) * z) := by
-    have hh : J (F z) = (s : ℂ) * z := hJFs hz
-    simpa only [hJinv (Complex.slitPlane_ne_zero (slit_of_upper (hFmap hz))), hJform ((s : ℂ) * z)]
-      using congrArg J hh
   intro z hz
   change F (F z) = z
-  rw [hform (hFmap hz), hform hz]
+  rw [hform (biholo_mapsTo hF hz), hform hz]
   field_simp [Complex.slitPlane_ne_zero (slit_of_upper hz)]
 
 private theorem quotientChart_action (d : Bool) (b t : ℝ) {z : ℂ}
@@ -659,14 +596,10 @@ private theorem biholo_strictDeriv {A B : Set ℂ} {C Ci : ℂ → ℂ}
   have ha : AnalyticAt ℂ C z :=
     Complex.analyticAt_iff_eventually_differentiableAt.mpr
       ((show ∀ᶠ v in 𝓝 z, v ∈ A from h.1.1.mem_nhds hz).mono fun v hv => h.1.2 v hv)
-  have hc := ha.hasStrictDerivAt
-  have hi := (h.2.1.2 _ (h.2.2.1 hz)).hasDerivAt
-  have hcomp := hi.comp z hc.hasDerivAt
-  have he : Ci ∘ C =ᶠ[𝓝 z] id :=
-    (show ∀ᶠ v in 𝓝 z, v ∈ A from h.1.1.mem_nhds hz).mono fun v hv => h.2.2.2.2.1 hv
-  have hh : deriv Ci (C z) * deriv C z = 1 :=
-    (hcomp.congr_of_eventuallyEq he.symm).unique (hasDerivAt_id z)
-  exact ⟨_, right_ne_zero_of_mul (hh.symm ▸ one_ne_zero), hc⟩
+  have hp := inverse_pair_cover (M := .plane) (N := .plane)
+    h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2
+  have hd : 0 < ‖deriv C z‖ := cover_norm_pos hp hz
+  exact ⟨_, norm_pos_iff.mp hd, ha.hasStrictDerivAt⟩
 
 theorem cyclicDiskDeck_quotient : cyclicDiskDeck_quotient_type := by
   intro U p C Ci d b G K hp hC hb hP hGK
@@ -741,23 +674,7 @@ theorem cyclicDiskDeck_quotient : cyclicDiskDeck_quotient_type := by
       ← show P (F (F (C z))) = G (P (F (C z))) from hFG (hF.2.2.1 hv)]
     exact congrArg P (hFF hv)
 
-open private derivative_norm_chosen density_pos holomorphic_restrict chart_target_open from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-
-private theorem derivative_norm_congr {A B : Model} {W : Set A.Point}
-    {f g : A.Point → B.Point} (hW : IsOpen W) {x : A.Point} (hx : x ∈ W)
-    (he : EqOn f g W) :
-    derivativeNorm f x = derivativeNorm g x := by
-  rw [derivative_norm_chosen, derivative_norm_chosen, he hx]
-  let c := chosenChart A x
-  have hc := Germs.chart_valid A x
-  have ht : Tendsto (GermSpec.chart c).symm (𝓝 (GermSpec.chart c x)) (𝓝 x) := by
-    simpa only [(GermSpec.chart c).left_inv hc] using
-      (chart_inverse_continuous c ((GermSpec.chart c).map_source hc)).tendsto
-  have hWn : ∀ᶠ y in 𝓝 x, y ∈ W := hW.mem_nhds hx
-  have hfg : coordinateMap c (chosenChart B (g x)) f =ᶠ[𝓝 (GermSpec.chart c x)]
-      coordinateMap c (chosenChart B (g x)) g :=
-    (ht.eventually hWn).mono fun y hy => congrArg (GermSpec.chart (chosenChart B (g x))) (he hy)
-  rw [hfg.deriv_eq]
+open private derivative_norm_chosen density_pos from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 
 private theorem fixed_derivative_norm {d : ℕ} (f : RatdefsSpec.Rat d) {m : ℕ} {x : S}
     (hx : RatdefsSpec.ratIterate f m x = x) :
@@ -766,32 +683,6 @@ private theorem fixed_derivative_norm {d : ℕ} (f : RatdefsSpec.Rat d) {m : ℕ
   rw [derivative_norm_chosen, hx]
   change ‖CyclesSpec.returnMultiplier f x m‖ * density .sphere _ / density .sphere _ = _
   exact mul_div_cancel_right₀ _ (density_pos .sphere _).ne'
-
-private theorem sphere_id_derivative_norm (x : S) :
-    derivativeNorm (M := .sphere) (N := .sphere) id x = 1 := by
-  rw [derivative_norm_chosen]
-  let c := chosenChart .sphere x
-  have hc := Germs.chart_valid .sphere x
-  have hcT : ∀ᶠ z in 𝓝 (GermSpec.chart c x), z ∈ (GermSpec.chart c).target :=
-    (chart_target_open c).mem_nhds ((GermSpec.chart c).map_source hc)
-  have hid : coordinateMap c c id =ᶠ[𝓝 (GermSpec.chart c x)] id :=
-    hcT.mono fun _ hz => (GermSpec.chart c).right_inv hz
-  rw [show (id : S → S) x = x from rfl, hid.deriv_eq, deriv_id, norm_one, one_mul,
-    div_self (density_pos .sphere _).ne']
-
-private theorem cover_derivative_ne_zero {U : Set S} {p : ℂ → S}
-    (hp : IsPlaneSphereHolomorphicCover D U p) {z : ℂ} (hz : z ∈ D) :
-    derivativeNorm (M := .plane) (N := .sphere) p z ≠ 0 := by
-  obtain ⟨W, Z, k, hW, _, hzW, _, hWD, _, hpZ, _, hkp, _, hk⟩ := hp.2.2.2 z hz
-  have hpW := holomorphic_restrict (M := .plane) (N := .sphere) hp.1 hW hWD
-  have h := Germs.derivative_norm_comp (M := .plane) (N := .sphere) (P := .plane) hpW hk hpZ hzW
-  have he : EqOn (k ∘ p) id W := hkp
-  rw [derivative_norm_congr (A := .plane) (B := .plane) hW hzW he] at h
-  change ‖deriv id z‖ = _ at h
-  rw [deriv_id, norm_one] at h
-  intro h0
-  rw [h0, mul_zero] at h
-  exact one_ne_zero h
 
 private theorem cover_lift_iterate {p : ℂ → S} {G : S → S} {F : ℂ → ℂ}
     (hF : MapsTo F D D) (h : EqOn (p ∘ F) (G ∘ p) D) :
@@ -813,10 +704,12 @@ private theorem no_finite_return {d : ℕ} {f : RatdefsSpec.Rat d} {m : ℕ}
   have he' : EqOn (RatdefsSpec.ratIterate f (m * k)) id U := by
     simpa only [RatdefsSpec.ratIterate, iterate_mul] using he
   obtain ⟨x, hx⟩ := hUne
+  have hh : Holomorphic (M := .sphere) (N := .sphere) U
+      (RatdefsSpec.ratIterate f (m * k)) :=
+    holomorphic_of_local (A := .sphere) (B := .sphere) hU fun _ hy =>
+      ⟨U, id, hy, holomorphic_id (B := .sphere) hU, he'⟩
   exact hn x (m * k) (Nat.mul_pos hm hk) (he' hx)
-    ((fixed_derivative_norm f (he' hx)).symm.trans
-      ((derivative_norm_congr (A := .sphere) (B := .sphere) hU hx he').trans
-        (sphere_id_derivative_norm x)))
+    ((fixed_derivative_norm f (he' hx)).symm.trans (id_norm hh hx he'))
 
 private theorem trivial_deck_impossible {d : ℕ} {f : RatdefsSpec.Rat d} {m : ℕ}
     {U : Set S} {p : ℂ → S} {K : S → S} {n : ℕ → ℕ}
@@ -852,10 +745,10 @@ private theorem trivial_deck_impossible {d : ℕ} {f : RatdefsSpec.Rat d} {m : �
       hF.1 hp.1 hF.2.2.1 hz
     have hb := Germs.derivative_norm_comp (M := .plane) (N := .sphere) (P := .sphere)
       hp.1 hGK.1 hp.2.2.1.1 hz
-    rw [derivative_norm_congr (A := .plane) (B := .sphere) disk_open hz hFG,
+    rw [disk_deriv_eq (M := .sphere) (hFG.eventuallyEq_of_mem (disk_open.mem_nhds hz)),
       hb, hfz, hFderiv, mul_one] at ha
     have hc : derivativeNorm (M := .sphere) (N := .sphere) G (p z) = 1 := by
-      apply mul_right_cancel₀ (cover_derivative_ne_zero hp hz)
+      apply mul_right_cancel₀ (cover_norm_pos (M := .plane) (N := .sphere) hp hz).ne'
       simpa only [one_mul] using ha
     exact hn (p z) m hm hGx ((fixed_derivative_norm f hGx).symm.trans hc)
   have hconv : Tendsto (fun j : ℕ => F^[n j] 0) atTop (𝓝 0) := by

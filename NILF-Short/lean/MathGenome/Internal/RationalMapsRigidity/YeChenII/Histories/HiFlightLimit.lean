@@ -27,8 +27,8 @@ open private physicalHolomorphic from MathGenome.Internal.RationalMapsRigidity.Y
 open private physicalChart_injective from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 open private physical_center from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-open private inverse_holomorphic degree_one_of_injOn
-  componentwiseNonconstant_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+open private inverse_holomorphic compact_convergence_complex from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+open private univalent_deriv_ne from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Koebe
 open private prepended_iterate_holomorphic prepended_preimage flightLevels_hyperbolic radius_vanishes
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPrepended
 open private FinalWidthLimit.finite_ultralimit FinalWidthLimit.in_width_chart
@@ -491,13 +491,33 @@ private theorem doubleOrder {F T G : ℂ → ℂ} {b : ℂ}
   change analyticOrderNatAt (fun z => F z - F 0) 0 = 2
   simp [hf0, analyticOrderNatAt, hao]
 
-theorem criticalFlightLimit_conditional
+private theorem flightKernelLimit
     (regular : criticalFlightRegularSource_type) (square : criticalFlightSquareScales_type)
-    (suffix : criticalFlightSuffixLimit_type) : criticalFlightLimit_type := by
-  intro d f u a yPhase
+    (suffix : criticalFlightSuffixLimit_type)
+    {d : ℕ} {f : Rat d} {u : FreeUltrafilter} (a : CriticalFlightData f u)
+    (yPhase : UnitPhase) (c : SphereCoordinate) (v : UnitPhase)
+    (hc : ∀ᶠ n in freeFilter u, a.source n ∈ (sphereCoordinate c).source)
+    {ε : ℝ} {G : ℂ → ℂ} (hε : 0 < ε) (hG0 : G 0 = 0)
+    (huG : UnivalentOn (disk 0 ε) G)
+    (hG : let P := fun n => A a.pCoord a.pPhase a.p.val (a.sourceRadius n)
+          let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
+          let H := fun n => ratIterate f (a.prefixLength n) ∘ Sₙ n
+          HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
+            (fun n => H n ⁻¹' chartInverseDomain univ (P n))
+            (fun n => chartInverse univ (P n) ∘ H n) (disk 0 ε) G) :
+    ∀ E : Set S, IsClosed E →
+      TendstoSphericalHausdorff (freeFilter u)
+        (fun n => scaledComplement c v (a.source n) (prependedRadius a n)
+          (a.level n (a.totalLength n))) E →
+      sphereFinite 0 ∉ E ∧ ∃ F : ℂ → ℂ,
+        let P := fun n => A c v (a.source n) (prependedRadius a n)
+        let Q := fun n => A a.qCoord yPhase (a.landing n) (a.suffixWidth n)
+        let H := fun n => ratIterate f (a.totalLength n) ∘ P n
+        HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
+          (fun n => (P n ⁻¹' a.level n (a.totalLength n)) ∩ (H n ⁻¹' range (Q n)))
+          (fun n => chartInverse univ (Q n) ∘ H n) (pointedKernel E) F ∧
+        F 0 = 0 ∧ DegreeDefsSpec.planeLocalDegree F 0 = 2 := by
   haveI : (freeFilter u).NeBot := u.val.neBot
-  obtain ⟨c, v, ω, hc, hfield, ε, G, hε, hG0, huG, hG, _⟩ := prependedLimit a
-  refine ⟨c, v, ω, hc, hfield, ?_⟩
   intro E hE he
   obtain ⟨hzero, hB, hdist⟩ := flightCompactSource a c v E hc hE he
   have hB0 : (0 : ℂ) ∈ pointedKernel E := mem_connectedComponentIn hzero
@@ -516,14 +536,7 @@ theorem criticalFlightLimit_conditional
   have haG := analytic_at (holomorphicLimit hG) h0G
   have haT := analytic_at (holomorphicLimit hT) h0T
   have haF := analytic_at (holomorphicLimit hF) hB0
-  have hG' : deriv G 0 ≠ 0 := by
-    have hd := degree_one_of_injOn (holomorphicLimit hG) huG.2 h0G
-    by_contra h
-    have hdeg := Germs.derivative_order (M := .plane) (N := .plane) () ()
-      (holomorphicLimit hG) (componentwiseNonconstant_of_injOn (M := .plane) (N := .plane) Metric.isOpen_ball huG.2)
-      h0G trivial trivial
-    have hc := hdeg.2.mpr h
-    exact (lt_irrefl (1 : ℕ)) (hd ▸ hc.2)
+  have hG' : deriv G 0 ≠ 0 := univalent_deriv_ne hε huG h0G
   refine doubleOrder haF haT haG hT0 hG0 (fun h => by simp [h] at hderT) hG' hb ?_
   have hJ : ContinuousAt (fun z => b * G z ^ 2) 0 :=
     continuousAt_const.mul (haG.continuousAt.pow 2)
@@ -533,9 +546,7 @@ theorem criticalFlightLimit_conditional
   have pwise {U : Set ℂ} {g : ℕ → ℂ → ℂ} {D : ℕ → Set ℂ} {G₀ : ℂ → ℂ}
       (h : HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u) D g U G₀)
       (hz : z ∈ U) : Tendsto (fun n => g n z) (freeFilter u) (𝓝 (G₀ z)) :=
-    Metric.tendsto_nhds.mpr fun δ hδ =>
-      (h.2.2.2 {z} isCompact_singleton (singleton_subset_iff.mpr hz) δ hδ).mono
-        fun _ hn => hn z (mem_singleton z)
+    (compact_convergence_complex h.1 h.2.2).tendsto_at hz
   obtain ⟨hKg, hKgD⟩ := moving_point_limit (mem_univ (G z)) hK
     (continuousAt_const.mul (continuous_id.continuousAt.pow 2)) (pwise hG hzG)
   have hzT' : b * G z ^ 2 ∈ disk 0 R := hzT
@@ -566,6 +577,15 @@ theorem criticalFlightLimit_conditional
     omega
   rw [hN, iterate_split, iterate_split]
   rfl
+
+theorem criticalFlightLimit_conditional
+    (regular : criticalFlightRegularSource_type) (square : criticalFlightSquareScales_type)
+    (suffix : criticalFlightSuffixLimit_type) : criticalFlightLimit_type := by
+  intro d f u a yPhase
+  haveI : (freeFilter u).NeBot := u.val.neBot
+  obtain ⟨c, v, ω, hc, hfield, ε, G, hε, hG0, huG, hG, _⟩ := prependedLimit a
+  exact ⟨c, v, ω, hc, hfield,
+    flightKernelLimit regular square suffix a yPhase c v hc hε hG0 huG hG⟩
 
 end YeChenII
 

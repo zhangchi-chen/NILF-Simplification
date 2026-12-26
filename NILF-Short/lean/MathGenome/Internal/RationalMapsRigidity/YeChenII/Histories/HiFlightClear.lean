@@ -1,3 +1,4 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFlightLimit
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiFlightClear
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiCriticalSuffix
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPrepended
@@ -22,9 +23,8 @@ attribute [local instance] sphericalSpace
 open private physical_center from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 open private physical_holomorphic physical_injective from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiRotations
 open private arctan_norm_bounds iterate_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiLogder
-open private physical_squareForm scaled_square_convergence squareScaleRatio
-  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrAngular
-open private compact_convergence_complex from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+open private chartInverse_right from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFlightLimit
+open private compact_convergence_complex degree_one_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
 open private exists_rotation_center from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 
@@ -112,15 +112,8 @@ private theorem flight_small_critical_image {d : ℕ} {f : Rat d} {u : FreeUltra
       ∃ w : ℂ, ‖w‖ ≤ R / 2 ∧
         A c v a.toCriticalFlightSegment.criticalValue (a.toCriticalFlightSegment.suffixRadius n) w =
           f.val (A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n) z) := by
-  let s := a.toCriticalFlightSegment.sourceRadius
-  let t := a.toCriticalFlightSegment.suffixRadius
-  obtain ⟨hpos, hs, _, he, _⟩ := hreg a
-  obtain ⟨b, B, hb, _, hbt⟩ := hsquare a
-  obtain ⟨ht, scale, _, hr⟩ := squareScaleRatio u.val
-    (hpos.mono fun _ h => h.1) ⟨b, B, hb, hbt⟩
-  obtain ⟨W, φ, k, hW, hφ, hφ0, hφ', _, hnormal⟩ :=
-    physical_squareForm f a.pPhase v a.p_in_chart hc he
-  let q : ℂ → ℂ := fun z => ((scale : ℂ) * k^2) * z^2
+  obtain ⟨b, _, hconv⟩ := criticalFlightQuadraticLimit_conditional hreg hsquare a c v hc
+  let q : ℂ → ℂ := fun z => b * z ^ 2
   have hq : Continuous q := continuous_const.mul (continuous_id.pow 2)
   have hsmall : ∀ᶠ z : ℂ in 𝓝 0, ‖q z‖ < R / 4 :=
     (hq.continuousAt.norm.tendsto).eventually (gt_mem_nhds (by
@@ -128,69 +121,21 @@ private theorem flight_small_critical_image {d : ℕ} {f : Rat d} {u : FreeUltra
   obtain ⟨r, hr0, hrsmall⟩ := Metric.eventually_nhds_iff.mp hsmall
   let η := r / 2
   have hη : 0 < η := half_pos hr0
-  have hconv := scaled_square_convergence hs (hpos.mono fun _ h => h.1) hr
-    (D := univ) isOpen_univ hW hφ hφ0 hφ'
   let K := Metric.closedBall (0 : ℂ) η
   have hK : IsCompact K := isCompact_closedBall _ _
   refine ⟨η, hη, ?_⟩
-  filter_upwards [ht, hconv.2.2.1 K hK (subset_univ _),
-    hconv.2.2.2 K hK (subset_univ _) (R / 4) (by positivity)] with n htn hdom hnear z hz
+  filter_upwards [hconv.2.2.1 K hK (subset_univ _),
+    hconv.2.2.2 K hK (subset_univ _) (R / 4) (by positivity)] with n hdom hnear z hz
   have hzK : z ∈ K := Metric.ball_subset_closedBall hz
   have hz0 : dist z 0 < r := (show dist z 0 < η from hz).trans (by dsimp [η]; linarith)
-  let w := φ ((s n : ℂ) * z)^2 / (t n : ℂ)
+  let Q := A c v a.criticalValue (a.suffixRadius n)
+  let y := f.val (A a.pCoord a.pPhase a.p.val (a.sourceRadius n) z)
+  let w := chartInverse univ Q y
+  refine ⟨w, ?_, chartInverse_right (show y ∈ range Q from hdom hzK)⟩
   have hclose : dist w (q z) < R / 4 := hnear z hzK
-  have hbnd : ‖w‖ ≤ R / 2 := by
-    have htri := dist_triangle w (q z) 0
-    rw [dist_zero_right, dist_zero_right] at htri
-    linarith [hrsmall hz0]
-  refine ⟨w, hbnd, ?_⟩
-  have htn' : (t n : ℂ) ≠ 0 := by exact_mod_cast htn.ne'
-  change rotationAt c v (f.val a.p.val) (sphereFinite ((t n : ℂ) * w)) =
-    f.val (rotationAt a.pCoord a.pPhase a.p.val (sphereFinite ((s n : ℂ) * z)))
-  rw [show (t n : ℂ) * w = φ ((s n : ℂ) * z)^2 from mul_div_cancel₀ _ htn']
-  simpa only [DiskSpec.A, Complex.ofReal_one, one_mul] using (hnormal (hdom hzK)).symm
-
-open private injective_of_near_derivative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPrepended
-
-private theorem eventual_univalence_near_zero {l : Filter ℕ}
-    {D : ℕ → Set ℂ} {F : ℕ → ℂ → ℂ} {g : ℂ → ℂ} {R : ℝ} (hR : 0 < R)
-    (hg : HolomorphicOn (disk 0 R) g) (hd : deriv g 0 ≠ 0)
-    (h : HolomorphicConvergence (M := .plane) (N := .plane) l D F (disk 0 R) g) :
-    ∃ r > 0, ∀ᶠ n in l, disk 0 r ⊆ D n ∧ UnivalentOn (disk 0 r) (F n) := by
-  have hlim := compact_convergence_complex h.1 h.2.2
-  let V := disk (0 : ℂ) (R / 2)
-  let K := Metric.closedBall (0 : ℂ) (R / 2)
-  have hK : K ⊆ disk 0 R := Metric.closedBall_subset_ball (by linarith)
-  have hV : V ⊆ K := Metric.ball_subset_closedBall
-  have hF : ∀ᶠ n in l, HolomorphicOn V (F n) := by
-    filter_upwards [h.2.1, h.2.2.1 K (isCompact_closedBall _ _) hK] with n hn hkn
-    exact ⟨Metric.isOpen_ball, fun z hz => hn.2 z (hkn (hV hz))⟩
-  have hlim' := (hlim.mono (hV.trans hK)).deriv
-    (hF.mono fun _ hn z hz => (hn.2 z hz).differentiableWithinAt) Metric.isOpen_ball
-  have hdiff : DifferentiableOn ℂ g (disk 0 R) := fun z hz => (hg.2 z hz).differentiableWithinAt
-  have han := hdiff.analyticOnNhd hg.1 0 (Metric.mem_ball_self hR)
-  have hpos : 0 < ‖deriv g 0‖ / 4 := div_pos (norm_pos_iff.mpr hd) (by norm_num)
-  obtain ⟨δ, hδ, hnear⟩ := Metric.continuousAt_iff.mp han.deriv.continuousAt _ hpos
-  let r := min (R / 2) δ / 2
-  have hr : 0 < r := by positivity
-  have hrV : r < R / 2 := by dsimp [r]; linarith [min_le_left (R / 2) δ]
-  have hrδ : r < δ := by dsimp [r]; linarith [min_le_right (R / 2) δ]
-  have hsub : Metric.closedBall (0 : ℂ) r ⊆ V := Metric.closedBall_subset_ball hrV
-  have hunif := (tendstoLocallyUniformlyOn_iff_forall_isCompact
-    (Metric.isOpen_ball : IsOpen V)).mp hlim' _ hsub (isCompact_closedBall _ _)
-  refine ⟨r, hr, ?_⟩
-  filter_upwards [Metric.tendstoUniformlyOn_iff.mp hunif _ hpos, hF,
-    h.2.2.1 K (isCompact_closedBall _ _) hK] with n hu hn hk
-  have hsub' : disk 0 r ⊆ V := fun _ hz => hsub (Metric.ball_subset_closedBall hz)
-  refine ⟨hsub'.trans (hV.trans hk), injective_of_near_derivative hd
-    ⟨Metric.isOpen_ball, fun z hz => hn.2 z (hsub' hz)⟩ ?_⟩
-  intro z hz
-  have h1 := hu z (Metric.ball_subset_closedBall hz)
-  have h2 := hnear ((show dist z 0 < r from hz).trans hrδ)
-  have h3 := dist_triangle (deriv (F n) z) (deriv g z) (deriv g 0)
-  rw [dist_comm] at h1
-  simp only [dist_eq_norm, Function.comp_apply] at h1 h2 h3
-  linarith
+  have htri := dist_triangle w (q z) 0
+  rw [dist_zero_right, dist_zero_right] at htri
+  linarith [hrsmall hz0]
 
 private theorem time_at_critical_clearance {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) {G : ℕ → ℂ} {g : ℂ} (hg : g ≠ 0)
@@ -277,11 +222,13 @@ theorem criticalFlightClearance_conditional
   obtain ⟨vc, vp, hv, _⟩ := exists_rotation_center v
   let Q := fun n => A vc vp v (t n)
   let yp : UnitPhase := ⟨1, norm_one⟩
-  obtain ⟨_, ⟨R₁, hR₁, T, hT, hTu, _, hTd⟩, _, _⟩ := hsuffix a vc vp yp hv
-  have hTder : deriv T 0 ≠ 0 := by
-    intro h
-    simp [h] at hTd
-  obtain ⟨r₁, hr₁, hTun⟩ := eventual_univalence_near_zero hR₁ hTu.1 hTder hT
+  obtain ⟨_, ⟨R₁, hR₁, T, hT, hTu, _, _⟩, _, _⟩ := hsuffix a vc vp yp hv
+  have : (freeFilter u).NeBot := u.val.neBot
+  have h0T : (0 : ℂ) ∈ disk 0 R₁ := Metric.mem_ball_self hR₁
+  have hdeg := degree_one_of_injOn (M := .plane) (N := .plane) hTu.1 hTu.2 h0T
+  obtain ⟨r₁, _, hr₁, _, _, _, _, hTun, _⟩ :=
+    regularInverseGermConvergence (M := .plane) (N := .plane) (x := (0 : ℂ)) () ()
+      hT h0T trivial trivial hdeg
   obtain ⟨η, hη, hmiddle⟩ := flight_small_critical_image a hreg hsquare vc vp hv hr₁
   obtain ⟨hpos, hs, _, _, _⟩ := hreg a
   obtain ⟨hgeometry, _, _⟩ := prependedGeometry a
@@ -344,7 +291,7 @@ theorem criticalFlightClearance_conditional
     have htime' : 1 ≤ j + 1 := by omega
     have hQ : PlaneSphereUnivalentOn (disk 0 r₁) (Q n) := chart_univalent vc vp v hpn.2
     have hFQ : PlaneSphereUnivalentOn (disk 0 r₁) (ratIterate f (M n - 1) ∘ Q n) :=
-      physical_prefix_univalent f (M n - 1) hQ hTn.2.2
+      physical_prefix_univalent f (M n - 1) hQ hTn.2.1
     have hcenter : Q n 0 = v := physical_center vc vp v hv _
     have hmark : ratIterate f j v = ratIterate f (j + 1) a.p.val := by
       rw [flight_iterate_add]

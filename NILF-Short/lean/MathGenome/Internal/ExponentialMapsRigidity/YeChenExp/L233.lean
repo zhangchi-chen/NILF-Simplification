@@ -1,3 +1,5 @@
+import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPropagate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L233
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecordZeros
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch09.Rouche
@@ -15,16 +17,6 @@ namespace YeChenExp
 open Specs.YeChenExp
 open Base CPuzzleDef CWidthDef LEntries LMarkedBranches Limits Scales LRecordCommute
 open LRecordZeros
-
-private theorem recordForward_differentiable (c : ℂ) (r e : ℝ) (a : ℂ) (j : ℕ) :
-    Differentiable ℂ (recordForward c r e a j) := by
-  have hf : Differentiable ℂ (Exp.f c) := by
-    unfold Exp.f
-    fun_prop
-  have hcoord : Differentiable ℂ (fun z : ℂ => (r : ℂ) * (a + (e : ℂ) * z)) := by
-    fun_prop
-  have hcomp := (hf.iterate j).comp hcoord
-  exact ((hcomp.div_const (r : ℂ)).sub_const a).div_const (e : ℂ)
 
 private theorem record_mark {c x : ℂ} {Γ : Set ℂ} {q m j : ℕ} {r e : ℝ}
     {ρ : ℕ → ℝ} {h : ℕ → ℂ → ℂ}
@@ -59,47 +51,8 @@ private theorem record_mark {c x : ℂ} {Γ : Set ℂ} {q m j : ℕ} {r e : ℝ}
   rw [hlag]
   exact div_eq_zero_iff.mpr (Or.inl (sub_self _))
 
-/-- A forward map close to the identity controls the displacement of a marked
-preimage of the center. -/
-private theorem preimage_displacement {F : Filter (ℕ × ℕ)} {s : ℝ}
-    {A : (ℕ × ℕ) → ℂ → ℂ} {v : (ℕ × ℕ) → ℂ} (hs : 0 < s)
-    (hAdiff : ∀ p, Differentiable ℂ (A p))
-    (hA : CompactConvergesOn F (fun _ => disk 0 s) (disk 0 s) A id)
-    (hv : Tendsto v F (𝓝 0)) (hpre : ∀ᶠ p in F, A p (v p) = 0) :
-    ∀ᶠ p in F, ‖v p‖ ≤ 2 * ‖A p 0‖ := by
-  have hloc : TendstoLocallyUniformlyOn A id F (disk 0 s) :=
-    (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mpr
-      (fun K hsub hK => (hA hK hsub).2)
-  have hD := hloc.deriv
-    (Eventually.of_forall fun p => (hAdiff p).differentiableOn) isOpen_ball
-  have hsub : closedBall (0 : ℂ) (s / 2) ⊆ disk 0 s :=
-    closedBall_subset_ball (half_lt_self hs)
-  have hu := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hD _
-    hsub (isCompact_closedBall 0 (s / 2))
-  have hb := Metric.tendstoUniformlyOn_iff.mp hu (1 / 2 : ℝ) (by norm_num)
-  have hvball : ∀ᶠ p in F, v p ∈ closedBall (0 : ℂ) (s / 2) :=
-    hv.eventually (closedBall_mem_nhds _ (half_pos hs))
-  filter_upwards [hb, hvball, hpre] with p hp hvp hzero
-  have hB (z : ℂ) (hz : z ∈ closedBall (0 : ℂ) (s / 2)) :
-      ‖deriv (fun w => A p w - w) z‖ ≤ (1 / 2 : ℝ) := by
-    change ‖deriv (A p - id) z‖ ≤ (1 / 2 : ℝ)
-    rw [deriv_sub (hAdiff p z) differentiableAt_id, deriv_id]
-    have := hp z hz
-    simpa [Function.comp_apply, deriv_id, dist_eq_norm, norm_sub_rev] using this.le
-  have hdiff (z : ℂ) : DifferentiableAt ℂ (fun w => A p w - w) z :=
-    (hAdiff p z).sub differentiableAt_id
-  have h0 : (0 : ℂ) ∈ closedBall (0 : ℂ) (s / 2) :=
-    mem_closedBall_self (half_pos hs).le
-  have hmv := (convex_closedBall (0 : ℂ) (s / 2)).norm_image_sub_le_of_norm_deriv_le
-    (fun z _ => hdiff z) hB h0 hvp
-  simp only [hzero, zero_sub, sub_zero] at hmv
-  have htri : ‖v p‖ ≤ ‖-v p - A p 0‖ + ‖A p 0‖ := by
-    have hh := norm_add_le (-v p - A p 0) (A p 0)
-    simpa using hh
-  linarith
+open private near_identity_disk_coverage from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPropagate
 
-/-- Rouché gives preimages in a fixed closed subdisk, with an error bound
-independent of the point in the smaller disk. -/
 private theorem forward_limit_of_inverse {F : Filter (ℕ × ℕ)} {R : ℝ}
     {G A : (ℕ × ℕ) → ℂ → ℂ} (hR : 0 < R)
     (hG : CompactConvergesOn F (fun _ => disk 0 R) (disk 0 R) G id)
@@ -112,59 +65,22 @@ private theorem forward_limit_of_inverse {F : Filter (ℕ × ℕ)} {R : ℝ}
   intro ε hε
   have hsub : closedBall (0 : ℂ) (R / 2) ⊆ disk 0 R :=
     closedBall_subset_ball (half_lt_self hR)
-  have hbound := Metric.tendstoUniformlyOn_iff.mp
-    (hG (isCompact_closedBall 0 (R / 2)) hsub).2 (min ε (R / 4))
+  have hb := Metric.tendstoUniformlyOn_iff.mp
+    (hG (isCompact_closedBall 0 (R / 2)) hsub).2 (min ε (R / 2 / 100))
       (lt_min hε (by positivity))
-  filter_upwards [hinv, hbound] with p hp hb w hw
-  have hwNorm : ‖w‖ < R / 4 := by
-    have hw' : w ∈ ball (0 : ℂ) (R / 4) := hKs hw
-    simpa only [mem_ball, dist_zero_right] using hw'
-  have hwBall : w ∈ ball (0 : ℂ) (R / 2) := by
-    rw [mem_ball, dist_zero_right]
-    linarith
-  have hshift : D12Complex.HolomorphicOn (disk 0 R) (fun z => z - w) :=
-    ⟨isOpen_ball, fun z _ => differentiableAt_id.sub_const w⟩
-  have hGshift : D12Complex.HolomorphicOn (disk 0 R) (fun z => G p z - w) :=
-    ⟨isOpen_ball, fun z hz => (hp.1.2 z hz).sub_const w⟩
-  have hboundary (z : ℂ) (hz : z ∈ sphere (0 : ℂ) (R / 2)) :
-      ‖(G p z - w) - (z - w)‖ < ‖z - w‖ := by
-    rw [sub_sub_sub_cancel_right]
-    have herr := hb z (sphere_subset_closedBall hz)
-    rw [dist_eq_norm, id_eq] at herr
-    have hzNorm : ‖z‖ = R / 2 := by simpa [dist_zero_right] using hz
-    have htri := norm_sub_norm_le z w
-    rw [norm_sub_rev (G p z) z]
-    exact (herr.trans_le (min_le_right ε (R / 4))).trans (by linarith)
-  obtain ⟨_, S, T, hS, hT, hsum⟩ :=
-    D12Complex.Rouche.circle (disk 0 R) 0 (R / 2)
-      (fun z => z - w) (fun z => G p z - w) (half_pos hR) hshift hGshift hsub hboundary
-  have hwS : w ∈ S := (hS w).mpr ⟨hwBall, sub_self _⟩
-  have ho : analyticOrderNatAt (fun z : ℂ => z - w) w = 1 := by
-    have han : AnalyticAt ℂ (fun z : ℂ => z - w) w := analyticAt_id.sub analyticAt_const
-    have hd : deriv (fun z : ℂ => z - w) w = 1 := by
-      rw [deriv_sub_const]
-      exact (hasDerivAt_id w).deriv
-    unfold analyticOrderNatAt
-    rw [han.analyticOrderAt_eq_one_of_zero_deriv_ne_zero (sub_self _) (hd.symm ▸ one_ne_zero)]
-    rfl
-  have hpos : 0 < ∑ z ∈ S, analyticOrderNatAt (fun z => z - w) z := by
-    have hle := Finset.single_le_sum
-      (f := fun z => analyticOrderNatAt (fun z => z - w) z)
-      (fun z _ => Nat.zero_le _) hwS
-    omega
-  have hTne : T.Nonempty := by
-    by_contra! ht
-    exact (Nat.ne_of_gt hpos) (by simpa only [ht, Finset.sum_empty] using hsum)
-  obtain ⟨z, hz⟩ := hTne
-  obtain ⟨hzball, hzw⟩ := (hT z).mp hz
-  have hAz : A p w = z := by
-    rw [← sub_eq_zero.mp hzw]
-    exact hp.2 (hsub (ball_subset_closedBall hzball))
-  have herr := hb z (ball_subset_closedBall hzball)
-  have heq := sub_eq_zero.mp hzw
-  rw [heq] at herr
-  rw [hAz, dist_comm]
-  exact herr.trans_le (min_le_left _ _)
+  filter_upwards [hinv, hb] with p hp he w hw
+  have hs : ball (0 : ℂ) (R / 2) ⊆ disk 0 R := ball_subset_closedBall.trans hsub
+  have hd : DifferentiableOn ℂ (G p) (ball 0 (R / 2)) :=
+    fun z hz => (hp.1.2 z (hs hz)).differentiableWithinAt
+  have hi : LeftInvOn (A p) (G p) (ball 0 (R / 2)) := fun _ hz => hp.2 (hs hz)
+  have hc := near_identity_disk_coverage (half_pos hR) (hd.analyticOnNhd isOpen_ball)
+    hi.injOn (fun z hz => by
+      rw [← dist_eq_norm, dist_comm]
+      exact (he z (ball_subset_closedBall hz)).le.trans (min_le_right _ _))
+  obtain ⟨z, hz, rfl⟩ := hc (ball_subset_ball (show R / 4 ≤ 7 * (R / 2) / 8 by linarith)
+    (hKs hw))
+  rw [id_eq, hi hz, dist_comm]
+  exact (he z (ball_subset_closedBall hz)).trans_le (min_le_left _ _)
 
 theorem closestReturnWidth_conditional
     (zeroControl : closestReturnZeroControl_type)
@@ -181,8 +97,8 @@ theorem closestReturnWidth_conditional
   obtain ⟨_, hb, he, _, _, _, _, hue⟩ :=
     threshold hreg hΓ hr hsource hα hν m hx V l u hrecords hΔ hu
   refine ⟨hb, he, hue, ?_⟩
-  obtain ⟨ρ, h, d, R, s, M, g, hs, hsR, _, hh, hdomains, _, _,
-      hG, hGd, hAd, _, hzeros⟩ :=
+  obtain ⟨ρ, h, d, R, s, M, g, hs, hsR, hM, hh, hdomains, _, _,
+      hG, hGd, _, _, hzeros⟩ :=
     zeroControl hreg hΓ hr hsource hα hν m hx V l u hrecords hΔ hu
   let G (p : ℕ × ℕ) := recordInverse (r p.2) (e p) (a p.2) (h p.2)
   let A (p : ℕ × ℕ) := recordForward c (r p.2) (e p) (a p.2)
@@ -190,7 +106,10 @@ theorem closestReturnWidth_conditional
   have hg : EqOn g id (disk 0 R) := by
     by_contra hne
     obtain ⟨t, N, Z, H, ht, _, _, _, _, hfactor, _, hH⟩ := hzeros hne
-    have hbound := Metric.tendstoUniformlyOn_iff.mp hH (1 / 4 : ℝ) (by norm_num)
+    obtain ⟨_, K, _, hK, hk⟩ := koebe_twoPoint (1 / 2) (by norm_num) (by norm_num)
+    let C := K * M + 2
+    have hC : 0 < C := by dsimp only [C]; positivity
+    have hbound := Metric.tendstoUniformlyOn_iff.mp hH (1 / C) (by positivity)
     have hmark :
         ∀ᶠ p in F, ‖G p (l p) 0‖ < ‖G p (d p) 0‖ ∧ A p (d p) (G p (d p) 0) = 0 := by
       have hhF : ∀ᶠ p in F, IsRelativeBranchHistory c Γ (x p.2) (Q p.2) m (ρ p.2) (h p.2) :=
@@ -216,22 +135,35 @@ theorem closestReturnWidth_conditional
       have hc := (hGd isCompact_singleton (singleton_subset_iff.mpr h0s)).2.tendsto_at
         (mem_singleton (0 : ℂ))
       exact hc
-    have hpre := preimage_displacement hs
-      (fun p => recordForward_differentiable c (r p.2) (e p) (a p.2) (d p))
-      hAd hv (hmark.mono fun _ hp => hp.2)
     have hf : ∀ᶠ p in F, False := by
-      filter_upwards [hmark, hpre, hbound, hfactor] with p hp hpreP hboundP hfactorP
-      have h0t : (0 : ℂ) ∈ closedBall 0 t := mem_closedBall_self ht.le
-      have hprod := hfactorP.2.2.2.2.2 0 h0t
-      change H p 0 * (G p (l p) 0 - 0) = A p (d p) 0 - 0 at hprod
-      simp only [sub_zero] at hprod
-      change ‖G p (d p) 0‖ ≤ 2 * ‖A p (d p) 0‖ at hpreP
-      have hn : ‖H p 0‖ ≤ (1 / 4 : ℝ) := by
-        simpa only [dist_zero_left] using (hboundP 0 h0t).le
-      have hAP : ‖A p (d p) 0‖ ≤ (1 / 4 : ℝ) * ‖G p (l p) 0‖ := by
-        rw [← hprod, norm_mul]
-        exact mul_le_mul_of_nonneg_right hn (norm_nonneg _)
-      linarith [hp.1, norm_nonneg (G p (l p) 0)]
+      filter_upwards [hmark, hdomains, hbound, hfactor,
+        hv.eventually (closedBall_mem_nhds _ (lt_min ht (half_pos hR)))] with p hp hd hb hfac hvp
+      let v := G p (d p) 0
+      have hm : ‖G p (l p) 0‖ < ‖v‖ := hp.1
+      have hn : 0 < ‖v‖ := (norm_nonneg _).trans_lt hm
+      have hvt : v ∈ closedBall (0 : ℂ) t := closedBall_subset_closedBall (min_le_left _ _) hvp
+      have hvR : v ∈ closedBall (0 : ℂ) ((1 / 2) * R) := by
+        rw [show (1 / 2 : ℝ) * R = R / 2 by ring]
+        exact closedBall_subset_closedBall (min_le_right _ _) hvp
+      have hq := (hk (G p (l p)) 0 R hR hd.2.2.2.1 0
+        (mem_closedBall_self (by positivity)) v hvR).2 (Ne.symm (norm_pos_iff.mp hn))
+      rw [sub_zero, norm_div] at hq
+      have hl : ‖G p (l p) v - G p (l p) 0‖ ≤ K * M * ‖v‖ :=
+        ((div_le_iff₀ hn).mp hq.2).trans (mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_left hd.2.2.2.2.1 hK.le) hn.le)
+      have he : ‖G p (l p) v - v‖ ≤ C * ‖v‖ := by
+        dsimp only [C]
+        linarith only [hl, hm, norm_sub_le_norm_sub_add_norm_sub
+          (G p (l p) v) (G p (l p) 0) v, norm_sub_le (G p (l p) 0) v]
+      have heq := hfac.2.2.2.2.2 v hvt
+      change H p v * (G p (l p) v - v) = A p (d p) v - v at heq
+      have hav : A p (d p) v = 0 := hp.2
+      rw [hav, zero_sub] at heq
+      have hs' : ‖H p v‖ < 1 / C := by simpa only [dist_zero_left] using hb v hvt
+      have bad := (mul_le_mul_of_nonneg_left he (norm_nonneg (H p v))).trans_lt
+        (mul_lt_mul_of_pos_right hs' (mul_pos hC hn))
+      rw [← norm_mul, heq, norm_neg, ← mul_assoc, one_div, inv_mul_cancel₀ hC.ne', one_mul] at bad
+      exact lt_irrefl _ bad
     have : (freeFilter U).NeBot := U.1.neBot
     have : (freeFilter V).NeBot := V.1.neBot
     obtain ⟨_, hn⟩ := (eventually_curry_iff.mp hf).exists

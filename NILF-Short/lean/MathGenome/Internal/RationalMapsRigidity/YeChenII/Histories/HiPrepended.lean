@@ -1,3 +1,5 @@
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Obstacles
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiPrepended
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.JuliaExist
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mark
@@ -25,7 +27,7 @@ open private physical_center physical_holomorphic physical_derivative physical_n
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 attribute [local instance] sphericalSpace
 open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-open private holContinuous from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
+open private holContinuous id_norm from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 
 private theorem prepended_preimage {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) (n L M : ℕ) :
@@ -59,22 +61,10 @@ private theorem inverse_norm_product {d : ℕ} (f : Rat d) (k : ℕ)
     {V : Set S} {p : S} {I : S → S} (hI : Holomorphic (M := .sphere) (N := .sphere) V I)
     (hp : p ∈ V) (hinv : EqOn (ratIterate f k ∘ I) id V) :
     sphereSphericalDeriv (ratIterate f k) (I p) * sphereSphericalDeriv I p = 1 := by
-  let H := ratIterate f k ∘ I
-  have hH := Germs.holomorphic_comp hI (prepended_iterate_holomorphic f k) (mapsTo_univ I V)
-  have hlim := Germs.derivative_norm_distance_limit hH hp
-  have hev : ∀ᶠ y in 𝓝[≠] p, sphericalDist (H y) (H p) / sphericalDist y p = 1 := by
-    filter_upwards [mem_nhdsWithin_of_mem_nhds (hI.1.mem_nhds hp), self_mem_nhdsWithin]
-      with y hy hne
-    change y ≠ p at hne
-    dsimp only [H]
-    rw [hinv hy, hinv hp]
-    exact div_self (by rw [← sphericalSpace_dist]; exact dist_ne_zero.mpr hne)
-  have (z : ℂ) : (𝓝[≠] z).NeBot := Module.punctured_nhds_neBot ℝ ℂ z
-  have : (𝓝[≠] p).NeBot := inferInstanceAs (𝓝[≠] (p : OnePoint ℂ)).NeBot
-  have hnorm := tendsto_nhds_unique hlim (tendsto_const_nhds.congr' (EventuallyEq.symm hev))
-  have hd := Germs.derivative_norm_comp hI (prepended_iterate_holomorphic f k) (mapsTo_univ I V) hp
-  rw [hnorm] at hd
-  exact hd.symm
+  have hF := prepended_iterate_holomorphic f k
+  have hm := mapsTo_univ I V
+  exact (Germs.derivative_norm_comp hI hF hm hp).symm.trans
+    (id_norm (Germs.holomorphic_comp hI hF hm) hp hinv)
 
 private theorem radius_positive {U : Set S} {x : S} (hU : IsHyperbolic U) (hx : x ∈ U) :
     0 < coveringRadius U x := by
@@ -293,6 +283,7 @@ private theorem lebesgueValue_of_flight {μ : CoefficientSpec.SphereCoefficient 
 private theorem prependedField {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) :
     ∃ (c : SphereCoordinate) (v ω : UnitPhase),
+      (∃ x ∈ (sphereCoordinate c).source, Tendsto a.source (freeFilter u) (𝓝 x)) ∧
       (∀ᶠ n in freeFilter u, a.source n ∈ (sphereCoordinate c).source) ∧
       CoefficientSpec.CoefficientTendstoLocallyL1 (freeFilter u) (fun _ => univ)
         (fun n => CoefficientSpec.planeSphereBeltramiPull
@@ -304,7 +295,9 @@ private theorem prependedField {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     rw [h] at hs hcase
     obtain ⟨ω, hω⟩ := hs
     have hx (n : ℕ) : a.source n = a.p.val := by simp [CriticalFlightData.source, h]
-    exact ⟨a.pCoord, a.pPhase, ω, Eventually.of_forall fun n => hx n ▸ a.p_in_chart,
+    exact ⟨a.pCoord, a.pPhase, ω,
+      ⟨a.p.val, a.p_in_chart, tendsto_const_nhds.congr (fun n => (hx n).symm)⟩,
+      Eventually.of_forall fun n => hx n ▸ a.p_in_chart,
       by simpa only [hcase, hx] using hω⟩
   | some b =>
     rw [h] at hcase
@@ -315,7 +308,7 @@ private theorem prependedField {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
       tendsto_iff_dist_tendsto_zero.mpr (by simpa only [sphericalSpace_dist] using hzero)
     have hxc := hxlim.eventually (((localPhysicalRotations.2 c ω).1).mem_nhds hω.1)
     let v : UnitPhase := ⟨1, norm_one⟩
-    refine ⟨c, v, ω, hxc, ?_⟩
+    refine ⟨c, v, ω, ⟨a.xStar, hω.1, hxlim⟩, hxc, ?_⟩
     simpa [v, CoefficientSpec.beltramiPullValue] using
       lebesgueMark_blowup (freeFilter u) c v a.μ a.xStar (ω : ℂ)
         a.normalized.2 hω ω.property a.source (prependedRadius a) hxc hρ hbig
@@ -423,136 +416,10 @@ private theorem prefix_bounded {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
 
 
 
-/-- Use the finite-valued Montel compact closure with the original ultrafilter. -/
-private theorem bounded_holomorphic_ultralimit (u : FreeUltrafilter) {U : Set ℂ}
-    (hU : IsOpen U) (G : ℕ → ℂ → ℂ) (C : ℝ) (hC : 0 ≤ C)
-    (hG : ∀ᶠ n in freeFilter u, DiskSpec.HolomorphicOn U (G n) ∧
-      ∀ z ∈ U, ‖G n z‖ ≤ C) :
-    ∃ g : ℂ → ℂ, DiskSpec.HolomorphicOn U g ∧ TendstoLocallyUniformlyOn G g (freeFilter u) U := by
-  classical
-  let fam := {g : ℂ → ℂ | DiskSpec.HolomorphicOn U g ∧ ∀ z ∈ U, ‖g z‖ ≤ C}
-  let G' : ℕ → ℂ → ℂ := fun n => if G n ∈ fam then G n else 0
-  have hmem (n) : G' n ∈ fam := by
-    by_cases h : G n ∈ fam
-    · simp [G', h]
-    · rw [show G' n = 0 by exact ite_eq_right h]
-      exact ⟨⟨hU, fun _ _ => differentiableAt_const _⟩, fun _ _ => by simpa using hC⟩
-  obtain ⟨m, hm, hcompact⟩ :=
-    (D12Complex.Ch11.Montel.locallyBounded_iff_compactClosure U fam hU
-      (fun _ h => h.1)).mp (fun K _ hKU => ⟨C, hC, fun _ h z hz => h.2 z (hKU hz)⟩)
-  let _ := m
-  choose V hV using fun n =>
-    D12Complex.Ch11.HolomorphicComplete.restriction U (G' n) (hmem n).1
-  have hin (n) : V n ∈ closure (D12Complex.Ch11.Montel.restrictedFamily U fam) :=
-    subset_closure ⟨G' n, hmem n, hV n⟩
-  obtain ⟨v, _, hv⟩ := hcompact.ultrafilter_le_nhds (u.val.map V)
-    (le_principal_iff.mpr (by change ∀ᶠ n in freeFilter u, _; exact Eventually.of_forall hin))
-  have hd : Tendsto (fun n => D12Complex.Ch11.compactOpenDistance U (V n).val v.val)
-      (freeFilter u) (𝓝 0) :=
-    by
-      have hv' : Tendsto V (freeFilter u) (𝓝 v) := hv
-      exact (tendsto_iff_dist_tendsto_zero.mp hv').congr' (Eventually.of_forall fun n => hm (V n) v)
-  refine ⟨D12Complex.Ch11.extendFromOpen U v.val, v.property, ?_⟩
-  refine (tendstoLocallyUniformlyOn_iff_forall_isCompact hU).mpr ?_
-  intro K hKU hK
-  have hsub : IsCompact (Subtype.val ⁻¹' K : Set U) := by
-    rw [Topology.IsEmbedding.subtypeVal.isCompact_iff, Subtype.image_preimage_val, inter_eq_right.mpr hKU]
-    exact hK
-  have hc := ((D12Complex.Ch11.CompactOpenMetric.convergence U hU ℕ
-    (freeFilter u) (fun n => (V n).val) v.val).mp hd) _ hsub
-  refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε => ?_
-  filter_upwards [Metric.tendstoUniformlyOn_iff.mp hc ε hε, hG] with n hn hg z hz
-  have hz' := hKU hz
-  have hv := hn ⟨z, hz'⟩ hz
-  simpa [D12Complex.Ch11.extendFromOpen, hz', hV n, G', show G n ∈ fam from hg] using hv
-
-/-- A derivative uniformly close to a nonzero constant gives univalence by
-integrating the error along line segments. -/
-private theorem injective_of_near_derivative {g : ℂ → ℂ} {r : ℝ} {a : ℂ}
-    (ha : a ≠ 0) (hg : DiskSpec.HolomorphicOn (disk 0 r) g)
-    (h : ∀ z ∈ disk 0 r, ‖deriv g z - a‖ ≤ ‖a‖ / 2) :
-    DiskSpec.UnivalentOn (disk 0 r) g := by
-  refine ⟨hg, ?_⟩
-  intro x hx y hy hxy
-  let F := g - fun z : ℂ => a * z
-  have hF (z) (hz : z ∈ disk 0 r) : HasDerivAt F (deriv g z - a) z := by
-    simpa [F] using ((hg.2 z hz).hasDerivAt.sub ((hasDerivAt_id z).const_mul a))
-  have hb := (convex_ball (0 : ℂ) r).norm_image_sub_le_of_norm_deriv_le
-    (fun z hz => (hF z hz).differentiableAt)
-    (fun z hz => by rw [(hF z hz).deriv]; exact h z hz) hx hy
-  have he : F y - F x = -(a * (y - x)) := by simp only [F, Pi.sub_apply]; rw [hxy]; ring
-  rw [he, norm_neg, norm_mul] at hb
-  have hzero : ‖y - x‖ = 0 := by
-    by_contra hne
-    have hyx : 0 < ‖y - x‖ := lt_of_le_of_ne (norm_nonneg (y - x)) (Ne.symm hne)
-    have hpos := mul_pos (norm_pos_iff.mpr ha) hyx
-    nlinarith only [hb, hpos]
-  exact (sub_eq_zero.mp (norm_eq_zero.mp hzero)).symm
-
-private theorem univalent_limit_on_smaller_disk {l : Filter ℕ} [l.NeBot]
-    {R κ : ℝ} (hR : 0 < R) (hκ : 0 < κ) {G : ℕ → ℂ → ℂ}
-    (hG : ∀ᶠ n in l, DiskSpec.HolomorphicOn (disk 0 R) (G n))
-    (h0 : ∀ᶠ n in l, G n 0 = 0) (hder : ∀ᶠ n in l, κ ≤ ‖deriv (G n) 0‖)
-    {g : ℂ → ℂ} (hg : DiskSpec.HolomorphicOn (disk 0 R) g)
-    (hl : TendstoLocallyUniformlyOn G g l (disk 0 R)) :
-    ∃ r : ℝ, 0 < r ∧ r ≤ R ∧ g 0 = 0 ∧ DiskSpec.UnivalentOn (disk 0 r) g ∧
-      ∀ᶠ n in l, DiskSpec.UnivalentOn (disk 0 r) (G n) := by
-  have hz : (0 : ℂ) ∈ disk 0 R := Metric.mem_ball_self hR
-  have hg0 := tendsto_nhds_unique (hl.tendsto_at hz)
-    (tendsto_const_nhds.congr' (EventuallyEq.symm h0))
-  have hd := hl.deriv (hG.mono fun _ h z hz => (h.2 z hz).differentiableWithinAt) hg.1
-  have hnorm := (hd.tendsto_at hz).norm
-  have hpos : κ ≤ ‖deriv g 0‖ := ge_of_tendsto hnorm hder
-  have ha : deriv g 0 ≠ 0 := norm_ne_zero_iff.mp (ne_of_gt (hκ.trans_le hpos))
-  have hcont : ContinuousAt (deriv g) 0 := by
-    have han : AnalyticAt ℂ g 0 :=
-      (show DifferentiableOn ℂ g (disk 0 R) from fun z hz => (hg.2 z hz).differentiableWithinAt)
-        |>.analyticOnNhd hg.1 _ hz
-    exact han.deriv.continuousAt
-  have hnear := Metric.continuousAt_iff.mp hcont (‖deriv g 0‖ / 4) (by positivity)
-  obtain ⟨δ, hδ, hh⟩ := hnear
-  let r := min R δ / 2
-  have hr : 0 < r := half_pos (lt_min hR hδ)
-  have hrR : r < R := by dsimp [r]; linarith [min_le_left R δ]
-  have hrδ : r < δ := by dsimp [r]; linarith [min_le_right R δ]
-  have hsub : Metric.closedBall (0 : ℂ) r ⊆ disk 0 R :=
-    Metric.closedBall_subset_ball hrR
-  have hnear' (z : ℂ) (hz : z ∈ disk 0 r) : ‖deriv g z - deriv g 0‖ < ‖deriv g 0‖ / 4 :=
-    by simpa only [dist_eq_norm] using hh ((show dist z 0 < r from hz).trans hrδ)
-  have hε : 0 < ‖deriv g 0‖ / 4 := by positivity
-  have hC := (tendstoLocallyUniformlyOn_iff_forall_isCompact hg.1).mp hd _
-    hsub (isCompact_closedBall (0 : ℂ) r)
-  have hlim := Metric.tendstoUniformlyOn_iff.mp hC _ hε
-  refine ⟨r, hr, hrR.le, hg0, injective_of_near_derivative ha
-    ⟨Metric.isOpen_ball, fun z hz => hg.2 z (hsub (Metric.ball_subset_closedBall hz))⟩
-    (fun z hz => (hnear' z hz).le.trans (by linarith [norm_nonneg (deriv g 0)])), ?_⟩
-  filter_upwards [hlim, hG] with n hn hnG
-  refine injective_of_near_derivative ha
-    ⟨Metric.isOpen_ball, fun z hz => hnG.2 z (hsub (Metric.ball_subset_closedBall hz))⟩ ?_
-  intro z hz
-  have ht : ‖deriv (G n) z - deriv g z‖ < ‖deriv g 0‖ / 4 := by
-    rw [← dist_eq_norm, dist_comm]
-    exact hn z (Metric.ball_subset_closedBall hz)
-  have htriangle := dist_triangle (deriv (G n) z) (deriv g z) (deriv g 0)
-  simp only [dist_eq_norm] at htriangle
-  linarith [hnear' z hz]
-
-
-
+open private bounded_holomorphic_ultralimit from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Obstacles
+open private compact_convergence_complex from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+open private degree_one_of_chart_derivative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
 open private holomorphic_id from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
-
-private theorem sphere_id_norm {d : ℕ} (f : Rat d) (p : S) :
-    DiskSpec.sphereSphericalDeriv id p = 1 := by
-  have he : EqOn (ratIterate f 0 ∘ id) id univ := by intro y hy; rfl
-  have hh := inverse_norm_product f 0 holomorphic_id (mem_univ p) he
-  change DiskSpec.sphereSphericalDeriv id p * DiskSpec.sphereSphericalDeriv id p = 1 at hh
-  have hp : 0 ≤ DiskSpec.sphereSphericalDeriv id p := by
-    unfold DiskSpec.sphereSphericalDeriv
-    split <;> exact div_nonneg (D12Complex.SphericalDerivative.sphericalDeriv_nonneg _ _) (by
-      unfold DiskSpec.sphericalDensity
-      positivity)
-  nlinarith
-
 
 private theorem prefix_derivative_lower {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (a : CriticalFlightData f u) :
@@ -569,7 +436,10 @@ private theorem prefix_derivative_lower {d : ℕ} {f : Rat d} {u : FreeUltrafilt
     have hL : a.prefixLength n = 0 := by simp [CriticalFlightData.prefixLength, h]
     rw [hL, hcase, one_mul]
     change _ ≤ DiskSpec.sphereSphericalDeriv id (a.source n) * _
-    rw [sphere_id_norm f, one_mul]
+    have he : DiskSpec.sphereSphericalDeriv id (a.source n) = 1 :=
+      id_norm (M := .sphere) (holomorphic_id (M := .sphere))
+        (mem_univ (a.source n)) (fun _ _ => rfl)
+    rw [he, one_mul]
   | some b =>
     rw [h] at hw hcase
     obtain ⟨⟨κ, hκ, hr⟩, _⟩ := hcase
@@ -599,18 +469,22 @@ private theorem prefix_derivative_lower {d : ℕ} {f : Rat d} {u : FreeUltrafilt
     change DiskSpec.sphereSphericalDeriv F (I p) * (κ * s * DiskSpec.sphereSphericalDeriv I p) ≤ _ at hm
     rwa [mul_left_comm, mul_assoc, hprod, mul_one] at hm
 
-theorem prependedLimit : HiPrependedSpec.prependedLimit_type := by
-  intro d f u a
+private theorem prependedLimitAt {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
+    (a : CriticalFlightData f u) (c : SphereCoordinate) (v : UnitPhase)
+    (hc : ∀ᶠ n in freeFilter u, a.source n ∈ (sphereCoordinate c).source) :
+    let P := fun n => A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n)
+    let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
+    let F := fun n => ratIterate f (a.prefixLength n)
+    let H := fun n => F n ∘ Sₙ n
+    let D := fun n => H n ⁻¹' chartInverseDomain univ (P n)
+    let G := fun n => chartInverse univ (P n) ∘ H n
+    ∃ R : ℝ, ∃ g : ℂ → ℂ, 0 < R ∧ g 0 = 0 ∧ UnivalentOn (disk 0 R) g ∧
+      CompactConvergenceSpec.HolomorphicConvergence (M := .plane) (N := .plane)
+        (freeFilter u) D G (disk 0 R) g ∧
+      ∀ᶠ n in freeFilter u, UnivalentOn (disk 0 R) (G n) := by
   classical
   have : (freeFilter u).NeBot := inferInstanceAs u.val.toFilter.NeBot
-  obtain ⟨c, v, ω, hc, hfield⟩ := prependedField a
-  refine ⟨c, v, ω, hc, hfield, ?_⟩
-  let P := fun n => A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n)
-  let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
-  let F := fun n => ratIterate f (a.prefixLength n)
-  let H := fun n => F n ∘ Sₙ n
-  let D := fun n => H n ⁻¹' chartInverseDomain univ (P n)
-  let G := fun n => chartInverse univ (P n) ∘ H n
+  intro P Sₙ F H D G
   obtain ⟨R, C, hR, hC, hb⟩ := prefix_bounded a c v hc
   obtain ⟨κ, hκ, hκa⟩ := prefix_derivative_lower a
   obtain ⟨_, _, ht⟩ := flightLevels_hyperbolic a
@@ -714,20 +588,41 @@ theorem prependedLimit : HiPrependedSpec.prependedLimit_type := by
         change _ * (DiskSpec.sphereSphericalDeriv (F n) x * ρ) * s = _
         rw [mul_right_comm, hQd, one_mul]
       exact (le_of_mul_le_mul_right (hκn.trans_eq hnrm.symm) hs)
-  obtain ⟨g, hg, hl⟩ := bounded_holomorphic_ultralimit u Metric.isOpen_ball G C hC.le
-    (he.mono fun _ h => ⟨⟨Metric.isOpen_ball, fun z hz => h.1.2 z (h.2.1 hz)⟩, h.2.2.1⟩)
-  obtain ⟨r, hr, hrR, hg0, hgu, hGu⟩ := univalent_limit_on_smaller_disk hR hκ
-    (he.mono fun _ h => ⟨Metric.isOpen_ball, fun z hz => h.1.2 z (h.2.1 hz)⟩)
-    (he.mono fun _ h => h.2.2.2.1) (he.mono fun _ h => h.2.2.2.2) hg hl
-  have hsub : disk 0 r ⊆ disk 0 R := Metric.ball_subset_ball hrR
-  refine ⟨r, g, hr, hg0, hgu, ⟨Metric.isOpen_ball, he.mono fun _ h => h.1, ?_, ?_⟩, hGu⟩
-  · exact fun K _ hK => he.mono fun _ h => hK.trans (hsub.trans h.2.1)
-  · intro K hK hKU ε hε
-    have hLu := (tendstoLocallyUniformlyOn_iff_forall_isCompact hg.1).mp hl K (hKU.trans hsub) hK
-    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hLu ε hε] with n hn z hz
-    change dist (G n z) (g z) < ε
-    rw [dist_comm]
-    exact hn z hz
+  have hlocal : ∀ᶠ n in freeFilter u, DiskSpec.HolomorphicOn (disk 0 R) (G n) :=
+    he.mono fun _ h => ⟨Metric.isOpen_ball, fun z hz => h.1.2 z (h.2.1 hz)⟩
+  obtain ⟨g, hg, hl⟩ := bounded_holomorphic_ultralimit u.val (U := disk 0 R)
+    Metric.isOpen_ball G hC ((hlocal.and he).mono fun _ hh => ⟨hh.1, hh.2.2.2.1⟩)
+  have hcvg : CompactConvergenceSpec.HolomorphicConvergence (M := .plane) (N := .plane)
+      (freeFilter u) D G (disk 0 R) g :=
+    ⟨Metric.isOpen_ball, he.mono fun _ h => h.1,
+      fun K _ hK => he.mono fun _ h => hK.trans h.2.1, hl.2⟩
+  have hz : (0 : ℂ) ∈ disk 0 R := Metric.mem_ball_self hR
+  have hlu := compact_convergence_complex hg.1 hl
+  have h0 : ∀ᶠ n in freeFilter u, G n 0 = 0 := he.mono fun _ h => h.2.2.2.1
+  have hg0 := tendsto_nhds_unique (hlu.tendsto_at hz)
+    (tendsto_const_nhds.congr' (EventuallyEq.symm h0))
+  have hd := hlu.deriv (hlocal.mono fun _ h z hx => (h.2 z hx).differentiableWithinAt) hg.1
+  have hpos : κ ≤ ‖deriv g 0‖ :=
+    ge_of_tendsto (hd.tendsto_at hz).norm (he.mono fun _ h => h.2.2.2.2)
+  have hdeg : degree (M := .plane) (N := .plane) g 0 = 1 := by
+    apply degree_one_of_chart_derivative (M := .plane) (N := .plane)
+      (c := ()) (d := ()) hg hz trivial trivial
+    change deriv g 0 ≠ 0
+    exact norm_pos_iff.mp (hκ.trans_le hpos)
+  obtain ⟨r, _, hr, _, hclosed, hi, _, hGi, _⟩ :=
+    regularInverseGermConvergence (M := .plane) (N := .plane) (x := (0 : ℂ)) () ()
+      hcvg hz trivial trivial hdeg
+  have hsub : disk 0 r ⊆ disk 0 R :=
+    fun _ hx => (hclosed (Metric.ball_subset_closedBall hx)).2.1
+  refine ⟨r, g, hr, hg0, ⟨⟨Metric.isOpen_ball, fun z hx => hg.2 z (hsub hx)⟩, hi⟩,
+    ⟨Metric.isOpen_ball, hcvg.2.1, fun K hK h => hcvg.2.2.1 K hK (h.trans hsub),
+      fun K hK h => hcvg.2.2.2 K hK (h.trans hsub)⟩, ?_⟩
+  filter_upwards [hlocal, hGi] with n hn hinj
+  exact ⟨⟨Metric.isOpen_ball, fun z hx => hn.2 z (hsub hx)⟩, hinj.2.1⟩
 
+theorem prependedLimit : HiPrependedSpec.prependedLimit_type := by
+  intro d f u a
+  obtain ⟨c, v, ω, _, hc, hfield⟩ := prependedField a
+  exact ⟨c, v, ω, hc, hfield, prependedLimitAt a c v hc⟩
 
 end YeChenII

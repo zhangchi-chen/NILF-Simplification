@@ -18,6 +18,7 @@ open Specs.YeChenExp.LCompetition Specs.YeChenExp.Limits Specs.YeChenExp.L213
 open Specs.YeChenExp.CLiftDef
 
 open private stretchDomain from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels
+open private logLift_equations from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
 
 private theorem measurable_entry_fiber {M : ℕ} {S : Set ℂ} {f : ℂ → ℂ}
     {D : Fin M → Set ℂ} {T : Fin M → ℕ} (hS : MeasurableSet S)
@@ -64,41 +65,13 @@ private def chartOfEntry {N : ℝ} {H D : Set ℂ} {f φ ψ J : ℂ → ℂ}
       simp only [comp_apply, Nat.add_comm k T, iterate_add_apply, hsame])
     exact hN.ne' (by simpa using congrArg Complex.re h1N.symm)
   have hrlt : Specs.YeChenExp.CDepthDef.depthRadius φ z < 1 := mem_ball_zero_iff.mp (hφ.2.2.1 hx)
-  have hrpos : 0 < Specs.YeChenExp.CDepthDef.depthRadius φ z := by
-    by_contra! h
-    have hz : Specs.YeChenExp.CDepthDef.depthRadius φ z = 0 :=
-      le_antisymm h (norm_nonneg (φ z))
-    exact hδne (by rw [Specs.YeChenExp.CDepthDef.depthDelta, hz, Real.log_zero, neg_zero])
-  have hδ : 0 < Specs.YeChenExp.CDepthDef.depthDelta φ z := neg_pos.mpr (Real.log_neg hrpos hrlt)
-  let u (v : ℂ) := Complex.exp ((Specs.YeChenExp.CDepthDef.depthAngle φ z : ℂ) * Complex.I - (Specs.YeChenExp.CDepthDef.depthDelta φ z : ℂ) * v)
-  have hcoord (v) (hv : v ∈ H) : u v ∈ unitDisk := by
-    have hvpos : 0 < v.re := hH.2.2.2 (subset_closure hv)
-    change u v ∈ Metric.ball (0 : ℂ) 1
-    rw [mem_ball_zero_iff]
-    dsimp only [u]
-    rw [Complex.norm_exp, Real.exp_lt_one_iff]
-    simpa [Complex.sub_re, Complex.mul_re] using neg_neg_of_pos (mul_pos hδ hvpos)
-  refine
-    { θ := Specs.YeChenExp.CDepthDef.depthAngle φ z
-      δ := Specs.YeChenExp.CDepthDef.depthDelta φ z
-      δ_pos := hδ
-      domain := H
-      J := J
-      segment_subset := hseg
-      univalent := hJ
-      mapsTo := ?_
-      at_one := hJ1
-      lift_eq := ?_ }
-  · intro v hv
-    change (f^[k]) (J v) ∈ D
-    rw [show (f^[k]) (J v) = _ from heq hv]
-    exact hφ.2.2.2.1 (hcoord v hv)
-  · intro v hv
-    change φ ((f^[k]) (J v)) = _
-    rw [show (f^[k]) (J v) = _ from heq hv]
-    change φ (ψ (u v)) = _
-    rw [hφ.2.2.2.2.2 (hcoord v hv)]
-    simp only [u, mul_comm Complex.I]
+  have hδ : 0 < CDepthDef.depthDelta φ z :=
+    lt_of_le_of_ne
+      (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg (φ z)) hrlt.le)) hδne.symm
+  have he := logLift_equations (g := f^[k]) (J := J) (z := z) hφ
+    (subset_closure.trans hH.2.2.2) hδ heq
+  exact ⟨CDepthDef.depthAngle φ z, CDepthDef.depthDelta φ z, hδ, H, J,
+    hseg, hJ, he.1, hJ1, he.2⟩
 
 private theorem area_of_charts {N ε : ℝ} {L : Type} [Countable L]
     (d : CLiftData N L) (P : ℂ → ℂ → ℂ) (B : Set ℂ)

@@ -18,15 +18,12 @@ open Specs.YeChenExp.LLiftData Specs.YeChenExp.LLiftNormalization
 open Specs.YeChenExp.L251 Specs.YeChenExp.LCover Specs.YeChenExp.LMovingDisks
 open Specs.YeChenExp.LEntries Specs.YeChenExp.Scales Specs.YeChenExp.Limits
 open Specs.YeChenExp.CDepthDef Specs.YeChenExp.CAnnulusDef Specs.YeChenExp.CReturnDef
-open Specs.YeChenExp.CLogStep
 
 open private annulusPhi_congr_transitions annulusCylinder_rescale
   simultaneous_labeled_choice competition_outer_index_tendsto from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingDisks
 open private annulusSliceHeight_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSlices
 open private period_positive from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CNesting
 open private compatible_stretch_of_normalization disk_data_of_annulus from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
-open private log_cayley_diff from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
-open private isOpen_depthHalfPlane normalized_formula from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLogStep
 
 private theorem competitionEntry_time_le {M : ℕ} {f : ℂ → ℂ}
     {D : Fin M → Set ℂ} {T : Fin M → ℕ} {x : ℂ} {a b : ℕ × Fin M}
@@ -389,90 +386,6 @@ private theorem moving_affine_lift_setup
   · filter_upwards [hpq, hab] with j hp hab
     exact ⟨period_positive hp.1 hp.2 ha hb, period_positive hp.1 hp.2 hab.1 hab.2⟩
 
-private theorem normalized_stretch_with_ratio
-    {ι : Type} {l : Ultrafilter ι} {c : ℂ} {μ : ℂ → ℂ} {D : ι → Set ℂ}
-    {φ ψ : ι → ℂ → ℂ} {H : ι → ℝ} {x z : ι → ℂ} {k T : ι → ℕ}
-    (hc : c ≠ 0) (hf : Differentiable ℂ (Exp.f c))
-    (hD : ∀ᶠ j in l.toFilter, D12Complex.BiholomorphicPair (D j) Base.unitDisk (φ j) (ψ j) ∧ 0 < H j)
-    (hz : ∀ᶠ j in l.toFilter, z j ∈ D j)
-    (hn : LiftNormalization l c μ φ ψ x z k T)
-    {N : ℝ} {R : Set ℂ} (hR : StretchNeighborhood R) (hconvex : Convex ℝ R) (hNR : (N : ℂ) ∈ R) :
-    ∃ J : ι → ℂ → ℂ,
-      (∀ S, StretchNeighborhood S → ∀ᶠ j in l.toFilter, J j 1 = x j ∧
-        Base.UnivalentOn S (J j) ∧
-        EqOn ((Exp.f c)^[k j] ∘ J j) (depthLogChart (φ j) (ψ j) (z j)) S ∧
-        Base.UnivalentOn S ((Exp.f c)^[k j + T j] ∘ J j)) ∧
-      (∀ N : ℝ, 1 < N → Tendsto (fun j => J j (N : ℂ) - x j) l.toFilter (𝓝 0) ∧
-        ∃ P : ι → ℂ → ℂ,
-          (∀ᶠ j in l.toFilter,
-            depth (D j) (φ j) (H j) ((Exp.f c)^[k j] (J j (N : ℂ))) =
-              ENNReal.ofReal N * depth (D j) (φ j) (H j) (z j) ∧
-            LocalRadialStretch N ((Exp.f c)^[k j] ⁻¹' D j) (φ j ∘ (Exp.f c)^[k j]) (J j) (P j) (x j) ∧
-            P j (x j) = J j (N : ℂ) ∧
-            Base.Jac (P j) (x j) = N * ‖deriv (J j) (N : ℂ) / deriv (J j) 1‖ ^ 2 ∧
-            ReverseRadialRecovery N ((Exp.f c)^[k j] ⁻¹' D j) (φ j ∘ (Exp.f c)^[k j]) (J j) (x j)) ∧
-          Tendsto (fun j => Base.Jac (P j) (x j)) l.toFilter (𝓝 N)) ∧
-      Tendsto (fun j => deriv (J j) (N : ℂ) / deriv (J j) 1) l.toFilter (𝓝 1) := by
-  obtain ⟨_, _, J, hJ, hstretch⟩ := compatible_stretch_of_normalization hf hD hz hn
-  refine ⟨J, hJ, hstretch, ?_⟩
-  obtain ⟨s, L, Q, _, A, B, hL, _, _, _, _, _, _, _, _, _, _, _, hzero, hA, hAff, hconv⟩ := hn
-  let C j := logarithmicCayley (φ j) (z j)
-  let J₀ j := L j ∘ C j
-  let g j w := (L j w - x j) / deriv (L j) 0
-  let O j := Metric.ball (0 : ℂ) (s j)
-  have hhalf := subset_closure.trans hR.2.2.2
-  obtain ⟨hmaps, _, hder⟩ := hconv hR.2.2.1 hR.2.2.2
-  have hdlim (w : ℂ) (hw : w ∈ R) :
-      Tendsto (fun j => deriv (g j ∘ C j) w) l.toFilter (𝓝 A) := by
-    have hd : deriv (Q ∘ depthCayley) w = A := by
-      rw [hAff.deriv isOpen_depthHalfPlane (hhalf hw)]
-      simp
-    rw [← hd]
-    exact hder.tendsto_at (subset_closure hw)
-  have hdiff : ∀ᶠ j in l.toFilter, ∀ w ∈ R, DifferentiableAt ℂ (J₀ j) w := by
-    filter_upwards [hD, hz, hL, hmaps, hzero] with j hd hz hl hm hzero w hw
-    have hrad : depthRadius (φ j) (z j) < 1 :=
-      mem_ball_zero_iff.mp (hd.1.2.2.1 hz)
-    exact (hl.2.2.2.1.1.2 _ (hm (subset_closure hw))).comp w
-      (log_cayley_diff hzero.1 hrad (hhalf hw))
-  have heq : ∀ᶠ j in l.toFilter, EqOn (J₀ j) (J j) R := by
-    filter_upwards [hD, hz, hL, hmaps, hzero, hdiff, hJ R hR]
-      with j hd hz hl hm hzero hdiff hj
-    let f := (Exp.f c)^[k j]
-    have hloc : IsLocallyInjective f := by
-      rw [isLocallyInjective_iff_nhds]
-      intro w
-      have ha : AnalyticAt ℂ f w := (Complex.analyticOnNhd_univ_iff_differentiable.mpr (hf.iterate (k j))) w (mem_univ w)
-      have hi := ha.hasStrictDerivAt.eventually_left_inverse ((iterate_conformal hc (k j)).2 w (mem_univ w))
-      exact ⟨_, hi, fun a ha b hb eq => ha.symm.trans ((congrArg _ eq).trans hb)⟩
-    have hrad : depthRadius (φ j) (z j) < 1 :=
-      mem_ball_zero_iff.mp (hd.1.2.2.1 hz)
-    have hecomp : EqOn (f ∘ J₀ j) (f ∘ J j) R := by
-      intro w hw
-      exact ((hl.2.2.2.2.1 (hm (subset_closure hw))).trans
-        (normalized_formula hd.1 hz hzero.1 hrad (hhalf hw)).2).trans (hj.2.2.1 hw).symm
-    have hmark : J₀ j 1 = J j 1 := by
-      change L j (logarithmicCayley (φ j) (z j) 1) = J j 1
-      rw [hzero.2, hl.2.2.1, hj.1]
-    exact (T2Space.isSeparatedMap f).eqOn_of_comp_eqOn hloc hconvex.isPreconnected
-      (fun w hw => (hdiff w hw).continuousAt.continuousWithinAt)
-      (fun w hw => (hj.2.1.1.2 w hw).continuousAt.continuousWithinAt) hecomp hR.2.1 hmark
-  have hLne : ∀ᶠ j in l.toFilter, deriv (L j) 0 ≠ 0 := by
-    filter_upwards [(hdlim 1 hR.2.1).eventually
-      (isOpen_ne.mem_nhds (show A ∈ {z : ℂ | z ≠ 0} from hA))] with j hj
-    intro h
-    apply hj
-    simp [g, h, Function.comp_def]
-  have hratio := (hdlim (N : ℂ) hNR).div (hdlim 1 hR.2.1) hA
-  rw [div_self hA] at hratio
-  refine hratio.congr' ?_
-  filter_upwards [hLne, heq, hdiff] with j hn he hd
-  have h (w : ℂ) (hw : w ∈ R) :
-      deriv (g j ∘ C j) w = deriv (J j) w / deriv (L j) 0 := by
-    rw [← he.deriv hR.1 hw]
-    exact (((hd w hw).hasDerivAt.sub_const _).div_const _).deriv
-  change deriv (g j ∘ C j) (N : ℂ) / deriv (g j ∘ C j) 1 = _
-  rw [h _ hNR, h _ hR.2.1, div_div_div_cancel_right₀ hn]
 
 private def stretchTolerance (n : ℕ) : ℝ := 1 / ((n : ℝ) + 2)
 
@@ -685,10 +598,10 @@ theorem competitionSelectedStretch_conditional
       ⟨by simp, hdiv₀, fun h => (h rfl).elim⟩
     have hn := affine_lift_normalization hsetup hΓ hFE hDepthData
     obtain ⟨hf, hPair⟩ := disk_data_of_annulus hsetup.1
-    obtain ⟨hRn, hRnconv, hNRn⟩ := stretchExhaustion_data hN n
-    obtain ⟨J, hJ, hstretch, hRatio⟩ := normalized_stretch_with_ratio hc hf hPair
-      (hFE.2.2.mono fun _ hj => hj.2.2.1) hn hRn hRnconv hNRn
-    obtain ⟨hdisp, P, hLocal, hJac⟩ := hstretch N hN
+    have hRn := (stretchExhaustion_data hN n).1
+    obtain ⟨_, _, J, hJ, hstretch⟩ := compatible_stretch_of_normalization hf hPair
+      (hFE.2.2.mono fun _ hj => hj.2.2.1) hn
+    obtain ⟨hdisp, hRatio, P, hLocal, hJac⟩ := hstretch N hN
     have hNDepth : Tendsto (fun j => depth (D₀ j) (φ j (i j)) (H₀ j)
         ((f^[k j]) (J j (N : ℂ)))) ul.toFilter (𝓝 ∞) := by
       have ht := (ENNReal.continuous_const_mul (a := ENNReal.ofReal N)

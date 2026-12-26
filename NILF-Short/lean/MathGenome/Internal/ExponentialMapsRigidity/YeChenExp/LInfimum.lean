@@ -20,16 +20,36 @@ open Specs.YeChenExp
 open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallCrossing
 
-theorem markedWidthInfimum_conditional
-    (hcriterion : L191.commonInverseRadius_type)
-    (hsupport : L231.entrySupport_subset_closedSingularSet_type)
-    (hcutoff : LCutoffWidth.cutoffWidth_spec) :
+open private relative_width_antitone uniform_source from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
+open private marked_entry_excludes_component from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+
+private theorem markedWidthInfimum_of_obstruction
+    (hcutoff : LCutoffWidth.cutoffWidth_spec)
+    (block : ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : Limits.FreeUltrafilter}
+      {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
+      MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → Scales.IsScale U r →
+      LEntries.FirstEntrySource c Γ μ E → LEntries.IsEntryRadius c U r α →
+      LEntries.IsEntryDistributionLimit c U r α E ν →
+      ∀ (m : ℕ) (w : ℂ) (x : ℕ → ℂ), w ∈ LEntries.entrySupport ν →
+      (∀ n, x n ∈ E) →
+      (∀ n, Field.IsLebesguePoint μ (x n) ∧ ‖μ (x n)‖ = 1) →
+      (∃ a b : ℝ, 0 < a ∧ (∀ n, a ≤ ‖x n‖ ∧ ‖x n‖ ≤ b) ∧
+        ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧
+          ∀ n s, 0 < s → s < δ → |Field.meanNormError μ (x n) s| < ε) →
+      let l := Limits.freeFilter U
+      let Q n := LEntries.orbitFirstEntryTime c r α n (x n)
+      let y n i := CPuzzleDef.lagPoint c (x n) (Q n) i
+      let W n i := CWidthDef.relativeWidth c Γ (x n) (Q n) m i
+      (∀ᶠ n in l, 1 ≤ Q n) → w ≠ 0 →
+      Tendsto (fun n => y n 0 / (r n : ℂ)) l (𝓝 w) →
+      (∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in l, ∀ i, 1 ≤ i → i ≤ Q n → κ * r n ≤ ‖y n i‖) →
+      ¬ ∃ γ : ℝ, 0 < γ ∧ ∀ i ∈ Scales.effectiveTimes c U r,
+        (∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n) →
+        ∃ L : EReal, (γ : EReal) ≤ L ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 L)) :
     LInfimum.markedWidthInfimum_type := by
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark l Q W I L
   obtain ⟨hw, hx, hentry⟩ := hmark
   let : l.NeBot := U.1.neBot
-  have hwB : w ∈ MSingularSet.closedSingularSet c U r :=
-    (hsupport hreg hΓ hE hr hα hν).1 hw
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
   have hnorm : ‖w‖ = α := (entrySupportCircle hΓ.1 hE hr hα hν).2.2.2 hw
   have hw₀ : w ≠ 0 := norm_pos_iff.mp (hnorm ▸ hαpos)
@@ -81,12 +101,19 @@ theorem markedWidthInfimum_conditional
         div_nonneg (integral_nonneg fun z => norm_nonneg _) (by positivity)
       rw [abs_of_nonneg hnonneg]
       exact (le_csSup hbounded hmem).trans_lt hlt
-  have htest := hcriterion c μ Γ U r x Q m w hreg hΓ hr hLeb (Or.inr huniform)
+  have hnoCommon := block hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     hQ hw₀ hterminal ⟨α, hαpos, hlags⟩
-  have hnoCommon := fun h => (htest.1.mpr h) hwB
   have hQsmall (ε : ℝ) (hε : 0 < ε) : ∀ᶠ n in l, W n (Q n) < ε := by
-    have h : ∀ᶠ n in U.1, ¬ ε ≤ W n (Q n) :=
-      Ultrafilter.eventually_not.mpr fun h => hnoCommon (htest.2.1 ⟨ε, hε, h⟩)
+    have h : ∀ᶠ n in U.1, ¬ ε ≤ W n (Q n) := by
+      apply Ultrafilter.eventually_not.mpr
+      intro hbound
+      refine hnoCommon ⟨ε, hε, fun i _ hi => ?_⟩
+      let F := U.1.map (fun n => (W n (i n) : EReal))
+      have ht : Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 F.lim) := F.le_nhds_lim
+      refine ⟨F.lim, ge_of_tendsto ht ?_, ht⟩
+      filter_upwards [hbound, hi] with n hn hni
+      exact EReal.coe_le_coe_iff.mpr
+        (hn.trans (relative_width_antitone c Γ (x n) (Q n) m hni.2))
     exact h.mono fun _ hn => lt_of_not_ge hn
   have hQlim : Tendsto (fun n => W n (Q n)) l (𝓝 0) :=
     tendsto_order.2 ⟨fun _ ha => Eventually.of_forall fun n =>
@@ -143,7 +170,32 @@ theorem markedWidthInfimum_conditional
         Finset.inf_le (Finset.Icc_subset_Icc le_rfl hqi hj)
     exact hs.not_ge (hb (Q n) hq le_rfl (ht.trans hbQ))
 
-end YeChenExp
+theorem markedWidthInfimum_conditional
+    (hcriterion : L191.commonInverseRadius_type)
+    (hsupport : L231.entrySupport_subset_closedSingularSet_type)
+    (hcutoff : LCutoffWidth.cutoffWidth_spec) :
+    LInfimum.markedWidthInfimum_type := by
+  refine markedWidthInfimum_of_obstruction hcutoff ?_
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
+    l Q y W hQ hw₀ hterm haway hbound
+  have htest := hcriterion c μ Γ U r x Q m w hreg hΓ hr hLeb
+    (Or.inr huniform) hQ hw₀ hterm haway
+  exact (htest.1.mpr hbound) ((hsupport hreg hΓ hE hr hα hν).1 hw)
 
-theorem _root_.«YeChenExp».«markedWidthInfimum» : _root_.«Specs».«YeChenExp».«LInfimum».«markedWidthInfimum_type» :=
-  @_root_.«YeChenExp».«markedWidthInfimum_conditional» (@_root_.«YeChenExp».«commonInverseRadius») (@_root_.«YeChenExp».«entrySupport_subset_closedSingularSet») (@_root_.«YeChenExp».«cutoffWidth»)
+theorem markedWidthInfimum : LInfimum.markedWidthInfimum_type := by
+  refine markedWidthInfimum_of_obstruction cutoffWidth ?_
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
+    l Q y W hQ hw₀ hterm haway hbound
+  have hsource := uniform_source hLeb (Or.inr huniform)
+    ⟨0, fun h => hE.2.2.2.1 (h ▸ subset_closure (hx 0))⟩
+  obtain ⟨D, s, hs, hD, _, hlim, _, hsep, _⟩ :=
+    width_return c μ Γ U r x Q m w hreg hΓ hr hsource hQ hw₀ hterm haway hbound
+  have hwD : w ∈ LReturns.identityConvergenceSet c U r D :=
+    mem_sUnion.mpr ⟨Metric.ball w s, ⟨w, s, hs, rfl, hlim⟩, Metric.mem_ball_self hs⟩
+  obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
+    returnDomain_component hreg hΓ hr hw₀ (hD.mono fun _ hn => hn.1) hwD hsep
+  exact marked_entry_excludes_component exclusion_of_rotations
+    limiting_automorphisms_parabolic fixed_disk_vanishing_area hΓ hE hr hα hν
+    hw hx hterm hdata (mem_connectedComponentIn hwd)
+
+end YeChenExp

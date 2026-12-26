@@ -274,155 +274,9 @@ private theorem flightRescaled_small {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
 
 
 open MeasureTheory GermSpec
-open private chartInverse_left chartInverse_right coordinateMap_holomorphic moving_point_limit
-  flightCompactSource flightFullConvergence iterate_split doubleOrder from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFlightLimit
-open private prefix_bounded prefix_derivative_lower bounded_holomorphic_ultralimit
-  univalent_limit_on_smaller_disk prepended_iterate_holomorphic lebesgueValue_of_flight
+open private chartInverse_left chartInverse_right coordinateMap_holomorphic flightKernelLimit from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFlightLimit
+open private prependedField prependedLimitAt prepended_iterate_holomorphic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPrepended
-open private physical_derivative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
-
-private theorem flightSourceChart {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
-    (a : CriticalFlightData f u) :
-    ∃ (c : SphereCoordinate) (v ω : UnitPhase),
-      (∃ x ∈ (sphereCoordinate c).source, Tendsto a.source (freeFilter u) (𝓝 x)) ∧
-      (∀ᶠ n in freeFilter u, a.source n ∈ (sphereCoordinate c).source) ∧
-      CoefficientTendstoLocallyL1 (freeFilter u) (fun _ => univ)
-        (fun n => planeSphereBeltramiPull (A c v (a.source n) (prependedRadius a n)) a.μ)
-        univ (fun _ => (ω : ℂ)) := by
-  have hcase := a.source_case
-  obtain ⟨_, hρ, hg⟩ := prependedGeometry a
-  cases h : a.witnessPrefix with
-  | none =>
-    rw [h] at hcase hg
-    obtain ⟨ω, hω⟩ := hcase
-    have hx (n : ℕ) : a.source n = a.p.val := by simp [CriticalFlightData.source, h]
-    refine ⟨a.pCoord, a.pPhase, ω, ⟨a.p.val, a.p_in_chart, ?_⟩,
-      Eventually.of_forall fun n => hx n ▸ a.p_in_chart, ?_⟩
-    · exact tendsto_const_nhds.congr (fun n => (hx n).symm)
-    · simpa only [hg, hx] using hω
-  | some b =>
-    rw [h] at hg
-    obtain ⟨_, hbig⟩ := hg
-    obtain ⟨c, ω, hω⟩ := lebesgueValue_of_flight a.xStar_lebesgue
-    have hd := hbig.2.trans_tendsto hρ
-    have hx : Tendsto a.source (freeFilter u) (𝓝 a.xStar) :=
-      tendsto_iff_dist_tendsto_zero.mpr (by simpa only [sphericalSpace_dist] using hd)
-    have hc := hx.eventually (((localPhysicalRotations.2 c ω).1).mem_nhds hω.1)
-    let v : UnitPhase := ⟨1, norm_one⟩
-    refine ⟨c, v, ω, ⟨a.xStar, hω.1, hx⟩, hc, ?_⟩
-    simpa [v, CoefficientSpec.beltramiPullValue] using
-      lebesgueMark_blowup (freeFilter u) c v a.μ a.xStar (ω : ℂ)
-        a.normalized.2 hω ω.property a.source (prependedRadius a) hc hρ hbig
-
-/-- Convergence of the incoming prefix in the selected source chart. -/
-private theorem flightPrefixConvergence {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
-    (a : CriticalFlightData f u) (c : SphereCoordinate) (v : UnitPhase)
-    (hc : ∀ᶠ n in freeFilter u, a.source n ∈ (sphereCoordinate c).source) :
-    let P := fun n => A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n)
-    let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
-    let H := fun n => ratIterate f (a.prefixLength n) ∘ Sₙ n
-    let D := fun n => H n ⁻¹' chartInverseDomain univ (P n)
-    let G := fun n => chartInverse univ (P n) ∘ H n
-    ∃ R : ℝ, ∃ g : ℂ → ℂ, 0 < R ∧ g 0 = 0 ∧ UnivalentOn (disk 0 R) g ∧
-      HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u) D G (disk 0 R) g ∧
-      ∀ᶠ n in freeFilter u, UnivalentOn (disk 0 R) (G n) := by
-  intro P Sₙ H D G
-  letI : (freeFilter u).NeBot := u.val.neBot
-  obtain ⟨R, C, hR, hC, hbound⟩ := prefix_bounded a c v hc
-  obtain ⟨κ, hκ, hκn⟩ := prefix_derivative_lower a
-  have hpos := (criticalFlightRegularSource a).1.mono fun _ h => h.1
-  have hactual : ∀ᶠ n in freeFilter u, Holomorphic (M := .plane) (N := .plane) (D n) (G n) ∧
-      disk 0 R ⊆ D n ∧ G n 0 = 0 ∧ κ ≤ ‖deriv (G n) 0‖ ∧
-      ∀ z ∈ disk 0 R, ‖G n z‖ ≤ C := by
-    filter_upwards [hpos, (prependedGeometry a).1, hc, hbound, hκn] with n hs hg hcn hb hlo
-    have hS := physicalHolomorphic c v (a.source n) hg.2.2.2
-    have hP := physicalHolomorphic a.pCoord a.pPhase a.p.val hs
-    have hH := Germs.holomorphic_comp hS (prepended_iterate_holomorphic f (a.prefixLength n))
-      (mapsTo_univ _ _)
-    have hG : Holomorphic (M := .plane) (N := .plane) (D n) (G n) := by
-      have h := coordinateMap_holomorphic hP (physicalChart_injective _ _ _ _ hs) hH isOpen_univ
-      rw [univ_inter] at h
-      have hd : D n = H n ⁻¹' range (P n) := by
-        change H n ⁻¹' (P n '' univ) = _
-        rw [image_univ]
-      rw [hd]
-      exact h
-    have hD : disk 0 R ⊆ D n := by
-      intro z hz
-      obtain ⟨w, _, hw⟩ := hb z hz
-      exact ⟨w, mem_univ _, hw⟩
-    have hSP : Sₙ n 0 = a.source n := physical_center c v (a.source n) hcn (prependedRadius a n)
-    have hPP : P n 0 = a.p.val := physical_center a.pCoord a.pPhase a.p.val a.p_in_chart
-      (a.toCriticalFlightSegment.sourceRadius n)
-    have hH0 : H n 0 = P n 0 := by
-      change ratIterate f (a.prefixLength n) (Sₙ n 0) = _
-      exact (congrArg (ratIterate f (a.prefixLength n)) hSP).trans
-        (hg.2.2.1.trans hPP.symm)
-    have hG0 : G n 0 = 0 := by
-      change chartInverse univ (P n) (H n 0) = 0
-      rw [hH0]
-      exact chartInverse_left hs 0
-    have h0 := hD (Metric.mem_ball_self hR)
-    have hPG : EqOn (P n ∘ G n) (H n) (D n) := by
-      intro z hz
-      change H n z ∈ P n '' univ at hz
-      exact chartInverse_right (by rwa [image_univ] at hz)
-    have hnorm :
-        derivativeNorm (M := .plane) (N := .sphere) (P n ∘ G n) 0 =
-        derivativeNorm (M := .plane) (N := .sphere) (H n) 0 := by
-      have hPGh := Germs.holomorphic_comp hG hP (mapsTo_univ _ _)
-      refine tendsto_nhds_unique (Germs.derivative_norm_distance_limit hPGh h0) ?_
-      apply (Germs.derivative_norm_distance_limit hH (mem_univ 0)).congr'
-      filter_upwards [nhdsWithin_le_nhds (hG.1.mem_nhds h0)] with z hz
-      rw [hPG hz, hPG h0]
-      rfl
-    have hcomp := Germs.derivative_norm_comp hG hP (mapsTo_univ _ _) h0
-    have hi := Germs.derivative_norm_comp hS (prepended_iterate_holomorphic f (a.prefixLength n))
-      (mapsTo_univ _ _) (mem_univ (0 : ℂ))
-    rw [hnorm] at hcomp
-    change derivativeNorm (M := .plane) (N := .sphere) (H n) 0 = _ at hi
-    rw [hi, hG0] at hcomp
-    change sphereSphericalDeriv (ratIterate f (a.prefixLength n)) (Sₙ n 0) *
-      planeSphericalDeriv (Sₙ n) 0 = planeSphericalDeriv (P n) 0 * ‖deriv (G n) 0‖ at hcomp
-    have hSd : planeSphericalDeriv (Sₙ n) 0 = prependedRadius a n :=
-      by
-        have hd := physical_derivative c v (a.source n) hcn _ hg.2.2.2 0
-        change planeSphericalDeriv (Sₙ n) 0 = _ at hd
-        simpa using hd
-    have hPd : planeSphericalDeriv (P n) 0 = a.toCriticalFlightSegment.sourceRadius n :=
-      by
-        have hd := physical_derivative a.pCoord a.pPhase a.p.val a.p_in_chart _ hs 0
-        change planeSphericalDeriv (P n) 0 = _ at hd
-        simpa using hd
-    rw [hSP, hSd, hPd] at hcomp
-    refine ⟨hG, hD, hG0, ?_, ?_⟩
-    · apply le_of_mul_le_mul_left _ hs
-      calc
-        a.toCriticalFlightSegment.sourceRadius n * κ =
-            κ * a.toCriticalFlightSegment.sourceRadius n := mul_comm _ _
-        _ ≤ DiskSpec.sphereSphericalDeriv (ratIterate f (a.prefixLength n)) (a.source n) *
-            prependedRadius a n := hlo
-        _ = _ := hcomp
-    · intro z hz
-      obtain ⟨w, hw, he⟩ := hb z hz
-      have he' : P n w = H n z := he
-      change ‖chartInverse univ (P n) (H n z)‖ ≤ C
-      have hleft : chartInverse univ (P n) (P n w) = w :=
-        chartInverse_left (c := a.pCoord) (v := a.pPhase) (x := a.p.val) hs w
-      rwa [← he', hleft]
-  have hlocal : ∀ᶠ n in freeFilter u, HolomorphicOn (disk 0 R) (G n) :=
-    hactual.mono fun _ h => ⟨Metric.isOpen_ball, fun z hz => h.1.2 z (h.2.1 hz)⟩
-  obtain ⟨g, hg, hlim⟩ := bounded_holomorphic_ultralimit u Metric.isOpen_ball G C hC.le
-    ((hlocal.and hactual).mono fun _ hn => ⟨hn.1, hn.2.2.2.2.2⟩)
-  obtain ⟨r, hr, hrR, hg0, hgu, huniv⟩ := univalent_limit_on_smaller_disk hR hκ hlocal
-    (hactual.mono fun _ h => h.2.2.1) (hactual.mono fun _ h => h.2.2.2.1) hg hlim
-  refine ⟨r, g, hr, hg0, hgu, ⟨Metric.isOpen_ball, hactual.mono fun _ h => h.1, ?_, ?_⟩, huniv⟩
-  · exact fun _ _ hK => hactual.mono fun _ h => hK.trans ((Metric.ball_subset_ball hrR).trans h.2.1)
-  · intro K hK hKr ε hε
-    have he := (tendstoLocallyUniformlyOn_iff_forall_isCompact hg.1).mp hlim
-      K (hKr.trans (Metric.ball_subset_ball hrR)) hK
-    filter_upwards [Metric.tendstoUniformlyOn_iff.mp he ε hε] with n hn z hz
-    simpa only [GermSpec.distance, dist_comm] using hn z hz
 
 open private localL1_congr from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAngleTransport
 
@@ -441,11 +295,14 @@ private theorem flightRescaled_common {d : ℕ} {f : Rat d} {u : FreeUltrafilter
     (hpast : HasRescaledPastClearance (flightRescaled a c v ω E F τ))
     (hF : let h := flightRescaled a c v ω E F τ
       let H := fun n => ratIterate f (a.totalLength n) ∘ A c v (a.source n) (prependedRadius a n)
-      HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
-        (fun n => H n ⁻¹' range (HiRescaledSpec.RescaledHistory.terminalChart h n))
-        (fun n => chartInverse univ (HiRescaledSpec.RescaledHistory.terminalChart h n) ∘ H n) (pointedKernel E) F) :
+      ∃ D : ℕ → Set ℂ,
+        HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u) D
+          (fun n => chartInverse univ (HiRescaledSpec.RescaledHistory.terminalChart h n) ∘ H n)
+          (pointedKernel E) F ∧
+        ∀ n, D n ⊆ H n ⁻¹' range (HiRescaledSpec.RescaledHistory.terminalChart h n)) :
     HasRescaledHistory (flightRescaled a c v ω E F τ) := by
   letI : (freeFilter u).NeBot := u.val.neBot
+  obtain ⟨D, hF, hD⟩ := hF
   let h := flightRescaled a c v ω E F τ
   have he := flightRescaled_source a c v ω E F τ
   obtain ⟨x, hxc, hxt⟩ := hx
@@ -483,7 +340,7 @@ private theorem flightRescaled_common {d : ℕ} {f : Rat d} {u : FreeUltrafilter
       have hlen : (h.levels.history n).length = a.totalLength n := hn.2.1
       change K ⊆ HiRescaledSpec.RescaledHistory.prefixDomain h 0 n
       simpa only [HiRescaledSpec.RescaledHistory.prefixDomain, HiRescaledSpec.RescaledHistory.physicalPrefix,
-        Nat.sub_zero, hsrc n hn, hlen] using hf
+        Nat.sub_zero, hsrc n hn, hlen] using hf.trans (hD n)
     · intro K hk hKB ε hε
       filter_upwards [he, hF.2.2.2 K hk hKB ε hε] with n hn hf
       have hlen : (h.levels.history n).length = a.totalLength n := hn.2.1
@@ -711,95 +568,8 @@ private theorem flight_target_transition {d : ℕ} {f : Rat d} {u : FreeUltrafil
       chartInverse_left (c := a.qCoord) (v := a.qPhase) (x := a.q.val) htn.2.2.2.1 _
     exact hleft.symm ▸ hcn z hz
 
-open private degree_one_of_injOn componentwiseNonconstant_of_injOn compact_convergence_complex
+open private componentwiseNonconstant_of_injOn
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
-
-private theorem flightLimitGerm {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
-    (a : CriticalFlightData f u) (c : SphereCoordinate) (v yPhase : UnitPhase)
-    {B : Set ℂ} {F : ℂ → ℂ} (h0 : (0 : ℂ) ∈ B)
-    (hF : let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
-      let Q := fun n => A a.qCoord yPhase (a.toCriticalFlightSegment.landing n)
-        (a.toCriticalFlightSegment.suffixWidth n)
-      let H := fun n => ratIterate f (a.totalLength n) ∘ Sₙ n
-      HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
-        (fun n => (Sₙ n ⁻¹' a.toCriticalFlightSegment.level n (a.totalLength n)) ∩
-          H n ⁻¹' range (Q n))
-        (fun n => chartInverse univ (Q n) ∘ H n) B F)
-    {R : ℝ} (hR : 0 < R) {G : ℂ → ℂ} (hG0 : G 0 = 0) (huG : UnivalentOn (disk 0 R) G)
-    (hG : let P := fun n => A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n)
-      let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
-      let H := fun n => ratIterate f (a.prefixLength n) ∘ Sₙ n
-      HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
-        (fun n => H n ⁻¹' chartInverseDomain univ (P n))
-        (fun n => chartInverse univ (P n) ∘ H n) (disk 0 R) G) :
-    F 0 = 0 ∧ DegreeDefsSpec.planeLocalDegree F 0 = 2 := by
-  letI : (freeFilter u).NeBot := u.val.neBot
-  obtain ⟨k, hk⟩ := (localPhysicalRotations.1 a.toCriticalFlightSegment.criticalValue)
-  let vp : UnitPhase := ⟨1, norm_one⟩
-  obtain ⟨_, ⟨r, hr, T, hT, _, hT0, hTd⟩, _, _⟩ :=
-    criticalFlightSuffixLimit a k vp yPhase hk
-  obtain ⟨b, hb, hK⟩ := criticalFlightQuadraticLimit a k vp hk
-  have hr0 : (0 : ℂ) ∈ disk 0 r := Metric.mem_ball_self hr
-  have hR0 : (0 : ℂ) ∈ disk 0 R := Metric.mem_ball_self hR
-  have analytic_at {W : Set ℂ} {g : ℂ → ℂ}
-      (h : Holomorphic (M := .plane) (N := .plane) W g) {z : ℂ} (hz : z ∈ W) :
-      AnalyticAt ℂ g z :=
-    (show DifferentiableOn ℂ g W from fun _ hz => (h.2 _ hz).differentiableWithinAt).analyticOnNhd h.1 _ hz
-  have haG := analytic_at (holomorphicLimit hG) hR0
-  have haT := analytic_at (holomorphicLimit hT) hr0
-  have haF := analytic_at (holomorphicLimit hF) h0
-  have hdG : deriv G 0 ≠ 0 := by
-    have hd := degree_one_of_injOn (holomorphicLimit hG) huG.2 hR0
-    intro h
-    have hc := (Germs.derivative_order (M := .plane) (N := .plane) () ()
-      (holomorphicLimit hG) (componentwiseNonconstant_of_injOn (M := .plane) (N := .plane)
-        Metric.isOpen_ball huG.2) hR0 trivial trivial).2.mpr h
-    exact (lt_irrefl (1 : ℕ)) (hd ▸ hc.2)
-  refine doubleOrder haF haT haG hT0 hG0 (fun h => by simp [h] at hTd) hdG hb ?_
-  let J := fun z => b * G z ^ 2
-  have hJ : Tendsto J (𝓝 0) (𝓝 0) := by
-    have ht : ContinuousAt J 0 := continuousAt_const.mul (haG.continuousAt.pow 2)
-    simpa only [show J 0 = 0 by simp [J, hG0]] using ht.tendsto
-  filter_upwards [hF.1.mem_nhds h0, Metric.isOpen_ball.mem_nhds hR0,
-    hJ.eventually (Metric.isOpen_ball.mem_nhds hr0)] with z hz hzG hzT
-  have hGz := (compact_convergence_complex hG.1 hG.2.2).tendsto_at hzG
-  obtain ⟨hKz, hkz⟩ := moving_point_limit (mem_univ (G z)) hK
-    (continuousAt_const.mul (continuous_id.continuousAt.pow 2)) hGz
-  obtain ⟨hTz, ht_z⟩ := moving_point_limit hzT hT
-    (analytic_at (holomorphicLimit hT) hzT).continuousAt hKz
-  apply tendsto_nhds_unique ((compact_convergence_complex hF.1 hF.2.2).tendsto_at hz)
-  apply hTz.congr'
-  have hGd := hG.2.2.1 {z} isCompact_singleton (singleton_subset_iff.mpr hzG)
-  filter_upwards [hGd, hkz] with n hn hkz
-  let Sₙ := A c v (a.source n) (prependedRadius a n)
-  let P := A a.pCoord a.pPhase a.p.val (a.toCriticalFlightSegment.sourceRadius n)
-  let V := A k vp a.toCriticalFlightSegment.criticalValue (a.toCriticalFlightSegment.suffixRadius n)
-  let Q := A a.qCoord yPhase (a.toCriticalFlightSegment.landing n)
-    (a.toCriticalFlightSegment.suffixWidth n)
-  let g := chartInverse univ P (ratIterate f (a.prefixLength n) (Sₙ z))
-  let j := chartInverse univ V (f.val (P g))
-  have hg : P g = ratIterate f (a.prefixLength n) (Sₙ z) :=
-    chartInverse_right (by
-      have hmem : ratIterate f (a.prefixLength n) (Sₙ z) ∈ chartInverseDomain univ P :=
-        hn (mem_singleton z)
-      simpa only [LimitSpec.chartInverseDomain, image_univ] using hmem)
-  have hj : V j = f.val (P g) := chartInverse_right hkz
-  change chartInverse univ Q (ratIterate f (a.toCriticalFlightSegment.length n - 1) (V j)) =
-    chartInverse univ Q (ratIterate f (a.totalLength n) (Sₙ z))
-  rw [hj, hg]
-  have hm : 0 < a.toCriticalFlightSegment.length n := (a.levels.history n).length_pos
-  have hN : a.totalLength n =
-      (a.toCriticalFlightSegment.length n - 1) + (1 + a.prefixLength n) := by
-    dsimp only [CriticalFlightData.totalLength]
-    omega
-  rw [hN]
-  congr 1
-  calc
-    _ = ratIterate f (a.toCriticalFlightSegment.length n - 1)
-        (ratIterate f (1 + a.prefixLength n) (Sₙ z)) := by
-      exact congrArg (ratIterate f (a.toCriticalFlightSegment.length n - 1))
-        (iterate_split f 1 (a.prefixLength n) (Sₙ z)).symm
-    _ = _ := (iterate_split f _ _ _).symm
 
 /-- A holomorphic germ of local degree two has a regular point in every
 sufficiently small disk around its marked point. -/
@@ -1010,42 +780,26 @@ theorem criticalFlightTransfer_conditional
   let seg := a.toCriticalFlightSegment
   let yPhase : UnitPhase := a.qPhase
   obtain ⟨k, hk⟩ := localPhysicalRotations.1 seg.criticalValue
-  obtain ⟨⟨C, hC, hwidth⟩, _, _, hAngularWidth⟩ :=
+  obtain ⟨⟨C, _, hwidth⟩, _, _, hAngularWidth⟩ :=
     criticalFlightSuffixLimit a k yPhase yPhase hk
   have hw := hwidth.mono fun _ hn => hn.1
   obtain ⟨_, _, ht⟩ := a.target
   have hr := ht.mono fun _ hn => hn.2.2.2.1
-  obtain ⟨c, v, ω, hx, hc, hfield⟩ := flightSourceChart a
-  obtain ⟨R, G, hR, hG0, hGu, hG, hGn⟩ := flightPrefixConvergence a c v hc
+  obtain ⟨c, v, ω, hx, hc, hfield⟩ := prependedField a
+  obtain ⟨R, G, hR, hG0, hGu, hG, hGn⟩ := prependedLimitAt a c v hc
   obtain ⟨ε, hε, _, hclear⟩ := criticalFlightClearance a c v R G hR hc hG0 hGu hG hGn
   obtain ⟨E, hE, hHaus⟩ := flight_kernel a c v
-  obtain ⟨h0, hB, hdist⟩ := flightCompactSource a c v E hc hE hHaus
-  obtain ⟨F, hF⟩ := flightFullConvergence a yPhase v c E hB hdist ⟨C, hC, hwidth⟩
+  obtain ⟨h0, F, hF, hF0, hdeg⟩ :=
+    flightKernelLimit criticalFlightRegularSource criticalFlightSquareScales
+      criticalFlightSuffixLimit a yPhase c v hc hR hG0 hGu hG E hE hHaus
   have hB0 : (0 : ℂ) ∈ pointedKernel E := mem_connectedComponentIn h0
-  have ⟨hF0, hdeg⟩ := flightLimitGerm a c v yPhase hB0 hF hR hG0 hGu hG
   obtain ⟨z, hz, hzε, hz0, hregular⟩ := flight_regular_test (holomorphicLimit hF) hB0 hdeg hε
   obtain ⟨γ, hγ, hpast⟩ := hclear z hzε hz0
-  let Sₙ := fun n => A c v (a.source n) (prependedRadius a n)
-  let Q := fun n => A a.qCoord yPhase (seg.landing n) (seg.suffixWidth n)
-  let H := fun n => ratIterate f (a.totalLength n) ∘ Sₙ n
-  have hFull : HolomorphicConvergence (M := .plane) (N := .plane) (freeFilter u)
-      (fun n => H n ⁻¹' range (Q n)) (fun n => chartInverse univ (Q n) ∘ H n)
-      (pointedKernel E) F := by
-    refine ⟨hB, ?_, ?_, hF.2.2.2⟩
-    · filter_upwards [hw, (prependedGeometry a).1] with n hwn hn
-      have hH := Germs.holomorphic_comp (physicalHolomorphic c v (a.source n) hn.2.2.2)
-        (prepended_iterate_holomorphic f (a.totalLength n)) (mapsTo_univ _ _)
-      have h := coordinateMap_holomorphic (physicalHolomorphic a.qCoord yPhase (seg.landing n) hwn)
-        (physicalChart_injective a.qCoord yPhase (seg.landing n) (seg.suffixWidth n) hwn) hH isOpen_univ
-      rw [univ_inter] at h
-      exact h
-    · intro K hK hKB
-      exact (hF.2.2.1 K hK hKB).mono fun n hn z hz => (hn hz).2
   have hnotSmall : ¬ ScaleIsLittleO (freeFilter u) seg.suffixWidth a.r := by
     intro hsmall
     let τ := RescaledTerminal.smallerScale a.qCoord yPhase seg.landing seg.suffixWidth a.firstClearanceTime
     have hp := flightRescaled_past a c v ω E F τ rfl hz hregular hγ hpast
-    have hh := flightRescaled_common a c v ω E F τ hx hc hE h0 hHaus hfield hp hFull
+    have hh := flightRescaled_common a c v ω E F τ hx hc hE h0 hHaus hfield hp ⟨_, hF, fun _ => inter_subset_right⟩
     exact small (flightRescaled_small a c v ω yPhase E F hw hsmall hh)
   obtain ⟨b, hb, hlower⟩ := flight_width_lower hw hr hnotSmall
   have hscale : ScalesComparable (freeFilter u) seg.suffixWidth a.r := by
@@ -1079,7 +833,7 @@ theorem criticalFlightTransfer_conditional
     symm
     simp [CriticalFlightData.firstClearanceTime, hpref, flightRescaled, HiRescaledSpec.RescaledHistory.startTime]
   have hp := flightRescaled_past a c v ω E F' .positiveScale ht0 hz hzreg hγ hpast
-  have hh := flightRescaled_common a c v ω E F' .positiveScale hx hc hE h0 hHaus hfield hp hF'
+  have hh := flightRescaled_common a c v ω E F' .positiveScale hx hc hE h0 hHaus hfield hp ⟨_, hF', fun _ => Subset.rfl⟩
   exact flightRescaled_witness positive a c v ω E F' hh (by simp [F', hF0]) hpref
 
 end YeChenII

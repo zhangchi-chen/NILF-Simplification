@@ -21,6 +21,7 @@ open private isOpen_depthHalfPlane logCoordinate logCoordinate_mem chart_depth n
   from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLogStep
 open private chart_mem chart_regular chart_projection recenteredChart recenterCoord recenterCoord_real
   from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLiftLocal
+open private log_cayley_diff from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
 
 private theorem recovery_of_chart {N : ℝ} {U : Set ℂ} {G : ℂ → ℂ} {x : ℂ}
     (hN : 1 < N) (hG : D12Complex.HolomorphicOn U G) (c : CLiftChart N U G x) :
@@ -171,6 +172,24 @@ private theorem disk_data_of_annulus {ι : Type} {l : Ultrafilter ι} {param : �
   exact ⟨hc.2.2.2.2.2.2.1.2.1, positive_returnHeight hi.1 hi.2 ha hb⟩
 
 
+private theorem logLift_equations {D W : Set ℂ} {g φ ψ J : ℂ → ℂ} {z : ℂ}
+    (hφ : D12Complex.BiholomorphicPair D unitDisk φ ψ)
+    (hhalf : W ⊆ depthHalfPlane) (hδ : 0 < depthDelta φ z)
+    (heq : EqOn (g ∘ J) (depthLogChart φ ψ z) W) :
+    MapsTo J W (g ⁻¹' D) ∧ ∀ v ∈ W,
+      (φ ∘ g) (J v) = Complex.exp (Complex.I * (depthAngle φ z : ℂ) -
+        (depthDelta φ z : ℂ) * v) := by
+  have h (v : ℂ) (hv : v ∈ W) :
+      g (J v) = ψ (logCoordinate φ z v) := heq hv
+  constructor
+  · intro v hv
+    change g (J v) ∈ D
+    rw [h v hv]
+    exact hφ.2.2.2.1 (logCoordinate_mem hδ (hhalf hv))
+  · intro v hv
+    rw [comp_apply, h v hv, hφ.2.2.2.2.2 (logCoordinate_mem hδ (hhalf hv))]
+    simp only [logCoordinate, mul_comm Complex.I]
+
 private theorem compatible_stretch_of_normalization
     {ι : Type} {l : Ultrafilter ι} {param : ℂ} {μ : ℂ → ℂ} {D : ι → Set ℂ}
     {φ ψ : ι → ℂ → ℂ} {H : ι → ℝ} {x z : ι → ℂ} {k T : ι → ℕ}
@@ -178,7 +197,30 @@ private theorem compatible_stretch_of_normalization
     (hD : ∀ᶠ i in l.toFilter, D12Complex.BiholomorphicPair (D i) unitDisk (φ i) (ψ i) ∧ 0 < H i)
     (hz : ∀ᶠ i in l.toFilter, z i ∈ D i)
     (hn : LiftNormalization l param μ φ ψ x z k T) :
-    LiftedStretch l param D φ ψ H x z k T := by
+    let f := Exp.f param
+    let Λ := fun i => depthLogChart (φ i) (ψ i) (z i)
+    let δ := fun i => depthDelta (φ i) (z i)
+    let U := fun i => (f^[k i]) ⁻¹' D i
+    let G := fun i => φ i ∘ (f^[k i])
+    Tendsto δ l.toFilter (𝓝 0) ∧
+    (∀ᶠ i in l.toFilter, 0 < δ i ∧ Λ i 1 = z i) ∧
+    ∃ J : ι → ℂ → ℂ,
+      (∀ R, StretchNeighborhood R → ∀ᶠ i in l.toFilter,
+        J i 1 = x i ∧ UnivalentOn R (J i) ∧
+        EqOn ((f^[k i]) ∘ J i) (Λ i) R ∧ UnivalentOn R ((f^[k i + T i]) ∘ J i)) ∧
+      ∀ N : ℝ, 1 < N →
+        Tendsto (fun i => J i (N : ℂ) - x i) l.toFilter (𝓝 0) ∧
+        Tendsto (fun i => deriv (J i) (N : ℂ) / deriv (J i) 1)
+          l.toFilter (𝓝 1) ∧
+        ∃ F : ι → ℂ → ℂ,
+          (∀ᶠ i in l.toFilter,
+            depth (D i) (φ i) (H i) ((f^[k i]) (J i (N : ℂ))) =
+              ENNReal.ofReal N * depth (D i) (φ i) (H i) (z i) ∧
+            LocalRadialStretch N (U i) (G i) (J i) (F i) (x i) ∧
+            F i (x i) = J i (N : ℂ) ∧
+            Jac (F i) (x i) = N * ‖deriv (J i) (N : ℂ) / deriv (J i) 1‖ ^ 2 ∧
+            ReverseRadialRecovery N (U i) (G i) (J i) (x i)) ∧
+          Tendsto (fun i => Jac (F i) (x i)) l.toFilter (𝓝 N) := by
   obtain ⟨s, L, Q, _, A, B, hL, _, hsmall, _, _, _, _, _, _, _, _, hδ, hzero, hA, hAff, hconv⟩ := hn
   let f := Exp.f param
   let Λ i := depthLogChart (φ i) (ψ i) (z i)
@@ -216,18 +258,8 @@ private theorem compatible_stretch_of_normalization
       intro V hV W hW e
       apply hΛu hV hW
       rw [← hΨ V hV, ← hΨ W hW, e]
-    have hCd : ∀ V ∈ R, DifferentiableAt ℂ (C i) V := by
-      obtain ⟨⟨ψInv, hpΨ⟩, _⟩ := depth_normalizedChart_spec hi.1 hzi
-      have heq : EqOn (ψInv ∘ Λ i) (C i) R := by
-        intro V hV
-        rw [comp_apply, ← hΨ V hV]
-        exact hpΨ.2.2.2.2.1 (normalized_formula hi.1 hzi hr.1 hr.2 (hp hV)).1
-      intro V hV
-      have he := logCoordinate_mem hd (hp hV)
-      have hΛd : DifferentiableAt ℂ (Λ i) V :=
-        (hi.1.2.1.2 _ he).comp V (by unfold logCoordinate; fun_prop)
-      exact ((hpΨ.2.1.2 _ (hi.1.2.2.2.1 he)).comp V hΛd).congr_of_eventuallyEq
-        ((show ∀ᶠ w in 𝓝 V, w ∈ R from ho.mem_nhds hV).mono heq.symm)
+    have hCd : ∀ V ∈ R, DifferentiableAt ℂ (C i) V :=
+      fun V hV => log_cayley_diff hr.1 hr.2 (hp hV)
     refine ⟨?_, ⟨⟨ho, ?_⟩, hLu.2.comp hCu hMap⟩, ?_,
       ⟨⟨ho, ?_⟩, hLT.2.comp hCu hMap⟩⟩
     · simp [J, C, h0.2, hx]
@@ -277,6 +309,7 @@ private theorem compatible_stretch_of_normalization
       (((hi.2.1.1.2 _ hv).hasDerivAt.sub_const _).div_const _).deriv
     change deriv (g i ∘ C i) (N : ℂ) / deriv (g i ∘ C i) 1 = _
     rw [hd _ hM, hd _ h1, div_div_div_cancel_right₀ hne]
+  refine ⟨hratio, ?_⟩
   let U i := (f^[k i]) ⁻¹' D i
   let G i := φ i ∘ (f^[k i])
   let Good (i : ι) (F : ℂ → ℂ) : Prop :=
@@ -291,25 +324,9 @@ private theorem compatible_stretch_of_normalization
     have hG : D12Complex.HolomorphicOn (U i) (G i) :=
       ⟨hi.1.1.1.preimage (hf.iterate _).continuous, fun _ hy =>
         (hi.1.1.2 _ hy).comp _ (hf.iterate _ _ )⟩
+    have he := logLift_equations (g := f^[k i]) (J := J i) (z := z i) hi.1 hP hm.1 hJ.2.2
     let c : CLiftChart N (U i) (G i) (x i) :=
-      { θ := depthAngle (φ i) (z i)
-        δ := δ i
-        δ_pos := hm.1
-        domain := R
-        J := J i
-        segment_subset := hseg
-        univalent := hJ.2.1
-        mapsTo := fun V hV => by
-          change (f^[k i]) (J i V) ∈ D i
-          rw [show (f^[k i]) (J i V) = Λ i V from hJ.2.2 hV]
-          exact hi.1.2.2.2.1 (logCoordinate_mem hm.1 (hP hV))
-        at_one := hJ.1
-        lift_eq := fun V hV => by
-          change φ i ((f^[k i]) (J i V)) = _
-          rw [show (f^[k i]) (J i V) = Λ i V from hJ.2.2 hV]
-          change φ i (ψ i (logCoordinate (φ i) (z i) V)) = _
-          rw [hi.1.2.2.2.2.2 (logCoordinate_mem hm.1 (hP hV))]
-          simp only [logCoordinate, δ, mul_comm Complex.I] }
+      ⟨depthAngle (φ i) (z i), δ i, hm.1, R, J i, hseg, hJ.2.1, he.1, hJ.1, he.2⟩
     obtain ⟨F, hF, hFx, hJac, hrev⟩ :=
       local_of_chart hN hG (fun _ hu => hi.1.2.2.1 hu) c
     refine ⟨F, show Good i F from ⟨?_, hF, hFx, hJac, hrev⟩⟩
@@ -331,16 +348,18 @@ theorem parabolic_lifted_stretch_conditional (normalize : parabolic_lift_normali
   intro ι l param μ Γ E r chart p q d k mark P Pinv a b α γ X c₀ U V c x z φ ψ κ
     hsetup hΓ D hentry hdepth
   obtain ⟨hf, hD⟩ := disk_data_of_annulus hsetup.1
-  exact compatible_stretch_of_normalization hf hD
+  obtain ⟨hd, hm, J, hJ, h⟩ := compatible_stretch_of_normalization hf hD
     (hentry.2.2.mono fun _ hi => hi.2.2.1) (normalize hsetup hΓ hentry hdepth)
+  exact ⟨hd, hm, J, hJ, fun N hN => ⟨(h N hN).1, (h N hN).2.2⟩⟩
 
 theorem affine_lifted_stretch_conditional (normalize : affine_lift_normalization_type) :
     affine_lifted_stretch_type := by
   intro ι l param μ Γ E r chart p q k ζ ξ Z₀ s a b α γ X σ c₀ U V c x z φ ψ κ
     hsetup hΓ D hentry hdepth
   obtain ⟨hf, hD⟩ := disk_data_of_annulus hsetup.1
-  exact compatible_stretch_of_normalization hf hD
+  obtain ⟨hd, hm, J, hJ, h⟩ := compatible_stretch_of_normalization hf hD
     (hentry.2.2.mono fun _ hi => hi.2.2.1) (normalize hsetup hΓ hentry hdepth)
+  exact ⟨hd, hm, J, hJ, fun N hN => ⟨(h N hN).1, (h N hN).2.2⟩⟩
 
 end YeChenExp
 
