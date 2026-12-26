@@ -23,6 +23,9 @@ open Specs.YeChenExp.CPuzzleDef Specs.YeChenExp.CWidthDef Specs.YeChenExp.CHeigh
 open Specs.YeChenExp.CInverse Specs.YeChenExp.LEntries Specs.YeChenExp.Limits
 open Specs.YeChenExp.LMarkedBranches Specs.YeChenExp.Scales
 
+open private no_effective_coincidence from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparated
+open private return_pair_lim return_diagonal from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
+open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 private theorem liftInner {U V : FreeUltrafilter} {P : ℕ → Prop}
     (h : ∀ᶠ n in freeFilter U, P n) :
     ∀ᶠ p in jointFilter (freeFilter V) (freeFilter U), P p.2 :=
@@ -41,7 +44,7 @@ open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.E
 -- The two stages are kept separate so the scale-selection argument uses
 -- only the marked-history estimates and the exact crossing interface.
 private theorem threshold_before_crossing
-    (infimum : markedWidthInfimum_type) (separated : effectiveReturnDistancesSeparated_type)
+    (infimum : markedWidthInfimum_type)
     (returns : smallReturns_type)
     {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
     {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ}
@@ -74,41 +77,26 @@ private theorem threshold_before_crossing
     eventually_curry_iff.mpr (Eventually.of_forall fun h => (hrow h).2)
   have hpass (i : ℕ → ℕ) (hi : i ∈ effectiveTimes c U r) :
       ∀ᶠ p in F, i p.2 < l p := by
-    let j n := max 1 (i n)
-    have hj : j ∈ effectiveTimes c U r := by
-      rcases hi with ⟨δ, hδ, hcut⟩
-      have ht : ∀ᶠ n in freeFilter U, δ * r n < ‖Exp.a c 1‖ := by
-        apply (scale.2.const_mul δ).eventually_lt_const
-        rw [mul_zero]
-        exact norm_pos_iff.mpr (by simpa [Exp.a, Exp.f] using boundary.1)
-      refine ⟨δ, hδ, (hcut.and ht).mono fun n hn => ?_⟩
-      by_cases h : 1 ≤ i n
-      · simpa [j, max_eq_right h] using hn.1
-      · change ENNReal.ofReal (δ * r n) ≤ Exp.b c (max 1 (i n))
-        rw [max_eq_left (show i n ≤ 1 by omega)]
-        change ENNReal.ofReal (δ * r n) ≤
-          (Finset.Icc 1 1).inf (fun j => ENNReal.ofReal ‖Exp.a c j‖)
-        simpa using ENNReal.ofReal_le_ofReal hn.2.le
-    have hpos : ∀ᶠ n in freeFilter U, 1 ≤ j n := Eventually.of_forall fun _ => le_max_left ..
-    obtain ⟨hlim, hconv⟩ := separated reg boundary scale source radius distribution m marked j hj hpos
-    obtain ⟨ε, hε, hεlim⟩ : ∃ ε : ℝ, 0 < ε ∧ (ε : EReal) <
-        limUnder (freeFilter U) (fun n => (minimumReturnDistance c (x n) (r n) (Q n) (j n) : EReal)) := by
-      rcases EReal.lt_iff_exists_real_btwn.mp hlim with ⟨ε, ha, hb⟩
-      exact ⟨ε, by exact_mod_cast ha, hb⟩
-    have hsep := liftInner (V := V) (hconv.eventually_const_lt hεlim)
-    filter_upwards [hsep, hΔ.eventually_lt_const hε, hlag] with p hp hsmall hlp
-    by_contra! hle
-    have hlmem : l p ∈ Finset.Icc 1 (j p.2) :=
-      Finset.mem_Icc.mpr ⟨hlp.1, hle.trans (le_max_right 1 _)⟩
-    have hmin : minimumReturnDistance c (x p.2) (r p.2) (Q p.2) (j p.2) ≤ Δ p.2 (l p) := by
-      unfold minimumReturnDistance Δ
-      rw [dite_eq_left (le_max_left 1 (i p.2))]
-      have hmin := Finset.inf'_le
-        (fun j => ‖rescaledLagPoint c (x p.2) (r p.2) (Q p.2) j -
-          rescaledLagPoint c (x p.2) (r p.2) (Q p.2) 0‖) hlmem
-      exact hmin.trans_eq (congrArg (fun z => ‖rescaledLagPoint c (x p.2) (r p.2) (Q p.2) (l p) - z‖)
-        (rescaledLagPoint_firstEntry c r α p.2 (x p.2)))
-    exact (not_lt_of_ge hmin) (hsmall.trans (EReal.coe_lt_coe_iff.mp hp))
+    -- A failed crossing yields one effective diagonal of positive lags.
+    by_contra hfail
+    have hle : ∀ᶠ p in F, l p ≤ i p.2 := by
+      have hEq : (jointUltrafilter V.1 U.1).toFilter = F := jointUltrafilter_toFilter V.1 U.1
+      rw [← hEq] at hfail ⊢
+      exact (Ultrafilter.eventually_not.mpr hfail).mono fun _ h => le_of_not_gt h
+    let b (p : ℕ × ℕ) := rescaledLagPoint c (x p.2) (r p.2) (Q p.2) (l p)
+    let a (p : ℕ × ℕ) := rescaledFirstEntry c r α p.2 (x p.2)
+    have ha : Tendsto a F (𝓝 w) := return_pair_lim (V := V) (U := U) marked.2.2
+    have hd : Tendsto (fun p => b p - a p) F (𝓝 0) :=
+      tendsto_zero_iff_norm_tendsto_zero.mpr hΔ
+    have hb : Tendsto b F (𝓝 w) := by
+      simpa only [sub_add_cancel, zero_add] using hd.add ha
+    obtain ⟨k, hk, hbk⟩ := return_diagonal (V := V) (U := U)
+      (hle.and hlag) hb
+    let j n := l (k n, n)
+    have hj : j ∈ effectiveTimes c U r :=
+      effectiveTime_of_eventually_le hi (hk.mono fun _ h => h.1)
+    exact no_effective_coincidence (.inr returns) reg boundary scale source radius distribution
+      m marked j hj (hk.mono fun _ h => h.2.1) hbk
   have hb : Tendsto (fun p : ℕ × ℕ => (Exp.b c (l p)).toReal / r p.2) F (𝓝 0) := by
     refine real_zero_of_bounds (Eventually.of_forall fun p =>
       div_nonneg ENNReal.toReal_nonneg (scale.1 p.2).le) fun ε hε => ?_
@@ -158,16 +146,9 @@ private theorem threshold_before_crossing
     filter_upwards [hδ, hWQ.eventually_lt_const (mul_pos hε hp)] with n hd hn
     exact (div_lt_iff₀ (hp.trans hd)).mpr (hn.trans (mul_lt_mul_of_pos_left hd hε))
   have huz : Tendsto u F (𝓝 0) := by
-    let η (h : ℕ) : ℝ := ((h : ℝ) + 1)⁻¹
-    have ηpos (h : ℕ) : 0 < η h := inv_pos.mpr (by positivity)
-    have ηanti : Antitone η := by
-      intro a b hab
-      exact (inv_le_inv₀ (by positivity : 0 < (b : ℝ) + 1)
-        (by positivity : 0 < (a : ℝ) + 1)).mpr (by exact_mod_cast Nat.succ_le_succ hab)
-    have ηzero : Tendsto η atTop (𝓝 0) :=
-      tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
+    obtain ⟨η, hanti, ηpos, ηzero⟩ := exists_seq_strictAnti_tendsto (0 : ℝ)
     obtain ⟨_, D, γ, d, hd, hD, hγ, hconv, _, _⟩ :=
-      returns reg boundary scale source radius distribution m marked V η ηpos ηanti ηzero
+      returns reg boundary scale source radius distribution m marked V η ηpos hanti.antitone ηzero
     have hzero : (0 : ℂ) ∈ Base.disk 0 d := Metric.mem_ball_self hd
     have hnormalized := (hconv.tendsto_at hzero).norm
     have hnormalized' : Tendsto (fun p : ℕ × ℕ =>
@@ -190,18 +171,15 @@ private theorem threshold_before_crossing
     exact (hthr.2 _ hpos hp).trans_lt hlt
   exact ⟨hpass, hb, he, hstar, hfinite, hratioW, huz⟩
 
-/-- Conditional form of the threshold estimates, using the four frozen
-marked-history results as explicit premises. -/
-theorem closestReturnThreshold_conditional
+private theorem threshold_of_small_returns
     (infimum : markedWidthInfimum_type)
-    (separated : effectiveReturnDistancesSeparated_type)
     (crossing : smallCrossing_type)
     (returns : smallReturns_type) :
     closestReturnThreshold_type := by
   intro c Γ E μ U r α ν reg boundary scale source radius distribution m w x marked V l u
     F Q W Δ e eStar hrow hΔ hu
   obtain ⟨hpass, hb, he, hstar, hfinite, hratioW, huz⟩ :=
-    threshold_before_crossing infimum separated returns reg boundary scale source radius
+    threshold_before_crossing infimum returns reg boundary scale source radius
       distribution m marked V l u (fun h => ⟨(hrow h).1,
         (hrow h).2.mono fun _ hp => ⟨hp.1, hp.2.1⟩⟩) hΔ
       (hu.mono fun _ hp => ⟨hp.1, hp.2.2⟩)
@@ -349,7 +327,15 @@ theorem closestReturnThreshold_conditional
   dsimp [v] at hmul
   nlinarith
 
-end YeChenExp
+theorem closestReturnThreshold_conditional
+    (infimum : markedWidthInfimum_type)
+    (_separated : effectiveReturnDistancesSeparated_type)
+    (crossing : smallCrossing_type)
+    (returns : smallReturns_type) :
+    closestReturnThreshold_type :=
+  threshold_of_small_returns infimum crossing returns
 
-theorem _root_.«YeChenExp».«closestReturnThreshold» : _root_.«Specs».«YeChenExp».«LThreshold».«closestReturnThreshold_type» :=
-  @_root_.«YeChenExp».«closestReturnThreshold_conditional» (@_root_.«YeChenExp».«markedWidthInfimum») (@_root_.«YeChenExp».«effectiveReturnDistancesSeparated») (@_root_.«YeChenExp».«smallCrossing») (@_root_.«YeChenExp».«smallReturns»)
+theorem closestReturnThreshold : closestReturnThreshold_type :=
+  threshold_of_small_returns markedWidthInfimum smallCrossing smallReturns
+
+end YeChenExp

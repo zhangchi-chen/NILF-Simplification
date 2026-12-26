@@ -317,117 +317,24 @@ private theorem return_normalization_limits {ι : Type*} {L : Filter ι}
         mul_div_cancel_right₀ _ (Complex.ofReal_ne_zero.mpr (hη p).ne')]
     exact (show Tendsto (fun p => deriv (N p) 0) L (𝓝 1) by simpa only [Function.comp_apply, deriv_id] using hder).congr' heq
 
-private theorem return_diagonal {V U : FreeUltrafilter}
-    {P : ℕ × ℕ → Prop} {b s : ℕ × ℕ → ℂ} {w : ℂ}
+private theorem return_diagonal {V U : FreeUltrafilter} {X : Type*} [PseudoMetricSpace X]
+    {P : ℕ × ℕ → Prop} {b : ℕ × ℕ → X} {w : X}
     (hP : ∀ᶠ p in jointFilter (freeFilter V) (freeFilter U), P p)
-    (hb : Tendsto b (jointFilter (freeFilter V) (freeFilter U)) (𝓝 w))
-    (hs : Tendsto s (jointFilter (freeFilter V) (freeFilter U)) (𝓝 1)) :
-    ∃ k : ℕ → ℕ, (∀ᶠ n in freeFilter U, P (k n, n)) ∧
-      Tendsto (fun n => b (k n, n)) (freeFilter U) (𝓝 w) ∧
-      Tendsto (fun n => s (k n, n)) (freeFilter U) (𝓝 1) := by
-  let A (j : ℕ) := {p | P p ∧ dist (b p) w < 1 / ((j : ℝ) + 1) ∧
-    dist (s p) 1 < 1 / ((j : ℝ) + 1)}
-  have hA : Antitone A := by
-    intro i j hij p hp
-    have hle : 1 / ((j : ℝ) + 1) ≤ 1 / ((i : ℝ) + 1) :=
-      one_div_le_one_div_of_le (by positivity) (by gcongr)
-    exact ⟨hp.1, hp.2.1.trans_le hle, hp.2.2.trans_le hle⟩
-  have hlarge (j : ℕ) : A j ∈ jointFilter (freeFilter V) (freeFilter U) := by
-    exact hP.and (((Metric.tendsto_nhds.mp hb) _ (by positivity)).and
-      ((Metric.tendsto_nhds.mp hs) _ (by positivity)))
-  obtain ⟨h, _, _, _, hk⟩ := diagonal_product_rows V U A 0 hA (fun j _ => hlarge j)
+    (hb : Tendsto b (jointFilter (freeFilter V) (freeFilter U)) (𝓝 w)) :
+    ∃ k : ℕ → ℕ, (∀ᶠ n in freeFilter U, P (k n,n)) ∧
+      Tendsto (fun n => b (k n,n)) (freeFilter U) (𝓝 w) := by
+  obtain ⟨ε, hanti, hpos, hlim⟩ := exists_seq_strictAnti_tendsto (0 : ℝ)
+  let A (j : ℕ) := {p | P p ∧ dist (b p) w < ε j}
+  have hA : Antitone A := fun _ _ hij _ hp => ⟨hp.1, hp.2.trans_le (hanti.antitone hij)⟩
+  obtain ⟨h, _, _, _, hk⟩ := diagonal_product_rows V U A 0 hA
+    (fun j _ => hP.and (Metric.tendsto_nhds.mp hb _ (hpos j)))
   let k n := h (diagonalIndex (fun j => {n | (h j, n) ∈ A j}) n)
-  refine ⟨k, (hk 1 one_pos).mono fun _ hn => hn.1, ?_, ?_⟩
-  all_goals
-    apply Metric.tendsto_nhds.mpr
-    intro ε hε
-    obtain ⟨j : ℕ, hj⟩ := exists_nat_gt (1 / ε)
-    have hjpos : 0 < j := by exact_mod_cast (lt_trans (one_div_pos.mpr hε) hj)
-    have he : 1 / ((j : ℝ) + 1) < ε := by
-      rw [div_lt_iff₀ (by positivity)]
-      have := (div_lt_iff₀ hε).mp hj
-      nlinarith
-  · exact (hk j hjpos).mono fun _ hn => hn.2.1.trans he
-  · exact (hk j hjpos).mono fun _ hn => hn.2.2.trans he
+  refine ⟨k, (hk 1 one_pos).mono fun _ hn => hn.1, Metric.tendsto_nhds.mpr ?_⟩
+  intro δ hδ
+  obtain ⟨j, hj, he⟩ := ((eventually_gt_atTop (0 : ℕ)).and (hlim.eventually_lt_const hδ)).exists
+  exact (hk j hj).mono fun _ hn => hn.2.trans he
 
-
-private theorem return_deriv_eq {F f g : ℂ → ℂ} {a : ℂ} {R ρ : ℝ}
-    (hR : 0 < R) (hρ : 0 < ρ)
-    (hf : Base.UnivalentOn (ball a R) f) (hg : Base.UnivalentOn (ball a ρ) g)
-    (hF : DifferentiableAt ℂ F (f a)) (hmark : f a = g a)
-    (hFf : EqOn (F ∘ f) id (ball a R))
-    (hFg : EqOn (F ∘ g) id (ball a ρ)) :
-    deriv f a = deriv g a := by
-  have hdf := hF.hasDerivAt.comp a ((hf.1.2 a (mem_ball_self hR)).hasDerivAt)
-  have hF' : HasDerivAt F (deriv F (f a)) (g a) := hmark ▸ hF.hasDerivAt
-  have hdg := hF'.comp a ((hg.1.2 a (mem_ball_self hρ)).hasDerivAt)
-  have heqf : (F ∘ f) =ᶠ[𝓝 a] id := (show ∀ᶠ z in 𝓝 a, z ∈ ball a R from ball_mem_nhds a hR).mono hFf
-  have heqg : (F ∘ g) =ᶠ[𝓝 a] id := (show ∀ᶠ z in 𝓝 a, z ∈ ball a ρ from ball_mem_nhds a hρ).mono hFg
-  have hf1 := (hdf.congr_of_eventuallyEq heqf.symm).deriv
-  have hg1 := (hdg.congr_of_eventuallyEq heqg.symm).deriv
-  rw [deriv_id] at hf1 hg1
-  have hne : deriv F (f a) ≠ 0 := by
-    intro he
-    simp [he] at hf1
-  exact mul_left_cancel₀ hne (hf1.symm.trans hg1)
-
-private theorem return_fixed_point {U : FreeUltrafilter}
-    {F J : ℕ → ℂ → ℂ} {a : ℕ → ℂ} {w : ℂ} {R : ℝ}
-    (hR : 0 < R) (ha : Tendsto a (freeFilter U) (𝓝 w))
-    (hb : Tendsto (fun n => J n (a n)) (freeFilter U) (𝓝 w))
-    (hs : Tendsto (fun n => deriv (J n) (a n)) (freeFilter U) (𝓝 1))
-    (hJ : ∀ᶠ n in freeFilter U,
-      Base.UnivalentOn (ball (a n) R) (J n) ∧
-        EqOn (F n ∘ J n) id (ball (a n) R)) :
-    ∃ d : ℝ, 0 < d ∧ ∃ G : ℂ → ℂ, Base.UnivalentOn (ball w d) G ∧ G w = w ∧
-      CompactConvergesOn (freeFilter U) (fun _ => univ) (ball w d) F G := by
-  let : (freeFilter U).NeBot := inferInstanceAs (NeBot U.1.toFilter)
-  let O n := ball (a n) R
-  let T := ball w (R / 2)
-  have hw : w ∈ T := mem_ball_self (half_pos hR)
-  have hT : D12Complex.IsDomain T :=
-    ⟨⟨w, hw⟩, isOpen_ball, (convex_ball _ _).isPreconnected⟩
-  have hsub : ∀ᶠ n in freeFilter U, T ⊆ O n := by
-    filter_upwards [Metric.tendsto_nhds.mp ha _ (half_pos hR)] with n hn z hz
-    have hz' := mem_ball.mp hz
-    have hle := dist_triangle z w (a n)
-    rw [dist_comm w] at hle
-    exact mem_ball.mpr (by linarith)
-  have hmarks : ∀ᶠ n in freeFilter U, Base.UnivalentOn (O n) (J n) ∧
-      J n (a n) ∈ closedBall w 1 ∧ deriv (J n) (a n) ∈ closedBall (1 : ℂ) (1 / 2) := by
-    filter_upwards [hJ, hb (closedBall_mem_nhds w zero_lt_one),
-      hs (closedBall_mem_nhds _ (by norm_num : (0 : ℝ) < 1 / 2))] with n hj hb hs
-    exact ⟨hj.1, hb, hs⟩
-  have hzero : (0 : ℂ) ∉ closedBall (1 : ℂ) (1 / 2) := by
-    norm_num [mem_closedBall, dist_comm (0 : ℂ)]
-  obtain ⟨J₀, hJu, _, hJder, hconv⟩ := koebe_marked_ultralimit U O T J a w
-    (closedBall w 1) (closedBall 1 (1 / 2)) hT hw ha (isCompact_closedBall _ _)
-    (isCompact_closedBall _ _) hzero hmarks (fun K _ hK => hsub.mono fun n hn => hK.trans hn)
-  have hJa : Tendsto (fun n => J n (a n)) (freeFilter U) (𝓝 (J₀ w)) := by
-    apply (hconv.2.2 (isCompact_closedBall w (R / 4))
-       (closedBall_subset_ball (by linarith))).2.tendsto_comp
-    · exact (hJu.1.2 w hw).continuousAt.continuousWithinAt
-    · exact tendsto_nhdsWithin_iff.mpr ⟨ha, ha (closedBall_mem_nhds w (show 0 < R / 4 by linarith))⟩
-  have hJw : J₀ w = w := tendsto_nhds_unique hJa hb
-  obtain ⟨V, G, g, hV, _, hpair, hgi, hg, _⟩ :=
-    inverseOnCompacta (freeFilter U) O T J J₀ hconv hJu.2
-  have hwim : w ∈ J₀ '' T := ⟨w, hw, hJw⟩
-  obtain ⟨d, hd, hsub⟩ := Metric.mem_nhds_iff.mp (hpair.2.1.1.mem_nhds hwim)
-  have hGw : G w = w := by simpa only [hJw] using hpair.2.2.2.2.1 hw
-  refine ⟨d, hd, G, return_univalent_restrict
-    ⟨hpair.2.1, hpair.2.2.2.2.2.injOn⟩ isOpen_ball hsub, hGw, ?_⟩
-  intro K hK hKD
-  obtain ⟨hdom, hlim⟩ := hg.2.2 hK (hKD.trans hsub)
-  refine ⟨Eventually.of_forall (fun _ => subset_univ K), ?_⟩
-  rw [Metric.tendstoUniformlyOn_iff] at hlim ⊢
-  intro ε hε
-  filter_upwards [hJ, hgi, hdom, hlim ε hε] with n hj hi hdom hlim z hz
-  have hz' := hdom hz
-  have hh := hj.2 (hV n (hi.2.2.2.1 hz')).1
-  have heq : F n z = g n z := by
-    simpa only [Function.comp_apply, id_eq, hi.2.2.2.2.2 hz'] using hh
-  exact heq ▸ hlim z hz
-
+open private choose_eventually from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 
 private theorem return_iterate_differentiable (c : ℂ) (r : ℕ → ℝ) (j : ℕ → ℕ) (n : ℕ) :
     Differentiable ℂ (rescaledIterate c r j n) := by
@@ -541,22 +448,20 @@ theorem smallReturns_conditional
     hbranch.mono fun _ h => h.1
   have hmarks := return_normalization_limits (L := L) (a := fun p : ℕ × ℕ => a p.2)
     (η := fun p : ℕ × ℕ => η p.1) (γ := γ) hd' (fun p => hη p.1) hηL haL hγL hnorm
-  obtain ⟨k, hk, hbk, hsk⟩ := return_diagonal (V := V) (U := U)
-    ((hle.and hDL).and hbranch) hmarks.1 hmarks.2
+  obtain ⟨k, hk, hpair⟩ := return_diagonal (V := V) (U := U)
+    ((hle.and hDL).and hbranch) (hmarks.1.prodMk_nhds hmarks.2)
+  have hbk := hpair.fst_nhds
+  have hsk := hpair.snd_nhds
   let e n := D (k n) n
   have he : e ∈ effectiveTimes c U r :=
     effectiveTime_of_eventually_le hj (hk.mono fun _ hn => hn.1.1)
   have hepos : ∀ᶠ n in freeFilter U, 1 ≤ e n := hk.mono fun _ hn => hn.1.2.1
-  obtain ⟨_, hwidth, _, hjQ⟩ := infimum hreg hΓ hr hE hα hν m hx
-  have hjpos : ∀ᶠ n in freeFilter U, 1 ≤ j n :=
-    hk.mono fun _ hn => hn.1.2.1.trans hn.1.1
-  have hjW := hwidth j ⟨hj, hjpos.and ((hjQ j hj).mono fun _ hn => hn.le)⟩
+  obtain ⟨_, hwidth, _, _⟩ := infimum hreg hΓ hr hE hα hν m hx
+  have hjW := hwidth e ⟨he, hk.mono fun _ hn => hn.1.2⟩
   obtain ⟨δ, hδ, hδW⟩ := EReal.exists_between_coe_real hjW.1
   have hδpos : 0 < δ := EReal.coe_pos.mp hδ
-  have hW : ∀ᶠ n in freeFilter U, δ ≤ W n (e n) := by
-    filter_upwards [hk, hjW.2.eventually_const_lt hδW] with n hk hw
-    exact (EReal.coe_lt_coe_iff.mp hw).le.trans
-      (relative_width_antitone c Γ (x n) (Q n) m hk.1.1)
+  have hW : ∀ᶠ n in freeFilter U, δ ≤ W n (e n) :=
+    (hjW.2.eventually_const_lt hδW).mono fun _ hn => (EReal.coe_lt_coe_iff.mp hn).le
   obtain ⟨H, c₀, C, _, hc₀, _, hbounds⟩ :=
     markedRescaledBranchBounds c μ Γ E m U r α ν w hreg hΓ hE hr hα
   let R := c₀ * min 1 δ
@@ -564,7 +469,7 @@ theorem smallReturns_conditional
   let F := rescaledIterate c r e
   have hJ : ∀ᶠ n in freeFilter U, ∃ J : ℂ → ℂ,
       Base.UnivalentOn (ball (a n) R) J ∧ EqOn (F n ∘ J) id (ball (a n) R) ∧
-      J (a n) = γ (k n, n) (a n) ∧ deriv J (a n) = deriv (γ (k n, n)) (a n) := by
+      J (a n) = γ (k n, n) (a n) := by
     filter_upwards [hk, hW, hbounds x hx] with n hk hW hbound
     obtain ⟨ρ, g, hbg, _⟩ := hbound
     have hcenter : LMarkedBranches.rescaledLagPoint c (x n) (r n)
@@ -578,22 +483,29 @@ theorem smallReturns_conditional
     have hJu := return_univalent_restrict hu isOpen_ball hsub
     have hJi : EqOn (F n ∘ J) id (ball (a n) R) := fun _ hz => hi (hsub hz)
     have hJm : J (a n) = γ (k n, n) (a n) := hm.trans hk.2.2.1.symm
-    exact ⟨J, hJu, hJi, hJm, return_deriv_eq hR (mul_pos hd' (hη (k n))) hJu hk.2.1
-      (return_iterate_differentiable c r e n _ ) hJm hJi hk.2.2.2⟩
-  let J (n : ℕ) := if hn : ∃ J : ℂ → ℂ, Base.UnivalentOn (ball (a n) R) J ∧
-        EqOn (F n ∘ J) id (ball (a n) R) ∧
-        J (a n) = γ (k n, n) (a n) ∧ deriv J (a n) = deriv (γ (k n, n)) (a n)
-      then Classical.choose hn else id
-  have hJgood : ∀ᶠ n in freeFilter U,
-      Base.UnivalentOn (ball (a n) R) (J n) ∧ EqOn (F n ∘ J n) id (ball (a n) R) ∧
-      J n (a n) = γ (k n, n) (a n) ∧ deriv (J n) (a n) = deriv (γ (k n, n)) (a n) := by
-    filter_upwards [hJ] with n hn
-    simpa only [J, dite_eq_left hn] using Classical.choose_spec hn
-  obtain ⟨d₀, hd₀, G, hGu, hGm, hGc⟩ := return_fixed_point hR ha
-    (hbk.congr' (hJgood.mono fun _ hn => hn.2.2.1.symm))
-    (hsk.congr' (hJgood.mono fun _ hn => hn.2.2.2.symm))
-    (hJgood.mono fun _ hn => ⟨hn.1, hn.2.1⟩)
-  exact hα.2 ⟨w, Or.inl ⟨e, he, hepos, d₀, hd₀, G, hGu, hGm, hGc⟩, hw⟩
+    exact ⟨J, hJu, hJi, hJm⟩
+  obtain ⟨J, hJgood⟩ := choose_eventually hJ
+  let b n := γ (k n, n) (a n)
+  -- The derivative of the forward map is already determined by the small inverse.
+  have hdF : Tendsto (fun n => deriv (F n) (b n)) (freeFilter U) (𝓝 1) := by
+    have ht := (tendsto_const_nhds (x := (1 : ℂ))).div hsk one_ne_zero
+    rw [div_one] at ht
+    refine ht.congr' (hk.mono ?_)
+    intro n hn
+    have hs := mul_pos hd' (hη (k n))
+    have hloc : F n ∘ γ (k n,n) =ᶠ[𝓝 (a n)] id :=
+      Filter.mem_of_superset (ball_mem_nhds _ hs) fun _ hz => hn.2.2.2 hz
+    have hcomp := (return_iterate_differentiable c r e n (γ (k n,n) (a n))).hasDerivAt.comp (a n)
+      (hn.2.1.1.2 _ (mem_ball_self hs)).hasDerivAt
+    have hmul : 1 = deriv (F n) (b n) * deriv (γ (k n,n)) (a n) := by
+      simpa only [deriv_id] using (hcomp.congr_of_eventuallyEq hloc.symm).deriv
+    have hne : deriv (γ (k n,n)) (a n) ≠ 0 := fun h => by simp [h] at hmul
+    exact (div_eq_iff hne).mpr hmul
+  obtain ⟨d₀, G, hd₀, _, hGc, hGu, hGm, _⟩ :=
+    germ_of_uniform_inverse U F J a b w R hR ha hbk hdF
+      (hJgood.mono fun n hn => ⟨return_iterate_differentiable c r e n, hn⟩)
+  exact hα.2 ⟨w, Or.inl ⟨e, he, hepos, d₀, hd₀, G, hGu, hGm,
+    fun K hK hKV => ⟨Eventually.of_forall fun _ => subset_univ _, (hGc.2.2 hK hKV).2⟩⟩, hw⟩
 
 end YeChenExp
 

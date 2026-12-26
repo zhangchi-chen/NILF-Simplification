@@ -29,8 +29,8 @@ private theorem selectIdentityReturnData
     {U : ℕ → Set ℂ} {Y : ℕ → ℂ → S} {h : ℕ → ℕ}
     {V : Set ℂ} {ν : PlaneCoefficient V}
     (hyp : LocalIdentityReturn hd f μ l U Y h V ν) :
-    ∃ (s : Data) (ω : ℂ → ℂ) (tol : ℕ → ℝ) (zlim v X : ℂ) (C : ℝ),
-      s.l.NeBot ∧ s.l ≤ l ∧ s.Valid ∧
+    ∃ (s : Data) (u : LimitSpec.FreeUltrafilter) (ω : ℂ → ℂ) (tol : ℕ → ℝ) (zlim v X : ℂ) (C : ℝ),
+      s.l = LimitSpec.freeFilter u ∧ s.Valid ∧
       NormalizedJuliaField s.degree_ge s.f μ ∧
       zlim ∈ disk s.center s.radius ∧
       ContinuousOn ω (disk s.center s.radius) ∧
@@ -56,11 +56,14 @@ private theorem selectIdentityReturnData
     hmark.mono fun _ hn => ⟨hn.2.1.1, hn.2.1.2.2.2.1⟩
   obtain ⟨p, hmin, heps, hrho⟩ := identityReturnMinimum hd f μ l U Y h V ν c R z₀ hyp hD hz hder
   let d₀ (n : ℕ) := identityReturnDisplacement f (U n) (Y n) (z₀ n) (p n)
-  obtain ⟨l', zlim, xlim, v, hl'ne, hl', hzlim, hv, hzt, hxt, hvt⟩ :=
-    identityReturnSelect l c R z₀ d₀ (fun n => Y n (z₀ n))
+  obtain ⟨V₀, hV₀⟩ := Ultrafilter.exists_le l
+  let u : LimitSpec.FreeUltrafilter := ⟨V₀, hV₀.trans hl⟩
+  obtain ⟨l', zlim, xlim, v, hl'ne, hle, hzlim, hv, hzt, hxt, hvt⟩ :=
+    identityReturnSelect V₀.toFilter c R z₀ d₀ (fun n => Y n (z₀ n))
       (by
-        filter_upwards [hz, hmin] with n hn hm
+        filter_upwards [hV₀ hz, hV₀ hmin] with n hn hm
         exact ⟨hn.1, norm_pos_iff.mp hm.2.1⟩)
+  have hl' : l' ≤ l := hle.trans hV₀
   have hprefixZero : ∀ᶠ n in l', z₀ n ∈ disk c (R / 2) ∧
       PlaneSphereUnivalentOn (disk c R) (Y n) ∧
       Disjoint (Y n '' disk c R) (DegreeDefsSpec.criticalSet univ f.val) := by
@@ -76,7 +79,7 @@ private theorem selectIdentityReturnData
   let s : Data := ⟨d, hd, f, l', U, Y, h, p, c, R, hR, z₀, pole, hpole, A, hA, hAp⟩
   have hsmall : disk c R ⊆ V := ball_subset_closedBall.trans hD.2
   have hlim : zlim ∈ disk c R := closedBall_subset_ball (half_lt_self hR) hzlim
-  refine ⟨s, ω, tol, zlim, v, finiteChart (mobiusMap A xlim), C, hl'ne, hl', ?_,
+  refine ⟨s, u, ω, tol, zlim, v, finiteChart (mobiusMap A xlim), C, V₀.unique hle hl'ne, ?_,
     hyp.1, hlim, hω.mono hsmall, fun z hz => hunit z (hsmall hz), hzt,
     htol.mono_left hl', hl' (hmark.mono fun _ hn => ⟨hn.2.1, hn.2.2⟩),
     hv, hvt, ?_, hrho.mono_left hl', hX⟩
@@ -92,45 +95,7 @@ private theorem selectIdentityReturnData
   · filter_upwards [hl' hmin, hC] with n hn hc
     exact ⟨hn.2.2.2.2.1, hc⟩
 
-
-/-- Choose a positive vanishing tolerance from eventual simultaneous bounds
-at every fixed positive tolerance. -/
-private theorem selectTolerance {l : Filter ℕ} (hl : l ≤ atTop)
-    (good : ℕ → ℝ → Prop)
-    (hg : ∀ e > 0, ∀ᶠ n in l, good n e) :
-    ∃ α : ℕ → ℝ, (∀ n, 0 < α n) ∧ Tendsto α l (𝓝 0) ∧
-      ∀ᶠ n in l, good n (α n) := by
-  classical
-  let E (n : ℕ) : Set ℝ := {e | 0 < e ∧ good n e}
-  let δ (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
-  have hδ (n : ℕ) : 0 < δ n := by dsimp [δ]; positivity
-  have hδlim : Tendsto δ l (𝓝 0) :=
-    (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).mono_left hl
-  have hbounded (n : ℕ) : BddBelow (E n) := ⟨0, fun _ he => he.1.le⟩
-  have hchoose (n : ℕ) (he : (E n).Nonempty) :
-      ∃ e ∈ E n, e < sInf (E n) + δ n :=
-    exists_lt_of_csInf_lt he (lt_add_of_pos_right _ (hδ n))
-  let α (n : ℕ) : ℝ :=
-    if he : (E n).Nonempty then Classical.choose (hchoose n he) else 1
-  have ha (n : ℕ) (he : (E n).Nonempty) :
-      α n ∈ E n ∧ α n < sInf (E n) + δ n := by
-    simpa only [α, dite_eq_left he] using Classical.choose_spec (hchoose n he)
-  have hpos (n : ℕ) : 0 < α n := by
-    by_cases hn : (E n).Nonempty
-    · exact (ha n hn).1.1
-    · simp [α, hn]
-  refine ⟨α, hpos, Metric.tendsto_nhds.mpr ?_, (hg 1 zero_lt_one).mono ?_⟩
-  · intro e he
-    filter_upwards [hg (e / 2) (half_pos he), Metric.tendsto_nhds.mp hδlim (e / 2) (half_pos he)]
-      with n hn hdn
-    have he' : e / 2 ∈ E n := ⟨half_pos he, hn⟩
-    have hInf := csInf_le (hbounded n) he'
-    have hα := (ha n ⟨_, he'⟩).2
-    simp only [Real.dist_eq, sub_zero, abs_of_pos (hpos n)]
-    rw [Real.dist_eq, sub_zero, abs_of_pos (hδ n)] at hdn
-    linarith
-  · intro n hn
-    exact (ha n ⟨1, zero_lt_one, hn⟩).1.2
+open private existsDiagonal from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCylWindows
 
 /-- The uniform interval of offsets produces opposite infinitesimal steps
 in the rotated affine chart. -/
@@ -157,11 +122,15 @@ private theorem reverseOffsetsImpossible
   have hrot (z : ℂ) : ‖v * z - c‖ = ‖z - c'‖ := by
     rw [← hc, ← mul_sub, norm_mul, hv, one_mul]
   obtain ⟨ν, huni, hfield⟩ := hchart c'
-  obtain ⟨α, hαpos, hαlim, hα⟩ := selectTolerance (hl'.trans hl) _ happrox
-  let a (n : ℕ) := Real.sqrt (α n)
-  have ha (n : ℕ) : 0 < a n := Real.sqrt_pos.mpr (hαpos n)
-  have haLim : Tendsto a l' (𝓝 0) := by
-    simpa [a, Function.comp_def] using Real.continuous_sqrt.continuousAt.tendsto.comp hαlim
+  -- Choose the tolerance on the squared scale required by both offsets.
+  let δ (m : ℕ) : ℝ := 1 / ((m : ℝ) + 1)
+  have hδ (m : ℕ) : 0 < δ m := by dsimp [δ]; positivity
+  obtain ⟨idx, hidx, hα⟩ := existsDiagonal (tendsto_id.mono_left (hl'.trans hl))
+    (fun m => happrox ((δ m)^2) (pow_pos (hδ m) 2))
+  let a (n : ℕ) := δ (idx n)
+  have ha (n : ℕ) : 0 < a n := hδ (idx n)
+  have haLim : Tendsto a l' (𝓝 0) :=
+    (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).comp hidx
   have haSmall (e : ℝ) (he : 0 < e) : ∀ᶠ n in l', a n < e :=
     (Metric.tendsto_nhds.mp haLim e he).mono fun n hn => by
       simpa [Real.dist_eq, abs_of_pos (ha n)] using hn
@@ -177,24 +146,18 @@ private theorem reverseOffsetsImpossible
     obtain ⟨hi, hi', hlim⟩ := hfield.2 K hk hK
     exact ⟨hi, hl' hi', hlim.mono_left hl'⟩
   · intro K hk hK e he
-    obtain ⟨b, hb, hmargin⟩ : ∃ b > (0 : ℝ), ∀ z ∈ K, ‖z - c'‖ + b < 1 / 2 := by
-      by_cases hne : K.Nonempty
-      · obtain ⟨z, hz, hmax⟩ := hk.exists_isMaxOn hne
-          (f := fun z => ‖z - c'‖) (continuous_norm.comp (continuous_id.sub continuous_const)).continuousOn
-        have hlt : ‖z - c'‖ < 1 / 2 := by simpa only [dist_eq_norm] using (mem_ball.mp (hK hz))
-        exact ⟨(1 / 2 - ‖z - c'‖) / 2, by linarith,
-          fun w hw => by have hle : ‖w - c'‖ ≤ ‖z - c'‖ := hmax hw; linarith⟩
-      · exact ⟨1, zero_lt_one, fun z hz => (hne ⟨z, hz⟩).elim⟩
+    obtain ⟨b, hb, hmargin⟩ := hk.exists_thickening_subset_open (show IsOpen D from isOpen_ball) hK
     filter_upwards [hα, haSmall 1 zero_lt_one, haSmall e he, haSmall (b / 2) (half_pos hb)]
       with n hn hn₁ hne hnb
-    have hass : (a n)^2 = α n := Real.sq_sqrt (hαpos n).le
     have hpower (s : ℝ) (hs : |s| = a n) :
         RtOppDataSpec.ChartPowerNearTranslation f (j n s) D (P n) K (s : ℂ) (e * a n) := by
       refine ⟨hK, fun z hz => ?_⟩
       have hz' : v * z ∈ closedBall c 1 := by
         rw [mem_closedBall, dist_eq_norm, hrot]
-        linarith [hmargin z hz]
+        exact (show ‖z - c'‖ < 1 / 2 by
+          simpa only [dist_eq_norm] using mem_ball.mp (hK hz)).le.trans (by norm_num)
       obtain ⟨w, hw, herr⟩ := hn s (by rw [hs]; linarith) (v * z) hz'
+      change ‖w - v * z - (s : ℂ) * v‖ < (a n)^2 at herr
       let w' := w / v
       have hww : v * w' = w := by dsimp [w']; field_simp
       have hnorm : ‖w' - z - (s : ℂ)‖ = ‖w - v * z - (s : ℂ) * v‖ := by
@@ -205,17 +168,16 @@ private theorem reverseOffsetsImpossible
         simpa only [Complex.norm_real, Real.norm_eq_abs, hs, sub_add_cancel] using
           norm_add_le (w' - z - (s : ℂ)) (s : ℂ)
       refine ⟨w', ?_, ?_, ?_⟩
-      · change dist w' c' < 1 / 2
+      · refine hmargin (mem_thickening_iff.mpr ⟨z, hz, ?_⟩)
         rw [dist_eq_norm]
-        have htr : ‖w' - c'‖ ≤ ‖w' - z‖ + ‖z - c'‖ := norm_sub_le_norm_sub_add_norm_sub ..
         have hsquare : (a n)^2 ≤ a n := by nlinarith [mul_nonneg (ha n).le (sub_nonneg.mpr hn₁.le)]
         rw [hnorm] at hdist
-        linarith [hmargin z hz]
+        linarith
       · change f.val^[j n s] (sphereFinite (x n + ell n * (v * z))) =
           sphereFinite (x n + ell n * (v * w'))
         simpa only [hww] using hw
       · rw [hnorm]
-        exact herr.le.trans (by rw [← hass, pow_two]; exact mul_le_mul_of_nonneg_right hne.le (ha n).le)
+        exact herr.le.trans (by rw [pow_two]; exact mul_le_mul_of_nonneg_right hne.le (ha n).le)
     constructor
     · simpa [jm] using hpower (-a n) (by simp [abs_of_pos (ha n)])
     · exact hpower (a n) (abs_of_pos (ha n))
@@ -865,9 +827,13 @@ private theorem affineFieldLimit {l : Filter ℕ} [l.NeBot] {A : ℕ → Set ℂ
 open private finiteCoordinate_univalent from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtMarked
 open private scale_bounds return_eq from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtSecants
 
+open private exclude_along_free from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarlier
+open private select_eventually from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBalance
+
 private theorem markedAffineConfiguration
-    (earlier : RtEarlierSpec.noEarlierIdentityReturn_type)
-    (s : Data) [s.l.NeBot] (hl : s.l ≤ atTop) (hs : s.Valid)
+    (opposite : OpOppositeSpec.oppositeTranslationsImpossible_type)
+    (route : RtEarlierSpec.noEarlierIdentityReturn_type ∨ LatIndependentSpec.limitingTranslationsDependent_type)
+    (s : Data) [s.l.NeBot] (u : LimitSpec.FreeUltrafilter) (hu : s.l = LimitSpec.freeFilter u) (hs : s.Valid)
     (μ : SphereCoefficient univ) (hμ : NormalizedJuliaField s.degree_ge s.f μ)
     (ω : ℂ → ℂ) (tol : ℕ → ℝ) (zlim v X : ℂ) (C : ℝ)
     (hz : zlim ∈ disk s.center s.radius)
@@ -1078,8 +1044,20 @@ private theorem markedAffineConfiguration
           filter_upwards [hνK] with u hu
           rw [hu]
   · intro L hL
-    have hearly := earlier s μ ω tol zlim inferInstance hl hs hμ hz hω hunit hzt htol hmark
-      (L+1) (by positivity)
+    have hearly : ∀ᶠ n in s.l, ∀ k w, 0 < k → k < s.p n → ‖w‖ ≤ (L+1) * s.rho n →
+        ratIterate s.f k (s.Y n (s.z₀ n)) ≠ s.Y n (s.z₀ n + w) := by
+      rcases route with earlier | hLat
+      · exact earlier s μ ω tol zlim inferInstance (by rw [hu]; exact u.property) hs hμ hz hω hunit
+          hzt htol hmark (L+1) (by positivity)
+      -- On the chosen ultrafilter an earlier return would contradict this same zoom.
+      · by_contra hfail
+        rw [hu] at hfail
+        have hbad := (Ultrafilter.eventually_not (f := u.val)).mpr hfail
+        simp only [not_forall, not_ne_iff, exists_prop] at hbad
+        obtain ⟨k, hk⟩ := select_eventually hbad
+        obtain ⟨w, hw⟩ := select_eventually hk
+        exact exclude_along_free s u hu hs hLat opposite μ hμ hκ hlim
+          (A := L+1) (by positivity) (k := k) (w := w) (by rw [hu]; exact hw)
     filter_upwards [hearly, transitionCover hI L, hB, hgood] with n hn hc hb hgoodN
     intro j hj hjp hmem
     obtain ⟨y, hy, hyj⟩ := hmem
@@ -1111,49 +1089,24 @@ private theorem markedAffineConfiguration
       exact mul_le_mul_of_nonneg_right (mem_closedBall_zero_iff.mp hwL) hgoodN.1.le
     · exact e.injective hit
 
-private theorem coefficientLimit_mono {l l' : Filter ℕ} (hle : l' ≤ l)
-    {A : ℕ → Set ℂ} {F : ℕ → ℂ → ℂ} {D : Set ℂ} {g : ℂ → ℂ}
-    (h : CoefficientTendstoLocallyL1 l A F D g) :
-    CoefficientTendstoLocallyL1 l' A F D g := by
-  refine ⟨fun K hk hK => hle (h.1 K hk hK), fun K hk hK => ?_⟩
-  obtain ⟨hi, hd, ht⟩ := h.2 K hk hK
-  exact ⟨hi, hle hd, ht.mono_left hle⟩
-
-private theorem smallReturnHypotheses_mono {l l' : Filter ℕ} (hle : l' ≤ l)
-    {d : ℕ} {f : Rat d} {μ : SphereCoefficient univ} {x ell : ℕ → ℂ}
-    {p : ℕ → ℕ} {η : ℕ → ℝ} {v : ℂ}
-    (h : RtShiftSpec.SmallReturnHypotheses l f μ x ell p η v) : RtShiftSpec.SmallReturnHypotheses l' f μ x ell p η v := by
-  obtain ⟨hf, hc, ⟨hx, hℓ, hℓt, hp, hη, hηt, hv, hconv⟩,
-    D, hz, hD, hP, ν, hν, hL⟩ := h
-  refine ⟨hf, hc, ⟨⟨hle hx.1, hx.2.mono hle⟩, hℓ, hℓt.mono_left hle,
-    hp, hη, hηt.mono_left hle, hv, ?_⟩, D, hz, hD, hle hP, ν, hν, coefficientLimit_mono hle hL⟩
-  exact ⟨fun K hk hK => hle (hconv.1 K hk hK),
-    fun K hk hK ε hε => hle (hconv.2 K hk hK ε hε)⟩
-
-/-- Conditional derivation of the no-identity theorem using the exclusion of
-earlier marked returns and the obstruction to opposite infinitesimal steps. -/
-theorem termNoidentity_conditional
+private theorem noIdentityOnFree
     (opposite : OpOppositeSpec.oppositeTranslationsImpossible_type)
-    (earlier : RtEarlierSpec.noEarlierIdentityReturn_type) : TermNoidentitySpec.termNoidentity_type := by
+    (route : RtEarlierSpec.noEarlierIdentityReturn_type ∨ LatIndependentSpec.limitingTranslationsDependent_type) :
+    TermNoidentitySpec.termNoidentity_type := by
   intro d hd f μ l _ hl U Y h V ν hyp
-  obtain ⟨s, ω, tol, zlim, v, X, C, hsne, hsl, hs, hμ, hz, hω, hunit, hzt, htol, hmark,
+  obtain ⟨s, u, ω, tol, zlim, v, X, C, hu, hs, hμ, hz, hω, hunit, hzt, htol, hmark,
     hv, hvt, hC, hρ, hX⟩ := selectIdentityReturnData hl hyp
-  let _ : s.l.NeBot := hsne
-  have hsTop := hsl.trans hl
+  let _ : s.l.NeBot := by rw [hu]; exact u.val.neBot
   obtain ⟨g, β, x, ell, p, η, hβ, hsetup, hsep, hfields⟩ :=
-    markedAffineConfiguration earlier s hsTop hs μ hμ ω tol zlim v X C hz hω hunit hzt htol
+    markedAffineConfiguration opposite route s u hu hs μ hμ ω tol zlim v X C hz hω hunit hzt htol
       hmark hv hvt hC hρ hX
-  let u : LimitSpec.FreeUltrafilter := ⟨Ultrafilter.of s.l, (Ultrafilter.of_le s.l).trans hsTop⟩
-  have hu : LimitSpec.freeFilter u ≤ s.l := Ultrafilter.of_le s.l
-  have hs' := smallReturnHypotheses_mono hu hsetup
-  have hsep' : RtShiftSpec.SmallReturnSeparation (LimitSpec.freeFilter u) g x ell p :=
-    fun L hL => hu (hsep L hL)
-  have hrev := termReverse g β (some u) x ell p η v 1 hs' hsep' zero_lt_one
-  apply reverseOffsetsImpossible opposite hβ (hu.trans hsTop) hv hrev
+  rw [hu] at hsetup hsep hfields
+  have hrev := termReverse g β (some u) x ell p η v 1 hsetup hsep zero_lt_one
+  apply reverseOffsetsImpossible opposite hβ u.property hv hrev
   intro c
   obtain ⟨τ, hτ⟩ := hfields v hv
   let D := disk c (1 / 2)
-  have hchart : ∀ᶠ n in s.l, PlaneSphereUnivalentOn D
+  have hchart : ∀ᶠ n in LimitSpec.freeFilter u, PlaneSphereUnivalentOn D
       (fun z => sphereFinite (x n + ell n * (v * z))) := by
     refine Eventually.of_forall fun n => ?_
     have hℓ := norm_pos_iff.mp (hsetup.2.2.1.2.1 n)
@@ -1161,12 +1114,15 @@ theorem termNoidentity_conditional
     change PlaneSphereUnivalentOn (ball c (1 / 2)) _
     simpa only [mul_assoc] using
       finiteAffineUnivalent (x n) (ell n * v) (mul_ne_zero hℓ hv₀) isOpen_ball
-  refine ⟨τ, hu hchart, ⟨fun K hk hK => Eventually.of_forall fun _ => hK, ?_⟩⟩
-  intro K hk hK
-  obtain ⟨hi, hin, ht⟩ := hτ.2 K hk (subset_univ _)
-  exact ⟨hi, hu hin, ht.mono_left hu⟩
+  exact ⟨τ, hchart, ⟨fun K hk hK => Eventually.of_forall fun _ => hK,
+    fun K hk _ => hτ.2 K hk (subset_univ _)⟩⟩
+
+theorem termNoidentity_conditional
+    (opposite : OpOppositeSpec.oppositeTranslationsImpossible_type)
+    (earlier : RtEarlierSpec.noEarlierIdentityReturn_type) : TermNoidentitySpec.termNoidentity_type :=
+  noIdentityOnFree opposite (.inl earlier)
+
+theorem termNoidentity : TermNoidentitySpec.termNoidentity_type :=
+  noIdentityOnFree oppositeTranslationsImpossible (.inr limitingTranslationsDependent)
 
 end YeChenII
-
-theorem _root_.«YeChenII».«termNoidentity» : _root_.«YeChenII».«TermNoidentitySpec».«termNoidentity_type» :=
-  @_root_.«YeChenII».«termNoidentity_conditional» (@_root_.«YeChenII».«oppositeTranslationsImpossible») (@_root_.«YeChenII».«noEarlierIdentityReturn»)

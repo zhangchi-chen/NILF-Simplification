@@ -23,7 +23,7 @@ open LimitSpec (FreeUltrafilter freeFilter)
 open HistorySpec (HistoryCriticalPoint HistoryUnits historyLevel)
 open HiTwoDefsSpec (twoLevelDomain)
 open HiLevelSequenceSpec (LevelHistory LevelHistorySequence)
-open HiFlightDataSpec (CriticalFlightSegment CriticalFlightData FlightUnitLebesguePoint)
+open HiFlightDataSpec (CriticalFlightSegment CriticalFlightData)
 open FieldsSpec (NormalizedJuliaField)
 
 local notation "S" => DiskSpec.S
@@ -35,44 +35,15 @@ local notation "iter" => RatdefsSpec.ratIterate
 local notation "Crit" => DegreeDefsSpec.criticalSet
 local notation "R" => CoverdefsSpec.coveringRadius
 
-open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
-open private exists_rotation_center from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
-open private half_le_arctan from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
-open private finite_ae_iff from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Mark
 open private localL1_unique from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
 open private localL1_mono from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAngleTransport
-
-private theorem flightMark_of_finiteMark {μ : CoefficientSpec.SphereCoefficient univ}
-    {x : S} {v : ℂ} (hnorm : CoefficientSpec.CoefficientNormalized μ)
-    (hm : MarkSpec.coefficientLebesgueValue .finite μ x v) (hv : ‖v‖ = 1) :
-    FlightUnitLebesguePoint μ x := by
-  let b : ℂ → ℂ := μ ∘ DiskSpec.sphereFinite
-  have hmeas : Measurable b := μ.measurable.comp D12Complex.continuous_sphereFinite.measurable
-  have hn : ∀ᵐ p ∂DiskSpec.sphericalArea, ‖μ p‖ = 0 ∨ ‖μ p‖ = 1 := by
-    simpa only [CoefficientSpec.CoefficientNormalized, Measure.restrict_univ] using hnorm
-  have hb : ∀ᵐ z ∂DiskSpec.planeArea, ‖b z‖ ≤ 1 :=
-    (finite_ae_iff.mp hn).mono fun z hz => by rcases hz with hz | hz <;> simp [b, hz]
-  have hloc : LocallyIntegrable b DiskSpec.planeArea :=
-    (memLp_top_of_bound (μ := (volume : Measure ℂ)) hmeas.aestronglyMeasurable 1 hb).locallyIntegrable
-      (by simp)
-  refine ⟨.finite, ⟨v, hv⟩, hm.1, ⟨1, one_pos, ?_⟩, ?_⟩
-  · exact (hloc.integrableOn_isCompact (isCompact_closedBall _ _)).mono_set Metric.ball_subset_closedBall
-  · apply Metric.tendsto_nhds.mpr
-    intro ε hε
-    obtain ⟨δ, hδ, htest⟩ := hm.2 ε hε
-    have he : ∀ᶠ r in 𝓝[Set.Ioi 0] (0 : ℝ), r ∈ Metric.ball 0 δ ∩ Ioi 0 :=
-      inter_mem (mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds _ hδ)) self_mem_nhdsWithin
-    filter_upwards [he] with r hr
-    have hp : 0 < r := hr.2
-    have hsmall : r < δ := by simpa [Metric.mem_ball, Real.dist_eq, abs_of_pos hp] using hr.1
-    have hvol : DiskSpec.planeArea.real (disk (sphereCoordinate .finite x) r) =
-        Real.pi * r ^ 2 := by
-      rw [Measure.real, show DiskSpec.planeArea = volume from rfl, DiskSpec.disk, Complex.volume_ball,
-        ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal hp.le]
-      simp [mul_comm]
-    rw [setAverage_eq, smul_eq_mul, hvol, Real.dist_eq, sub_zero, abs_of_nonneg]
-    · simpa [div_eq_inv_mul] using htest r hp hsmall
-    · exact mul_nonneg (inv_nonneg.mpr (by positivity)) (integral_nonneg fun _ => norm_nonneg _)
+open private entry_coordinate_le entry_chart_of_visit from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiIntermediate
+open private bounded_coordinate_limit coordinate_clearance from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiFirstVisit
+open private flightLebesguePoint_of_value from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiOnCircle
+open private active_finite active_subset_julia max_radius_tendsto from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiTestChoices
+open private active_profile point_witness exists_uniform_positive_lower_bound from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveScales
+open private angular_patches from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveReturn
+open private firstEntrySetup_of_twoLevels firstEntryGood_of_noBad from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.IndAll
 
 private theorem no_angular_of_constant {l : Filter ℕ} [l.NeBot] {F : ℕ → ℂ → ℂ}
     {w c : ℂ}
@@ -87,98 +58,98 @@ private theorem no_angular_of_constant {l : Filter ℕ} [l.NeBot] {F : ℕ → �
   exact angularPhase_noContinuousRepresentative hr hτ hunit
     ⟨fun _ => c, continuousOn_const, Filter.EventuallyEq.trans he' hν⟩
 
-private theorem active_mem_julia {d : ℕ} {f : Rat d} {x c : S}
-    (hx : x ∈ DynSpec.juliaSet f) (hc : c ∈ activeCriticalSet f x) : c ∈ DynSpec.juliaSet f := by
-  have hmap : MapsTo f.val (DynSpec.juliaSet f) (DynSpec.juliaSet f) := by
-    intro z hz
-    change z ∈ f.val ⁻¹' DynSpec.juliaSet f
-    rwa [juliaSet_preimage f]
-  have h₀ := mem_iInter.mp hc.1 0
-  exact closure_minimal (by
-    rintro _ ⟨j, _, rfl⟩
-    exact hmap.iterate j hx) (juliaSet_closed f) h₀
+open HiTwoDefsSpec (criticalCoordinateDistance)
 
-private theorem firstEntry_exists {d : ℕ} {f : Rat d} {x p q : S}
+-- Start at the critical value. Inactive points stay outside the chosen neighborhood.
+private theorem firstEntry_exists {d : ℕ} {f : Rat d} {x p : S}
     {r : S → ℝ} {β : ℝ} (hβ : 0 < β) (hr : ∀ c, 0 < r c)
-    (hq : q ∈ activeCriticalSet f x)
-    (hclose : q ∈ closure (range (fun n => iter f (n + 1) p))) :
+    (hfin : (activeCriticalSet f x).Finite) {δ : ℝ} (hδ : 0 < δ)
+    (hinactive : ∀ j c, c ∈ inactiveCriticalSet f x → δ ≤ sDist (iter f j p) c)
+    (hclose : ∀ ε > (0 : ℝ), ∃ (j : ℕ) (c : S), c ∈ Crit univ f.val ∧
+      sDist (iter f j (f.val p)) c < ε) :
     ∃ M : ℕ, 0 < M ∧
-      (∃ c ∈ activeCriticalSet f x, sDist c (iter f M p) < Real.arctan (r c * β)) ∧
+      (∃ c ∈ activeCriticalSet f x, criticalCoordinateDistance c (iter f M p) ≤ ENNReal.ofReal (β * r c)) ∧
       ∀ j, 0 < j → j < M → ∀ c ∈ activeCriticalSet f x,
-        Real.arctan (r c * β) ≤ sDist c (iter f j p) := by
+        ENNReal.ofReal (β * r c) < criticalCoordinateDistance c (iter f j p) := by
   classical
-  let : MetricSpace S := sphericalSpace
   let hit := fun j => 0 < j ∧ ∃ c ∈ activeCriticalSet f x,
-    sDist c (iter f j p) < Real.arctan (r c * β)
+    criticalCoordinateDistance c (iter f j p) ≤ ENNReal.ofReal (β * r c)
   have hex : ∃ j, hit j := by
-    obtain ⟨_, ⟨j, rfl⟩, hj⟩ := Metric.mem_closure_iff.mp hclose _
-      (Real.arctan_pos.mpr (mul_pos (hr q) hβ))
-    exact ⟨j + 1, Nat.succ_pos _, q, hq, by
-      simpa only [sphericalSpace_dist] using hj⟩
+    obtain ⟨ε, hε, he⟩ := exists_uniform_positive_lower_bound hfin (fun c => Real.arctan (β * r c))
+      (fun c => Real.arctan_pos.mpr (mul_pos hβ (hr c)))
+    obtain ⟨j, c, hc, hlt⟩ := hclose (min ε δ) (lt_min hε hδ)
+    have hj : iter f (j + 1) p = iter f j (f.val p) := Function.iterate_succ_apply f.val j p
+    rw [← hj] at hlt
+    have hc' : c ∈ activeCriticalSet f x := by
+      by_contra h
+      exact (not_lt_of_ge (hinactive (j+1) c ⟨hc, h⟩)) (hlt.trans_le (min_le_right _ _))
+    refine ⟨j+1, Nat.succ_pos _, c, hc', ?_⟩
+    exact (entry_coordinate_le (mul_nonneg hβ.le (hr c).le)).2
+      (hlt.le.trans ((min_le_left _ _).trans (he c hc')))
   refine ⟨Nat.find hex, (Nat.find_spec hex).1, (Nat.find_spec hex).2, ?_⟩
   intro j hj hlt c hc
-  exact le_of_not_gt fun h => Nat.find_min hex hlt ⟨hj, c, hc, h⟩
+  exact lt_of_not_ge fun h => Nat.find_min hex hlt ⟨hj, c, hc, h⟩
 
 set_option maxHeartbeats 1200000 in
-theorem regularJuliaField_conditional :
-    HiActiveReturnSpec.hi_active_return_type →
-    HiActiveScalesSpec.hi_active_scales_type →
-    TrFlightSpec.criticalFlightTransfer_type →
+private theorem regular_of_small (transfer : TrFlightSpec.criticalFlightTransfer_type)
+    (small : ∀ {d : ℕ} (hd : 2 ≤ d) (f : Rat d) (μ : CoefficientSpec.SphereCoefficient univ)
+      (x : S) (H : Fin 2 → Set S), NormalizedJuliaField hd f μ → μ ≠ 0 →
+      (¬ ∃ (U : Set S) (ν : CoefficientSpec.SphereCoefficient U), U.Nonempty ∧
+        CoefficientSpec.SphereCoefficientRegular ν ∧
+        (μ : S → ℂ) =ᵐ[DiskSpec.sphericalArea.restrict U] (ν : S → ℂ)) →
+      x ∈ DynSpec.juliaSet f → MarkSpec.coefficientLebesgueValue .finite μ x (μ x) → ‖μ x‖ = 1 →
+      (∀ j, iter f j x ∉ Crit univ f.val ∧ ¬ DynSpec.IsPeriodic f (iter f j x)) →
+      HiTwoDefsSpec.IsTwoLevelSystem f x H → ∀ p ∈ activeCriticalSet f x,
+        ∃ B ε : ℝ, 8 ≤ B ∧ 0 < ε ∧ ∀ s : ℝ, 0 < s → s < ε →
+          ∃ L I, TrDefWitnessSpec.WeakWitness f x p s B L I) :
     IndRegularSpec.regularJuliaField_type := by
   classical
-  intro returns scales transfer d hd f μ hμ hnz
+  intro d hd f μ hμ hnz
   by_contra hnoreg
   obtain ⟨x, hxJ, hunit, hmark, havoid⟩ := existsJuliaLebesgueMark hd f μ hμ hnz
   obtain ⟨⟨p, hp⟩, δ, hδ, _, hinactive⟩ :=
     activeCriticalOrbit f hd μ hμ hnz hnoreg x hxJ havoid .finite (μ x) hmark hunit
   obtain ⟨H, hH⟩ := exists_twoLevelSystem f hd x
   obtain ⟨σ, hσ⟩ := exists_twoLevelSeparation f x H hH
-  obtain ⟨hpos, _, ⟨B, hB, hbound⟩, hdecay⟩ := maxLevelRadius_properties f x H hH
+  obtain ⟨hpos, hanti, ⟨B, hB, hbound⟩, _⟩ := maxLevelRadius_properties f x H hH
   obtain ⟨_, _, ⟨a, lower, upper, ha, hlower, hupper, hdisk⟩⟩ := ind_two f x H σ hH hσ
   obtain ⟨ath, C, hath, hC, hhistory⟩ := samehistory f x H σ hH hσ
   obtain ⟨thick, _, decay, _⟩ := samehistory_uniform f x H hH
-  obtain ⟨_, _, q₀, hq₀, hclose⟩ :=
-    returns hd f μ x .finite (μ x) H hμ hnz hnoreg hxJ hmark hunit havoid hH p hp
-  have hscales := (scales hd f μ x .finite (μ x) H hμ hnz hnoreg hxJ hmark hunit havoid hH).2
-  -- The entry disk fits both separated-disk estimates. Its physical radius
-  -- is at least half its coordinate radius, uniformly on all active labels.
-  let β := min (min (a / 2) (ath / 2)) (1 / B)
+  have profile (c : S) (hc : c ∈ activeCriticalSet f x) :=
+    active_profile (p := c) hμ hmark hunit (small hd f μ x H hμ hnz hnoreg hxJ hmark hunit havoid hH c hc)
+  have hscales (c : S) (hc : c ∈ activeCriticalSet f x) := (profile c hc).1
+  have hAJ := active_subset_julia hd f x hxJ (fun j => (havoid j).1)
+  have hpJ := hAJ hp
+  have hvJ : f.val p ∈ DynSpec.juliaSet f := by
+    change p ∈ f.val ⁻¹' DynSpec.juliaSet f
+    rwa [juliaSet_preimage f]
+  have hclose := inductionAccess f hd μ hμ hnz hnoreg _ hvJ (angular_patches (profile p hp).2)
+  let β := min (a / 2) (ath / 2)
   let α := 3 * a / 4
-  have hβ : 0 < β := lt_min (lt_min (by positivity) (by positivity)) (by positivity)
-  have hβa : β ≤ a / 2 := (min_le_left _ _).trans (min_le_left _ _)
-  have hβath : β ≤ ath / 2 := (min_le_left _ _).trans (min_le_right _ _)
-  have hβB : β ≤ 1 / B := min_le_right _ _
+  have hβ : 0 < β := lt_min (by positivity) (by positivity)
+  have hβa : β ≤ a / 2 := min_le_left _ _
+  have hβath : β ≤ ath / 2 := min_le_right _ _
   have hβα : β < α := by dsimp [α]; linarith
   have hαa : α ≤ a := by dsimp [α]; linarith
   let r := HiTwoDefsSpec.maxLevelRadius f H
   have hr : ∀ n c, 0 < r n c := fun n c => hpos c n
-  have first (n : ℕ) := firstEntry_exists hβ (hr n) hq₀ hclose
+  have hfin := active_finite hd f x
+  have first (n : ℕ) := firstEntry_exists hβ (hr n) hfin hδ (hinactive p hp) hclose
   choose M hM landing earlier using first
   choose qn hqn hhit using landing
   choose i hi using fun n : ℕ => hσ.2 (qn n) n
-  have chart_exists (c : S) : ∃ k : SphereCoordinate, c ∈ (sphereCoordinate k).source := by
-    obtain ⟨k, _, hk, _⟩ := exists_rotation_center c
-    exact ⟨k, hk⟩
-  choose k hk using chart_exists
+  let k := DegreeDefsSpec.degreeCoordinate
+  have hk (c : S) : c ∈ (sphereCoordinate (k c)).source := Germs.chart_valid .sphere c
   let phase : DiskSpec.UnitPhase := ⟨1, norm_one⟩
-  have coord_exists (n : ℕ) :
-      ∃ z ∈ disk 0 β, A (k (qn n)) phase (qn n) (r n (qn n)) z = iter f (M n) p := by
-    have hm := physicalChart_disk (k (qn n)) phase (qn n) (hk _) (r n (qn n)) (hr _ _)
-      (Real.arctan (r n (qn n) * β))
-      (Real.arctan_nonneg.mpr (mul_nonneg (hr _ _).le hβ.le)) (Real.arctan_lt_pi_div_two _)
-    rw [Real.tan_arctan, mul_div_cancel_left₀ _ (hr _ _).ne'] at hm
-    change iter f (M n) p ∈ A (k (qn n)) phase (qn n) (r n (qn n)) '' disk 0 β
-    rw [hm]
-    exact hhit n
-  choose Z hZ hZe using coord_exists
-  have hZn (n : ℕ) : ‖Z n‖ < β := by simpa [DiskSpec.disk, Metric.mem_ball] using hZ n
+  have coord_exists (n : ℕ) :=
+    entry_chart_of_visit (k (qn n)) phase (hk _) (hr n (qn n)) hβ.le (hhit n)
+  choose Z hZe hZn using coord_exists
   have hland (n : ℕ) :
       iter f (M n) p ∈ A (k (qn n)) phase (qn n) (r n (qn n)) ''
         Metric.closedBall (0 : ℂ) (4 * ath) := by
     refine ⟨Z n, ?_, hZe n⟩
     rw [Metric.mem_closedBall, dist_zero_right]
     linarith [hZn n]
-  have hpJ := active_mem_julia hxJ hp
   have histories (n : ℕ) := hhistory _ n (i n) (hi n) _ phase (hk _) (M n) p (hland n)
   -- The same system chosen at the landing is used at every level of this flight.
   let levelsAt (n : ℕ) : LevelHistory f :=
@@ -210,18 +181,13 @@ theorem regularJuliaField_conditional :
         intro ε hε
         obtain ⟨N, hN⟩ := decay ε hε
         exact ⟨N, fun n j hj z hz => hN (i n) j hj z hz⟩ }
-  obtain ⟨crit, hcrit, _⟩ := rat_total_ramification hd f
-  have hfin : (activeCriticalSet f x).Finite :=
-    crit.finite_toSet.subset fun z hz => (hcrit z).mpr hz.2
   -- Fix the target on a large set before taking the limit in its charts.
   obtain ⟨q, hq, hqeq⟩ := (Ultrafilter.eventually_exists_mem_iff (f := u.val)
     (P := fun q n => qn n = q) hfin).mp (Eventually.of_forall fun n => ⟨qn n, hqn n, rfl⟩)
   have hqeq' : ∀ᶠ n in freeFilter u, qn n = q := hqeq
-  have hqJ := active_mem_julia hxJ hq
-  obtain ⟨w, hw, hW⟩ := (isCompact_closedBall (0 : ℂ) β).ultrafilter_le_nhds'
-    (u.val.map Z) (show ∀ᶠ n in freeFilter u, Z n ∈ Metric.closedBall (0 : ℂ) β from
-      Eventually.of_forall fun n => Metric.ball_subset_closedBall (hZ n))
-  have hwα : w ∈ disk 0 α := Metric.mem_ball.mpr ((Metric.mem_closedBall.mp hw).trans_lt hβα)
+  have hqJ := hAJ hq
+  obtain ⟨w, hw, hW⟩ := bounded_coordinate_limit u β (Eventually.of_forall hZn)
+  have hwα : w ∈ disk 0 α := Metric.mem_ball.mpr (by rw [dist_zero_right]; exact hw.trans_lt hβα)
   let segment : CriticalFlightSegment f u :=
     { levels := levels
       p := ⟨p, hp.2⟩
@@ -248,29 +214,20 @@ theorem regularJuliaField_conditional :
       by_cases hc : c.val ∈ activeCriticalSet f x
       · simpa [units, hc] using hrad
       · simpa [units, hc] using hrad.trans (hbound c.val n)
+  obtain ⟨κ, hκ, hκclear⟩ := coordinate_clearance (β * B) (mul_pos hβ hB)
   have hclear : ∃ γ : ℝ, 0 < γ ∧ ∀ᶠ n in freeFilter u, ∀ j : ℕ,
       1 ≤ j → j < segment.length n → ∀ c : HistoryCriticalPoint f,
         γ * (units n c).val ≤ sDist (iter f j p) c.val := by
-    refine ⟨min (β / 2) (δ / B), lt_min (by positivity) (by positivity),
+    refine ⟨min (κ * β) (δ / B), lt_min (by positivity) (by positivity),
       Eventually.of_forall fun n j hj hjM c => ?_⟩
     by_cases hc : c.val ∈ activeCriticalSet f x
-    · have hbr : r n c.val * β ≤ 1 := by
-        calc
-          r n c.val * β ≤ B * β := mul_le_mul_of_nonneg_right (hbound _ _) hβ.le
-          _ ≤ B * (1 / B) := mul_le_mul_of_nonneg_left hβB hB.le
-          _ = 1 := by field_simp
-      have hlow := half_le_arctan (mul_nonneg (hr _ _).le hβ.le) hbr
-      have hfirst := earlier n j hj hjM c.val hc
-      have hsym : sDist c.val (iter f j p) = sDist (iter f j p) c.val := by
-        let : MetricSpace S := sphericalSpace
-        exact (sphericalSpace_dist _ _).symm.trans ((dist_comm _ _).trans
-          (sphericalSpace_dist _ _))
-      rw [hsym] at hfirst
-      simp only [units, hc, ite_true]
+    · simp only [units, hc, ite_true]
       calc
-        _ ≤ (β / 2) * r n c.val := mul_le_mul_of_nonneg_right (min_le_left _ _) (hr _ _).le
-        _ = r n c.val * β / 2 := by ring
-        _ ≤ _ := hlow.trans hfirst
+        _ ≤ (κ * β) * r n c.val := mul_le_mul_of_nonneg_right (min_le_left _ _) (hr _ _).le
+        _ ≤ _ := by
+          rw [mul_assoc]
+          exact hκclear _ (mul_nonneg hβ.le (hr _ _).le)
+            (mul_le_mul_of_nonneg_left (hbound c.val n) hβ.le) _ _ (earlier n j hj hjM c.val hc)
     · have hd := hinactive p hp j c.val ⟨c.property, hc⟩
       simp only [units, hc, ite_false]
       calc
@@ -295,27 +252,21 @@ theorem regularJuliaField_conditional :
       fun z hz => ⟨(hall z (hsmall hz)).2.1, (hall z (hsmall hz)).2.2.1⟩⟩
   have hsource_pos (n : ℕ) : 0 < segment.sourceRadius n :=
     (mul_pos hC (hr _ _)).trans_le (histories n).2.2.1
-  have hsource_lim : Tendsto segment.sourceRadius (freeFilter u) (𝓝 0) := by
-    apply Metric.tendsto_nhds.mpr
-    intro ε hε
-    obtain ⟨N, hN⟩ := decay ε hε
-    filter_upwards [u.property (eventually_ge_atTop N)] with n hn
-    rw [Real.dist_eq, sub_zero]
-    exact hN (i n) (n + M n) (by omega) p hpJ
-  have hq_lim : Tendsto (fun n => r n q) (freeFilter u) (𝓝 0) := by
-    apply Metric.tendsto_nhds.mpr
-    intro ε hε
-    obtain ⟨N, hN⟩ := hdecay ε hε
-    filter_upwards [u.property (eventually_ge_atTop N)] with n hn
-    rw [Real.dist_eq, sub_zero, abs_of_pos (hr n q)]
-    exact hN n hn q hqJ
+  have hlim (z : S) (hz : z ∈ DynSpec.juliaSet f) :
+      Tendsto (fun n => r n z) (freeFilter u) (𝓝 0) :=
+    (max_radius_tendsto hH hz (b := id) tendsto_id).mono_left u.property
+  have hsource_lim : Tendsto segment.sourceRadius (freeFilter u) (𝓝 0) :=
+    tendsto_const_nhds.squeeze' (hlim p hpJ) (Eventually.of_forall fun n => (hsource_pos n).le)
+      (Eventually.of_forall fun n =>
+        ((histories n).2.2.2 (M n) p).trans (hanti p (Nat.le_add_right n _)))
+  have hq_lim := hlim q hqJ
   let flight : CriticalFlightData f u :=
     { toCriticalFlightSegment := segment
       degree_ge_two := hd
       μ := μ
       normalized := hμ
       xStar := x
-      xStar_lebesgue := flightMark_of_finiteMark hμ.2 hmark hunit
+      xStar_lebesgue := flightLebesguePoint_of_value hμ.2 hmark hunit
       pCoord := k p
       pPhase := phase
       p_in_chart := hk p
@@ -344,7 +295,24 @@ theorem regularJuliaField_conditional :
     (Eventually.of_forall fun n => hr n q) hq_lim
   exact no_angular_of_constant hconst hang
 
-end YeChenII
+theorem regularJuliaField_conditional :
+    HiActiveReturnSpec.hi_active_return_type →
+    HiActiveScalesSpec.hi_active_scales_type →
+    TrFlightSpec.criticalFlightTransfer_type →
+    IndRegularSpec.regularJuliaField_type := by
+  intro _ scales transfer
+  apply regular_of_small transfer
+  intro d hd f μ x H hμ hnz hnoreg hx hm hv horb hH p hp
+  obtain ⟨⟨B, ε, hB, hε, hw⟩, _⟩ := scales hd f μ x .finite (μ x) H hμ hnz hnoreg hx hm hv horb hH
+  exact ⟨B, ε, hB, hε, hw p hp⟩
 
-theorem _root_.«YeChenII».«regularJuliaField» : _root_.«YeChenII».«IndRegularSpec».«regularJuliaField_type» :=
-  @_root_.«YeChenII».«regularJuliaField_conditional» (@_root_.«YeChenII».«hi_active_return») (@_root_.«YeChenII».«hi_active_scales») (@_root_.«YeChenII».«criticalFlightTransfer»)
+theorem regularJuliaField : IndRegularSpec.regularJuliaField_type := by
+  apply regular_of_small criticalFlightTransfer
+  intro d hd f μ x H hμ _ _ hx hm hv horb hH p hp
+  apply point_witness hH (active_subset_julia hd f x hx (fun j => (horb j).1) hp)
+  intro u b hb
+  obtain ⟨_, _, _, setup⟩ := firstEntrySetup_of_twoLevels f x H hH
+  exact firstEntryGood_of_noBad firstEntryNoBad hd f x H u b μ .finite (μ x)
+    (setup b hb) hμ hx (fun j => (horb j).1) hm hv hp
+
+end YeChenII

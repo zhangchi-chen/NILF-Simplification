@@ -113,43 +113,14 @@ private theorem angular_patches {μ : SphereCoefficient univ} {z : S}
     ⟨⟨physical_holomorphic c u z (t (k n)),
       (physical_injective c u z (ht (k n))).injOn⟩, mapsTo_univ _ _⟩
 
-private theorem some_sphere_coordinate (p : S) :
-    ∃ c : SphereCoordinate, p ∈ (sphereCoordinate c).source := by
-  induction p using OnePoint.rec with
-  | infty =>
-    exact ⟨.reciprocal, (OnePoint.coe_ne_infty (0 : ℂ)).symm⟩
-  | coe w => exact ⟨.finite, OnePoint.coe_ne_infty w⟩
+open private active_profile from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveScales
 
 theorem hi_active_return_conditional
     (scales : HiActiveScalesSpec.hi_active_scales_type) : hi_active_return_type := by
   intro d hd f μ xStar kStar vStar H hμ hμne hnoreg hx hleb hv havoid hH p hp
-  obtain ⟨he, hconstant⟩ :=
-    (scales hd f μ xStar kStar vStar H hμ hμne hnoreg hx hleb hv havoid hH).2 p hp
-  have hang : ∀ (L : FreeUltrafilter) (k : SphereCoordinate) (u : UnitPhase) (t : ℕ → ℝ),
-      f.val p ∈ (sphereCoordinate k).source →
-      (∀ᶠ n in freeFilter L, 0 < t n) → Tendsto t (freeFilter L) (𝓝 0) →
-      AngularSingularity (freeFilter L) (fun _ => univ)
-        (fun n => planeSphereBeltramiPull (A k u (f.val p) (t n)) μ) 0 := by
-    intro L k u t hchart ht htt
-    let s : ℕ → ℝ := fun n => √(t n)
-    have hs : ∀ᶠ n in freeFilter L, 0 < s n := ht.mono fun _ hn => Real.sqrt_pos.2 hn
-    have hst : Tendsto s (freeFilter L) (𝓝 0) := by
-      simpa [s, Function.comp_def] using Real.continuous_sqrt.continuousAt.tendsto.comp htt
-    obtain ⟨c, hc⟩ := some_sphere_coordinate p
-    obtain ⟨ω, hω⟩ := hconstant L c u s hc hs hst
-    have hreg : NormalizedRegularLimit (freeFilter L) c u p s μ 1 := by
-      refine ⟨hc, hs, zero_lt_one, ω, id, ?_, rfl, deriv_id 0, ?_⟩
-      · exact ⟨⟨Metric.isOpen_ball, fun _ _ => differentiableAt_id⟩, injective_id.injOn⟩
-      · have heq : CoefficientSpec.planeBeltramiPull id (fun _ => (ω : ℂ)) = fun _ => (ω : ℂ) := by
-          funext z
-          simp [CoefficientSpec.planeBeltramiPull, CoefficientSpec.beltramiPullValue]
-        rw [heq]
-        exact ⟨fun _ _ _ => Eventually.of_forall fun _ => subset_univ _,
-          fun K hK _ => hω.2 K hK (subset_univ _)⟩
-    have hcritical : 1 < DegreeDefsSpec.localDegree f.val p := he.symm ▸ Nat.one_lt_two
-    apply trAngular_critical_value L.val hμ hcritical hst hreg hchart
-    refine ⟨1, 1, zero_lt_one, ht.mono fun n hn => ?_⟩
-    simp [s, Real.sq_sqrt hn.le]
+  obtain ⟨⟨B, ε, hB, hε, hw⟩, _⟩ :=
+    scales hd f μ xStar kStar vStar H hμ hμne hnoreg hx hleb hv havoid hH
+  have hang := (active_profile (p := p) hμ hleb hv ⟨B, ε, hB, hε, hw p hp⟩).2
   have hpatch := angular_patches hang
   refine ⟨hang, hpatch, ?_⟩
   have hdisj : Disjoint (forwardOrbit f xStar) (criticalSet univ f.val) := by

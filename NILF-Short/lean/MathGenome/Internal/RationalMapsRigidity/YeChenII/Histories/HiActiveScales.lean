@@ -1,3 +1,5 @@
+import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrAngular
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Histories.HiActiveScales
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.IndTwo
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiWitnessScale
@@ -15,77 +17,71 @@ namespace YeChenII
 open DiskSpec RatdefsSpec DynSpec DegreeDefsSpec CoefficientSpec FieldsSpec MarkSpec
 open HiActiveDefsSpec HiTwoDefsSpec TrDefWitnessSpec LimitSpec AngularSpec
 
+open private entry_interpolate from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiIntermediate
+open private active_finite active_subset_julia from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiTestChoices
+
 private theorem exists_uniform_positive_lower_bound {X : Type*} {C : Set X}
     (hC : C.Finite) (r : X → ℝ) (hr : ∀ x, 0 < r x) :
     ∃ ε : ℝ, 0 < ε ∧ ∀ x ∈ C, ε ≤ r x := by
-  classical
-  induction C, hC using Set.Finite.induction_on with
-  | empty => exact ⟨1, zero_lt_one, by simp⟩
-  | @insert a C ha hC ih =>
-    obtain ⟨ε, hε, hbound⟩ := ih
-    refine ⟨min (r a) ε, lt_min (hr a) hε, ?_⟩
-    intro x hx
-    rcases mem_insert_iff.mp hx with rfl | hx
-    · exact min_le_left _ _
-    · exact (min_le_right _ _).trans (hbound x hx)
+  have he : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ∀ x ∈ C, ε ≤ r x :=
+    (eventually_all_finite hC).2 fun x _ => eventually_nhdsWithin_of_eventually_nhds
+      ((eventually_lt_nhds (hr x)).mono fun _ hx => hx.le)
+  exact ((show ∀ᶠ ε in 𝓝[>] (0 : ℝ), 0 < ε from self_mem_nhdsWithin).and he).exists
 
-private theorem weakWitness_between_levels {d : ℕ} {f : Rat d} {xStar p : S}
-    {B c s : ℝ} {r : ℕ → ℝ} {N : ℕ} (hB : 8 ≤ B) (hc : 0 < c)
-    (hs : 0 < s) (hsN : s ≤ r N) (hsmall : ∃ j, r (N + j) < s)
-    (hstep : ∀ j, c * r j ≤ r (j + 1))
-    (hw : ∀ j ≥ N, ∃ (L : ℕ) (I : S → S), WeakWitness f xStar p (r j) B L I) :
-    ∃ (L : ℕ) (I : S → S), WeakWitness f xStar p s (B * max 1 (1 / c)) L I := by
+-- At a fixed active point, unbounded witness constants give a bad diagonal.
+private theorem point_witness {d : ℕ} {f : Rat d} {x p : S} {H : Fin 2 → Set S}
+    (hH : IsTwoLevelSystem f x H) (hpJ : p ∈ juliaSet f)
+    (good : ∀ (u : FreeUltrafilter) (b : ℕ → ℕ), Tendsto b atTop atTop →
+      p ∈ HiTestsSpec.firstEntryGood f x H u b) :
+    ∃ B ε : ℝ, 8 ≤ B ∧ 0 < ε ∧ ∀ s : ℝ, 0 < s → s < ε →
+      ∃ L I, WeakWitness f x p s B L I := by
   classical
-  have hfirst := Nat.find_spec hsmall
-  cases hj : Nat.find hsmall with
-  | zero =>
-    rw [hj, Nat.add_zero] at hfirst
-    exact (not_lt_of_ge hsN hfirst).elim
-  | succ j =>
-    have hbefore : j < Nat.find hsmall := by
-      rw [hj]
-      exact Nat.lt_succ_self j
-    have hprev : s ≤ r (N + j) := le_of_not_gt (Nat.find_min hsmall hbefore)
-    have hnext : r (N + j + 1) < s := by simpa only [hj, Nat.add_succ] using hfirst
-    have hu : 0 < r (N + j) := hs.trans_le hprev
-    have hratio : r (N + j) / s ≤ 1 / c :=
-      (div_le_div_iff₀ hs hc).2 (by
-        simpa [mul_comm] using ((hstep (N + j)).trans hnext.le))
-    have hrecip : s / r (N + j) ≤ 1 := (div_le_one hu).2 hprev
-    have hmax : max (r (N + j) / s) (s / r (N + j)) ≤ max 1 (1 / c) :=
-      max_le (hratio.trans (le_max_right _ _)) (hrecip.trans (le_max_left _ _))
-    obtain ⟨L, I, hI⟩ := hw (N + j) (Nat.le_add_right N j)
-    exact ⟨L, I, weakWitnessMono (weakWitnessRescale hI hs)
-      (mul_le_mul_of_nonneg_left hmax (by linarith))⟩
-
-theorem hi_active_scales_conditional (hall : IndAllSpec.ind_all_type) :
-    HiActiveScalesSpec.hi_active_scales_type := by
-  intro d hd f μ xStar kStar vStar H hμ hμne hno hxStar hmark hunit horbit hH
-  obtain ⟨B₀, hB₀, hlevels⟩ :=
-    hall hd f μ xStar kStar vStar H hμ hμne hno hxStar hmark hunit horbit hH
-  obtain ⟨N, hN⟩ := Filter.eventually_atTop.1 hlevels
-  obtain ⟨hpos, _, _, hdecay⟩ := maxLevelRadius_properties f xStar H hH
-  obtain ⟨σ, hσ⟩ := exists_twoLevelSeparation f xStar H hH
-  obtain ⟨_, ⟨c, hc, hstep⟩, _⟩ := ind_two f xStar H σ hH hσ
-  obtain ⟨C, hC, _⟩ := rat_total_ramification hd f
-  have hfinite : (activeCriticalSet f xStar).Finite :=
-    C.finite_toSet.subset fun p hp => (hC p).2 hp.2
-  obtain ⟨ε, hε, hεbound⟩ := exists_uniform_positive_lower_bound hfinite
-    (HiTwoDefsSpec.maxLevelRadius f H N) (fun p => hpos p N)
-  let B := B₀ * max 1 (1 / c)
-  have hB : 8 ≤ B := hB₀.trans (le_mul_of_one_le_right (by linarith) (le_max_left _ _))
-  have hpJ (p : S) (hp : p ∈ activeCriticalSet f xStar) : p ∈ juliaSet f := by
-    obtain ⟨L, I, hI⟩ := hN N le_rfl p hp
-    exact hI.2.2.1
-  have hw (p : S) (hp : p ∈ activeCriticalSet f xStar) (s : ℝ) (hs : 0 < s)
-      (hsε : s < ε) : ∃ (L : ℕ) (I : S → S), WeakWitness f xStar p s B L I := by
+  obtain ⟨hpos, hanti, _, hdecay⟩ := maxLevelRadius_properties f x H hH
+  obtain ⟨σ, hσ⟩ := exists_twoLevelSeparation f x H hH
+  obtain ⟨_, ⟨c, hc, hstep⟩, _⟩ := ind_two f x H σ hH hσ
+  have hc₁ : c ≤ 1 := le_of_mul_le_mul_right
+    (by rw [one_mul]; exact (hstep p 0).trans (hanti p (Nat.zero_le 1))) (hpos p 0)
+  let r j := HiTwoDefsSpec.maxLevelRadius f H j p
+  by_contra bad
+  have fail (n : ℕ) : ∃ j ≥ n, ¬ ∃ L I, WeakWitness f x p (r j) (max 8 (n : ℝ)) L I := by
+    by_contra hw
+    have h8 : (8 : ℝ) ≤ max 8 (n : ℝ) := le_max_left _ _
+    refine bad ⟨max 8 (n : ℝ) / c, r n, (le_div_iff₀ hc).2
+      ((mul_le_of_le_one_right (by norm_num) hc₁).trans h8), hpos p n, ?_⟩
+    intro s hs hr
     obtain ⟨M, hM⟩ := hdecay s hs
-    exact weakWitness_between_levels hB₀ hc hs (hsε.le.trans (hεbound p hp))
-      ⟨M, hM (N + M) (Nat.le_add_left M N) p (hpJ p hp)⟩
-      (hstep p) (fun n hn => hN n hn p hp)
-  refine ⟨⟨B, ε, hB, hε, hw⟩, ?_⟩
+    refine entry_interpolate (r := fun j => r (n+j)) (M := M) hc hc₁ (fun j => hpos p (n+j))
+      (fun j => hstep p (n+j)) ?_ (hM (n+M) (Nat.le_add_left M n) p hpJ).le hr.le
+    exact fun j _ => Classical.byContradiction fun hf => hw ⟨n+j, Nat.le_add_right n j, hf⟩
+  choose b hbn hbBad using fail
+  let u : FreeUltrafilter := ⟨Ultrafilter.of atTop, Ultrafilter.of_le atTop⟩
+  let : NeBot (freeFilter u) := u.val.neBot
+  obtain ⟨B, hB⟩ := (good u b (tendsto_atTop_mono hbn tendsto_id)).2
+  have hlarge : ∀ᶠ n : ℕ in freeFilter u, B ≤ (n : ℝ) :=
+    u.property ((tendsto_atTop.1 tendsto_natCast_atTop_atTop) B)
+  obtain ⟨n, ⟨L, I, hI⟩, hn⟩ := (hB.and hlarge).exists
+  exact hbBad n ⟨L, I, weakWitnessMono hI (le_max_of_le_right hn)⟩
+
+-- The regular model gives both the source profile and the singularity at the critical value.
+private theorem active_profile {d : ℕ} {hd : 2 ≤ d} {f : Rat d} {μ : SphereCoefficient univ}
+    {xStar p : S} {kStar : SphereCoordinate} {vStar : ℂ}
+    (hμ : NormalizedJuliaField hd f μ) (hmark : coefficientLebesgueValue kStar μ xStar vStar)
+    (hunit : ‖vStar‖ = 1)
+    (small : ∃ B ε : ℝ, 8 ≤ B ∧ 0 < ε ∧ ∀ s : ℝ, 0 < s → s < ε →
+      ∃ L I, WeakWitness f xStar p s B L I) :
+    (localDegree f.val p = 2 ∧
+      ∀ (u : FreeUltrafilter) (k : SphereCoordinate) (v : UnitPhase) (s : ℕ → ℝ),
+        p ∈ (sphereCoordinate k).source → (∀ᶠ n in freeFilter u, 0 < s n) →
+        Tendsto s (freeFilter u) (𝓝 0) → ∃ ω : UnitPhase,
+          CoefficientTendstoLocallyL1 (freeFilter u) (fun _ => univ)
+            (fun n => planeSphereBeltramiPull (A k v p (s n)) μ) univ (fun _ => (ω : ℂ))) ∧
+    ∀ (L : FreeUltrafilter) (k : SphereCoordinate) (u : UnitPhase) (t : ℕ → ℝ),
+      f.val p ∈ (sphereCoordinate k).source →
+      (∀ᶠ n in freeFilter L, 0 < t n) → Tendsto t (freeFilter L) (𝓝 0) →
+      AngularSingularity (freeFilter L) (fun _ => univ)
+        (fun n => planeSphereBeltramiPull (A k u (f.val p) (t n)) μ) 0 := by
+  obtain ⟨B, ε, hB, hε, hw⟩ := small
   obtain ⟨θ, _, hregular⟩ := weakWitnessRegularLimit B hB
-  intro p hp
   have regular (u : FreeUltrafilter) (k : SphereCoordinate) (v : UnitPhase)
       (s : ℕ → ℝ) (hk : p ∈ (sphereCoordinate k).source)
       (hspos : ∀ᶠ n in freeFilter u, 0 < s n)
@@ -93,19 +89,14 @@ theorem hi_active_scales_conditional (hall : IndAllSpec.ind_all_type) :
       localDegree f.val p = 2 ∧ NormalizedRegularLimit (freeFilter u) k v p s μ θ := by
     apply hregular f μ hμ u xStar p s kStar k v vStar hmark hunit hk hs
     filter_upwards [hspos, hs.eventually_lt_const hε] with n hnpos hnε
-    exact hw p hp (s n) hnpos hnε
-  refine ⟨?_, ?_⟩
+    exact hw (s n) hnpos hnε
+  refine ⟨⟨?_, ?_⟩, ?_⟩
   · let u : FreeUltrafilter := ⟨Ultrafilter.of atTop, Ultrafilter.of_le atTop⟩
     let k : SphereCoordinate := GermSpec.chosenChart .sphere p
     let v : UnitPhase := ⟨1, norm_one⟩
     have hk : p ∈ (sphereCoordinate k).source := Germs.chart_valid .sphere p
-    have hr : Tendsto (fun n => HiTwoDefsSpec.maxLevelRadius f H n p) atTop (𝓝 0) := by
-      apply Metric.tendsto_atTop.2
-      intro δ hδ
-      obtain ⟨M, hM⟩ := hdecay δ hδ
-      refine ⟨M, fun n hn => ?_⟩
-      simpa [Real.dist_eq, abs_of_pos (hpos p n)] using hM n hn p (hpJ p hp)
-    exact (regular u k v _ hk (Eventually.of_forall (hpos p)) (hr.mono_left u.property)).1
+    exact (regular u k v (fun n => 1 / ((n:ℝ)+1)) hk (Eventually.of_forall fun n => by positivity)
+      (tendsto_one_div_add_atTop_nhds_zero_nat.mono_left u.property)).1
   · intro u k v s hk hspos hs
     let upper (n : ℕ) := Real.sqrt (s n)
     let l := freeFilter u
@@ -130,6 +121,44 @@ theorem hi_active_scales_conditional (hall : IndAllSpec.ind_all_type) :
     have htzero : Tendsto t l (𝓝 0) :=
       hs.squeeze' hupper (ht.mono fun _ hn => hn.1) (ht.mono fun _ hn => hn.2)
     exact (regular u k v t hk htpos htzero).2
+  · intro L k u t hchart ht htt
+    let s : ℕ → ℝ := fun n => √(t n)
+    have hs : ∀ᶠ n in freeFilter L, 0 < s n := ht.mono fun _ hn => Real.sqrt_pos.2 hn
+    have hst : Tendsto s (freeFilter L) (𝓝 0) := by
+      simpa only [Real.sqrt_zero] using htt.sqrt
+    obtain ⟨he, hreg⟩ := regular L (GermSpec.chosenChart .sphere p) u s
+      (Germs.chart_valid .sphere p) hs hst
+    have hcritical : 1 < localDegree f.val p := by rw [he]; exact Nat.one_lt_two
+    apply trAngular_critical_value L.val hμ hcritical hst hreg hchart
+    refine ⟨1, 1, zero_lt_one, ht.mono fun n hn => ?_⟩
+    simp [s, Real.sq_sqrt hn.le]
+
+theorem hi_active_scales_conditional (hall : IndAllSpec.ind_all_type) :
+    HiActiveScalesSpec.hi_active_scales_type := by
+  intro d hd f μ xStar kStar vStar H hμ hμne hno hxStar hmark hunit horbit hH
+  obtain ⟨B₀, hB₀, hlevels⟩ :=
+    hall hd f μ xStar kStar vStar H hμ hμne hno hxStar hmark hunit horbit hH
+  obtain ⟨N, hN⟩ := Filter.eventually_atTop.1 hlevels
+  obtain ⟨hpos, hanti, _, hdecay⟩ := maxLevelRadius_properties f xStar H hH
+  obtain ⟨σ, hσ⟩ := exists_twoLevelSeparation f xStar H hH
+  obtain ⟨_, ⟨c, hc, hstep⟩, _⟩ := ind_two f xStar H σ hH hσ
+  have hfinite := active_finite hd f xStar
+  have hAJ := active_subset_julia hd f xStar hxStar (fun j => (horbit j).1)
+  have hc₁ : c ≤ 1 := le_of_mul_le_mul_right
+    (by rw [one_mul]; exact (hstep xStar 0).trans (hanti xStar (Nat.zero_le 1))) (hpos xStar 0)
+  obtain ⟨ε, hε, hεbound⟩ := exists_uniform_positive_lower_bound hfinite
+    (HiTwoDefsSpec.maxLevelRadius f H N) (fun p => hpos p N)
+  let B := B₀ / c
+  have hB : 8 ≤ B := (le_div_iff₀ hc).2 ((mul_le_of_le_one_right (by norm_num) hc₁).trans hB₀)
+  have hw (p : S) (hp : p ∈ activeCriticalSet f xStar) (s : ℝ) (hs : 0 < s)
+      (hsε : s < ε) : ∃ (L : ℕ) (I : S → S), WeakWitness f xStar p s B L I := by
+    obtain ⟨M, hM⟩ := hdecay s hs
+    exact entry_interpolate (r := fun j => HiTwoDefsSpec.maxLevelRadius f H (N+j) p)
+      (M := M) hc hc₁ (fun j => hpos p (N+j)) (fun j => hstep p (N+j))
+      (fun j _ => hN (N+j) (Nat.le_add_right N j) p hp)
+      (hM (N+M) (Nat.le_add_left M N) p (hAJ hp)).le (hsε.le.trans (hεbound p hp))
+  exact ⟨⟨B, ε, hB, hε, hw⟩, fun p hp =>
+    (active_profile (p := p) hμ hmark hunit ⟨B, ε, hB, hε, hw p hp⟩).1⟩
 
 end YeChenII
 
