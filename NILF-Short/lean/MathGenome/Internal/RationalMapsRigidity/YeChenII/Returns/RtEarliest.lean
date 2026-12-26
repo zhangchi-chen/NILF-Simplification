@@ -123,6 +123,20 @@ private theorem repeat_step {d : ℕ} {f : Rat d} {U : Set ℂ} {P : ℂ → S}
         _ ≤ ‖w - y - v‖ + ‖y - z - (n : ℂ) * v‖ := norm_add_le _ _
         _ ≤ ((n + 1 : ℕ) : ℝ) * e := by push_cast; linarith
 
+private theorem coord_return_holomorphic {U V : Set ℂ} {P F : ℂ → S} {M : ℂ → ℂ}
+    (hP : PlaneSphereUnivalentOn U P) (hF : DiskSpec.PlaneSphereHolomorphicOn V F)
+    (hM : MapsTo M V U) (heq : EqOn F (P ∘ M) V) :
+    DiskSpec.HolomorphicOn V M := by
+  have hc : DiskSpec.HolomorphicOn V (LimitSpec.chartInverse U P ∘ F) :=
+    Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane) hF
+      (inverse_holomorphic (M := .plane) (N := .sphere) hP.1 hP.2)
+      (fun x hx => ⟨M x, hM hx, (heq hx).symm⟩)
+  refine ⟨hc.1, fun z hz => (hc.2 z hz).congr_of_eventuallyEq ?_⟩
+  filter_upwards [hc.1.mem_nhds hz] with x hx
+  change M x = Function.invFunOn P U (F x)
+  rw [heq hx]
+  exact (hP.2.leftInvOn_invFunOn (hM hx)).symm
+
 private theorem rat_prefix_holomorphic {d : ℕ} (f : Rat d) (l : ℕ)
     {V : Set ℂ} {P : ℂ → S} (hP : DiskSpec.PlaneSphereHolomorphicOn V P) :
     DiskSpec.PlaneSphereHolomorphicOn V (ratIterate f l ∘ P) := by
@@ -350,10 +364,8 @@ theorem earliest_opposite_return : earliest_opposite_return_type := by
     intro t ht'
     exact ⟨rect_open A t, fun z hz => hP.1.2 z (hnear.1 (rect_antitone A ht' hz))⟩
   have hMh : DiskSpec.HolomorphicOn (oppositeRectangle A r) M :=
-    Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane)
-      (rat_prefix_holomorphic f q (hPsmall r le_rfl))
-      (inverse_holomorphic (M := .plane) (N := .sphere) hP.1 hP.2)
-      (fun z hz => ⟨M z, (hM z hz).1, (hM z hz).2.1.symm⟩)
+    coord_return_holomorphic hP (rat_prefix_holomorphic f q (hPsmall r le_rfl))
+      (fun z hz => (hM z hz).1) (fun z hz => (hM z hz).2.1)
   have hE : E < r := by
     have haR : A.a ≤ r := by linarith
     have hγa := mul_le_mul_of_nonneg_right hγ₁ ha.le
