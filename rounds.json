@@ -261,5 +261,78 @@
       "score": "8dd56f627905cc4558488e8594add1fb0bcda0ef9bfa9f7933b2c866f387ce74",
       "scope": "dc6b60848547ebf0b03ad2376e20c5e00d8373d83b0fb4adafbf4e07499682de"
     }
+  },
+  {
+    "commit": "2673fd5ee299c4baadd51c9484bc9e2f8de7ba45",
+    "date": "2026-12-26T18:48:49+08:00",
+    "i": 187471,
+    "ii": 220110,
+    "p": 407581,
+    "t": 746595,
+    "a": 408546,
+    "reachable": 18528,
+    "unused_imports": {
+      "files": 14,
+      "score": 3627,
+      "code_lines": 3601
+    },
+    "lines_i": 185379,
+    "lines_ii": 216801,
+    "lines": 402180,
+    "roots": {
+      "YeChenExp.no_invariant_line_fields": 8203,
+      "YeChenExp.isOpen_dense_hyperbolic": 7795,
+      "YeChenII.main_rigidity": 8387,
+      "YeChenII.hyperbolic_open_and_dense": 9774,
+      "Combined": 18528
+    },
+    "depth": {
+      "YeChenExp.no_invariant_line_fields": 97,
+      "YeChenExp.isOpen_dense_hyperbolic": 98,
+      "YeChenII.main_rigidity": 85,
+      "YeChenII.hyperbolic_open_and_dense": 84
+    },
+    "edges_sha256": "ec0a8b29a0207ab720ec4d3eba390238083bae9f241ff761d1cdca1acd9ca944",
+    "core": 16590,
+    "core_sha256": "156cf93eb78dcd15691fda984a88a4a8652b53681a4fcb69e89398ffcb76dfed",
+    "replay": 178,
+    "entries": 3995,
+    "notes": [
+      "Part I · 命题 22.1 直接使用已有的带符号返回时间群定理，省去按命中集面积分情况，以及对最近返回、加倍估计和群作用的重复证明。净减 680 行，NILF 少依赖 34 个项目定理。",
+      "Part II · 正尺度与小尺度共用边界扇区定理，排除至多两个例外方向，省去两套重复的几何构造。净减 1,249 行，刚性结论少依赖 46 个项目定理。"
+    ],
+    "source_sha256": {
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DenseHyperbolic": "54bbcd9978da2b9d9f5741f0a8efe63826fd47aa24d571a13bb79a5165d9ef68",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldConsequences": "111462baa08056649d9646e47fa3e0b435b8ebd8a57aceae9812fb32a0c689ac",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L221": "934ba3a155a4a3e38c984eb30d3fa870b26dfc8f4e28cb896ebefcbbb52b4f2a",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound": "280b54e556318f9fed3f1be175ae6e6b48f36b7fd6eaec3274ddb29eb23bfd97",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels": "38841d6d7a398166c6b3b4f8e3264c634fbcd00750cb329a238a20ad597bd7dc",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LocalEquivalence": "b31a516aef066c6349dfcee9c4970c85ee6d99608ba2cfbe534d19b7932ef170",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M123": "bb2544a9d8656924fc31074ec6c03a86d30f53b837a43ceaa27970308729b035",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162ContinuationReduction": "4d1d734aa282094890e31f354251feaa7d0f5971f13ccd50a650730637c517e0",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive": "6b212458f735231afd52d308dc8d5086712e5d54dd7851f4fcbcd727b136a8ff",
+      "MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoInvariantLineFields": "87c6fb7cff925f64aa01892b3e05452bbbe504a8797842dc923e4fc4fe7dd113",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner": "5efb41a6ceb45af5fc50498c9ef290ab84cf890e3e59ad852c81c217fc381bcc",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbSeparated": "c6ef27ce42aea81b5595977a8b9181e9c692576e811680e22b4d6479971cfac3",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrSmall": "a1ebf5884a73fe48a67f70894d30dde0a3f52f14a72fbd8802414684b5ea87e2",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClForward": "69f68157be3ae569234a03e21e5f203d9b23dae6747945fe3195408c5558ae7d",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClKoenigs": "5be9c00c2903f33c6a6fe5860f7b799bc1610e0be394e125d51206f6485b5868",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.ClWinding": "4698c69e97159888a178f608adfed3528d5e1d9fed3676070ad4711faa680dfe",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Multiplier": "899a1cc634c94e396bdcbb1f68e3e3fe9dce0d0f81283799ce126125929eca97",
+      "MathGenome.Internal.RationalMapsRigidity.YeChenII.Rigidity.Records": "218329109458f440780893dea93c926489c1980ffa148987a1e28998a2264061"
+    },
+    "evidence_sha256": {
+      "audit": "61912888e90580c5bffad81cdaab42b7bfa000ff904cc5c281bdd1bc203cb343",
+      "kernel": "a6594ed8e8598923c1722d8a741f4273e1c8921629772d265cba77bdcbefce0d",
+      "I-Strict": "a858636cda66ebf1dceb1a058ebb6d38d655c7d6add8dd4ef293157478ac4be2",
+      "II-FullCheck": "17ac456ed55b82d551f6c83228dca97c4dc5a3e9a1c0aaf73ec3761c9eb832d1",
+      "I-AllTerms": "d0c6abf3ddf09d87f26eba24ffd5d9c30b339146e26ae82fb03b92d892d2508e",
+      "II-AllTerms": "ffac855f0e697842d8909ec73fb85a14c4a2d9d07122c8c39a71693108664942",
+      "joint-Joint": "17ed5308dbb8bceec2bfd31d502659fb01afa17e1bc93552006729c270b51752",
+      "joint-Reach": "d2c8aa4b90d0324a0b5564fc16349d8445be1ce5621aa57b7afff444a030bc1b",
+      "strip": "8e765a323d0b6d1ceaceea58210ae5904f359bd1bab376fc026dbf2129843d44",
+      "score": "43141d71a08c52745edd163e2c079ea07e60365ce47ec0e953bd20bcb0cbef0d",
+      "scope": "b7c0454614d267687d94b29517a36f2dcbdd198013aa31cc8ef6f553c8036909"
+    }
   }
 ]
