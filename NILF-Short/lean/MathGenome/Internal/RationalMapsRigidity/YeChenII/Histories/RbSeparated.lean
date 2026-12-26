@@ -54,54 +54,7 @@ private theorem separated_widths {N : ℕ} {w : Fin (N + 1) → ℝ} {β : ℝ}
       exact (mul_le_mul_of_nonneg_right ih hβ.1.le).trans
         (by simpa [mul_comm] using (le_div_iff₀ (hw i.castSucc)).mp (hstep i).1)
 
-private theorem separated_endpoints {N : ℕ} {w : Fin (N + 1) → ℝ} {β A e : ℝ}
-    (hβ : 0 < β) (hA : 2 < A) (he : 0 < e) (hw : ∀ i, 0 < w i)
-    (hstep : ∀ i : Fin N, β ≤ w i.succ / w i.castSucc ∧ w i.succ / w i.castSucc ≤ 1)
-    (hinit : e ≤ w 0) (hfinal : w (Fin.last N) ≤ e / A) :
-    ∃ a l, IsGreatest {i | e ≤ w i} a ∧ IsLeast {i | a < i ∧ w i ≤ e / A} l ∧
-      w a ≤ e / β ∧ β * (e / A) ≤ w l := by
-  classical
-  let starts := Finset.univ.filter (fun i : Fin (N + 1) => e ≤ w i)
-  have hs : starts.Nonempty := ⟨0, by simpa [starts] using hinit⟩
-  let a := starts.max' hs
-  have ha : IsGreatest {i | e ≤ w i} a := by
-    simpa [starts, Finset.coe_filter] using starts.isGreatest_max' hs
-  have hAe : e / A < e := div_lt_self he (by linarith)
-  have haN : a < Fin.last N := by
-    refine lt_of_le_of_ne (Fin.le_last _) ?_
-    intro heq
-    exact hAe.not_ge ((heq ▸ ha.1 : e ≤ w (Fin.last N)).trans hfinal)
-  let ends := Finset.univ.filter (fun i : Fin (N + 1) => a < i ∧ w i ≤ e / A)
-  have hf : ends.Nonempty := ⟨Fin.last N, by simp [ends, haN, hfinal]⟩
-  let l := ends.min' hf
-  have hl : IsLeast {i | a < i ∧ w i ≤ e / A} l := by
-    simpa [ends, Finset.coe_filter] using ends.isLeast_min' hf
-  have hlow (i : Fin N) : β * w i.castSucc ≤ w i.succ :=
-    (le_div_iff₀ (hw _)).mp (hstep i).1
-  refine ⟨a, l, ha, hl, ?_, ?_⟩
-  · let i := a.castLT (Fin.lt_def.mp haN)
-    have hic : i.castSucc = a := Fin.ext rfl
-    have hlt : a < i.succ := hic ▸ (Fin.castSucc_lt_succ (i := i))
-    have he' : w i.succ < e := lt_of_not_ge fun hj => hlt.not_ge (ha.2 hj)
-    apply (le_div_iff₀ hβ).2
-    simpa [mul_comm, hic] using (hlow i).trans he'.le
-  · have hal : a < l := hl.1.1
-    have hl0 : l ≠ 0 := ne_of_gt ((Fin.zero_le a).trans_lt hal)
-    let i := l.pred hl0
-    have his : i.succ = l := Fin.succ_pred l hl0
-    have hil : i.castSucc < l := his ▸ (Fin.castSucc_lt_succ (i := i))
-    have hai : a ≤ i.castSucc := by
-      have hvals : i.val + 1 = l.val := congrArg Fin.val his
-      change a.val ≤ i.val
-      have hv : a.val < l.val := hal
-      omega
-    have hi : e / A ≤ w i.castSucc := by
-      rcases hai.eq_or_lt with heq | hlt
-      · rw [← heq]
-        exact hAe.le.trans ha.1
-      · exact le_of_not_gt fun hn => hil.not_ge (hl.2 ⟨hlt, hn.le⟩)
-    rw [← his]
-    exact (mul_le_mul_of_nonneg_left hi hβ.le).trans (hlow i)
+open private band_end_width_gt from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiBandRange
 
 private theorem restrict_history_inverse {d N : ℕ} {f : Rat d} {U : ℕ → Set S}
     {h : HistorySpec.BackwardHistory f U N} {i j : Fin (N + 1)} {r t : ℝ} {I : S → S}
@@ -394,9 +347,6 @@ theorem historySeparatedRepetition_conditional
     have he : 0 < e n := (mul_pos hK hp.1).trans_le (hgrid n).1
     have hupper : e n < β * lo := (by
       simpa [e, mul_assoc] using (hgrid n).2 : e n < 2 * K * s (g n)).trans hp.2.2
-    have hinit : e n ≤ w (g n) 0 := by
-      rw [hw₀]
-      exact (hupper.trans (mul_lt_of_lt_one_left hlo hβ.2)).le.trans (hρ _)
     have hfinal : w (g n) (Fin.last (N (g n))) ≤ e n / A := by
       apply (le_div_iff₀ hApos).2
       calc
@@ -404,19 +354,18 @@ theorem historySeparatedRepetition_conditional
           mul_le_mul_of_nonneg_right hp.2.1 hApos.le
         _ ≤ K * s (g n) := by dsimp [K]; nlinarith [mul_pos hApos hp.1]
         _ ≤ e n := (hgrid n).1
-    obtain ⟨a, l, ha, hl, hwa, hwl⟩ :=
-      separated_endpoints hβ.1 hA he (hlw (g n)).1 (hlw (g n)).2.2.1 hinit hfinal
-    refine ⟨a, l, ⟨hA, by linarith [hlo.trans_le (hρ (g n))], le_rfl, hfinal, ha, hl⟩,
-      ?_, hwa, hwl⟩
-    have hN : 0 < N (g n) := by
-      have hh : a.val < l.val := hl.1.1
-      omega
-    let i : Fin (N (g n) + 1) := ⟨1, by omega⟩
-    have hwi := (hwidth (g n)).2 i
-    change β ^ 1 * w (g n) 0 ≤ w (g n) i at hwi
-    rw [pow_one, hw₀] at hwi
-    have hei := hupper.le.trans ((mul_le_mul_of_nonneg_left (hρ _) hβ.1.le).trans hwi)
-    exact ha.2 hei
+    -- The upper bound at the start of a complete band excludes time zero.
+    have hw := (hlw (g n)).1
+    have hstep := (hlw (g n)).2.2.1
+    obtain ⟨a, l, band, _, _, ha, hwa, _⟩ :=
+      historyBandRange (h (g n)) (h := grid n) (e₀ := ρ (g n)) hβ hw hstep hA
+        (half_le_self (hlo.trans_le (hρ _)).le) le_rfl hfinal
+    have hwl := band_end_width_gt hβ.1 he hA hw hstep ha band.2.2.2.2.2
+    refine ⟨a, l, band, ?_, hwa, hwl.le⟩
+    have hlt : w (g n) a < w (g n) 0 := by
+      rw [hw₀]
+      exact lt_of_le_of_lt hwa (((div_lt_iff₀ hβ.1).2 (show e n < lo * β by rwa [mul_comm])).trans_le (hρ _))
+    exact Nat.pos_of_ne_zero fun ha0 => hlt.ne (congrArg (w (g n)) (Fin.ext ha0))
   choose a l hbdata using hend
   let bands (n : ℕ) : HiBandSpec.HistoryBandData f :=
     ⟨N (g n), U, h (g n), m, units, ρ (g n), grid n, a n, l n⟩
@@ -436,12 +385,7 @@ theorem historySeparatedRepetition_conditional
     have hpos : 0 < β ^ j * lo := mul_pos (pow_pos hβ.1 _) hlo
     filter_upwards [hwa_zero.eventually_lt_const hpos] with n hn
     by_contra! ha'
-    have hpow : β ^ j ≤ β ^ (a n).val :=
-      calc
-        β ^ j = β ^ (a n).val * β ^ (j - (a n).val) := by
-          rw [← pow_add, Nat.add_sub_of_le ha'.le]
-        _ ≤ β ^ (a n).val :=
-          mul_le_of_le_one_right (pow_nonneg hβ.1.le _) (pow_le_one₀ hβ.1.le hβ.2.le)
+    have hpow := pow_le_pow_of_le_one hβ.1.le hβ.2.le ha'.le
     have hh := (hwidth (g n)).2 (a n)
     rw [hw₀] at hh
     exact hn.not_ge ((mul_le_mul hpow (hρ (g n)) hlo.le (pow_nonneg hβ.1.le _)).trans hh)
