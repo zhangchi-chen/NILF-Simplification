@@ -1,6 +1,6 @@
 # 维护进度看板
 
-进度分支只保存可复核的简化记录和渲染工具。维护者在受信的本地环境更新，GitHub 负责私库展示。已打开的页面需要刷新。候选提交通过本地检查并同步时才加入一条记录，不监听合作者的日常推送。
+进度分支只保存可复核的简化记录和渲染工具。维护者在受信的本地环境更新，GitHub 展示公开进度。已打开的页面需要刷新。候选提交通过本地检查并同步时才加入一条记录，不监听合作者的日常推送。
 
 [合作者启动提示](START.md) · [进度与整合](INTEGRATE.md)
 
@@ -41,7 +41,7 @@ git commit -m "Record verified NILF simplification"
 
 审核目录沿用第二、三轮的格式，包含 audit.log、score.log、strip.log、kernel.log、kernel/queue.txt 和相应的联合与分篇检查日志。编译记录默认取同级 logs/next2.模块名.json。可用 --logs 指定目录。检查失败先查构建记录，不要手改分数或跳过检查。仅运行 `python -B board.py` 可由本地台账重新渲染。
 
-若候选尚未推送，在共享的 Git 克隆中用一次 `git push --atomic origin try/codex/short-N:refs/heads/try/codex/short-N progress:refs/heads/progress` 同步两个分支。已在私库的候选只需单独推送 progress。发布前检查远端仍为原私库，核对两条分支的远端提交与本地一致。不要强推。
+若候选尚未推送，在共享的 Git 克隆中用一次 `git push --atomic origin try/codex/short-N:refs/heads/try/codex/short-N progress:refs/heads/progress` 同步两个分支。已在远端的候选只需单独推送 progress。发布前确认远端为 zhangchi-chen/NILF-Simplification（仓库 ID 1510062487），核对两条分支的远端提交与本地一致。不要强推。
 
 ## 复核不再需要的公共导入
 
