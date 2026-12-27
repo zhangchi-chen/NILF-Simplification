@@ -872,27 +872,39 @@ private theorem record_marked_crossing
   have hclim := record_tendsto_encoded.2 hfactorlim
   exact record_small_width_band cross reg boundary scale src entry νlim marked.1 hα hcdata hcy hclim
 
+open private EffectiveWidthRows width_rows_at_entry from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private threshold_before_crossing from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LThreshold
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+
 set_option maxHeartbeats 2500000 in
-/-- Compactness and commutation at a strict return record, conditional on the
-marked-branch bounds, the small crossing, and the record threshold estimate. -/
-theorem closestReturnCommutes_conditional
+private theorem record_commutes_from_bands
     (branch : Specs.YeChenExp.LBranchBounds.markedRescaledBranchBounds_type)
     (cross : Specs.YeChenExp.LSmallCrossing.smallCrossing_type)
-    (threshold : Specs.YeChenExp.LThreshold.closestReturnThreshold_type) :
+    (input : Specs.YeChenExp.LThreshold.closestReturnThreshold_type ∨ EffectiveWidthRows) :
     Specs.YeChenExp.LRecordCommute.closestReturnCommutes_type := by
   intro c Γ E μ U r α ν reg boundary scale src entry νlim m w x marked V l u F Q a Δ e
     hrecord hΔ hu
-  obtain ⟨_, _, helim, _, _, htail, _, huratio⟩ :=
-    threshold reg boundary scale src entry νlim m marked V l u hrecord hΔ hu
+  have hpre : Tendsto e F (𝓝 0) ∧
+      Tendsto (fun p => relativeWidth c Γ (x p.2) (Q p.2) m (Q p.2) / e p) F (𝓝 0) ∧
+      ∀ᶠ p in F, 0 < e p := by
+    rcases input with threshold | rows
+    · obtain ⟨_, _, he, hstar, _, ht, _, _⟩ :=
+        threshold reg boundary scale src entry νlim m marked V l u hrecord hΔ hu
+      exact ⟨he, ht, eventually_curry_iff.mpr (Eventually.of_forall fun h =>
+        ((hstar h).2.eventually_const_lt (hstar h).1).mono fun n hn => by exact_mod_cast hn)⟩
+    obtain ⟨_, _, he, hstar, _, ht⟩ :=
+      threshold_before_crossing rows (.inr cross) reg boundary scale src entry νlim m marked V l
+        (fun h => ⟨(hrecord h).1, (hrecord h).2.mono fun _ hp => ⟨hp.1, hp.2.1⟩⟩) hΔ
+    exact ⟨he, ht, eventually_curry_iff.mpr (Eventually.of_forall fun h =>
+      ((hstar h).2.eventually_const_lt (hstar h).1).mono fun n hn => by exact_mod_cast hn)⟩
+  obtain ⟨helim, htail, hepos⟩ := hpre
   have hl : ∀ᶠ p in F, 1 ≤ l p ∧ l p ≤ Q p.2 :=
     eventually_curry_iff.2 (Eventually.of_forall fun i =>
       (hrecord i).2.mono fun _ h => ⟨h.1, h.2.1⟩)
-  obtain ⟨ρ, h, H, b, C, R, g, hH, hb, hC, hR, hmarked, hnormal, hg0, hg, hglim⟩ :=
-    marked_record_inverse_limit branch reg boundary scale src entry m marked l u (V := V)
-      hl helim (hu.mono fun _ hp => hp.2.1) huratio
   let W n := relativeWidth c Γ (x n) (Q n) m
   let y₀ n := lagPoint c (x n) (Q n) 0
-  let G (p : ℕ × ℕ) := recordInverse (r p.2) (e p) (a p.2) (h p.2)
   let A (p : ℕ × ℕ) := recordForward c (r p.2) (e p) (a p.2)
   have hae (n : ℕ) : (r n : ℂ) * a n = y₀ n := by
     have hn := rescaledLagPoint_firstEntry c r α n (x n)
@@ -916,8 +928,9 @@ theorem closestReturnCommutes_conditional
   let q' := record_encoded (fun p => Q p.2)
   let e' := record_encoded e
   have base : ∀ᶠ p in F, 1 ≤ Q p.2 ∧ PuzzleAdmissible c Γ (x p.2) (Q p.2) m ∧ 0 < e p := by
-    filter_upwards [hl, eventual_record_inner (V := V) hmarked, hnormal] with p hp hm hn
-    exact ⟨hp.1.trans hp.2, hm.1.1, hn.1⟩
+    have hentry := (first_entry_estimates hc src scale entry m marked.2.1).2.2
+    filter_upwards [eventual_record_inner (V := V) hentry, hepos] with p hp he
+    exact ⟨hp.1, hp.2.1, he⟩
   have hcross (factor : ℝ) (hfactor : 0 < factor) :
       ∃ h' I' D' b', RecordWidthBand F' c Γ x' q' m (fun n => factor * e' n) h' I' D' b' :=
     record_marked_crossing cross reg boundary scale src entry νlim marked e factor hfactor base helim htail
@@ -932,7 +945,7 @@ theorem closestReturnCommutes_conditional
   have hbeforeP := eventually_map.mp (show ∀ᶠ n in map Nat.pairEquiv F, _ from hbefore.band)
   have hafterP := eventually_map.mp (show ∀ᶠ n in map Nat.pairEquiv F, _ from hafter.band)
   have horder : ∀ᶠ p in F, 1 ≤ d p ∧ d p < l p ∧ l p < J p := by
-    filter_upwards [hnormal, hbeforeP, hafterP] with p hp h₁p h₂p'
+    filter_upwards [base, hbeforeP, hafterP] with p hp h₁p h₂p'
     have h₁p' : 0 < d p ∧ 2 * e p ≤ W p.2 (I₁ (Nat.pairEquiv p) + d p) := by
       simpa only [e', x', q', d, record_encoded, comp_apply, record_unpair_pair] using
         And.intro h₁p.2.1 h₁p.2.2.2.2.2.2.1
@@ -940,7 +953,48 @@ theorem closestReturnCommutes_conditional
       simpa only [e', x', q', J, record_encoded, comp_apply, record_unpair_pair] using
         h₂p'.2.2.2.2.2.1
     exact record_band_order (relative_width_antitone c Γ (x p.2) (Q p.2) m)
-      hp.1 rfl h₁p'.1 h₁p'.2 h₂p''
+      hp.2.2 rfl h₁p'.1 h₁p'.2 h₂p''
+  let z (p : ℕ × ℕ) := h₁ (Nat.pairEquiv p) (d p) 0
+  let err (p : ℕ × ℕ) := ‖((z p - y₀ p.2) / y₀ p.2) / (e p : ℂ)‖
+  have herr : Tendsto err F (𝓝 0) := by
+    have h₀ : (0 : ℂ) ∈ closedBall 0 (b₁ / max 1 (1 / 2)) :=
+      mem_closedBall_self (div_nonneg hbefore.radius_pos.le (by positivity))
+    have ht := ((hbefore.limit (1 / 2) (by norm_num)).1.tendsto_at h₀).norm
+    have hm : Tendsto (fun p : ℕ × ℕ => Nat.pairEquiv p) F F' := le_rfl
+    have half_double : ∀ s : ℝ, 1 / 2 * (2 * s) = s := fun s => by ring
+    simpa only [err, z, d, y₀, x', q', e', record_encoded, Function.comp_def,
+      record_unpair_pair, half_double, mul_zero, id_eq, norm_zero] using! ht.comp hm
+  have huratio : Tendsto (fun p => u p / e p) F (𝓝 0) := by
+    have hlim : Tendsto (fun p => K * err p) F (𝓝 0) := by
+      simpa only [mul_zero] using herr.const_mul K
+    refine squeeze_zero' ((hu.and hepos).mono fun _ h => div_nonneg h.1.1.le h.2.le) ?_ hlim
+    filter_upwards [hu, hepos, horder, hbeforeP, eventual_record_inner (V := V) hA_bounds]
+      with p hup hep ho hi ha
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hinv, _, _⟩ := hi
+    have hmark : z p = lagPoint c (x p.2) (Q p.2) (d p) := by
+      have hh := (hinv (d p) (Nat.le_add_left _ _)).2.1
+      simpa only [z, d, x', q', record_encoded, comp_apply, record_unpair_pair] using hh
+    have hr : (r p.2 : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (scale.1 p.2).ne'
+    have hy : y₀ p.2 ≠ 0 := by
+      rw [← hae]
+      exact mul_ne_zero hr (norm_pos_iff.mp (hk.trans_le ha.1))
+    have heq : Δ p.2 (d p) / e p = ‖a p.2‖ * err p := by
+      change ‖lagPoint c (x p.2) (Q p.2) (d p) / (r p.2 : ℂ) - a p.2‖ / e p =
+        ‖a p.2‖ * ‖((z p - y₀ p.2) / y₀ p.2) / (e p : ℂ)‖
+      have hc' : lagPoint c (x p.2) (Q p.2) (d p) / (r p.2 : ℂ) - a p.2 =
+          a p.2 * ((z p - y₀ p.2) / y₀ p.2) := by
+        have ha' : a p.2 = y₀ p.2 / (r p.2 : ℂ) :=
+          (eq_div_iff hr).mpr ((mul_comm _ _).trans (hae _))
+        rw [← hmark, ha']
+        field_simp
+      rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hep,
+        ← mul_div_assoc, hc', norm_mul]
+    exact (div_le_div_of_nonneg_right (hup.2.2 _ ho.1 ho.2.1) hep.le).trans
+      (heq.le.trans (mul_le_mul_of_nonneg_right ha.2 (norm_nonneg _)))
+  obtain ⟨ρ, h, H, b, C, R, g, hH, hb, hC, hR, hmarked, hnormal, hg0, hg, hglim⟩ :=
+    marked_record_inverse_limit branch reg boundary scale src entry m marked l u (V := V)
+      hl helim (hu.mono fun _ hp => hp.2.1) huratio
+  let G (p : ℕ × ℕ) := recordInverse (r p.2) (e p) (a p.2) (h p.2)
   have hprepare : ∀ᶠ n in F', 0 < e' n ∧ lagPoint c (x' n) (q' n) 0 ≠ 0 ∧
       PuzzleAdmissible c Γ (x' n) (q' n) m ∧ d' n < I n := by
     have hprep : ∀ᶠ p in F, 0 < e p ∧ y₀ p.2 ≠ 0 ∧
@@ -1083,7 +1137,17 @@ theorem closestReturnCommutes_conditional
       rw [h₂, h₄, h₃, mul_div_cancel_left₀ _ ha0]
       exact congrArg (a p.2 * ·) (hcom.2.2 (hmem z hz))
 
-end YeChenExp
+/-- Compactness and commutation at a strict return record, conditional on the
+marked-branch bounds, the small crossing, and the record threshold estimate. -/
+theorem closestReturnCommutes_conditional
+    (branch : Specs.YeChenExp.LBranchBounds.markedRescaledBranchBounds_type)
+    (cross : Specs.YeChenExp.LSmallCrossing.smallCrossing_type)
+    (threshold : Specs.YeChenExp.LThreshold.closestReturnThreshold_type) :
+    Specs.YeChenExp.LRecordCommute.closestReturnCommutes_type :=
+  record_commutes_from_bands branch cross (.inl threshold)
 
 theorem _root_.«YeChenExp».«closestReturnCommutes» : _root_.«Specs».«YeChenExp».«LRecordCommute».«closestReturnCommutes_type» :=
-  @_root_.«YeChenExp».«closestReturnCommutes_conditional» (@_root_.«YeChenExp».«markedRescaledBranchBounds») (@_root_.«YeChenExp».«smallCrossing») (@_root_.«YeChenExp».«closestReturnThreshold»)
+  record_commutes_from_bands markedRescaledBranchBounds smallCrossing
+    (.inr (width_rows_at_entry source_matching_pair))
+
+end YeChenExp

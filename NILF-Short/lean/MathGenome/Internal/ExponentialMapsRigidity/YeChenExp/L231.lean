@@ -82,7 +82,7 @@ private theorem first_entry_estimates
   · intro j hj _
     exact ((hrecord n (hr.1 n) hn (x n) (hx n)).1 (Q n - j) (show Q n - j < Q n by omega)).le
 
-open private fixed_disk_vanishing_area_in_chart fixed_section_rotations_from_depth from
+open private fixed_disk_vanishing_area_in_chart from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L221
 
 private theorem marked_entry_excludes_component
@@ -149,8 +149,7 @@ private theorem marked_entry_excludes_component
         exact ⟨V, η, hV, hwV, hη, hlim⟩
       · obtain ⟨V, η, hV, hwV, _, _, hη, _, _, hlim⟩ :=
           fixed_disk_vanishing_area_in_chart lift same hdata hΓ hball hE.2.1.nullMeasurableSet
-            ⟨hbounded, hpoints, hmean⟩ hT hPQ hβ hnd hact
-            (fixed_section_rotations_from_depth YeChenExp.annulusDepthRotations U c r P) w hwA
+            ⟨hbounded, hpoints, hmean⟩ hT hPQ hβ hnd hact w hwA
         exact ⟨V, η, hV, hwV, hη, hlim⟩
     obtain ⟨V, η, hV, hwV, hη, hlim⟩ := hvan
     let O := V ∩ {z : ℂ | ‖w‖ - η < ‖z‖}

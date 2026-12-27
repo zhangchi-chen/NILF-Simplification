@@ -39,10 +39,9 @@ private theorem bounded_width_on_filter
     (regime : MRegime.MRegime c μ) (boundary : PuzzleBoundary c Γ) (hK : 1 ≤ K)
     (marks : ∃ A : Set ℂ, IsCompact A ∧ (0 : ℂ) ∉ A ∧ ∀ n, x n ∈ A)
     (unit : ∀ n, ‖μ (x n)‖ = 1) (error : M131.UniformDiskError μ x)
-    (admissible : ∀ n, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n))
-    (central : ∀ n, Specs.YeChenExp.CPuzzleDef.lagPoint c (x n) (q n) 0 ∈ Specs.YeChenExp.CPuzzleDef.centralPiece c Γ (m n))
-    (comparison : ∀ n i, 1 ≤ i → i ≤ q n →
-      ‖Specs.YeChenExp.CPuzzleDef.lagPoint c (x n) (q n) 0‖ ≤ K * ‖Specs.YeChenExp.CPuzzleDef.lagPoint c (x n) (q n) i‖)
+    (good : ∀ᶠ n in l, (1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n)) ∧
+      lagPoint c (x n) (q n) 0 ∈ centralPiece c Γ (m n) ∧
+      ∀ i, 1 ≤ i → i ≤ q n → ‖lagPoint c (x n) (q n) 0‖ ≤ K * ‖lagPoint c (x n) (q n) i‖)
     (small : Tendsto (fun n => ‖Specs.YeChenExp.CPuzzleDef.lagPoint c (x n) (q n) 0‖) l (𝓝 0))
     (deep : Tendsto (fun n => (lagHeight c Γ (x n) (q n) (m n) 0).toReal) l atTop) :
     ∃ C : ℝ, 0 < C ∧ ∀ᶠ n in l, relativeWidth c Γ (x n) (q n) (m n) (q n) ≤ C := by
@@ -50,14 +49,17 @@ private theorem bounded_width_on_filter
   let r := fun n => ‖Specs.YeChenExp.CPuzzleDef.lagPoint c (x n) (q n) 0‖
   let u := fun n => (lagHeight c Γ (x n) (q n) (m n) 0).toReal
   let W := fun n => relativeWidth c Γ (x n) (q n) (m n) (q n)
-  have pick (k : ℕ) : ∃ n, r n < 1 / ((k : ℝ) + 1) ∧ (k : ℝ) ≤ u n ∧ (k : ℝ) + 1 < W n := by
+  have pick (k : ℕ) : ∃ n, r n < 1 / ((k : ℝ) + 1) ∧ (k : ℝ) ≤ u n ∧ (k : ℝ) + 1 < W n ∧
+      (1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) (m n)) ∧
+      lagPoint c (x n) (q n) 0 ∈ centralPiece c Γ (m n) ∧
+      ∀ i, 1 ≤ i → i ≤ q n → ‖lagPoint c (x n) (q n) 0‖ ≤ K * ‖lagPoint c (x n) (q n) i‖ := by
     have hsmall : ∀ᶠ n in l, r n < 1 / ((k : ℝ) + 1) :=
       small.eventually (gt_mem_nhds (by positivity))
     have hdeep : ∀ᶠ n in l, (k : ℝ) ≤ u n := (tendsto_atTop.1 deep) _
-    by_contra! no
+    by_contra no
     apply unbounded ((k : ℝ) + 1) (by positivity)
-    filter_upwards [hsmall, hdeep] with n hr hu
-    exact not_lt.mpr (no n hr hu)
+    filter_upwards [hsmall, hdeep, good] with n hr hu hn
+    exact fun hw => no ⟨n, hr, hu, hw, hn⟩
   choose a ha using pick
   have small' : Tendsto (r ∘ a) atTop (𝓝 0) := by
     refine squeeze_zero (fun _ => norm_nonneg _) (fun k => (ha k).1.le) ?_
@@ -69,15 +71,15 @@ private theorem bounded_width_on_filter
     obtain ⟨d, hd, h⟩ := error ε hε
     exact ⟨d, hd, fun k => h (a k)⟩
   obtain ⟨A, hAc, hAz, hAx⟩ := marks
+  have hg n := (ha n).2.2.2
   obtain ⟨C, _, hC⟩ := bound c μ Γ K (x ∘ a) (q ∘ a) (m ∘ a) regime boundary hK
     ⟨A, hAc, hAz, fun n => hAx (a n)⟩ (fun n => unit (a n)) error'
-    (fun n => admissible (a n)) (fun n => central (a n))
-    (fun n => comparison (a n)) small' deep'
+    (fun n => (hg n).1) (fun n => (hg n).2.1) (fun n => (hg n).2.2) small' deep'
   have big : ∀ᶠ k : ℕ in atTop, C ≤ (k : ℝ) :=
     (tendsto_atTop.1 tendsto_natCast_atTop_atTop) C
   have impossible : ∀ᶠ k in (atTop : Filter ℕ), False := by
     filter_upwards [hC, big] with k hupper hlower
-    have hl := (ha k).2.2
+    have hl := (ha k).2.2.1
     change W (a k) ≤ C at hupper
     linarith
   exact impossible.exists.choose_spec
@@ -1966,7 +1968,7 @@ theorem width_at_source_limits
   intro c μ Γ K regime boundary hK l _ hl x q m marks unit error admiss central comparison
     y r ρ W small deep
   obtain ⟨C, hC, upper⟩ := bounded_width_on_filter width l c μ Γ K x q m regime boundary hK
-    marks unit error admiss central comparison small deep
+    marks unit error (Eventually.of_forall fun n => ⟨admiss n, central n, comparison n⟩) small deep
   have hcen (n : ℕ) := terminal_piece_eq_central (central n)
   have data (χ ψ : ℕ → ℂ → ℂ)
       (pair : ∀ n, IsLagRiemannPair c Γ (x n) (q n) (m n) (q n) (χ n) (ψ n)) :

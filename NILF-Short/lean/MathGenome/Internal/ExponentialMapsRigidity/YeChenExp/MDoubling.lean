@@ -81,13 +81,20 @@ private theorem polynomial_lower_bound {B : ℕ → ℝ}
     _ ≤ B (2 ^ (k + 1)) := hscale
     _ ≤ B n := hB n _ hn hnk
 
+open private return_scales_on_support from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
+open private compact_or_support from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+
 /-- The doubling and polynomial lower bounds for the closest singular return
 moduli in Proposition 14.1. -/
 theorem closest_return_doubling :
     Specs.YeChenExp.MDoubling.closest_return_doubling_type := by
   intro c μ hregime
-  obtain ⟨δ, hδ, hav⟩ := disk_avoidance c μ hregime
-  obtain ⟨A, _, hstep⟩ := adjacent_return_bound c μ hregime
+  rcases compact_or_support hregime.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hp, hg⟩
+  · exact (compact_witness_impossible d).elim
+  obtain ⟨A, δ, _, hδ, _, hstep, hav⟩ :=
+    return_scales_on_support hregime hS hp hg
   let B := fun n => (b c n).toReal
   let C : ℝ := max 1 (max A (A / δ))
   have hC : 0 < C := lt_of_lt_of_le zero_lt_one (le_max_left ..)
@@ -126,7 +133,7 @@ theorem closest_return_doubling :
       rw [← hmin, ← hprev]
       exact hmono (p - 1) (2 * N) hp₁ (by omega)
     have hreturn : δ * B N ≤ B (p - 1) := by
-      have havoid := hav N (p - l) (by omega) (by omega) (a c l)
+      have havoid := hav N hN (p - l) (by omega) (by omega) (a c l)
       change δ * B N ≤ max ‖a c l‖ ‖(f c)^[p - l] (a c l)‖ at havoid
       rwa [hiterate, max_eq_left hless, ← hprev] at havoid
     calc

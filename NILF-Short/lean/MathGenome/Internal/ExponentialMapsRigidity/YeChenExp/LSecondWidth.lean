@@ -83,16 +83,42 @@ private theorem secondWidth_affineLift {c : ℂ} {Γ : Set ℂ} {x : ℂ} {q m :
   · intro z hz
     exact hinv (hmap hz)
 
-theorem secondHistoryWidth_conditional
-    (hSupport : L231.entrySupport_subset_closedSingularSet_type)
-    (hWidths : L232.positiveWidthsZeroInfimum_type)
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open private effective_width_limit from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
+open private EffectiveWidthRows width_rows_at_entry from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private width_rows_of_infimum from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
+
+private theorem secondWidth_of_rows
+    (hB : L231.entrySupport_subset_closedSingularSet_type ∨ LOutsideWidth.outsideWidth_type)
+    (rows : EffectiveWidthRows)
     (hLift : LLiftImage.liftImage_regular_type) :
     Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type := by
   intro c Γ E μ U V r α ν hreg hΓ hr hE hα hν m w x hx T
     l L Q e hT he q x' d hx' hd a hnear hlow
   let W p := relativeWidth c Γ (x' p) (q p) m (q p)
-  have hwB := (hSupport hreg hΓ hE hr hα hν).2.1 hx.1
-  have hw0 : w ≠ 0 := fun h => hwB.2 (h ▸ mem_insert _ _)
+  obtain ⟨lower, upper⟩ := rows hreg hΓ hr hE hα hν m hx
+  have hαpos : 0 < α := zero_lt_one.trans hα.1.1
+  have hw0 : w ≠ 0 := norm_pos_iff.mp
+    (hαpos.trans_eq ((entrySupportCircle hΓ.1 hE hr hα hν).2.2.2 hx.1).symm)
+  have hwB : w ∈ MSingularSet.closedSingularSet c U r := by
+    rcases hB with hs | outside
+    · exact (hs hreg hΓ hE hr hα hν).1 hx.1
+    by_contra hout
+    let : NeBot (freeFilter U) := U.1.neBot
+    obtain ⟨hLeb, hunif, horbit⟩ := first_entry_estimates hΓ.1 hE hr hα m hx.2.1
+    obtain ⟨_, _, ε, _, _, hε, _, hb⟩ :=
+      outside c μ Γ U r x Q m w hreg hΓ hr hLeb (Or.inr hunif)
+        (horbit.mono fun _ h => h.1) hw0 hx.2.2
+        ⟨α, hαpos, horbit.mono fun _ h => h.2.2⟩ hout
+    obtain ⟨i, hi, hu⟩ := upper (ε / 2) (half_pos hε)
+    obtain ⟨v, hv, ht⟩ := effective_width_limit (U := U) (c := c) (Γ := Γ)
+      (x := x) (q := Q) (m := m) (i := i) hε
+      (hb i hi (hu.mono fun _ h => ⟨h.1, h.2.1⟩)).2
+    have hv' : v ≤ ((ε / 2 : ℝ) : EReal) := le_of_tendsto ht
+      (hu.mono fun _ h => EReal.coe_le_coe_iff.mpr h.2.2.le)
+    exact (half_lt_self hε).not_ge (EReal.coe_le_coe_iff.mp (hv.trans hv'))
   have ha : Tendsto a L (𝓝 w) := by
     have h := hnear.trans_tendsto he
     simpa only [zero_add, sub_add_cancel] using h.add
@@ -125,12 +151,8 @@ theorem secondHistoryWidth_conditional
     filter_upwards [tendsto_atTop.mp hq 1, hb] with p hqp ⟨ρ, g, hg⟩
     exact ⟨hqp, secondWidth_affineLift (hr.1 p.2) hqp hg⟩
   have hepos (h : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in l, δ ≤ e (h, n) := by
-    obtain ⟨hp, hlim⟩ := (hWidths hreg hΓ hr hE hα hν m hx).2.1
-      (fun n => T (h, n)) (hT h)
-    obtain ⟨δ, hδ, hδlim⟩ := EReal.exists_between_coe_real hp
-    refine ⟨δ, EReal.coe_pos.mp hδ, ?_⟩
-    exact (hlim.eventually (lt_mem_nhds hδlim)).mono fun n hn =>
-      (EReal.coe_lt_coe_iff.mp hn).le
+    obtain ⟨δ, hδ, hδW⟩ := lower (fun n => T (h, n)) (hT h)
+    exact ⟨δ, hδ, hδW.mono fun _ hn => hn.le⟩
   have hab : ∀ᶠ p in L, a p ∈ Metric.closedBall w 1 :=
     ha.eventually (Metric.closedBall_mem_nhds _ zero_lt_one)
   have ht_small : t =o[L] e := by
@@ -180,7 +202,7 @@ theorem secondHistoryWidth_conditional
             (fun n => hJE (h,n)), fun _ _ hK => Eventually.of_forall fun _ => hK,
           hd.mono fun _ hn => hn.1⟩, ⟨⟨{1}, isCompact_singleton, singleton_subset_iff.mpr h1,
           Eventually.of_forall fun _ => mem_singleton _⟩, Eventually.of_forall fun _ => subset_rfl,
-          ⟨1 + ‖w‖, ?_⟩, hepos h⟩, Eventually.of_forall fun _ => hwB.1⟩
+          ⟨1 + ‖w‖, ?_⟩, hepos h⟩, Eventually.of_forall fun _ => hwB⟩
         filter_upwards [hd, ha'] with n hn hn'
         change ‖B (h,n) 1‖ ≤ _
         rw [hn.2.1]
@@ -208,7 +230,18 @@ theorem secondHistoryWidth_conditional
     rw [hp, ← mul_assoc, inv_mul_cancel₀ hc₀.ne', one_mul]
   exact (ht_small.const_mul_left c₀⁻¹).congr' hback EventuallyEq.rfl
 
-end YeChenExp
+theorem secondHistoryWidth_conditional
+    (hSupport : L231.entrySupport_subset_closedSingularSet_type)
+    (hWidths : L232.positiveWidthsZeroInfimum_type)
+    (hLift : LLiftImage.liftImage_regular_type) :
+    Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type := by
+  refine secondWidth_of_rows (.inl hSupport) (width_rows_of_infimum ?_) hLift
+  intro c Γ E μ U r α ν reg boundary scale source radius law m w x mark
+  obtain ⟨hz, hp, hi, hlast⟩ := hWidths reg boundary scale source radius law m mark
+  exact ⟨hz, hp, hi, fun i he => (hlast i he).1⟩
 
 theorem _root_.«YeChenExp».«secondHistoryWidth» : _root_.«Specs».«YeChenExp».«LSecondWidth».«secondHistoryWidth_type» :=
-  @_root_.«YeChenExp».«secondHistoryWidth_conditional» (@_root_.«YeChenExp».«entrySupport_subset_closedSingularSet») (@_root_.«YeChenExp».«positiveWidthsZeroInfimum») (@_root_.«YeChenExp».«liftImage_regular»)
+  secondWidth_of_rows (.inr outsideWidth)
+    (width_rows_at_entry source_matching_pair) liftImage_regular
+
+end YeChenExp

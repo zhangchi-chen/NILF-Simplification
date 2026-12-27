@@ -423,12 +423,17 @@ private theorem rotated_field (s : Data) (hv : s.Valid) (μ : SphereCoefficient 
     dsimp only
     rw [hJac, one_smul, hE hu, ← mul_sub, norm_mul, hp, one_mul]
 
-private theorem compact_norm_lt_one {K : Set ℂ} (hK : IsCompact K) (hsub : K ⊆ disk 0 1) :
-    ∃ B : ℝ, 0 ≤ B ∧ B < 1 ∧ ∀ u ∈ K, ‖u‖ ≤ B := by
-  rcases K.eq_empty_or_nonempty with h | h
-  · exact ⟨0, le_rfl, zero_lt_one, by simp [h]⟩
-  obtain ⟨v, hv, hmax⟩ := hK.exists_isMaxOn h continuous_norm.continuousOn
-  exact ⟨‖v‖, norm_nonneg _, mem_ball_zero_iff.mp (hsub hv), fun _ hu => hmax hu⟩
+private theorem power_from_witness {d : ℕ} {f : Rat d} {P : ℂ → S} {j : ℕ}
+    {D K : Set ℂ} {v : ℂ} {η b : ℝ} (hK : K ⊆ D)
+    (hthick : thickening b K ⊆ D) (hsmall : η + ‖v‖ < b)
+    (h : ∀ z ∈ K, ∃ w, RatdefsSpec.ratIterate f j (P z) = P w ∧ ‖w - z - v‖ ≤ η) :
+    RtOppDataSpec.ChartPowerNearTranslation f j D P K v η := by
+  refine ⟨hK, fun z hz => ?_⟩
+  obtain ⟨w, hw, he⟩ := h z hz
+  refine ⟨w, hthick (mem_thickening_iff.mpr ⟨z, hz, ?_⟩), hw, he⟩
+  rw [dist_eq_norm]
+  exact (norm_le_norm_sub_add (w - z) v).trans_lt
+    ((add_le_add he le_rfl).trans_lt hsmall)
 
 private theorem opposite_zoom_step (s : Data) {q step : ℕ → ℝ}
     {e : ℂ} (he : ‖e‖ = 1) (hqp : ∀ᶠ n in s.l, 0 < q n)
@@ -442,32 +447,26 @@ private theorem opposite_zoom_step (s : Data) {q step : ℕ → ℝ}
     {K : Set ℂ} (hK : IsCompact K) (hsub : K ⊆ disk 0 1) {η : ℝ} (hη : 0 < η) :
     ∀ᶠ n in s.l, RtOppDataSpec.ChartPowerNearTranslation s.f (j n) (disk 0 1)
       (s.Y n ∘ zoom (s.z₀ n) ((q n : ℂ) * e)) K ((step n * ξ : ℝ) : ℂ) (η * step n) := by
-  obtain ⟨B, hB, hB₁, hnorm⟩ := compact_norm_lt_one hK hsub
-  have hsm : ∀ᶠ n in s.l, step n * (η + |ξ|) < 1 - B :=
-    (show Tendsto (fun n => step n * (η + |ξ|)) s.l (𝓝 0) by
-      simpa using hs.mul tendsto_const_nhds).eventually_lt_const (sub_pos.mpr hB₁)
-  filter_upwards [hqp, hsp, hsm, hstep B η hB hη] with n hqp hsp hsm ht
-  refine ⟨hsub, fun u hu => ?_⟩
-  obtain ⟨hdom, herr⟩ := ht u (hnorm u hu)
-  let A := zoom (s.z₀ n) ((q n : ℂ) * e)
-  let v := zoomOut (s.z₀ n) ((q n : ℂ) * e) (s.M n (j n) (A u))
-  have hpow := zoom_power s he hqp hdom
-  have hsc := Complex.ofReal_ne_zero.mpr hsp.ne'
-  have hErr : ‖v - u - ((step n * ξ : ℝ) : ℂ)‖ < η * step n := by
-    change ‖(v - u) / (step n : ℂ) - (ξ : ℂ)‖ < η at herr
-    rw [show (v - u) / (step n : ℂ) - (ξ : ℂ) =
-      (v - u - ((step n * ξ : ℝ) : ℂ)) / (step n : ℂ) by push_cast; field_simp [hsc],
-      norm_div_real hsp.le] at herr
-    exact (div_lt_iff₀ hsp).mp herr
-  refine ⟨v, mem_ball_zero_iff.mpr ?_, hpow, hErr.le⟩
-  have hnormstep : ‖((step n * ξ : ℝ) : ℂ)‖ = step n * |ξ| := by
-    rw [Complex.norm_real, Real.norm_eq_abs, abs_mul, abs_of_pos hsp]
-  have htri := norm_le_norm_add_norm_sub (u + ((step n * ξ : ℝ) : ℂ)) v
-  rw [norm_sub_rev (u + _) v, ← sub_sub] at htri
-  have htri' := norm_add_le u ((step n * ξ : ℝ) : ℂ)
-  rw [hnormstep] at htri'
-  rw [mul_add, mul_comm (step n) η] at hsm
-  linarith [hnorm u hu]
+  obtain ⟨b, hb, hmargin⟩ := hK.exists_thickening_subset_open
+    (show IsOpen (disk 0 1) from isOpen_ball) hsub
+  have hsm : Tendsto (fun n => step n * (η + |ξ|)) s.l (𝓝 0) := by
+    simpa using hs.mul tendsto_const_nhds
+  filter_upwards [hqp, hsp, hsm.eventually_lt_const hb, hstep 1 η zero_le_one hη]
+    with n hqp hsp hsmall ht
+  refine power_from_witness hsub hmargin ?_ ?_
+  · rw [Complex.norm_real, Real.norm_eq_abs, abs_mul, abs_of_pos hsp]
+    rwa [mul_add, mul_comm (step n) η] at hsmall
+  intro u hu
+  obtain ⟨hdom, herr⟩ := ht u (mem_ball_zero_iff.mp (hsub hu)).le
+  let v := zoomOut (s.z₀ n) ((q n : ℂ) * e)
+    (s.M n (j n) (zoom (s.z₀ n) ((q n : ℂ) * e) u))
+  refine ⟨v, zoom_power s he hqp hdom, ?_⟩
+  change ‖(v - u) / (step n : ℂ) - (ξ : ℂ)‖ < η at herr
+  rw [show (v - u) / (step n : ℂ) - (ξ : ℂ) =
+    (v - u - ((step n * ξ : ℝ) : ℂ)) / (step n : ℂ) by
+      push_cast; field_simp [Complex.ofReal_ne_zero.mpr hsp.ne'],
+    norm_div_real hsp.le] at herr
+  exact ((div_lt_iff₀ hsp).mp herr).le
 
 
 private theorem dependent_opposite {A B : ℂ} (hA : ‖A‖ = 1)
@@ -593,7 +592,7 @@ private theorem opposed_at_larger_scale (s : Data) (hv : s.Valid) [s.l.NeBot]
       rw [hεeq] at hnminus
       simpa [P, mul_neg] using hnminus, by simpa [P] using hnplus⟩
 
-
+open private select_eventually from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBalance
 private theorem exclude_along_free (s : Data) (U : FreeUltrafilter)
     (hl : s.l = LimitSpec.freeFilter U) (hv : s.Valid)
     (hLat : LatIndependentSpec.limitingTranslationsDependent_type)
@@ -605,11 +604,19 @@ private theorem exclude_along_free (s : Data) (U : FreeUltrafilter)
         (fun n => zoom (s.z₀ n) (q n : ℂ) ⁻¹' disk s.center s.radius)
         (fun n => planeSphereBeltramiPull (s.Y n ∘ zoom (s.z₀ n) (q n : ℂ)) μ)
         univ (fun _ => ν))
-    {A : ℝ} (hA : 0 < A) {k : ℕ → ℕ} {w : ℕ → ℂ}
-    (hk : ∀ᶠ n in s.l, 0 < k n ∧ k n < s.p n ∧ ‖w n‖ ≤ A * s.rho n ∧
-      RatdefsSpec.ratIterate s.f (k n) (s.Y n (s.z₀ n)) = s.Y n (s.z₀ n + w n)) : False := by
+    {A : ℝ} (hA : 0 < A) :
+    ∀ᶠ n in s.l, ∀ k w, 0 < k → k < s.p n → ‖w‖ ≤ A * s.rho n →
+      RatdefsSpec.ratIterate s.f k (s.Y n (s.z₀ n)) ≠ s.Y n (s.z₀ n + w) := by
   classical
   have : s.l.NeBot := by rw [hl]; exact U.val.neBot
+  by_contra hfail
+  have hbad : ∀ᶠ n in s.l, ∃ k w, 0 < k ∧ k < s.p n ∧ ‖w‖ ≤ A * s.rho n ∧
+      RatdefsSpec.ratIterate s.f k (s.Y n (s.z₀ n)) = s.Y n (s.z₀ n + w) := by
+    rw [hl] at hfail ⊢
+    simpa only [not_forall, not_ne_iff, exists_prop] using!
+      (Ultrafilter.eventually_not (f := U.val)).mpr hfail
+  obtain ⟨k, hk₀⟩ := select_eventually hbad
+  obtain ⟨w, hk⟩ := select_eventually hk₀
   obtain ⟨R, hR, C, hC, hb⟩ := earlier_branches s hv hA hk
   let r n := ‖w n‖
   have hrp : ∀ᶠ n in s.l, 0 < r n := by
@@ -621,37 +628,30 @@ private theorem exclude_along_free (s : Data) (U : FreeUltrafilter)
         simpa using tendsto_const_nhds.mul (scale_limits s hv).2.1)
     · exact Eventually.of_forall fun n => norm_nonneg (w n)
     · exact hk.mono fun _ h => h.2.2.1
-  have hcompact {v : ℕ → ℂ} {B : ℝ} (h : ∀ᶠ n in s.l, ‖v n‖ ≤ B) :
-      ∃ V : ℂ, Tendsto v s.l (𝓝 V) := by
-    have hvB : (U.val.map v).toFilter ≤ 𝓟 (closedBall 0 B) := by
-      rw [Ultrafilter.coe_map, le_principal_iff, mem_map]
-      change ∀ᶠ n in LimitSpec.freeFilter U, v n ∈ closedBall 0 B
-      rw [← hl]
-      exact h.mono fun n hn => mem_closedBall_zero_iff.mpr hn
-    obtain ⟨V, _, hV⟩ := (isCompact_closedBall (0 : ℂ) B).ultrafilter_le_nhds _ hvB
-    refine ⟨V, ?_⟩
-    rw [hl]
-    change map v U.val.toFilter ≤ 𝓝 V
-    rwa [Ultrafilter.coe_map] at hV
-  let v₁ n := w n / (r n : ℂ)
-  let v₂ n := (s.d n - w n) / (r n : ℂ)
-  have hv₁ : ∀ᶠ n in s.l, ‖v₁ n‖ = 1 :=
-    hrp.mono fun n hn => by dsimp only [v₁]; rw [ norm_div_real hn.le]; exact div_self hn.ne'
-  obtain ⟨u₁, h₁⟩ := hcompact (v := v₁) (B := 1) (hv₁.mono fun _ h => h.le)
-  obtain ⟨u₂, h₂⟩ := hcompact (v := v₂) (B := 2) (by
-    filter_upwards [hrp, hb] with n hn hb
-    dsimp only [v₂]; rw [ norm_div_real hn.le, div_le_iff₀ hn, two_mul]
-    exact (norm_sub_le _ _).trans (add_le_add_left hb.1 _))
-  have hu₁ : ‖u₁‖ = 1 :=
-    tendsto_nhds_unique h₁.norm (tendsto_const_nhds.congr' (hv₁.mono fun _ h => h.symm))
+  let Z (n : ℕ) := (w n / (r n : ℂ), s.d n / (r n : ℂ))
+  have hZ : ∀ᶠ n in LimitSpec.freeFilter U,
+      Z n ∈ (sphere (0 : ℂ) 1) ×ˢ (closedBall (0 : ℂ) 1) := by
+    rw [← hl]
+    filter_upwards [hrp, hb] with n hn hh
+    exact ⟨mem_sphere_zero_iff_norm.mpr
+      ((norm_div_real (z := w n) hn.le).trans (div_self hn.ne')),
+      mem_closedBall_zero_iff.mpr
+        ((norm_div_real (z := s.d n) hn.le).trans_le ((div_le_one₀ hn).2 hh.1))⟩
+  obtain ⟨⟨u₁, u⟩, ⟨hu₁', hu⟩, hlim⟩ :=
+    ((isCompact_sphere (0 : ℂ) 1).prod (isCompact_closedBall (0 : ℂ) 1)).ultrafilter_le_nhds'
+      (U.val.map Z) hZ
+  change Tendsto Z (LimitSpec.freeFilter U) (𝓝 (u₁, u)) at hlim
+  rw [← hl] at hlim
+  let u₂ := u - u₁
+  have hadd : u₁ + u₂ = u := by dsimp [u₂]; abel
+  have hu₁ : ‖u₁‖ = 1 := mem_sphere_zero_iff_norm.mp hu₁'
+  have hle₁ : ‖u₁ + u₂‖ ≤ 1 := by rw [hadd]; exact mem_closedBall_zero_iff.mp hu
+  have h₁ : Tendsto (fun n => w n / (r n : ℂ)) s.l (𝓝 u₁) := hlim.fst_nhds
+  have h₂ : Tendsto (fun n => (s.d n - w n) / (r n : ℂ)) s.l (𝓝 u₂) :=
+    (hlim.snd_nhds.sub h₁).congr' (Eventually.of_forall fun n => (sub_div (s.d n) (w n) (r n : ℂ)).symm)
   have hd : Tendsto (fun n => ‖s.d n‖ / r n) s.l (𝓝 ‖u₁ + u₂‖) := by
-    apply (h₁.add h₂).norm.congr'
-    filter_upwards [hrp] with n hn
-    dsimp only [v₁, v₂]; rw [ ← add_div, show w n + (s.d n - w n) = s.d n by ring, norm_div_real hn.le]
-  have hle₁ : ‖u₁ + u₂‖ ≤ 1 :=
-    limit_le_of_eventually hd tendsto_const_nhds (by
-      filter_upwards [hrp, hb] with n hn hb
-      exact (div_le_one₀ hn).2 hb.1)
+    rw [hadd]
+    exact hlim.snd_nhds.norm.congr' (hrp.mono fun n hn => norm_div_real (z := s.d n) hn.le)
   let good n := s.ValidAt n ∧ 0 < r n ∧ 0 < k n ∧ k n < s.p n
   have hg : ∀ᶠ n in s.l, good n := by
     filter_upwards [hv.1, hrp, hk] with n hv hr hk
@@ -725,13 +725,9 @@ theorem noEarlierIdentityReturn_conditional
   classical
   intro s μ ω tol zlim hNe hl hv hμ hmem hω hunit hz htol hgood A hA
   by_contra hfail
-  let bad n := ∃ k w, 0 < k ∧ k < s.p n ∧ ‖w‖ ≤ A * s.rho n ∧
-    RatdefsSpec.ratIterate s.f k (s.Y n (s.z₀ n)) = s.Y n (s.z₀ n + w)
-  have hfreq : ∃ᶠ n in s.l, bad n := by
-    intro h
-    apply hfail
-    filter_upwards [h] with n hn k w hk hk' hw he
-    exact hn ⟨k, w, hk, hk', hw, he⟩
+  let bad n := ¬ ∀ k w, 0 < k → k < s.p n → ‖w‖ ≤ A * s.rho n →
+    RatdefsSpec.ratIterate s.f k (s.Y n (s.z₀ n)) ≠ s.Y n (s.z₀ n + w)
+  have hfreq : ∃ᶠ n in s.l, bad n := not_eventually.mp hfail
   let l' := s.l ⊓ 𝓟 {n | bad n}
   have : l'.NeBot := frequently_iff_neBot.mp hfreq
   obtain ⟨u, hu⟩ := Ultrafilter.exists_le l'
@@ -739,15 +735,6 @@ theorem noEarlierIdentityReturn_conditional
   let U : FreeUltrafilter := ⟨u, huL.trans hl⟩
   let t : Data := {s with l := LimitSpec.freeFilter U}
   have hbad : ∀ᶠ n in t.l, bad n := (le_principal_iff.mp (hu.trans inf_le_right))
-  have hw : ∀ n, ∃ k w, bad n →
-      0 < k ∧ k < t.p n ∧ ‖w‖ ≤ A * t.rho n ∧
-        RatdefsSpec.ratIterate t.f k (t.Y n (t.z₀ n)) = t.Y n (t.z₀ n + w) := by
-    intro n
-    by_cases hn : bad n
-    · obtain ⟨k, w, hk⟩ := hn
-      exact ⟨k, w, fun _ => hk⟩
-    · exact ⟨0, 0, fun h => (hn h).elim⟩
-  choose k w hw using hw
   have hvalid : t.Valid := ⟨huL hv.1, hv.2.mono_left huL⟩
   have hg : ∀ᶠ n in t.l, PlaneSphereUnivalentOn (disk t.center t.radius) (t.Y n) ∧
       IsIdentityReturnCenter t.f μ (t.Y n) ω (tol n) t.center t.radius (t.z₀ n) ∧
@@ -757,8 +744,9 @@ theorem noEarlierIdentityReturn_conditional
       hn.2.1.2.mono (ball_subset_closedBall.trans hn.2.2.1.2.1)⟩, hg⟩
   obtain ⟨hν, hzoom⟩ := identityReturnGoodZoom t.f μ t.l t.Y ω t.z₀ tol
     t.center t.radius zlim t.radius_pos hmem hω hunit (hz.mono_left huL) (htol.mono_left huL) hg
-  exact exclude_along_free t U rfl hvalid hLat hOpp μ hμ hν hzoom hA
-    (hbad.mono fun n hn => hw n hn)
+  obtain ⟨_, hbadn, hsep⟩ :=
+    (hbad.and (exclude_along_free t U rfl hvalid hLat hOpp μ hμ hν hzoom hA)).exists
+  exact hbadn hsep
 
 end YeChenII
 

@@ -192,57 +192,55 @@ private theorem local_mean_constant {a : ℝ} (ha : 0 < a) {D : ℂ → ℂ} {z 
   unfold periodMean
   rw [hFTC w hw, hFTC z (mem_ball_self (by positivity)), hconst w hw]
 
-private theorem mean_near {a E : ℝ} (ha : 0 < a) {D : ℂ → ℂ} {z : ℂ}
-    (hD : DifferentiableOn ℂ D (ball z (4 * a)))
-    (hE : ∀ w ∈ ball z (4 * a), ‖D w - D z‖ ≤ E) :
-    ‖periodMean a D z - D z‖ ≤ E := by
-  have hz : z ∈ ball z (2 * a) := mem_ball_self (by positivity)
+private theorem mean_near {a E : ℝ} (ha : 0 < a) {D : ℂ → ℂ} {z c : ℂ} {V : Set ℂ}
+    (hD : DifferentiableOn ℂ D V)
+    (hE : ∀ t ∈ uIcc (0 : ℝ) a, z + (t : ℂ) ∈ V ∧ ‖D (z + (t : ℂ)) - c‖ ≤ E) :
+    ‖periodMean a D z - c‖ ≤ E := by
   have hc : ContinuousOn (fun t : ℝ => D (z + (t : ℂ))) (uIcc 0 a) :=
-    hD.continuousOn.comp (by fun_prop) (fun t ht => horizontal_segment ha.le hz ht)
+    hD.continuousOn.comp (by fun_prop) (fun t ht => (hE t ht).1)
   have hi := intervalIntegral.norm_integral_le_of_norm_le_const (a := 0) (b := a)
-    (fun t ht => hE _ (horizontal_segment ha.le hz (uIoc_subset_uIcc ht)))
-  have hconst : (∫ _ : ℝ in (0 : ℝ)..a, D z) = (a : ℂ) * D z := by
+    (fun t ht => (hE t (uIoc_subset_uIcc ht)).2)
+  have hconst : (∫ _ : ℝ in (0 : ℝ)..a, c) = (a : ℂ) * c := by
     simp [Complex.real_smul]
   have hane : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
-  have he : periodMean a D z - D z =
-      (a : ℂ)⁻¹ * ∫ t in (0 : ℝ)..a, (D (z + (t : ℂ)) - D z) := by
+  have he : periodMean a D z - c =
+      (a : ℂ)⁻¹ * ∫ t in (0 : ℝ)..a, (D (z + (t : ℂ)) - c) := by
     rw [periodMean, intervalIntegral.integral_sub hc.intervalIntegrable intervalIntegrable_const,
       hconst, mul_sub, ← mul_assoc, inv_mul_cancel₀ hane, one_mul]
   rw [he, norm_mul, norm_inv, Complex.norm_real, Real.norm_eq_abs, abs_of_pos ha]
   rw [sub_zero, abs_of_pos ha] at hi
   calc
-    a⁻¹ * ‖∫ t in (0 : ℝ)..a, D (z + (t : ℂ)) - D z‖ ≤ a⁻¹ * (a * E) :=
+    a⁻¹ * ‖∫ t in (0 : ℝ)..a, D (z + (t : ℂ)) - c‖ ≤ a⁻¹ * (a * E) :=
       mul_le_mul_of_nonneg_left (by simpa [mul_comm] using hi) (by positivity)
     _ = E := by rw [← mul_assoc, inv_mul_cancel₀ ha.ne', one_mul]
 
 
 private theorem propagate_from_local_estimates
-    {P F : ℂ → S} {U V : Set ℂ} {a E B M : ℝ}
+    {V : Set ℂ} {Hit : ℂ → Prop} {a E B M : ℝ}
     (ha : 0 < a) (hE : 0 ≤ E) (hsmall : M + 2 * E < B)
-    (hU : DiskSpec.PlaneSphereUnivalentOn U P)
-    (hF : ContinuousOn F V) (hVo : IsOpen V) (hVc : IsPreconnected V)
-    (hmargin : ∀ z ∈ V, ∀ d ∈ closedBall (0 : ℂ) B, z + d ∈ U)
-    (D : ℂ → ℂ)
-    (hdef : D = fun z => LimitSpec.chartInverse U P (F z) - z)
-    (hlocal : ∀ z ∈ V, F z ∈ P '' U → ‖D z‖ < B →
+    (hVo : IsOpen V) (hVc : IsPreconnected V) (D : ℂ → ℂ)
+    (hlocal : ∀ z ∈ V, Hit z → ‖D z‖ < B →
       DifferentiableOn ℂ D (ball z (4 * a)) ∧
-      (∀ w ∈ ball z (4 * a), F w ∈ P '' U ∧ ‖D w - D z‖ ≤ E) ∧
+      (∀ w ∈ ball z (4 * a), Hit w ∧ ‖D w - D z‖ ≤ E) ∧
       (∀ w ∈ ball z (2 * a), D (w + (a : ℂ)) = D w))
-    {z₀ : ℂ} (hz₀ : z₀ ∈ V) (hr₀ : F z₀ ∈ P '' U) (hd₀ : ‖D z₀‖ ≤ M) :
-    ∀ z ∈ V, F z ∈ P '' U ∧
-      ‖D z - periodMean a D z₀‖ ≤ E ∧ periodMean a D z = periodMean a D z₀ := by
+    {z₀ : ℂ} (hz₀ : z₀ ∈ V) (hr₀ : Hit z₀) (hd₀ : ‖D z₀‖ ≤ M) :
+    ‖periodMean a D z₀‖ ≤ M + E ∧
+      ∀ z ∈ V, Hit z ∧ ‖D z - periodMean a D z₀‖ ≤ E ∧
+        periodMean a D z = periodMean a D z₀ ∧ D (z + (a : ℂ)) = D z := by
   let m := periodMean a D z₀
-  let G := {z ∈ V | F z ∈ P '' U ∧ ‖D z‖ < B ∧ periodMean a D z = m}
+  let G := {z ∈ V | Hit z ∧ ‖D z‖ < B ∧ periodMean a D z = m}
   have hG₀ : z₀ ∈ G := ⟨hz₀, hr₀, hd₀.trans_lt (by linarith), rfl⟩
-  obtain ⟨hD₀, hb₀, _⟩ := hlocal z₀ hz₀ hr₀ hG₀.2.2.1
+  have htest (z : ℂ) (hz : z ∈ G) : ‖periodMean a D z - D z‖ ≤ E := by
+    obtain ⟨hD, hb, _⟩ := hlocal z hz.1 hz.2.1 hz.2.2.1
+    refine mean_near ha hD (fun t ht => ?_)
+    have hw := horizontal_segment ha.le (show z ∈ ball z (2 * a) from mem_ball_self (by positivity)) ht
+    exact ⟨hw, (hb _ hw).2⟩
   have hm : ‖m‖ ≤ M + E := by
-    calc
-      ‖m‖ ≤ ‖m - D z₀‖ + ‖D z₀‖ := norm_le_norm_sub_add _ _
-      _ ≤ _ := by simpa [add_comm] using add_le_add (mean_near ha hD₀ (fun w hw => (hb₀ w hw).2)) hd₀
+    have hb : ‖m - D z₀‖ ≤ E := htest z₀ hG₀
+    linarith [norm_le_norm_sub_add m (D z₀)]
   have hprops : ∀ z ∈ G, ‖D z - m‖ ≤ E ∧ ‖D z‖ ≤ M + 2 * E := by
     intro z hz
-    obtain ⟨hD, hb, _⟩ := hlocal z hz.1 hz.2.1 hz.2.2.1
-    have hn := mean_near ha hD (fun w hw => (hb w hw).2)
+    have hn := htest z hz
     rw [hz.2.2.2, norm_sub_rev] at hn
     exact ⟨hn, by linarith [norm_le_norm_sub_add (D z) m]⟩
   have hGo : IsOpen G := by
@@ -258,43 +256,20 @@ private theorem propagate_from_local_estimates
       (local_mean_constant ha hD hper w hwb).trans hz.2.2.2⟩
   have hGc : closure G ∩ V ⊆ G := by
     intro z hz
+    obtain ⟨x, hx, hxz⟩ := Metric.mem_closure_iff.mp hz.1 (2 * a) (by positivity)
+    obtain ⟨hD, hb, hper⟩ := hlocal x hx.1 hx.2.1 hx.2.2.1
+    have hz₂ : z ∈ ball x (2 * a) := mem_ball.mpr (by simpa only [dist_comm] using hxz)
+    have hz₄ : z ∈ ball x (4 * a) := ball_subset_ball (by linarith) hz₂
+    have hc := (hD.differentiableAt (isOpen_ball.mem_nhds hz₄)).continuousAt
     obtain ⟨u, hu, hut⟩ := mem_closure_iff_seq_limit.mp hz.1
-    have hball : ∀ n, D (u n) ∈ closedBall (0 : ℂ) (M + 2 * E) := by
-      intro n
-      simpa [mem_closedBall, dist_zero_right] using (hprops _ (hu n)).2
-    obtain ⟨v, hv, φ, hφ, hvlim⟩ := (isCompact_closedBall _ _).tendsto_subseq hball
-    have huz : Tendsto (u ∘ φ) atTop (𝓝 z) := hut.comp hφ.tendsto_atTop
-    have hval : z + v ∈ U := hmargin z hz.2 v (closedBall_subset_closedBall hsmall.le hv)
-    have hEq : ∀ x ∈ G, P (x + D x) = F x := by
-      intro x hx
-      rw [hdef]
-      change P (x + (Function.invFunOn P U (F x) - x)) = F x
-      rw [add_sub_cancel]
-      exact (show Set.SurjOn P U (P '' U) from Set.surjOn_image P U).rightInvOn_invFunOn hx.2.1
-    have hPlim : Tendsto (fun n => P ((u ∘ φ) n + (D ∘ u ∘ φ) n)) atTop (𝓝 (P (z + v))) :=
-      (show Tendsto P (𝓝 (z+v)) (𝓝 (P (z+v))) from (hU.1.2 _ hval).1).comp (huz.add hvlim)
-    have hFlim : Tendsto (fun n => F ((u ∘ φ) n)) atTop (𝓝 (F z)) :=
-      (hF z hz.2).tendsto.comp (tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
-        huz (Eventually.of_forall fun n => (hu (φ n)).1))
-    have he : P (z + v) = F z :=
-      tendsto_nhds_unique (hPlim.congr (fun n => hEq _ (hu (φ n)))) hFlim
-    have hrz : F z ∈ P '' U := ⟨_, hval, he⟩
-    have hdv : D z = v := by
-      simp only [hdef, ← he]
-      change Function.invFunOn P U (P (z + v)) - z = v
-      rw [hU.2.leftInvOn_invFunOn hval]
-      abel
-    have hdb : ‖D z‖ < B := by
-      rw [hdv]
-      exact (mem_closedBall_zero_iff.mp hv).trans_lt hsmall
-    obtain ⟨hD, _, hper⟩ := hlocal z hz.2 hrz hdb
-    have hW : ∀ᶠ n in atTop, u n ∈ ball z (2 * a) := hut (ball_mem_nhds z (by positivity))
-    obtain ⟨n, hn⟩ := hW.exists
-    have hmz := (local_mean_constant ha hD hper _ hn).symm.trans (hu n).2.2.2
-    exact ⟨hz.2, hrz, hdb, hmz⟩
-  intro z hz
+    have hn : ‖D z‖ ≤ M + 2 * E :=
+      le_of_tendsto (hc.norm.tendsto.comp hut) (Eventually.of_forall fun n => (hprops _ (hu n)).2)
+    exact ⟨hz.2, (hb z hz₄).1, hn.trans_lt hsmall,
+      (local_mean_constant ha hD hper z hz₂).trans hx.2.2.2⟩
+  refine ⟨hm, fun z hz => ?_⟩
   have hzg := hVc.subset_of_closure_inter_subset hGo ⟨z₀, hz₀, hG₀⟩ hGc hz
-  exact ⟨hzg.2.1, (hprops z hzg).1, hzg.2.2.2⟩
+  have hper := (hlocal z hz hzg.2.1 hzg.2.2.1).2.2
+  exact ⟨hzg.2.1, (hprops z hzg).1, hzg.2.2.2, hper z (mem_ball_self (by positivity))⟩
 
 
 private theorem flatten_omitted_value {W : Set ℂ} {P F : ℂ → S} {c : S}
@@ -571,40 +546,18 @@ theorem extend_short_opposite_returns : extend_short_opposite_returns_type := by
       (hball4 z hz hw₀) (hball4 z hz hw') (hresults w hw₀).2.2 (hresults _ hw').2.2
         (hresults w hw₀).1 (hresults _ hw').1
 
-  have hmargin (z : ℂ) (hz : z ∈ V) (v : ℂ) (hv : v ∈ closedBall 0 B) :
-      z + v ∈ W := by
-    apply hBall z hz
-    rw [mem_closedBall, dist_eq_norm, add_sub_cancel_left]
-    linarith [mem_closedBall_zero_iff.mp hv]
   have hprop (l : ℕ) (hl : l ≤ q) (M : ℝ) (hM : M ≤ 2 * γ * a)
       (z : ℂ) (hz : z ∈ V) (hzret : F l z ∈ P '' U) (hzD : ‖D l z‖ ≤ M) :
       ∃ m, PropagatedReturn f U P V a C l m ∧ ‖m‖ ≤ M + E := by
     have hsm : M + 2 * E < B := by
       dsimp [B]
       linarith [mul_pos hγ ha]
-    have hF : ContinuousOn (F l) V := fun x hx =>
-      ((hpre l hl).1.2 x (hVw hx)).1.continuousWithinAt
-    have hh := propagate_from_local_estimates ha hE hsm hP hF (rect_open A _)
-      (rect_convex A _).isPreconnected (fun x hx v hv => hRU (hW0 (hmargin x hx v hv)))
-      (D l) rfl (fun x hx hxret hdx => hlocal l hl x hx hxret hdx.le) hz hzret hzD
-    let m := periodMean a (D l) z
-    obtain ⟨hDiff, hb, _⟩ := hlocal l hl z hz hzret (hzD.trans (by linarith))
-    have hm : ‖m‖ ≤ M + E := by
-      have hnear := mean_near ha hDiff (fun w hw => (hb w hw).2)
-      linarith [norm_le_norm_sub_add m (D l z)]
-    have hlanding (w : ℂ) (hw : w ∈ V) : LimitSpec.chartInverse U P (F l w) ∈ W := by
-      have hnorm : ‖D l w‖ ≤ B := by
-        have hh' := (hh w hw).2.1
-        change ‖D l w - m‖ ≤ E at hh'
-        linarith [norm_le_norm_sub_add (D l w) m]
-      have he : w + D l w = LimitSpec.chartInverse U P (F l w) := by dsimp [D]; abel
-      rw [← he]
-      exact hmargin w hw _ (mem_closedBall_zero_iff.mpr hnorm)
-    refine ⟨m, ⟨fun w hw => ⟨hRU (hW0 (hVw hw)), (hh w hw).1⟩, ?_,
-      fun w hw => (hh w hw).2.1, fun w hw _ => (hh w hw).2.2.symm⟩, hm⟩
-    intro w hw hw'
-    exact periodic_from_commuting_step hP.2 hT' (hshift l)
-      (hVw hw) (hVw hw') (hlanding w hw) (hlanding _ hw') (hh w hw).1 (hh _ hw').1
+    obtain ⟨hm, hh⟩ := propagate_from_local_estimates (Hit := fun x => F l x ∈ P '' U)
+      ha hE hsm (rect_open A _) (rect_convex A _).isPreconnected (D l)
+      (fun x hx hxret hdx => hlocal l hl x hx hxret hdx.le) hz hzret hzD
+    exact ⟨periodMean a (D l) z, ⟨fun w hw => ⟨hRU (hW0 (hVw hw)), (hh w hw).1⟩,
+      fun w hw _ => (hh w hw).2.2.2, fun w hw => (hh w hw).2.1,
+      fun w hw _ => (hh w hw).2.2.1.symm⟩, hm⟩
   have hzero : (0 : ℂ) ∈ V := by
     have hzclose (z : ℂ) (hz : z ∈ R 0) : ‖A.change z - z‖ ≤ 1 / 10 := by
       have hneg' : -(8 * A.b + 5 * r) ≤ 0 := by linarith

@@ -1,6 +1,6 @@
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.TermReverse
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtSecants
-import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.JuliaExist
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.TermNoidentity
@@ -97,6 +97,8 @@ private theorem selectIdentityReturnData
 
 open private existsDiagonal from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCylWindows
 
+open private power_from_witness from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarlier
+
 /-- The uniform interval of offsets produces opposite infinitesimal steps
 in the rotated affine chart. -/
 private theorem reverseOffsetsImpossible
@@ -115,72 +117,54 @@ private theorem reverseOffsetsImpossible
   let c' := c / v
   let D := disk c' (1 / 2)
   let P (n : ℕ) (z : ℂ) := sphereFinite (x n + ell n * (v * z))
-  have hv₀ : v ≠ 0 := by
-    intro h
-    simp [h] at hv
-  have hc : v * c' = c := by dsimp [c']; field_simp
-  have hrot (z : ℂ) : ‖v * z - c‖ = ‖z - c'‖ := by
-    rw [← hc, ← mul_sub, norm_mul, hv, one_mul]
+  have hv₀ : v ≠ 0 := fun h => by simp [h] at hv
   obtain ⟨ν, huni, hfield⟩ := hchart c'
-  -- Choose the tolerance on the squared scale required by both offsets.
   let δ (m : ℕ) : ℝ := 1 / ((m : ℝ) + 1)
   have hδ (m : ℕ) : 0 < δ m := by dsimp [δ]; positivity
-  obtain ⟨idx, hidx, hα⟩ := existsDiagonal (tendsto_id.mono_left (hl'.trans hl))
-    (fun m => happrox ((δ m)^2) (pow_pos (hδ m) 2))
+  obtain ⟨idx, hidx, herr⟩ := existsDiagonal (tendsto_id.mono_left (hl'.trans hl))
+    (fun m => happrox (δ m ^ 2) (pow_pos (hδ m) 2))
   let a (n : ℕ) := δ (idx n)
   have ha (n : ℕ) : 0 < a n := hδ (idx n)
   have haLim : Tendsto a l' (𝓝 0) :=
     (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).comp hidx
-  have haSmall (e : ℝ) (he : 0 < e) : ∀ᶠ n in l', a n < e :=
-    (Metric.tendsto_nhds.mp haLim e he).mono fun n hn => by
-      simpa [Real.dist_eq, abs_of_pos (ha n)] using hn
-  have hsign (n : ℕ) (hn : a n < 1) : |a n| < 2 ∧ |-a n| < 2 := by
-    simpa [abs_of_pos (ha n)] using (show a n < 2 ∧ a n < 2 by constructor <;> linarith)
-  let jm n := j n (-a n)
-  let jp n := j n (a n)
-  apply opposite hd f μ l' D P ν jm jp a a
+  have hs (n : ℕ) : |a n| < 2 := by
+    rw [abs_of_pos (ha n)]
+    have hm : 1 ≤ (idx n : ℝ) + 1 := le_add_of_nonneg_left (Nat.cast_nonneg _)
+    exact ((div_le_one₀ (by positivity : 0 < (idx n : ℝ) + 1)).2 hm).trans_lt (by norm_num)
+  apply opposite hd f μ l' D P ν (fun n => j n (-a n)) (fun n => j n (a n)) a a
   refine ⟨hl'ne, hμ, ⟨c', 1/2, by norm_num, rfl⟩, ?_, ?_, haLim, haLim, ?_⟩
-  · filter_upwards [hl' huni, ht, haSmall 1 zero_lt_one] with n hu htime hn
-    exact ⟨hu, htime.2 _ (hsign n hn).2, htime.2 _ (hsign n hn).1, ha n, ha n⟩
+  · filter_upwards [hl' huni, ht] with n hu htime
+    exact ⟨hu, htime.2 (-a n) (by simpa only [abs_neg] using hs n), htime.2 _ (hs n), ha n, ha n⟩
   · refine ⟨fun K hk hK => hl' (hfield.1 K hk hK), fun K hk hK => ?_⟩
     obtain ⟨hi, hi', hlim⟩ := hfield.2 K hk hK
     exact ⟨hi, hl' hi', hlim.mono_left hl'⟩
   · intro K hk hK e he
     obtain ⟨b, hb, hmargin⟩ := hk.exists_thickening_subset_open (show IsOpen D from isOpen_ball) hK
-    filter_upwards [hα, haSmall 1 zero_lt_one, haSmall e he, haSmall (b / 2) (half_pos hb)]
-      with n hn hn₁ hne hnb
-    have hpower (s : ℝ) (hs : |s| = a n) :
+    have hsmall : Tendsto (fun n => e * a n + a n) l' (𝓝 0) := by
+      simpa using (haLim.const_mul e).add haLim
+    filter_upwards [herr, haLim.eventually_lt_const he, hsmall.eventually_lt_const hb]
+      with n hn hne hnb
+    have hpower (s : ℝ) (h : |s| = a n) :
         RtOppDataSpec.ChartPowerNearTranslation f (j n s) D (P n) K (s : ℂ) (e * a n) := by
-      refine ⟨hK, fun z hz => ?_⟩
+      refine power_from_witness hK hmargin (by rw [Complex.norm_real, Real.norm_eq_abs, h]; exact hnb) ?_
+      intro z hz
       have hz' : v * z ∈ closedBall c 1 := by
-        rw [mem_closedBall, dist_eq_norm, hrot]
-        exact (show ‖z - c'‖ < 1 / 2 by
-          simpa only [dist_eq_norm] using mem_ball.mp (hK hz)).le.trans (by norm_num)
-      obtain ⟨w, hw, herr⟩ := hn s (by rw [hs]; linarith) (v * z) hz'
-      change ‖w - v * z - (s : ℂ) * v‖ < (a n)^2 at herr
-      let w' := w / v
-      have hww : v * w' = w := by dsimp [w']; field_simp
-      have hnorm : ‖w' - z - (s : ℂ)‖ = ‖w - v * z - (s : ℂ) * v‖ := by
-        calc
-          _ = ‖v * (w' - z - (s : ℂ))‖ := by rw [norm_mul, hv, one_mul]
-          _ = _ := by rw [mul_sub, mul_sub, hww, mul_comm v (s : ℂ)]
-      have hdist : ‖w' - z‖ ≤ ‖w' - z - (s : ℂ)‖ + a n := by
-        simpa only [Complex.norm_real, Real.norm_eq_abs, hs, sub_add_cancel] using
-          norm_add_le (w' - z - (s : ℂ)) (s : ℂ)
-      refine ⟨w', ?_, ?_, ?_⟩
-      · refine hmargin (mem_thickening_iff.mpr ⟨z, hz, ?_⟩)
-        rw [dist_eq_norm]
-        have hsquare : (a n)^2 ≤ a n := by nlinarith [mul_nonneg (ha n).le (sub_nonneg.mpr hn₁.le)]
-        rw [hnorm] at hdist
-        linarith
-      · change f.val^[j n s] (sphereFinite (x n + ell n * (v * z))) =
-          sphereFinite (x n + ell n * (v * w'))
-        simpa only [hww] using hw
-      · rw [hnorm]
-        exact herr.le.trans (by rw [pow_two]; exact mul_le_mul_of_nonneg_right hne.le (ha n).le)
-    constructor
-    · simpa [jm] using hpower (-a n) (by simp [abs_of_pos (ha n)])
-    · exact hpower (a n) (abs_of_pos (ha n))
+        have hzc : dist z c' < 1 / 2 := hK hz
+        rw [mem_closedBall, dist_eq_norm, ← show v * c' = c from mul_div_cancel₀ _ hv₀,
+          ← mul_sub, norm_mul, hv, one_mul, ← dist_eq_norm]
+        exact hzc.le.trans (by norm_num)
+      obtain ⟨w, hw, hwerr⟩ := hn s (by rw [h, ← abs_of_pos (ha n)]; exact hs n) (v * z) hz'
+      have hw' : v * (w / v) = w := mul_div_cancel₀ _ hv₀
+      refine ⟨w / v, by
+        change f.val^[j n s] (sphereFinite (x n + ell n * (v * z))) =
+          sphereFinite (x n + ell n * (v * (w / v)))
+        rw [hw']; exact hw, ?_⟩
+      have heq (u : ℂ) : ‖u‖ = ‖v * u‖ := by rw [norm_mul, hv, one_mul]
+      rw [heq, mul_sub, mul_sub, hw', mul_comm v (s : ℂ)]
+      exact hwerr.le.trans (show a n ^ 2 ≤ e * a n by
+        rw [pow_two]; exact mul_le_mul_of_nonneg_right hne.le (ha n).le)
+    exact ⟨by simpa only [Complex.ofReal_neg] using hpower (-a n) (by simp [abs_of_pos (ha n)]),
+      hpower (a n) (abs_of_pos (ha n))⟩
 
 open private univalent_deriv_ne from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Koebe
 
@@ -347,7 +331,7 @@ private theorem transferSmallStep {l : Filter ℕ} {A B : ℕ → Set ℂ}
 open GermSpec (Holomorphic ComponentwiseNonconstant)
 open CoefficientLawsSpec
 open private mobiusHomeomorph from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
-open private mobius_conjugate_rat criticalUnderConjugacy conjugateJuliaField from
+open private mobius_conjugate_rat criticalUnderConjugacy conjugateJuliaField regular_patch_of_constant_limit from
   MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 open CompactConvergenceSpec
 open LimitSpec (chartInverse)
@@ -390,142 +374,18 @@ private theorem transitionDerivative {l : Filter ℕ} [l.NeBot] {A : ℕ → Set
     hder.2 K (isCompact_closedBall ..) (subset_univ _) e he] with n hn hsub hclose z hz
   exact ⟨hn.2 z (hsub hz), le_of_lt (by simpa only [dist_eq_norm] using hclose z hz)⟩
 
-open BaseTransportSpec
 open private componentwiseNonconstant_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
-open private holomorphic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
+open private l1_replace normalized_field_bound transport_chart_limit from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 open private univalent_nonconstant from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseGood
 
-private theorem coefficientPull_ae_congr_source {D : Set ℂ} {P Q : ℂ → S}
-    (hD : IsOpen D) (h : EqOn P Q D) (μ : SphereCoefficient univ) :
-    planeSphereBeltramiPull P μ =ᵐ[planeArea.restrict D] planeSphereBeltramiPull Q μ := by
-  filter_upwards [ae_restrict_mem hD.measurableSet] with z hz
-  have he := h hz
-  have hd : deriv (finiteChart ∘ P) z = deriv (finiteChart ∘ Q) z :=
-    Filter.EventuallyEq.deriv_eq (Filter.eventuallyEq_iff_exists_mem.mpr
-      ⟨D, hD.mem_nhds hz, fun w hw => congrArg finiteChart (h hw)⟩)
-  simp only [planeSphereBeltramiPull, CoefficientSpec.planeSphereBeltramiPull,
-    CoefficientSpec.planeSphereBeltramiFactor, hd, he]
-  rw [he]
-
-private theorem transferZoomField {l : Filter ℕ} [l.NeBot] {A V : ℕ → Set ℂ}
-    {Q P : ℕ → ℂ → S} {G : ℕ → ℂ → ℂ} {g : ℂ → ℂ} {κ κ' : ℂ}
-    {μ : SphereCoefficient univ}
-    (hμ : ∀ᵐ x ∂sphericalArea, ‖μ x‖ ≤ 1)
-    (hQ : ∀ᶠ n in l, PlaneSphereUnivalentOn (A n) (Q n))
-    (hL1 : CoefficientTendstoLocallyL1 l A (fun n => planeSphereBeltramiPull (Q n) μ)
-      univ (fun _ => κ))
-    (hG : HolomorphicConvergence (M := .plane) (N := .plane) l V G univ g)
-    (hg : ComponentwiseNonconstant (univ : Set ℂ) g)
-    (hκ' : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) g (fun _ => κ) =
-      fun _ => κ')
-    (hGInj : ∀ᶠ n in l, InjOn (G n) (V n))
-    (hmaps : ∀ᶠ n in l, MapsTo (G n) (V n) (A n))
-    (hlink : ∀ᶠ n in l, EqOn (Q n ∘ G n) (P n) (V n ∩ G n ⁻¹' A n)) :
-    CoefficientTendstoLocallyL1 l (fun _ => univ)
-      (fun n => planeSphereBeltramiPull (P n) μ) univ (fun _ => κ') := by
-  classical
-  let q (n : ℕ) := planeSphereBeltramiPull (Q n) μ
-  let v (n : ℕ) : PlaneCoefficient univ :=
-    if h : PlaneSphereUnivalentOn (A n) (Q n) then
-      AEEqFun.mk ((A n).indicator (q n)) (by
-        rw [Measure.restrict_univ, aestronglyMeasurable_indicator_iff h.1.1.measurableSet]
-        obtain ⟨hm, ha⟩ := coefficientPull_measurable (M := .plane) (N := .sphere) h.1
-        change AEStronglyMeasurable (CoefficientSpec.planeSphereBeltramiPull (Q n) μ)
-          (planeArea.restrict (A n))
-        rw [← coefficientPull_coordinates.2.1]
-        exact ((μ.measurable.comp_aemeasurable hm).mul
-          (by simpa only [CoefficientSpec.beltramiPullValue, one_mul] using ha)).aestronglyMeasurable)
-    else 0
-  let ν : PlaneCoefficient univ := AEEqFun.mk (fun _ => κ) aestronglyMeasurable_const
-  have hν : (ν : ℂ → ℂ) =ᵐ[planeArea.restrict univ] fun _ => κ :=
-    AEEqFun.coeFn_mk _ _
-  have hv (n : ℕ) (hn : PlaneSphereUnivalentOn (A n) (Q n)) :
-      (v n : ℂ → ℂ) =ᵐ[planeArea.restrict univ] (A n).indicator (q n) := by
-    dsimp only [v]
-    rw [dite_eq_left hn]
-    exact AEEqFun.coeFn_mk _ _
-  have hvA (n : ℕ) (hn : PlaneSphereUnivalentOn (A n) (Q n)) :
-      (v n : ℂ → ℂ) =ᵐ[planeArea.restrict (A n)] q n := by
-    have hh := ae_restrict_of_ae_restrict_of_subset (subset_univ (A n)) (hv n hn)
-    filter_upwards [hh, ae_restrict_mem hn.1.1.measurableSet] with z hz hz'
-    simpa [Set.indicator_of_mem hz'] using hz
-  have hbound : ∀ᶠ n in l, ∀ᵐ z ∂planeArea.restrict univ, ‖v n z‖ ≤ 1 := by
-    filter_upwards [hQ] with n hn
-    have hnorm := (coefficientPull_norm (M := .plane) (N := .sphere) (V := univ)
-      (μ : S → ℂ) hn.1 (univalent_nonconstant hn.1.1 hn.2) isOpen_univ (mapsTo_univ _ _)).2 1
-      (ae_restrict_of_ae hμ)
-    rw [coefficientPull_coordinates.2.1] at hnorm
-    have hnorm' := (ae_restrict_iff' hn.1.1.measurableSet).mp hnorm
-    filter_upwards [hv n hn, ae_restrict_of_ae hnorm'] with z hz hz'
-    rw [hz]
-    by_cases hmem : z ∈ A n
-    · simpa [Set.indicator_of_mem hmem] using hz' hmem
-    · simp [Set.indicator_of_notMem hmem]
-  have hL1' : ModelCoefficientTendstoLocallyL1 (M := .plane) l (fun _ => univ) (fun n z => v n z) univ ν := by
-    refine ⟨fun K hk hK => Eventually.of_forall fun _ => hK, fun K hk hK => ?_⟩
-    obtain ⟨hi, hi', ht⟩ := hL1.2 K hk hK
-    have hνK : (ν : ℂ → ℂ) =ᵐ[planeArea.restrict K] fun _ => κ := ae_restrict_of_ae_restrict_of_subset hK hν
-    have hvK : ∀ᶠ n in l, (v n : ℂ → ℂ) =ᵐ[planeArea.restrict K] q n := by
-      filter_upwards [hQ, hL1.1 K hk hK] with n hn hsub
-      exact ae_restrict_of_ae_restrict_of_subset hsub (hvA n hn)
-    refine ⟨hi.congr hνK.symm, ?_, ht.congr' ?_⟩
-    · filter_upwards [hi', hvK] with n hin heq
-      exact hin.congr heq.symm
-    · filter_upwards [hvK] with n heq
-      apply integral_congr_ae
-      filter_upwards [heq, hνK] with z hz hνz
-      rw [hz, hνz]
-  have htransport := baseTransport (M := .plane) (N := .plane) v ν hG hg isOpen_univ
-    (mapsTo_univ _ _) ⟨1, zero_le_one, hbound⟩ hL1'
-  have hconst : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) g ν
-      =ᵐ[planeArea.restrict univ] fun _ => κ' := by
-    rw [← hκ']
-    exact coefficientPull_ae (holomorphicLimit hG) hg isOpen_univ (mapsTo_univ _ _) hν
-  refine ⟨fun K hk hK => Eventually.of_forall fun _ => hK, fun K hk hK => ?_⟩
-  obtain ⟨hi, hi', ht⟩ := htransport.2 K hk hK
-  have hcK : _ =ᵐ[planeArea.restrict K] fun _ => κ' := ae_restrict_of_ae_restrict_of_subset hK hconst
-  have hpK : ∀ᶠ n in l, CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) (G n) (v n)
-      =ᵐ[planeArea.restrict K] planeSphereBeltramiPull (P n) μ := by
-    filter_upwards [hG.2.1, hQ, hG.2.2.1 K hk hK, hlink, hmaps, hGInj] with n hgN hqN hsub hl hmapsN hinj
-    have hgn : ComponentwiseNonconstant (V n) (G n) := by
-      exact componentwiseNonconstant_of_injOn (M := .plane) (N := .plane) hgN.1 hinj
-    have ha := coefficientPull_ae (M := .plane) (N := .plane) hgN hgn hqN.1.1 hmapsN (hvA n hqN)
-    have hb := coefficientPull_comp (M := .plane) (N := .plane) (P := .sphere)
-      (μ : S → ℂ) hgN hgn hqN.1 hmapsN
-    have hb' : planeSphereBeltramiPull (Q n ∘ G n) μ =ᵐ[planeArea.restrict (V n)]
-        CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) (G n) (q n) := by
-      rw [coefficientPull_coordinates.2.1, coefficientPull_coordinates.2.1] at hb
-      exact hb
-    have hpc := coefficientPull_ae_congr_source hgN.1
-      (fun z hz => hl ⟨hz, hmapsN hz⟩) μ
-    exact ae_restrict_of_ae_restrict_of_subset hsub (ha.trans (hb'.symm.trans hpc))
-  refine ⟨hi.congr hcK, ?_, ht.congr' ?_⟩
-  · filter_upwards [hi', hpK] with n hn hp
-    exact hn.congr hp
-  · filter_upwards [hpK] with n hn
-    apply integral_congr_ae
-    filter_upwards [hn, hcK] with z hz hcz
-    exact congrArg norm (congrArg₂ Sub.sub hz hcz)
-
-open private analytic_germ from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
+open private affine_sphere_univalent from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 
 private theorem finiteAffineUnivalent (x ell : ℂ) (hell : ell ≠ 0)
     {W : Set ℂ} (hW : IsOpen W) :
     PlaneSphereUnivalentOn W (fun z => sphereFinite (x + ell * z)) := by
-  refine ⟨(Germs.holomorphic_iff (M := .plane) (N := .sphere) W _).mpr
-    ⟨hW, ?_⟩, ?_⟩
-  · intro z hz
-    have ha : AnalyticAt ℂ (fun z => x + ell * z) z := by fun_prop
-    refine ⟨OnePoint.isOpenEmbedding_coe.continuous.continuousAt.comp ha.continuousAt, ?_⟩
-    intro c e _ he
-    cases c
-    cases e with
-    | finite => exact analytic_germ.mpr ha
-    | reciprocal =>
-      have hne : x + ell * z ≠ 0 := fun hh => he (congrArg sphereFinite hh)
-      exact analytic_germ.mpr (ha.inv hne)
-  · intro a ha b hb h
-    exact mul_left_cancel₀ hell (add_left_cancel (D12Complex.sphereFinite_injective h))
+  have h := affine_sphere_univalent (x := x) hell
+  exact ⟨⟨hW, fun z _ => h.1.2 z (mem_univ _)⟩, h.2.mono (subset_univ _)⟩
 
 /-- Precomposition of the inverse transition by a fixed rotation preserves
 its holomorphic approximation on the rotated compact subsets. -/
@@ -596,34 +456,27 @@ private theorem affineFieldLimit {l : Filter ℕ} [l.NeBot] {A : ℕ → Set ℂ
     change sphereFinite (x n + ell n * T n (G n z)) = sphereFinite (x n + ell n * (w * z))
     have hright : T n (G n z) = w * z := Function.invFunOn_eq hz.1
     rw [hright]
-  have hlimit := transferZoomField hμ hq hL hG hnon hκeq (Eventually.of_forall hGinj)
-    (Eventually.of_forall hmaps) hlink
+  have hlimit := transport_chart_limit (D := fun _ => univ) zero_le_one (ae_restrict_of_ae hμ)
+    hq hL hG hnon hκeq (Eventually.of_forall hGinj) (Eventually.of_forall hmaps) hlink
+    (fun _ _ _ => Eventually.of_forall fun _ => subset_univ _)
   have hphase : ‖κ'‖ = 1 := by
     simp [κ', CoefficientSpec.beltramiPullValue, hw, hκ]
-  refine ⟨⟨κ', hphase⟩, hlimit.1, ?_⟩
-  intro K hK hKu
-  obtain ⟨hi, hi', ht⟩ := hlimit.2 K hK hKu
-  have heq (n : ℕ) : planeSphereBeltramiPull (e.symm ∘ B n) μ
-      =ᵐ[planeArea.restrict K] planeSphereBeltramiPull (B n) β := by
-    have hBnc := univalent_nonconstant (hBuni n).1.1 (hBuni n).2
-    have hleft := coefficientPull_comp (M := .plane) (N := .sphere) (P := .sphere)
-      (μ : S → ℂ) (hBuni n).1 hBnc he (mapsTo_univ _ _)
-    have hright := coefficientPull_ae (M := .plane) (N := .sphere) (V := univ)
-      (hBuni n).1 hBnc isOpen_univ (mapsTo_univ _ _)
-      (ae_restrict_of_ae hβ)
-    rw [coefficientPull_coordinates.2.1, coefficientPull_coordinates.2.1] at hleft
-    rw [coefficientPull_coordinates.2.1, coefficientPull_coordinates.2.1] at hright
-    exact ae_restrict_of_ae_restrict_of_subset hKu (hleft.trans hright.symm)
-  refine ⟨hi, hi'.mono (fun n hn => hn.congr (heq n)), ht.congr' ?_⟩
-  refine Eventually.of_forall fun n => integral_congr_ae ?_
-  filter_upwards [heq n] with z hz
-  rw [hz]
+  refine ⟨⟨κ', hphase⟩, l1_replace hlimit hlimit.1 EventuallyEq.rfl ?_⟩
+  refine Eventually.of_forall fun n => ?_
+  have hBnc := univalent_nonconstant (hBuni n).1.1 (hBuni n).2
+  have hleft := coefficientPull_comp (M := .plane) (N := .sphere) (P := .sphere)
+    (μ : S → ℂ) (hBuni n).1 hBnc he (mapsTo_univ _ _)
+  have hright := coefficientPull_ae (M := .plane) (N := .sphere) (V := univ)
+    (hBuni n).1 hBnc isOpen_univ (mapsTo_univ _ _)
+    (ae_restrict_of_ae hβ)
+  rw [coefficientPull_coordinates.2.1, coefficientPull_coordinates.2.1] at hleft
+  rw [coefficientPull_coordinates.2.1, coefficientPull_coordinates.2.1] at hright
+  exact hleft.trans hright.symm
 
 open private finiteCoordinate_univalent from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtMarked
 open private scale_bounds return_eq from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtSecants
 
 open private exclude_along_free from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarlier
-open private select_eventually from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtBalance
 
 private theorem markedAffineConfiguration
     (opposite : OpOppositeSpec.oppositeTranslationsImpossible_type)
@@ -753,12 +606,8 @@ private theorem markedAffineConfiguration
   have hL : CoefficientTendstoLocallyL1 s.l A (fun n => planeSphereBeltramiPull (Q n) μ)
       univ (fun _ => ω zlim) :=
     ⟨hT.2.2.1, (hlim s.rho (hC.mono fun _ hn => hn.1) hρ).2⟩
-  have hμbound : ∀ᵐ z ∂sphericalArea, ‖μ z‖ ≤ 1 := by
-    obtain hn := hμ.2
-    change ∀ᵐ z ∂sphericalArea.restrict univ, ‖μ z‖ = 0 ∨ ‖μ z‖ = 1 at hn
-    exact ((ae_restrict_iff' MeasurableSet.univ).mp hn).mono fun _ hz => by
-      rcases hz (mem_univ _) with h | h <;> norm_num [h]
-  have hfields := affineFieldLimit e he' hβeq hμbound hI hQu hB hℓ (ω zlim) hκ hL
+  have hfields := affineFieldLimit e he' hβeq (normalized_field_bound hμ)
+    hI hQu hB hℓ (ω zlim) hκ hL
   refine ⟨g, β, x, ell, p, η, hβ, ?_, ?_, hfields⟩
   · refine ⟨⟨s.degree_ge, hβ⟩, hcrit, ?_, ?_⟩
     · refine ⟨⟨Eventually.of_forall fun _ => zero_lt_one, ?_⟩,
@@ -818,46 +667,18 @@ private theorem markedAffineConfiguration
       have hτ' : CoefficientTendstoLocallyL1 s.l (fun _ => univ)
           (fun n => planeSphereBeltramiPull (sphereFinite ∘ RtShiftSpec.smallReturnAffineChart (x n) (ell n)) β)
           univ (fun _ => (τ : ℂ)) := by simpa only [hP] using hτ
-      let D := disk (0 : ℂ) 1
-      let ν : PlaneCoefficient D := AEEqFun.mk (fun _ => (τ : ℂ)) aestronglyMeasurable_const
-      have hν : (ν : ℂ → ℂ) =ᵐ[planeArea.restrict D] fun _ => (τ : ℂ) := AEEqFun.coeFn_mk _ _
-      refine ⟨D, mem_ball_self zero_lt_one, ⟨0, 1, zero_lt_one, rfl⟩, ?_, ν, ?_,
-        fun K hk hK => Eventually.of_forall fun _ => subset_univ _, ?_⟩
-      · exact Eventually.of_forall fun n => ⟨finiteAffineUnivalent (x n) (ell n) (hℓ n) isOpen_univ,
-          mapsTo_univ _ _⟩
-      · refine ⟨isOpen_ball, fun z hz => ⟨D, id, τ, hz, subset_rfl, ?_, ?_⟩⟩
-        · exact ⟨⟨isOpen_ball, fun _ _ => differentiableAt_id⟩, Function.injective_id.injOn⟩
-        · have hid : CoefficientSpec.planeBeltramiPull id (fun _ => (τ : ℂ)) = fun _ => (τ : ℂ) := by
-            funext z
-            change CoefficientSpec.beltramiPullValue (deriv id z) (τ : ℂ) = (τ : ℂ)
-            rw [deriv_id]
-            simp [CoefficientSpec.beltramiPullValue]
-          rw [hid]
-          exact hν
-      · intro K hk hK
-        have hνK : (ν : ℂ → ℂ) =ᵐ[planeArea.restrict K] fun _ => (τ : ℂ) := ae_restrict_of_ae_restrict_of_subset hK hν
-        obtain ⟨hi, hi', ht⟩ := hτ'.2 K hk (subset_univ _)
-        refine ⟨hi.congr hνK.symm, ?_, ?_⟩
-        · exact hi'
-        · apply ht.congr'
-          refine Eventually.of_forall fun n => integral_congr_ae ?_
-          filter_upwards [hνK] with u hu
-          rw [hu]
+      refine ⟨disk (0 : ℂ) 1, mem_ball_self zero_lt_one, ?_⟩
+      exact regular_patch_of_constant_limit
+        (P := fun n => sphereFinite ∘ RtShiftSpec.smallReturnAffineChart (x n) (ell n)) τ
+        (Eventually.of_forall fun n => finiteAffineUnivalent (x n) (ell n) (hℓ n) isOpen_univ) hτ'
   · intro L hL
     have hearly : ∀ᶠ n in s.l, ∀ k w, 0 < k → k < s.p n → ‖w‖ ≤ (L+1) * s.rho n →
         ratIterate s.f k (s.Y n (s.z₀ n)) ≠ s.Y n (s.z₀ n + w) := by
       rcases route with earlier | hLat
       · exact earlier s μ ω tol zlim inferInstance (by rw [hu]; exact u.property) hs hμ hz hω hunit
           hzt htol hmark (L+1) (by positivity)
-      -- On the chosen ultrafilter an earlier return would contradict this same zoom.
-      · by_contra hfail
-        rw [hu] at hfail
-        have hbad := (Ultrafilter.eventually_not (f := u.val)).mpr hfail
-        simp only [not_forall, not_ne_iff, exists_prop] at hbad
-        obtain ⟨k, hk⟩ := select_eventually hbad
-        obtain ⟨w, hw⟩ := select_eventually hk
-        exact exclude_along_free s u hu hs hLat opposite μ hμ hκ hlim
-          (A := L+1) (by positivity) (k := k) (w := w) (by rw [hu]; exact hw)
+      · exact exclude_along_free s u hu hs hLat opposite μ hμ hκ hlim
+          (A := L+1) (by positivity)
     filter_upwards [hearly, transitionCover hI L, hB, hgood] with n hn hc hb hgoodN
     intro j hj hjp hmem
     obtain ⟨y, hy, hyj⟩ := hmem

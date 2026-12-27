@@ -96,11 +96,14 @@ private theorem uniform_sup_limit {ι : Type*} {l : Filter ι} {E : Set ℂ}
   rw [Real.dist_eq, sub_zero, abs_of_nonneg hpos]
   linarith
 
-/-- The compact first-entry source from the successive minima and accumulation theorems. -/
-theorem exists_compact_first_entry_source_conditional :
+private theorem source_pool :
     L192.successiveMinimaLogRatio_type →
     M121.accumulation_at_zero_type →
-    Specs.YeChenExp.LSourceSet.exists_compact_first_entry_source_type := by
+    ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ),
+      MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ →
+      ∃ B : Set ℂ, MeasurableSet B ∧ 0 < Base.planeArea B ∧
+        ∀ E ⊆ B, MeasurableSet E → 0 < Base.planeArea E →
+          LEntries.FirstEntrySource c Γ μ E := by
   intro hratio haccumulation c μ Γ hreg hΓ
   obtain ⟨hc, hJulia, _, hfield⟩ := hreg.1
   obtain ⟨hμ, S, _, hS, hSpos, hind⟩ := hfield.1
@@ -172,14 +175,16 @@ theorem exists_compact_first_entry_source_conditional :
   have hdiffpos : 0 < Base.planeArea (D \ T) := by
     rw [measure_sdiff hTD hT.nullMeasurableSet ((hTδ.trans_lt hδD).trans_le le_top).ne]
     exact tsub_pos_of_lt (hTδ.trans_lt hδD)
-  obtain ⟨E, hEsub, hE, hEpos⟩ := (hD.measurableSet.diff hT).exists_lt_isCompact hdiffpos
+  refine ⟨D \ T, hD.measurableSet.diff hT, hdiffpos, ?_⟩
+  intro E hEsub hE hEpos
   have hED : E ⊆ D := fun x hx => (hEsub hx).1
   have hEne : E.Nonempty := by
     by_contra! hempty
     simp [hempty] at hEpos
-  refine ⟨E, hE, hE.isBounded, hE.measurableSet, hEpos, ?_, ?_, ?_, ?_⟩
-  · rw [hE.isClosed.closure_eq]
-    exact fun h => (hgood 0 (hDK (hED h))).2.1 rfl
+  refine ⟨hD.isBounded.subset hED, hE, hEpos, ?_, ?_, ?_, ?_⟩
+  · intro hz
+    have hzero : (0 : ℂ) ∈ D := closure_minimal hED hD.isClosed hz
+    exact (hgood 0 (hDK hzero)).2.1 rfl
   · intro x hx
     obtain ⟨hu, _, hva, ha⟩ := hgood x (hDK (hED hx))
     refine ⟨hu, hleb x (hED hx), hva, fun ε hε N => ?_⟩
@@ -192,6 +197,16 @@ theorem exists_compact_first_entry_source_conditional :
     filter_upwards [Metric.tendstoUniformlyOn_iff.mp hU a ha] with k hk x hx
     have hdist := (hk x (hEsub hx)).le
     rwa [dist_comm, Real.dist_eq, sub_zero, abs_of_nonneg (entry_gap_nonneg c x k)] at hdist
+
+/-- The compact first-entry source from the successive minima and accumulation theorems. -/
+theorem exists_compact_first_entry_source_conditional :
+    L192.successiveMinimaLogRatio_type →
+    M121.accumulation_at_zero_type →
+    Specs.YeChenExp.LSourceSet.exists_compact_first_entry_source_type := by
+  intro ratio acc c μ Γ regime boundary
+  obtain ⟨B, hB, hpos, good⟩ := source_pool ratio acc c μ Γ regime boundary
+  obtain ⟨E, hsub, hE, hEpos⟩ := hB.exists_lt_isCompact hpos
+  exact ⟨E, hE, good E hsub hE.measurableSet hEpos⟩
 
 end YeChenExp
 

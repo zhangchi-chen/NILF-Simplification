@@ -449,9 +449,16 @@ private theorem subset_stretchExhaustion {N : ℝ} {R : Set ℂ}
     have ht : (m : ℝ) ≤ (max n m : ℕ) := by exact_mod_cast le_max_right n m
     linarith [hB z (subset_closure hz)]
 
+open private row_at_mark from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LChooseRow
+open private family_from_rows source_of_family from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCover
+
 set_option maxHeartbeats 1200000 in
-theorem competitionSelectedStretch_conditional
-    (selectedDepth : competitionSelectedDepth_type) (cover : competitionCover_type) :
+private theorem stretch_from_family
+    (selectedDepth : competitionSelectedDepth_type)
+    (input : competitionCover_type ∨
+      (L232.positiveWidthsZeroInfimum_type ∧ LRecordPair.consecutiveReturnRecords_type ∧
+        LCommonContinuation.commonContinuation_type ∧ LExtraTime.firstEntryExtraTime_type)) :
     competitionSelectedStretch_type := by
   classical
   intro c Γ E μ U r α ν V A hreg hΓ hr hE hα hν hApos hA m l f
@@ -461,7 +468,30 @@ theorem competitionSelectedStretch_conditional
   have hc := hstand.1
   have hrep := hstand.2.2.1
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
-  have hcov (h : ℕ) := cover hreg hΓ hr hE hα hν m (A h) (hApos h)
+  have hcov (h : ℕ) :
+      ∃ (F : CompetitionFamily c U r α E ν (A h) Γ m) (δ : ℝ),
+        (∀ n, MeasurableSet (competitionSource F δ n)) ∧
+        ∀ᶠ n in freeFilter U,
+          Base.planeArea E / 2 ≤ Base.planeArea (competitionSource F δ n) ∧
+          ∀ x ∈ competitionSource F δ n,
+            ∀ k ≤ orbitFirstEntryTime c r α n x + competitionMaxTime F n,
+              α - competitionMinScale F / (A h : ℝ) ≤ ‖(f^[k]) x‖ / r n := by
+    rcases input with cover | ⟨widths, records, cont, extra⟩
+    · obtain ⟨F, δ, _, _, _, _, hm, hs⟩ :=
+        cover hreg hΓ hr hE hα hν m (A h) (hApos h)
+      exact ⟨F, δ, hm, hs.mono fun _ hn => ⟨hn.1, fun x hx => (hn.2 x hx).2⟩⟩
+    obtain ⟨hne, hcompact, _, _⟩ := entrySupportCircle hc hE hr hα hν
+    have hfamily : Nonempty (CompetitionFamily c U r α E ν (A h) Γ m) := by
+      apply family_from_rows hne hcompact
+      intro w hw
+      obtain ⟨x, hx, ha⟩ := (entrySupportApproximation hE.2.1 hν w hw).2
+      obtain ⟨s, ξ, β, p, T, ρ, g, row⟩ :=
+        row_at_mark (.inr ⟨widths, records⟩) (.inr cont) hreg hΓ hr hE hα hν
+          m (A h) (hApos h) (w := w) (x := x) ⟨hw, hx, ha⟩
+      exact ⟨w, s, x, ξ, β, p, T, ρ, g, row, Metric.mem_ball_self (half_pos row.2.2.2.2.2.1)⟩
+    obtain ⟨F⟩ := hfamily
+    obtain ⟨_, _, δ, _, hm, hs⟩ := source_of_family extra hreg hΓ hr hE hα hν F
+    exact ⟨F, δ, hm, hs⟩
   choose F δ hF using hcov
   obtain ⟨W, hD, hAnn, hCenter, hSlice, hDepth⟩ := competitionMovingDisks V F hA hc hrep
   let S (j : ℕ × ℕ) := competitionSource (F j.1) (δ j.1) j.2
@@ -477,7 +507,7 @@ theorem competitionSelectedStretch_conditional
       ∀ x ∈ S j, ∀ t ≤ cutoff j x,
         α - competitionMinScale (F j.1) / (A j.1 : ℝ) ≤ ‖(f^[t]) x‖ / r j.2 := by
     change ∀ᶠ h in freeFilter V, ∀ᶠ n in freeFilter U, _
-    exact .of_forall fun h => ((hF h).2.2.2.2.2).mono fun _ h => ⟨h.1, fun x hx => (h.2 x hx).2⟩
+    exact .of_forall fun h => (hF h).2
   have hIn : ∀ᶠ j in l, ∀ i, (fun z : ℂ => (r j.2 : ℂ) * z) '' competitionBall (F j.1) i ⊆ D j i :=
     hD.mono fun j hj i => (hj i).1
   have hFirst : ∀ᶠ j in l, ∀ x ∈ S j, ∃ a, label j x = some a ∧
@@ -500,18 +530,15 @@ theorem competitionSelectedStretch_conditional
     exact hm.trans ((le_mul_of_one_le_left hspos.le ha).trans
       (hs.le.trans (div_le_one (zero_lt_one.trans_le ha) |>.mpr ha)))
   have hdeficit : ∀ᶠ j in l, α / 2 ≤ α - competitionMinScale (F j.1) / (A j.1 : ℝ) := by
-    obtain ⟨M, hM⟩ := exists_nat_gt (2 / α)
     change ∀ᶠ h in freeFilter V, ∀ᶠ n in freeFilter U, _
-    filter_upwards [hA.eventually_ge_atTop M] with h hM'
-    have hp : 0 < (A h : ℝ) := by exact_mod_cast (zero_lt_one.trans_le (hApos h))
-    have hM'' : (M : ℝ) ≤ A h := by exact_mod_cast hM'
-    have hh : competitionMinScale (F h) / (A h : ℝ) ≤ α / 2 := by
-      rw [div_le_iff₀ hp]
-      have hm := (div_lt_iff₀ hαpos).mp (hM.trans_le hM'')
-      nlinarith [hsmallMin h]
-    exact .of_forall fun _ => by linarith
-  refine ⟨F, δ, W, fun j => (hF j.1).2.2.2.2.1 j.2,
-    fun h i => ((hF h).1 i).1, hD.mono (fun j hj i => (hj i).2.2),
+    filter_upwards [hA.eventually_ge_atTop 2] with h hh
+    have ht : 2 ≤ (A h : ℝ) := by exact_mod_cast hh
+    have hb : competitionMinScale (F h) / (A h : ℝ) ≤ 1 / 2 := by
+      rw [div_le_iff₀ (by linarith : 0 < (A h : ℝ))]
+      linarith [hsmallMin h]
+    exact .of_forall fun _ => by linarith [hα.1.1]
+  refine ⟨F, δ, W, fun j => (hF j.1).1 j.2,
+    fun h i => ((F h).row i).2.2.1.1, hD.mono (fun j hj i => (hj i).2.2),
     hAnn, hSlice, hDepth, hlabels, ?_⟩
   intro N hN
   let R := stretchExhaustion N
@@ -669,7 +696,13 @@ theorem competitionSelectedStretch_conditional
     exact (hZ n).mono fun j hj x hx a ha =>
       (ENNReal.ofReal_le_ofReal hn).trans_lt ((hj x hx).2 a ha).2.2
 
-end YeChenExp
+theorem competitionSelectedStretch_conditional
+    (selectedDepth : competitionSelectedDepth_type) (cover : competitionCover_type) :
+    competitionSelectedStretch_type :=
+  stretch_from_family selectedDepth (.inl cover)
 
 theorem _root_.«YeChenExp».«competitionSelectedStretch» : _root_.«Specs».«YeChenExp».«LSelectedStretch».«competitionSelectedStretch_type» :=
-  @_root_.«YeChenExp».«competitionSelectedStretch_conditional» (@_root_.«YeChenExp».«competitionSelectedDepth») (@_root_.«YeChenExp».«competitionCover»)
+  stretch_from_family competitionSelectedDepth
+    (.inr ⟨positiveWidthsZeroInfimum, consecutiveReturnRecords, commonContinuation, firstEntryExtraTime⟩)
+
+end YeChenExp

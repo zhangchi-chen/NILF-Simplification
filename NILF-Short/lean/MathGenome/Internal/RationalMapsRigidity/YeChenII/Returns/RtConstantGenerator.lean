@@ -18,53 +18,33 @@ open private returnRepresentative returnDomain returnRepresentative_on
   returnRepresentative_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.GenCompact
 open private affineFinite affineFinite_holomorphic iterateComponentwiseNonconstant
   iterateHolomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCriticalTargets
-open private componentwiseNonconstant_of_injOn degree_one_of_injOn
+open private componentwiseNonconstant_of_injOn degree_one_of_injOn pointwise_tendsto
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 
 private theorem tendsto_value {l : Filter ℕ} {U : ℕ → Set ℂ} {F : ℕ → ℂ → ℂ} {V : ℂ → ℂ}
     (h : TendstoLocallyUniformlyOn l dist U F univ V) (z : ℂ) :
-    Tendsto (fun n => F n z) l (𝓝 (V z)) := by
-  rw [Metric.tendsto_nhds]
-  intro ε hε
-  filter_upwards [h.2 {z} isCompact_singleton (subset_univ _) ε hε] with n hn
-  exact hn z (mem_singleton z)
+    Tendsto (fun n => F n z) l (𝓝 (V z)) :=
+  pointwise_tendsto (M := .plane) (N := .plane) h (mem_univ z)
 
-private theorem norm_one_of_normalization {l : Filter ℕ} [l.NeBot] {U : ℕ → Set ℂ} {F : ℕ → ℂ → ℂ}
-    {V : ℂ → ℂ} (h : TendstoLocallyUniformlyOn l dist U F univ V)
-    (hmax : ∀ᶠ n in l, IsGreatest ((fun z => ‖F n z‖) '' closedBall (0 : ℂ) 1) 1)
+private theorem norm_one_of_normalization {l : Filter ℕ} [l.NeBot]
+    {U : ℕ → Set ℂ} {W : ℕ → ℂ → ℂ} {θ : ℕ → ℝ} {V : ℂ → ℂ}
+    (h : TendstoLocallyUniformlyOn l dist U
+      (fun n z => W n z / (θ n : ℂ)) univ V)
+    (hθ : ∀ n, 0 < θ n)
+    (hatt : ∀ᶠ n in l, θ n ∈ (fun z => ‖W n z‖) '' closedBall (0 : ℂ) 1)
     (hc : ∀ z, V z = V 0) : ‖V 0‖ = 1 := by
-  apply le_antisymm
-  · apply le_of_tendsto (tendsto_value h 0).norm
-    filter_upwards [hmax] with n hn
-    exact hn.2 ⟨0, mem_closedBall_self zero_le_one, rfl⟩
-  · by_contra! hlt
-    let ε := (1 - ‖V 0‖) / 2
-    have hε : 0 < ε := by dsimp [ε]; linarith
-    obtain ⟨n, hn, hnear⟩ := (hmax.and
-      (h.2 _ (isCompact_closedBall _ _) (subset_univ _) ε hε)).exists
-    obtain ⟨z, hz, he⟩ := hn.1
-    have hb := hnear z hz
-    rw [dist_eq_norm, hc z] at hb
-    have ht := norm_le_insert' (F n z) (V 0)
-    change ‖F n z‖ = 1 at he
-    rw [he] at ht
-    dsimp [ε] at hb
-    linarith
-
-private theorem normalize_maximum {w : ℂ → ℂ} {θ : ℝ} (hθ : 0 < θ)
-    (hmax : IsGreatest ((fun z => ‖w z‖) '' closedBall (0 : ℂ) 1) θ) :
-    IsGreatest ((fun z => ‖w z / (θ : ℂ)‖) '' closedBall (0 : ℂ) 1) 1 := by
-  have hnorm (z : ℂ) : ‖w z / (θ : ℂ)‖ = ‖w z‖ / θ := by
-    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hθ.le]
-  obtain ⟨z, hz, he⟩ := hmax.1
-  refine ⟨⟨z, hz, by
-    change ‖w z / (θ : ℂ)‖ = 1
-    change ‖w z‖ = θ at he
-    rw [hnorm, he, div_self hθ.ne']⟩, ?_⟩
-  rintro _ ⟨x, hx, rfl⟩
-  change ‖w x / (θ : ℂ)‖ ≤ 1
-  rw [hnorm, div_le_one hθ]
-  exact hmax.2 ⟨x, hx, rfl⟩
+  by_contra hne
+  have he : 0 < |1 - ‖V 0‖| := abs_pos.mpr (sub_ne_zero.mpr (Ne.symm hne))
+  obtain ⟨n, ⟨z, hz, hmax⟩, hnear⟩ := (hatt.and
+    (h.2 _ (isCompact_closedBall (0 : ℂ) 1) (subset_univ _) _ he)).exists
+  have hn : ‖W n z / (θ n : ℂ)‖ = 1 := by
+    change ‖W n z‖ = θ n at hmax
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (hθ n).le, hmax, div_self (hθ n).ne']
+  have hlt := hnear z hz
+  rw [dist_eq_norm, hc z] at hlt
+  have hb := abs_norm_sub_norm_le (W n z / (θ n : ℂ)) (V 0)
+  rw [hn] at hb
+  exact hlt.not_ge hb
 
 private def entireField (V : ℂ → ℂ) (hV : Continuous V) : Field where
   domain := univ
@@ -78,7 +58,7 @@ private theorem entireField_velocity (V : ℂ → ℂ) (hV : Continuous V) :
   simp [Specs.D13Unified.Ch01.AutonomousParameters.autonomousEvalValue, entireField]
 
 private theorem flow_generator_affine {V : ℂ → ℂ} (hV : HolomorphicOn univ V)
-    (hper : ∀ z, V (z + 1) = V z)
+    (hper : V 1 = V 0)
     (hflow : ∀ (X : Field), X.domain = univ → velocity X = V →
       ∀ (T r : ℝ), 0 < T → 0 < r →
       TimeFamily X 1 T (closedBall 0 r) →
@@ -90,58 +70,48 @@ private theorem flow_generator_affine {V : ℂ → ℂ} (hV : HolomorphicOn univ
   have hvel : velocity X = V := entireField_velocity V hvd.continuous
   have hXd : DifferentiableOn ℂ (velocity X) X.domain := hvel ▸ hvd.differentiableOn
   have hC : C1 X := (hXd.contDiffOn X.isOpen_domain).restrict_scalars ℝ
-  obtain ⟨r, T, hr, hT, _, htime⟩ :=
-    YeChenII.FlowExist.localExistence X hC 0 (by simp [hXu])
-  let D := ball (0 : ℂ) (r / 2)
-  have hr' : 0 < r / 2 := by positivity
-  have hfamily : TimeFamily X 1 T (closedBall 0 (r / 2)) := by
-    refine ⟨isCompact_closedBall _ _, by simp [hXu], hT.le, ?_⟩
-    intro z hz t ht
-    rw [one_mul]
-    exact (htime z hz).1 ⟨by linarith [ht.1], ht.2⟩
-  have hD0 : (0 : ℂ) ∈ D := mem_ball_self hr'
-  let w : ℂ := ((r / 4 : ℝ) : ℂ)
-  have hw : w ∈ D := by
-    rw [show D = ball (0 : ℂ) (r / 2) from rfl, mem_ball, dist_zero_right,
-      show w = ((r / 4 : ℝ) : ℂ) from rfl, Complex.norm_real, Real.norm_of_nonneg (by positivity)]
-    linarith
-  have hwn : w ≠ 0 := by
-    dsimp [w]
-    exact_mod_cast (ne_of_gt (show 0 < r / 4 by positivity))
-  have hcurve (z : ℂ) : HasDerivAt (fun t : ℝ => flow X t z) (V z) 0 := by
-    obtain ⟨hs, h0, hi, _⟩ := YeChenII.FlowExist.maximalTrajectory X hC z (by simp [hXu])
-    simpa only [hi, hvel] using hs.2.2 0 h0
-  let A : ℂ := (V w - V 0) / w
-  have hVaff : EqOn V (fun z => A * z + V 0) D := by
-    intro z hz
-    have he : EqOn (fun t : ℝ => flow X t z)
-        (fun t => (z / w) * (flow X t w - flow X t 0) + flow X t 0) (Icc 0 T) := by
-      intro t ht
-      obtain ⟨a, b, hab⟩ := hflow X hXu hvel T (r / 2) hT hr' hfamily t ht
-      simp only [hab hz, hab hw, hab hD0]
-      field_simp
-      ring
-    have hR := (((hcurve w).sub (hcurve 0)).const_smul (z / w)).add (hcurve 0)
-    have hR' : HasDerivWithinAt (fun t : ℝ => flow X t z)
-        ((z / w) * (V w - V 0) + V 0) (Icc 0 T) 0 :=
-      hR.hasDerivWithinAt.congr (fun t ht => he ht) (he ⟨le_rfl, hT.le⟩)
-    have hud : UniqueDiffWithinAt ℝ (Icc 0 T) 0 :=
-      uniqueDiffOn_Icc hT _ ⟨le_rfl, hT.le⟩
-    have hh := (((hcurve z).hasDerivWithinAt : HasDerivWithinAt _ _ (Icc 0 T) 0).derivWithin hud).symm.trans
-      (hR'.derivWithin hud)
-    simp only [A]
-    rw [hh]
-    ring
-  have han : AnalyticOnNhd ℂ V univ := fun z _ => (hvd.differentiableOn (s := univ)).analyticAt (Filter.univ_mem)
-  have haff : AnalyticOnNhd ℂ (fun z : ℂ => A * z + V 0) univ := fun z _ =>
-    (analyticAt_const.mul analyticAt_id).add analyticAt_const
-  have hglobal := han.eqOn_of_preconnected_of_eventuallyEq haff isPreconnected_univ
-    (mem_univ (0 : ℂ)) (eventuallyEq_iff_exists_mem.mpr ⟨D, isOpen_ball.mem_nhds hD0, hVaff⟩)
-  have hA : A = 0 := by
-    have h := (hglobal (mem_univ (1 : ℂ))).symm.trans (by simpa using hper 0)
-    simpa using h
   intro z
-  simpa [hA] using hglobal (mem_univ z)
+  let r := ‖z‖ + 2
+  have hr : 0 < r := by unfold r; positivity
+  have hnear : ∀ᶠ t in 𝓝 (0 : ℝ), ∀ y ∈ closedBall (0 : ℂ) r,
+      t ∈ (timeInterval X y).carrier := by
+    apply (isCompact_closedBall (0 : ℂ) r).eventually_forall_of_forall_eventually
+    intro y _
+    obtain ⟨s, h, hs, hh, _, hbox⟩ :=
+      YeChenII.FlowExist.localExistence X hC y (by simp [hXu])
+    have h₁ : Tendsto Prod.fst (𝓝 ((0 : ℝ), y)) (𝓝 0) := continuous_fst.continuousAt
+    have h₂ : Tendsto Prod.snd (𝓝 ((0 : ℝ), y)) (𝓝 y) := continuous_snd.continuousAt
+    filter_upwards [h₁.eventually (Icc_mem_nhds (neg_lt_zero.mpr hh) hh),
+      h₂.eventually (closedBall_mem_nhds y (half_pos hs))] with q ht hy
+    exact (hbox _ hy).1 ht
+  obtain ⟨T, hT, htime⟩ := nhds_basis_closedBall.mem_iff.mp hnear
+  have hfamily : TimeFamily X 1 T (closedBall 0 r) := by
+    refine ⟨isCompact_closedBall _ _, by simp [hXu], hT.le, ?_⟩
+    intro y hy t ht
+    rw [one_mul]
+    have hmem : t ∈ closedBall (0 : ℝ) T :=
+      mem_closedBall_zero_iff.mpr (by rw [Real.norm_of_nonneg ht.1]; exact ht.2)
+    exact htime hmem y hy
+  have hcurve (w : ℂ) : HasDerivAt (fun t : ℝ => flow X t w) (V w) 0 := by
+    obtain ⟨hs, h0, hi, _⟩ := YeChenII.FlowExist.maximalTrajectory X hC w (by simp [hXu])
+    simpa only [hi, hvel] using hs.2.2 0 h0
+  have he : EqOn (fun t : ℝ => flow X t z)
+      (fun t => z * (flow X t 1 - flow X t 0) + flow X t 0) (Icc 0 T) := by
+    intro t ht
+    obtain ⟨a, b, hab⟩ := hflow X hXu hvel T r hT hr hfamily t ht
+    have hz : z ∈ ball (0 : ℂ) r := mem_ball_zero_iff.mpr (by dsimp [r]; linarith)
+    have h1 : (1 : ℂ) ∈ ball 0 r := mem_ball_zero_iff.mpr (by
+      rw [norm_one]; dsimp [r]; linarith [norm_nonneg z])
+    change flow X t z = z * (flow X t 1 - flow X t 0) + flow X t 0
+    rw [hab hz, hab h1, hab (mem_ball_self hr)]
+    ring
+  have hd := (((hcurve 1).sub (hcurve 0)).const_smul z).add (hcurve 0)
+  rw [hper, sub_self, smul_zero, zero_add] at hd
+  have hw : HasDerivWithinAt (fun t : ℝ => flow X t z) (V 0) (Icc 0 T) 0 :=
+    hd.hasDerivWithinAt.congr (fun t ht => he ht) (he ⟨le_rfl, hT.le⟩)
+  have hud : UniqueDiffWithinAt ℝ (Icc 0 T) 0 := uniqueDiffOn_Icc hT _ ⟨le_rfl, hT.le⟩
+  exact (((hcurve z).hasDerivWithinAt : HasDerivWithinAt _ _ (Icc 0 T) 0).derivWithin hud).symm.trans
+    (hw.derivWithin hud)
 
 
 open BaseTransportSpec CompactConvergenceSpec
@@ -217,15 +187,23 @@ private theorem l1_replace {l : Filter ℕ} {A B : ℕ → Set ℂ} {u v : ℕ �
   filter_upwards [hEq, hce] with x hx hy
   rw [hx, hy]
 
+private theorem normalized_field_bound {d : ℕ} {f : Rat d} {hd : 2 ≤ d}
+    {μ : SphereCoefficient univ} (hμ : NormalizedJuliaField hd f μ) :
+    ∀ᵐ y ∂DiskSpec.sphericalArea, ‖μ y‖ ≤ 1 := by
+  obtain hn := hμ.2
+  change ∀ᵐ z ∂DiskSpec.sphericalArea.restrict univ, ‖μ z‖ = 0 ∨ ‖μ z‖ = 1 at hn
+  exact ((ae_restrict_iff' MeasurableSet.univ).mp hn).mono fun _ hz => by
+    rcases hz (mem_univ _) with h | h <;> norm_num [h]
+
 private theorem fields_from_charts {l : Filter ℕ} {U : ℕ → Set ℂ} {Y : ℕ → ℂ → S}
     (hY : ∀ᶠ n in l, Holomorphic (M := .plane) (N := .sphere) (U n) (Y n) ∧
       InjOn (Y n) (U n))
-    {d : ℕ} {f : Rat d} {hd : 2 ≤ d} {μ : SphereCoefficient univ}
-    (hμ : NormalizedJuliaField hd f μ) :
+    {μ : SphereCoefficient univ} {J : ℝ} (hJ : 0 ≤ J)
+    (hμ : ∀ᵐ y ∂DiskSpec.sphericalArea.restrict univ, ‖μ y‖ ≤ J) :
     ∃ v : ℕ → PlaneCoefficient univ,
       (∀ᶠ n in l, (v n : ℂ → ℂ) =ᵐ[planeArea.restrict (U n)]
         planeSphereBeltramiPull (Y n) μ) ∧
-      (∀ᶠ n in l, ∀ᵐ z ∂planeArea.restrict univ, ‖v n z‖ ≤ 1) := by
+      (∀ᶠ n in l, ∀ᵐ z ∂planeArea.restrict univ, ‖v n z‖ ≤ J) := by
   classical
   let u := fun n => coefficientPull (M := .plane) (N := .sphere) (Y n) μ
   have hu : ∀ n, Holomorphic (M := .plane) (N := .sphere) (U n) (Y n) →
@@ -247,14 +225,6 @@ private theorem fields_from_charts {l : Filter ℕ} {U : ℕ → Set ℂ} {Y : �
         (U n).indicator (u n) := hY.mono fun n hn => by
     rw [show v n = AEEqFun.mk _ (hu n hn.1) by simp [v, hn.1]]
     exact AEEqFun.coeFn_mk _ _
-  have hb : ∀ᵐ y ∂DiskSpec.sphericalArea.restrict univ, ‖μ y‖ ≤ 1 := by
-    apply ae_restrict_of_ae
-    have hn : ∀ᵐ y ∂DiskSpec.sphericalArea, ‖μ y‖ = 0 ∨ ‖μ y‖ = 1 := by
-      have h := hμ.2
-      unfold CoefficientSpec.CoefficientNormalized at h
-      simpa only [Measure.restrict_univ] using h
-    filter_upwards [hn] with y hy
-    rcases hy with h | h <;> simp [h]
   refine ⟨v, (hrep.and hY).mono ?_, (hrep.and hY).mono ?_⟩
   · rintro n ⟨hrepn, hy, _⟩
     filter_upwards [ae_restrict_of_ae_restrict_of_subset (subset_univ _) hrepn,
@@ -263,7 +233,7 @@ private theorem fields_from_charts {l : Filter ℕ} {U : ℕ → Set ℂ} {Y : �
   · rintro n ⟨hrepn, hy, hiy⟩
     have hba := (coefficientPull_norm μ hy
       (componentwiseNonconstant_of_injOn (M := .plane) (N := .sphere) hy.1 hiy)
-        isOpen_univ (mapsTo_univ _ _)).2 1 hb
+        isOpen_univ (mapsTo_univ _ _)).2 J hμ
     have hrepa : (v n : ℂ → ℂ) =ᵐ[planeArea] (U n).indicator (u n) := by
       simpa only [Measure.restrict_univ] using hrepn
     apply ae_restrict_of_ae
@@ -271,7 +241,53 @@ private theorem fields_from_charts {l : Filter ℕ} {U : ℕ → Set ℂ} {Y : �
     rw [hz]
     by_cases hm : z ∈ U n
     · simpa [u, Set.indicator_of_mem hm] using hbz hm
-    · simp [Set.indicator_of_notMem hm]
+    · simpa [Set.indicator_of_notMem hm] using hJ
+
+private theorem transport_chart_limit {l : Filter ℕ} [l.NeBot] {A V D : ℕ → Set ℂ}
+    {Q P : ℕ → ℂ → S} {G : ℕ → ℂ → ℂ} {g : ℂ → ℂ} {κ κ' : ℂ}
+    {μ : SphereCoefficient univ}
+    {J : ℝ} (hJ : 0 ≤ J)
+    (hμ : ∀ᵐ y ∂DiskSpec.sphericalArea.restrict univ, ‖μ y‖ ≤ J)
+    (hQ : ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (A n) (Q n))
+    (hL1 : CoefficientSpec.CoefficientTendstoLocallyL1 l A (fun n => planeSphereBeltramiPull (Q n) μ)
+      univ (fun _ => κ))
+    (hG : HolomorphicConvergence (M := .plane) (N := .plane) l V G univ g)
+    (hg : ComponentwiseNonconstant (univ : Set ℂ) g)
+    (hκ' : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) g (fun _ => κ) =
+      fun _ => κ')
+    (hGInj : ∀ᶠ n in l, InjOn (G n) (V n))
+    (hmaps : ∀ᶠ n in l, MapsTo (G n) (V n) (A n))
+    (hlink : ∀ᶠ n in l, EqOn (Q n ∘ G n) (P n) (V n ∩ G n ⁻¹' A n))
+    (hD : EventuallyContainsCompacts l D univ) :
+    CoefficientSpec.CoefficientTendstoLocallyL1 l D
+      (fun n => planeSphereBeltramiPull (P n) μ) univ (fun _ => κ') := by
+  obtain ⟨v, hvA, hbound⟩ := fields_from_charts hQ hJ hμ
+  let ν : PlaneCoefficient univ := AEEqFun.mk (fun _ => κ) aestronglyMeasurable_const
+  have hν : (ν : ℂ → ℂ) =ᵐ[planeArea.restrict univ] fun _ => κ :=
+    AEEqFun.coeFn_mk _ _
+  have hL1' : ModelCoefficientTendstoLocallyL1 (M := .plane) l (fun _ => univ)
+      (fun n z => v n z) univ ν :=
+    l1_replace hL1 (fun _ _ _ => Eventually.of_forall fun _ => subset_univ _)
+      (by simpa only [Measure.restrict_univ] using hν.symm) (hvA.mono fun _ hn => hn.symm)
+  have htransport := baseTransport (M := .plane) (N := .plane) v ν hG hg isOpen_univ
+    (mapsTo_univ _ _) ⟨J, hJ, hbound⟩ hL1'
+  have hconst : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) g ν
+      =ᵐ[planeArea.restrict univ] fun _ => κ' := by
+    rw [← hκ']
+    exact coefficientPull_ae (holomorphicLimit hG) hg isOpen_univ (mapsTo_univ _ _) hν
+  refine l1_replace htransport hD (by simpa only [Measure.restrict_univ] using! hconst) ?_
+  filter_upwards [hG.2.1, hQ, hvA, hlink, hmaps, hGInj] with n hgN hqN hv hl hmapsN hinj
+  have hgn := componentwiseNonconstant_of_injOn (M := .plane) (N := .plane) hgN.1 hinj
+  have ha := coefficientPull_ae (M := .plane) (N := .plane) hgN hgn hqN.1.1 hmapsN hv
+  have hb := coefficientPull_comp (M := .plane) (N := .plane) (P := .sphere)
+    (μ : S → ℂ) hgN hgn hqN.1 hmapsN
+  have hpc : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .sphere) (Q n ∘ G n) μ
+      =ᵐ[planeArea.restrict (V n)]
+        CoefficientLawsSpec.coefficientPull (M := .plane) (N := .sphere) (P n) μ :=
+    (ae_restrict_mem (μ := planeArea) hgN.1.measurableSet).mono fun _ hz =>
+      pull_congr_finite hgN.1 (fun z h => hl ⟨h, hmapsN h⟩) μ hz
+  simp only [coefficientPull_coordinates.2.1] at hb hpc
+  exact ae_restrict_of_ae_restrict_of_subset inter_subset_left (ha.trans (hb.symm.trans hpc))
 
 private theorem return_iterates_on {d : ℕ} {f : Rat d} {U E D : Set ℂ}
     {Y : ℂ → S} {F : ℂ → ℂ} {p k : ℕ}
@@ -390,7 +406,8 @@ private theorem flow_maps_are_affine {l : Filter ℕ} [l.NeBot] {d : ℕ} {f : R
   have hsub : D ⊆ closedBall 0 r := ball_subset_closedBall
   have hC : C1 X := (hX.contDiffOn X.isOpen_domain).restrict_scalars ℝ
   have hi := uniform_iteration_along X hX hXu T (closedBall 0 r) hfamily hs hExpansion
-  obtain ⟨v, hv, hb⟩ := fields_from_charts hY hμ
+  obtain ⟨v, hv, hb⟩ := fields_from_charts hY zero_le_one
+    (ae_restrict_of_ae (normalized_field_bound hμ))
   let c : PlaneCoefficient univ := AEEqFun.const ℂ ν
   have hc : (c : ℂ → ℂ) =ᵐ[planeArea] fun _ => ν := by
     have h := AEEqFun.coeFn_const (μ := planeArea.restrict univ) ℂ ν
@@ -443,21 +460,13 @@ private theorem flow_maps_are_affine {l : Filter ℕ} [l.NeBot] {d : ℕ} {f : R
     rw [add_neg_cancel, hiy] at hyback
     exact hxback.symm.trans ((congrArg (flow X (-t)) he).trans hyback)
   have hnc : ∀ᶠ n in l, ComponentwiseNonconstant D (G n) := by
-    let w : ℂ := ((r / 2 : ℝ) : ℂ)
     have h0 : (0 : ℂ) ∈ D := mem_ball_self hr
-    have hw : w ∈ D := by
-      change dist w 0 < r
-      rw [dist_zero_right, show w = ((r / 2 : ℝ) : ℂ) from rfl, Complex.norm_real,
-        Real.norm_of_nonneg (by positivity)]
-      linarith
-    have hwn : w ≠ 0 := by
-      dsimp [w]
-      exact_mod_cast (ne_of_gt (show 0 < r / 2 by positivity))
-    have hp (z : ℂ) (hz : z ∈ D) : Tendsto (fun n => G n z) l (𝓝 (g z)) := by
-      rw [Metric.tendsto_nhds]
-      intro ε hε
-      exact (hconv.2.2.2 {z} isCompact_singleton (singleton_subset_iff.mpr hz) ε hε).mono
-        fun _ hn => hn z (mem_singleton z)
+    have hneigh : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ D ∧ z ≠ 0 :=
+      (show ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ D from
+        nhdsWithin_le_nhds (ball_mem_nhds _ hr)).and self_mem_nhdsWithin
+    obtain ⟨w, hw, hwn⟩ := hneigh.exists
+    have hp (z : ℂ) (hz : z ∈ D) : Tendsto (fun n => G n z) l (𝓝 (g z)) :=
+      pointwise_tendsto (M := .plane) (N := .plane) hconv.2.2 hz
     have hne : ∀ᶠ n in l, G n w ≠ G n 0 :=
       ((hp w hw).prodMk_nhds (hp 0 h0)).eventually
         ((isOpen_ne_fun continuous_fst continuous_snd).mem_nhds (fun he => hwn (hgI hw h0 he)))
@@ -499,16 +508,15 @@ private theorem constant_of_normalized_limit {l : Filter ℕ} [l.NeBot]
       (fun n => planeSphereBeltramiPull (Y n) μ) univ (fun _ => ν))
     (hgraph : ∀ K : Set ℂ, IsCompact K → ∀ᶠ n in l, ∀ z ∈ K,
       z ∈ U n ∧ z + W n z ∈ U n ∧ ratIterate f (p n) (Y n z) = Y n (z + W n z))
-    (hper : ∀ K : Set ℂ, IsCompact K → ∀ᶠ n in l, ∀ z ∈ K, W n (z + 1) = W n z)
+    (hper : ∀ᶠ n in l, W n 1 = W n 0)
     (hθ : ∀ n, 0 < θ n) (hθ0 : Tendsto θ l (𝓝 0))
     (hV : HolomorphicOn univ V)
     (hWlim : TendstoLocallyUniformlyOn l dist U
       (fun n z => W n z / (θ n : ℂ)) univ V) :
     ∀ z, V z = V 0 := by
-  have hVp (z : ℂ) : V (z + 1) = V z :=
-    tendsto_nhds_unique_of_eventuallyEq (tendsto_value hWlim (z + 1)) (tendsto_value hWlim z)
-      ((hper {z} isCompact_singleton).mono
-        fun n hn => congrArg (fun a : ℂ => a / (θ n : ℂ)) (hn z (mem_singleton z)))
+  have hVp : V 1 = V 0 :=
+    tendsto_nhds_unique_of_eventuallyEq (tendsto_value hWlim 1) (tendsto_value hWlim 0)
+      (hper.mono fun n hn => congrArg (fun a : ℂ => a / (θ n : ℂ)) hn)
   let F := fun n => returnRepresentative f U Y p n
   let E := fun n => returnDomain f U Y p n
   have hF : ∀ᶠ n in l, HolomorphicOn (E n) (F n) ∧ E n ⊆ U n ∧
@@ -590,13 +598,25 @@ private theorem displacement_agreement {l : Filter ℕ} {d : ℕ} {f : Rat d}
     fun z hz => congrArg norm (hen z hz)
   rwa [← he.image_eq]
 
-theorem rtConstantGenerator : rtConstantGenerator_type := by
-  intro d hd f μ hμ hinf p hp R Z W ν hν hR U Y hZ hL hsep hgraph hzero hper
-  have hY : ∀ᶠ n in atTop, Holomorphic (M := .plane) (N := .sphere) (U n) (Y n) ∧
-      InjOn (Y n) (U n) := finite_charts hZ
-  have hid := return_identity_of_displacement hgraph hzero
-  obtain ⟨m, θ, φ, V, hm, hθ, hθ0, hmax, hφ, hV, _, hlimit⟩ :=
-    (genCompactUnivalent f p hd hinf hp R Z hR hZ hsep hid).2 0 1 one_pos
+private theorem generator_at_pair {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
+    {μ : SphereCoefficient univ} {ν : ℂ} (hμ : NormalizedJuliaField hd f μ) (hν : ν ≠ 0)
+    {U : ℕ → Set ℂ} {Y : ℕ → ℂ → S} {p : ℕ → ℕ} {W : ℕ → ℂ → ℂ}
+    (hY : ∀ᶠ n in atTop, Holomorphic (M := .plane) (N := .sphere) (U n) (Y n) ∧
+      InjOn (Y n) (U n))
+    (hL : ModelCoefficientTendstoLocallyL1 (M := .plane) atTop U
+      (fun n => planeSphereBeltramiPull (Y n) μ) univ (fun _ => ν))
+    (hgraph : ∀ K : Set ℂ, IsCompact K → ∀ᶠ n in atTop, ∀ z ∈ K,
+      z ∈ U n ∧ z + W n z ∈ U n ∧ ratIterate f (p n) (Y n z) = Y n (z + W n z))
+    (hper : ∀ᶠ n in atTop, W n 1 = W n 0)
+    (hnorm : normalizedDisplacementLimit f U Y p) :
+    ∃ (θ : ℕ → ℝ) (φ : ℕ → ℕ) (v : ℂ),
+      (∀ n, 0 < θ n) ∧ Tendsto θ atTop (𝓝 0) ∧
+      (∀ᶠ n in atTop,
+        IsGreatest ((fun z => ‖W n z‖) '' closedBall (0 : ℂ) 1) (θ n)) ∧
+      StrictMono φ ∧ ‖v‖ = 1 ∧
+      TendstoLocallyUniformlyOn atTop dist (fun n => U (φ n))
+        (fun n z => W (φ n) z / (θ (φ n) : ℂ)) univ (fun _ => v) := by
+  obtain ⟨m, θ, φ, V, hm, hθ, hθ0, hmax, hφ, hV, _, hlimit⟩ := hnorm 0 1 one_pos
   have hφT := hφ.tendsto_atTop
   obtain ⟨heq, hmaxW⟩ := displacement_agreement (hY.mono fun _ hn => hn.2) hgraph hm hmax
   have hWlim : TendstoLocallyUniformlyOn atTop dist (fun n => U (φ n))
@@ -614,12 +634,19 @@ theorem rtConstantGenerator : rtConstantGenerator_type := by
     exact ⟨hi, hφT.eventually he, ht.comp hφT⟩
   have hconst := constant_of_normalized_limit hμ hν (hφT.eventually hY) hLφ
     (fun K hK => hφT.eventually (hgraph K hK))
-    (fun K hK => hφT.eventually (hper K hK))
+    (hφT.eventually hper)
     (fun n => hθ (φ n)) (hθ0.comp hφT) hV hWlim
-  have hN := norm_one_of_normalization hWlim
-    ((hφT.eventually hmaxW).mono fun n hn => normalize_maximum (hθ (φ n)) hn) hconst
+  have hN := norm_one_of_normalization hWlim (fun n => hθ (φ n))
+    ((hφT.eventually hmaxW).mono fun _ hn => hn.1) hconst
   refine ⟨θ, φ, V 0, hθ, hθ0, hmaxW, hφ, hN, ?_⟩
   exact (show V = fun _ => V 0 from funext hconst) ▸ hWlim
+
+theorem rtConstantGenerator : rtConstantGenerator_type := by
+  intro d hd f μ hμ hinf p hp R Z W ν hν hR U Y hZ hL hsep hgraph hzero hper
+  have hpair : ∀ᶠ n in atTop, W n 1 = W n 0 :=
+    (hper {0} isCompact_singleton).mono fun n hn => by simpa using hn 0 (mem_singleton _)
+  exact generator_at_pair hμ hν (finite_charts hZ) hL hgraph hpair
+    (genCompactUnivalent f p hd hinf hp R Z hR hZ hsep (return_identity_of_displacement hgraph hzero)).2
 
 theorem rtConstantGeneratorAlong : rtConstantGeneratorAlong_type := by
   intro u l d hd f μ hμ hinf p hp R Z W ν hν hR U Y hZ hL hsep hgraph hzero hper
@@ -637,9 +664,10 @@ theorem rtConstantGeneratorAlong : rtConstantGeneratorAlong_type := by
     filter_upwards [heq K hK, hlimit.2 K hK hKu ε hε] with n hen hn
     intro z hz
     simpa only [hen z hz] using hn z hz
-  have hconst := constant_of_normalized_limit hμ hν hY hL hgraph hper hθ hθ0 hV hWlim
-  have hN := norm_one_of_normalization hWlim
-    (hmaxW.mono fun n hn => normalize_maximum (hθ n) hn) hconst
+  have hpair : ∀ᶠ n in l, W n 1 = W n 0 :=
+    (hper {0} isCompact_singleton).mono fun n hn => by simpa using hn 0 (mem_singleton _)
+  have hconst := constant_of_normalized_limit hμ hν hY hL hgraph hpair hθ hθ0 hV hWlim
+  have hN := norm_one_of_normalization hWlim hθ (hmaxW.mono fun _ hn => hn.1) hconst
   refine ⟨θ, V 0, hθ, hθ0, hmaxW, hN, ?_⟩
   exact (show V = fun _ => V 0 from funext hconst) ▸ hWlim
 

@@ -588,31 +588,15 @@ private theorem disk_compact_eventually_subset {ι : Type} {l : Filter ι} {s : 
   have hlt : ‖v‖ < s i := (hwmax hv).trans_lt hi
   simpa [Metric.mem_ball, dist_zero_right] using hlt
 
+open private uniform_error_of_field from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M131
+
 private theorem lift_uniform_disk_error {μ : ℂ → ℂ} {E S : Set ℂ} {x : ℕ → ℂ}
     (hμ : LineFieldOn S μ) (hE : LiftLebesgueSet μ E) (hx : ∀ n, x n ∈ E) :
     UniformDiskError μ x := by
-  obtain ⟨hμmeas, A, _, _, _, hmod⟩ := hμ
-  have hmod' : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := by
-    classical
-    filter_upwards [hmod] with z hz
-    by_cases hzA : z ∈ A <;> simp [hz, hzA]
+  apply uniform_error_of_field hμ
   intro ε hε
-  obtain ⟨δ, hδ, hδE⟩ := hE.2.2 ε hε
-  refine ⟨δ, hδ, fun n t ht htδ => ?_⟩
-  have hint : IntegrableOn (fun z => μ z - μ (x n)) (disk (x n) t) planeArea := by
-    have : IsFiniteMeasure (planeArea.restrict (disk (x n) t)) :=
-      ⟨by rw [Measure.restrict_apply_univ]; exact measure_ball_lt_top⟩
-    have hmeas := hμmeas.aestronglyMeasurable.mono_measure
-      (Measure.restrict_le_self (s := disk (x n) t))
-    apply Integrable.of_bound (hmeas.sub aestronglyMeasurable_const) 2
-    filter_upwards [ae_restrict_of_ae (s := disk (x n) t) hmod'] with z hz
-    exact (norm_sub_le _ _).trans (by rw [(hE.2.1 _ (hx n)).1]; linarith)
-  have hterr : meanNormError μ (x n) t < ε :=
-    (le_abs_self _).trans_lt (hδE t ⟨ht, htδ⟩ _ (hx n))
-  change (∫ z in disk (x n) t, ‖μ z - μ (x n)‖ ∂planeArea) / (Real.pi * t ^ 2) < ε at hterr
-  rw [← ofReal_integral_norm_eq_lintegral_enorm hint]
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity : 0 < Real.pi * t ^ 2 * ε)).2
-    (by simpa [mul_comm] using (div_lt_iff₀ (by positivity : 0 < Real.pi * t ^ 2)).mp hterr)
+  obtain ⟨δ, hδ, hd⟩ := hE.2.2 ε hε
+  exact ⟨δ, hδ, fun t ht htδ n => (le_abs_self _).trans_lt (hd t ⟨ht, htδ⟩ _ (hx n))⟩
 
 private theorem lift_chart_pullback_data {l : Filter ℕ} {param : ℂ} {μ : ℂ → ℂ}
     {s : ℕ → ℝ} {L : ℕ → ℂ → ℂ} {m : ℕ → ℕ} {E : Set ℂ}

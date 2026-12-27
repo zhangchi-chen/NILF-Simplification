@@ -1,167 +1,59 @@
-import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Branching.DiskRotation
-import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.InnerRotation
-import Mathlib.Analysis.Complex.Schwarz
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
+import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Branching.DiskRotation
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInnerDisk
+import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
+import Batteries.Tactic.OpenPrivate
 
-open Filter Metric Set
-open scoped Topology
+open Filter Metric Set MeasureTheory
+open scoped Topology ENNReal
 
 namespace YeChenII
 
-private lemma norm_le_of_normalized_disk_map
-    {f : ℂ → ℂ} (hf : DiskSpec.HolomorphicOn DiskSpec.unitDisk f)
-    (hm : MapsTo f DiskSpec.unitDisk DiskSpec.unitDisk) (h0 : f 0 = 0)
-    {z : ℂ} (hz : z ∈ DiskSpec.unitDisk) : ‖f z‖ ≤ ‖z‖ := by
-  apply Complex.norm_le_norm_of_mapsTo_ball (R := 1)
-    (fun w hw => (hf.2 w hw).differentiableWithinAt)
-    (hm.mono_right ball_subset_closedBall) h0
-  exact mem_ball_zero_iff.mp hz
+open private radial_disk_range RadialNorm diskPhi_boundary circleMap_mem_disk from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInnerDisk
 
-private noncomputable def logWeight (r : ℝ) (w : ℂ) : ℝ :=
-  Real.log ((1 - ‖w‖ ^ 2) / (1 - r ^ 2))
-
-private lemma circle_subset_disk {r : ℝ} (h₁ : r < 1) :
-    sphere (0 : ℂ) r ⊆ DiskSpec.unitDisk := by
-  intro z hz
-  exact mem_ball_zero_iff.mpr ((mem_sphere_zero_iff_norm.mp hz).trans_lt h₁)
-
-private lemma continuousOn_logWeight {r : ℝ} (hr : 0 ≤ r) (h₁ : r < 1) :
-    ContinuousOn (logWeight r) (closedBall 0 r) := by
-  have hδ : 0 < 1 - r ^ 2 := by nlinarith
-  apply ((continuous_const.sub (continuous_norm.pow 2)).div_const _).continuousOn.log
+private lemma trace_norm_of_log_mean {r : ℕ → ℝ} {X : ℕ → ℝ → ℂ} {M : ℝ}
+    (hr : ∀ n, r n ∈ Ioo (0 : ℝ) 1) (ht : Tendsto r atTop (𝓝 1))
+    (hc : ∀ n, Continuous (X n)) (hx : ∀ n θ, ‖X n θ‖ ≤ r n)
+    (hb : ∀ n, (∫ θ in Ioc 0 (2 * Real.pi),
+      Real.log ((1 - ‖X n θ‖ ^ 2) / (1 - r n ^ 2))) ≤ 2 * Real.pi * M) :
+    ∀ᵐ θ ∂volume.restrict (Ioc 0 (2 * Real.pi)), ∀ w : ℂ,
+      Tendsto (fun n => X n θ) atTop (𝓝 w) → ‖w‖ = 1 := by
+  let μ : Measure ℝ := volume.restrict (Ioc 0 (2 * Real.pi))
+  let A := fun n θ => Real.log ((1 - ‖X n θ‖ ^ 2) / (1 - r n ^ 2))
+  let G := fun n θ => ENNReal.ofReal (A n θ)
+  have hd (n : ℕ) : 0 < 1 - r n ^ 2 := by nlinarith [(hr n).1, (hr n).2]
+  have hone (n : ℕ) (θ : ℝ) : 1 ≤ (1 - ‖X n θ‖ ^ 2) / (1 - r n ^ 2) := by
+    rw [le_div_iff₀ (hd n), one_mul]
+    nlinarith [norm_nonneg (X n θ), hx n θ]
+  have hi (n : ℕ) : Integrable (A n) μ := by
+    have h : Continuous (A n) := by
+      apply ((continuous_const.sub ((hc n).norm.pow 2)).div_const _).log
+      exact fun θ => (zero_lt_one.trans_le (hone n θ)).ne'
+    exact h.integrableOn_Icc.mono_set Ioc_subset_Icc_self
+  have hg (n : ℕ) : AEMeasurable (G n) μ := (hi n).aemeasurable.ennreal_ofReal
+  have hB : ∀ᶠ n in atTop, (∫⁻ θ, G n θ ∂μ) ≤ ENNReal.ofReal (2 * Real.pi * M) := by
+    refine Eventually.of_forall fun n => ?_
+    have hp : 0 ≤ᵐ[μ] A n := Eventually.of_forall fun θ => Real.log_nonneg (hone n θ)
+    exact (ofReal_integral_eq_lintegral_ofReal (hi n) hp).symm.trans_le
+      (ENNReal.ofReal_le_ofReal (hb n))
+  have hfin : (∫⁻ θ, liminf (fun n => G n θ) atTop ∂μ) ≠ ⊤ :=
+    ne_of_lt (((lintegral_liminf_le' hg).trans
+      (liminf_le_of_frequently_le' hB.frequently)).trans_lt ENNReal.ofReal_lt_top)
+  filter_upwards [ae_lt_top' (AEMeasurable.liminf hg) hfin] with θ hθ
   intro w hw
-  have hw' := mem_closedBall_zero_iff.mp hw
-  change ((1 - ‖w‖ ^ 2) / (1 - r ^ 2)) ≠ 0
-  exact (div_pos (by nlinarith [norm_nonneg w]) hδ).ne'
-
-/-- Pass the bound on a fixed circle through compact-open convergence. -/
-private lemma circleLogBound_limit {ι : Type*} {l : Filter ι} [l.NeBot]
-    {F : ι → ℂ → ℂ} {f : ℂ → ℂ}
-    (hF : ∀ i, ContinuousOn (F i) DiskSpec.unitDisk)
-    (hf : ContinuousOn f DiskSpec.unitDisk)
-    (hFn : ∀ i, ∀ z ∈ DiskSpec.unitDisk, ‖F i z‖ ≤ ‖z‖)
-    (hfn : ∀ z ∈ DiskSpec.unitDisk, ‖f z‖ ≤ ‖z‖)
-    (hc : LimitSpec.TendstoLocallyUniformlyOn l dist (fun _ => DiskSpec.unitDisk) F
-      DiskSpec.unitDisk f)
-    {M r : ℝ} (hr : 0 < r) (h₁ : r < 1)
-    (hB : ∀ i, Real.circleAverage (logWeight r ∘ F i) 0 r ≤ M) :
-    Real.circleAverage (logWeight r ∘ f) 0 r ≤ M := by
-  have hs := circle_subset_disk h₁
-  have ballMap (g : ℂ → ℂ) (hg : ∀ z ∈ DiskSpec.unitDisk, ‖g z‖ ≤ ‖z‖) :
-      MapsTo g (sphere 0 r) (closedBall 0 r) := by
-    intro z hz
-    exact mem_closedBall_zero_iff.mpr ((hg z (hs hz)).trans (mem_sphere_zero_iff_norm.mp hz).le)
-  have hcf := (continuousOn_logWeight hr.le h₁).comp (hf.mono hs) (ballMap f hfn)
-  have hcu := (isCompact_closedBall (0 : ℂ) r).uniformContinuousOn_of_continuous
-    (continuousOn_logWeight hr.le h₁)
-  by_contra! h
-  let ε := (Real.circleAverage (logWeight r ∘ f) 0 r - M) / 2
-  have hε : 0 < ε := by dsimp [ε]; linarith
-  obtain ⟨δ, hδ, hclose⟩ := Metric.uniformContinuousOn_iff.mp hcu ε hε
-  obtain ⟨i, hi⟩ := (hc.2 (sphere 0 r) (isCompact_sphere _ _) hs δ hδ).exists
-  have hci := (continuousOn_logWeight hr.le h₁).comp ((hF i).mono hs) (ballMap (F i) (hFn i))
-  have hfi := Real.circleAverage_mono (hcf.circleIntegrable hr.le)
-    ((hci.add continuousOn_const).circleIntegrable hr.le) (c := 0) (R := r) (fun z hz => by
-      rw [abs_of_pos hr] at hz
-      have hdist := hclose (F i z) (ballMap (F i) (hFn i) hz)
-        (f z) (ballMap f hfn hz) (hi z hz)
-      rw [Real.dist_eq, abs_lt] at hdist
-      change logWeight r (f z) ≤ logWeight r (F i z) + ε
-      linarith)
-  rw [Real.circleAverage_add (hci.circleIntegrable hr.le) (circleIntegrable_const _ _ _),
-    Real.circleAverage_const] at hfi
-  linarith [hB i]
-
-/-- Bound the squared-modulus deficit by the chord inequality for the logarithm. -/
-private lemma deficit_le_logWeight {r s : ℝ} (hr : 0 < r) (h₁ : r < 1)
-    (hs : 0 ≤ s) (hsr : s ≤ r ^ 2) :
-    r ^ 2 - s ≤ Real.log ((1 - s) / (1 - r ^ 2)) / (-Real.log (1 - r ^ 2)) := by
-  let δ := 1 - r ^ 2
-  have hδ : 0 < δ := by dsimp [δ]; nlinarith
-  have hr2 : 0 < r ^ 2 := sq_pos_of_pos hr
-  have hδ₁ : δ < 1 := by dsimp [δ]; linarith
-  have hs₁ : 0 < 1 - s := by dsimp [δ] at hδ; linarith
-  have hneg : 0 < -Real.log δ := neg_pos.mpr (Real.log_neg hδ hδ₁)
-  have ht : s / r ^ 2 ≤ 1 := (div_le_one hr2).2 hsr
-  have hcomb : s / r ^ 2 * δ + (1 - s / r ^ 2) * 1 = 1 - s := by
-    dsimp [δ]
-    field_simp
-    ring
-  have hconc := strictConcaveOn_log_Ioi.concaveOn.2
-    (show δ ∈ Ioi (0 : ℝ) from hδ) (show (1 : ℝ) ∈ Ioi 0 by norm_num)
-    (div_nonneg hs hr2.le) (sub_nonneg.mpr ht) (by ring : s / r ^ 2 + (1 - s / r ^ 2) = 1)
-  simp only [smul_eq_mul, hcomb, Real.log_one, mul_zero, add_zero] at hconc
-  change r ^ 2 - s ≤ Real.log ((1 - s) / δ) / (-Real.log δ)
-  rw [le_div_iff₀ hneg, Real.log_div hs₁.ne' hδ.ne']
-  have hcoef : r ^ 2 - s ≤ 1 - s / r ^ 2 := by
-    have hfactor : (r ^ 2 - s) * r ^ 2 ≤ r ^ 2 - s :=
-      mul_le_of_le_one_right (sub_nonneg.mpr hsr) (by dsimp [δ] at hδ; linarith)
-    calc
-      r ^ 2 - s ≤ (r ^ 2 - s) / r ^ 2 := (le_div_iff₀ hr2).2 hfactor
-      _ = 1 - s / r ^ 2 := by rw [sub_div, div_self hr2.ne']
-  nlinarith [mul_le_mul_of_nonneg_right hcoef hneg.le]
-
-private lemma circleSquareMean_limit {f : ℂ → ℂ}
-    (hf : ContinuousOn f DiskSpec.unitDisk)
-    (hfn : ∀ z ∈ DiskSpec.unitDisk, ‖f z‖ ≤ ‖z‖)
-    {M : ℝ} (hB : ∀ r : ℝ, 0 < r → r < 1 → Real.circleAverage (logWeight r ∘ f) 0 r ≤ M) :
-    Tendsto (fun r => Real.circleAverage (fun z => ‖f z‖ ^ 2) 0 r) (𝓝[<] (1 : ℝ)) (𝓝 1) := by
-  have hR : ∀ᶠ r : ℝ in 𝓝[<] 1, 0 < r ∧ r < 1 := by
-    have hr : ∀ᶠ r : ℝ in 𝓝[<] 1, r ∈ Ioi 0 :=
-      mem_nhdsWithin_of_mem_nhds (Ioi_mem_nhds (by norm_num : (0 : ℝ) < 1))
-    exact hr.and eventually_mem_nhdsWithin
-  have hpow : Tendsto (fun r : ℝ => r ^ 2) (𝓝[<] 1) (𝓝 1) := by
-    simpa using ((tendsto_id : Tendsto id (𝓝 (1 : ℝ)) (𝓝 1)).mono_left
-      nhdsWithin_le_nhds).pow 2
-  have hδ : Tendsto (fun r : ℝ => 1 - r ^ 2) (𝓝[<] 1) (𝓝[>] 0) := by
-    apply tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within
-    · simpa using (tendsto_const_nhds (x := (1 : ℝ))).sub hpow
-    · exact hR.mono fun r hr => show 0 < 1 - r ^ 2 by nlinarith [hr.1, hr.2]
-  have hlog : Tendsto (fun r : ℝ => -Real.log (1 - r ^ 2)) (𝓝[<] 1) atTop :=
-    tendsto_neg_atTop_iff.mpr (Real.tendsto_log_nhdsGT_zero.comp hδ)
-  have hlo : Tendsto (fun r : ℝ => r ^ 2 - M / (-Real.log (1 - r ^ 2))) (𝓝[<] 1) (𝓝 1) := by
-    simpa using hpow.sub (hlog.const_div_atTop M)
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlo tendsto_const_nhds ?_ ?_
-  · filter_upwards [hR] with r hr
-    have hs := circle_subset_disk hr.2
-    have hfi := (((hf.mono hs).norm).pow 2).circleIntegrable hr.1.le
-    have hm : MapsTo f (sphere 0 r) (closedBall 0 r) :=
-      fun z hz => mem_closedBall_zero_iff.mpr
-        ((hfn z (hs hz)).trans (mem_sphere_zero_iff_norm.mp hz).le)
-    let k := (-Real.log (1 - r ^ 2))⁻¹
-    have hk : 0 ≤ k := inv_nonneg.mpr
-      (neg_nonneg.mpr (Real.log_nonpos (by nlinarith [hr.1, hr.2]) (by nlinarith)))
-    have hc := (continuousOn_logWeight hr.1.le hr.2).comp (hf.mono hs) hm
-    have hci := (continuousOn_const.mul hc : ContinuousOn
-      (fun z => k * (logWeight r ∘ f) z) (sphere 0 r)).circleIntegrable hr.1.le
-    have hb := Real.circleAverage_mono ((circleIntegrable_const (r ^ 2) 0 r).sub hci) hfi
-      (fun z hz => by
-        rw [abs_of_pos hr.1] at hz
-        have hns := mem_closedBall_zero_iff.mp (hm hz)
-        have hd := deficit_le_logWeight hr.1 hr.2 (sq_nonneg ‖f z‖)
-          (by nlinarith [norm_nonneg (f z)] : ‖f z‖ ^ 2 ≤ r ^ 2)
-        dsimp [k, logWeight, Function.comp_apply]
-        rw [div_eq_mul_inv, mul_comm] at hd
-        linarith)
-    rw [Real.circleAverage_sub (circleIntegrable_const _ _ _) hci, Real.circleAverage_const]
-      at hb
-    change r ^ 2 - Real.circleAverage (fun z => k * (logWeight r ∘ f) z) 0 r ≤
-      Real.circleAverage (fun z => ‖f z‖ ^ 2) 0 r at hb
-    have hsm := Real.circleAverage_fun_smul (f := logWeight r ∘ f) (c := 0) (R := r) (a := k)
-    simp only [smul_eq_mul] at hsm
-    rw [hsm] at hb
-    rw [div_eq_mul_inv, mul_comm M]
-    exact (sub_le_sub_left (mul_le_mul_of_nonneg_left (hB r hr.1 hr.2) hk) _).trans hb
-  · filter_upwards [hR] with r hr
-    have hs := circle_subset_disk hr.2
-    apply Real.circleAverage_mono_on_of_le_circle
-      ((((hf.mono hs).norm).pow 2).circleIntegrable hr.1.le)
-    intro z hz
-    rw [abs_of_pos hr.1] at hz
-    have hn := hfn z (hs hz)
-    rw [mem_sphere_zero_iff_norm.mp hz] at hn
-    change ‖f z‖ ^ 2 ≤ 1
-    nlinarith [hr.2, norm_nonneg (f z)]
+  refine le_antisymm (le_of_tendsto_of_tendsto hw.norm ht
+    (Eventually.of_forall fun n => hx n θ)) (le_of_not_gt fun hw' => ?_)
+  have hwpos : 0 < 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
+  have ha : Tendsto (fun n => A n θ) atTop atTop := by
+    refine tendsto_atTop.mpr fun b => ?_
+    have hdlim := (tendsto_const_nhds (x := (1 : ℝ))).sub (ht.pow 2)
+    have hnlim := (tendsto_const_nhds (x := (1 : ℝ))).sub (hw.norm.pow 2)
+    filter_upwards [(hdlim.const_mul (Real.exp b)).eventually_lt hnlim
+      (by simpa using hwpos)] with n hn
+    exact (Real.le_log_iff_exp_le (zero_lt_one.trans_le (hone n θ))).mpr
+      ((le_div_iff₀ (hd n)).mpr hn.le)
+  exact hθ.ne (ENNReal.tendsto_ofReal_atTop.comp ha).liminf_eq
 
 theorem diskRotation : DiskRotationSpec.diskRotation_type := by
   intro ι l hl L L₀ M hL hm h0 hB hc hu
@@ -173,19 +65,57 @@ theorem diskRotation : DiskRotationSpec.diskRotation_type := by
       fun n hn => hn z (mem_singleton z)
   have hfn (z : ℂ) (hz : z ∈ DiskSpec.unitDisk) : ‖L₀ z‖ ≤ ‖z‖ :=
     le_of_tendsto (hzlim z hz).norm <| Eventually.of_forall
-      (fun n => norm_le_of_normalized_disk_map (hL n) (hm n) (h0 n) hz)
+      (fun n => D12Complex.Schwarz.norm_le_norm _ (hL n) (hm n) (h0 n) z hz)
   have hm₀ : MapsTo L₀ DiskSpec.unitDisk DiskSpec.unitDisk :=
     fun z hz => mem_ball_zero_iff.mpr ((hfn z hz).trans_lt (mem_ball_zero_iff.mp hz))
   have hzero : L₀ 0 = 0 := by
     have h := hfn 0 (mem_ball_self (by norm_num : (0 : ℝ) < 1))
     exact norm_le_zero_iff.mp (by simpa using h)
-  have hcont (g : ℂ → ℂ) (hg : DiskSpec.HolomorphicOn DiskSpec.unitDisk g) :
-      ContinuousOn g DiskSpec.unitDisk := fun z hz => (hg.2 z hz).continuousAt.continuousWithinAt
-  apply innerRotation L₀ hu hm₀ hzero
-  apply circleSquareMean_limit (hcont L₀ hu.1) hfn
-  intro r hr h₁
-  exact circleLogBound_limit (fun n => hcont (L n) (hL n)) (hcont L₀ hu.1)
-    (fun n z hz => norm_le_of_normalized_disk_map (hL n) (hm n) (h0 n) hz)
-    hfn hc hr h₁ (fun n => hB n r hr h₁)
+  obtain ⟨r, _, hr, ht⟩ := exists_seq_strictMono_tendsto' (zero_lt_one : (0 : ℝ) < 1)
+  have hr' : Tendsto r atTop (𝓝[<] 1) :=
+    tendsto_nhdsWithin_iff.mpr ⟨ht, Eventually.of_forall fun n => (hr n).2⟩
+  have pick (n : ℕ) : ∃ i, ∀ z ∈ sphere (0 : ℂ) (r n),
+      dist (L i z) (L₀ z) < 1 - r n :=
+    (hc.2 _ (isCompact_sphere _ _) (fun z hz =>
+      mem_ball_zero_iff.mpr ((mem_sphere_zero_iff_norm.mp hz).trans_lt (hr n).2))
+      _ (sub_pos.mpr (hr n).2)).exists
+  choose i hi using pick
+  let X := fun n θ => L (i n) (circleMap 0 (r n) θ)
+  have hX (n : ℕ) : Continuous (X n) := by
+    apply continuous_iff_continuousAt.mpr
+    intro θ
+    exact ((hL (i n)).2 _ (circleMap_mem_disk (hr n).1.le (hr n).2 θ)).continuousAt.comp
+      (continuous_circleMap 0 (r n)).continuousAt
+  have hx (n : ℕ) (θ : ℝ) : ‖X n θ‖ ≤ r n := by
+    have hz := circleMap_mem_disk (hr n).1.le (hr n).2 θ
+    exact (D12Complex.Schwarz.norm_le_norm _ (hL (i n)) (hm _) (h0 _) _ hz).trans_eq
+      (mem_sphere_zero_iff_norm.mp (circleMap_mem_sphere 0 (hr n).1.le θ))
+  have htrace := trace_norm_of_log_mean (M := M) hr ht hX hx (by
+    intro n
+    have hb := hB (i n) (r n) (hr n).1 (hr n).2
+    rw [Real.circleAverage_def, intervalIntegral.integral_of_le Real.two_pi_pos.le,
+      smul_eq_mul] at hb
+    exact (inv_mul_le_iff₀ Real.two_pi_pos).mp hb)
+  obtain ⟨w, hw, _⟩ := univalentRadialMean L₀ hu
+  have hrad (a : ℂ) (ha : a ∈ DiskSpec.unitDisk) : RadialNorm (D12Complex.DiskPhi a ∘ L₀) := by
+    unfold RadialNorm
+    filter_upwards [htrace, ae_restrict_of_ae (s := Ioc (0 : ℝ) (2 * Real.pi)) hw] with θ hθ hwθ
+    have hv : Tendsto (fun t => L₀ (circleMap 0 t θ)) (𝓝[<] (1 : ℝ)) (𝓝 (w θ)) := by
+      simpa [HiRadialWeightSpec.radialPoint, circleMap, mul_comm] using hwθ.2
+    have hy := hv.comp hr'
+    have hw1 := hθ (w θ) (by
+      apply tendsto_iff_dist_tendsto_zero.mpr
+      have herr : Tendsto (fun n => 1 - r n) atTop (𝓝 0) := by
+        simpa using (tendsto_const_nhds (x := (1 : ℝ))).sub ht
+      have hd : Tendsto (fun n => (1 - r n) + dist (L₀ (circleMap 0 (r n) θ)) (w θ))
+          atTop (𝓝 0) := by
+        simpa only [zero_add, Function.comp_apply] using herr.add (tendsto_iff_dist_tendsto_zero.mp hy)
+      refine squeeze_zero (fun n => dist_nonneg) (fun n => ?_) hd
+      exact (dist_triangle _ (L₀ (circleMap 0 (r n) θ)) _).trans
+        (add_le_add (hi n _ (circleMap_mem_sphere 0 (hr n).1.le θ)).le le_rfl))
+    obtain ⟨hc', hn⟩ := diskPhi_boundary ha hw1
+    simpa only [hn, Function.comp_apply] using (hc'.tendsto.comp hv).norm
+  obtain ⟨g, hg⟩ := (radial_disk_range L₀ hu.1 hm₀ hrad).2 hu.2
+  exact D12Complex.DiskAutomorphisms.rotation_of_pair_fix_zero hg hzero
 
 end YeChenII

@@ -73,34 +73,31 @@ private def chartOfEntry {N : ℝ} {H D : Set ℂ} {f φ ψ J : ℂ → ℂ}
   exact ⟨CDepthDef.depthAngle φ z, CDepthDef.depthDelta φ z, hδ, H, J,
     hseg, hJ, he.1, hJ1, he.2⟩
 
-private theorem area_of_charts {N ε : ℝ} {L : Type} [Countable L]
-    (d : CLiftData N L) (P : ℂ → ℂ → ℂ) (B : Set ℂ)
-    (hB : range (endpoint d) ⊆ B) (hBm : NullMeasurableSet B planeArea)
+private theorem area_of_charts {N B : ℝ} {L : Type} [Countable L]
+    (d : CLiftData N L)
     (hlabel : ∀ x y : d.A, endpoint d x = endpoint d y → d.label x = d.label y)
-    (hJac : ∀ x : d.A, Base.Jac (P x) x =
-        N * ‖deriv (d.chart x).J (N : ℂ) / deriv (d.chart x).J 1‖ ^ 2)
-    (herr : ∀ x : d.A, |Base.Jac (P x) x - N| < ε) :
+    (hweight : ∀ x : d.A, B ≤ N * ‖deriv (d.chart x).J (N : ℂ) /
+      deriv (d.chart x).J 1‖ ^ 2) :
     NullMeasurableSet (range (endpoint d)) planeArea ∧
-    ENNReal.ofReal (N - ε) * planeArea d.A ≤ planeArea (range (endpoint d)) := by
+    ENNReal.ofReal B * planeArea d.A ≤ planeArea (range (endpoint d)) := by
   classical
   let w := fun x : ℂ => if hx : x ∈ d.A then
       ENNReal.ofReal (‖deriv (d.chart ⟨x, hx⟩).J (N : ℂ) /
         deriv (d.chart ⟨x, hx⟩).J 1‖ ^ 2) else 0
-  have hm := (YeChenExp.CLiftData.lift_area d B hlabel hB hBm).2.2.1
-  have hb := (YeChenExp.CLiftData.lift_area d (range (endpoint d)) hlabel Subset.rfl hm).2.2.2.2
-  exact ⟨hm, by
+  have harea := YeChenExp.CLiftData.lift_area d (toMeasurable planeArea (range (endpoint d)))
+    hlabel (subset_toMeasurable _ _) (measurableSet_toMeasurable _ _).nullMeasurableSet
+  exact ⟨harea.2.2.1, by
     calc
-      ENNReal.ofReal (N - ε) * planeArea d.A =
-          ∫⁻ _ in d.A, ENNReal.ofReal (N - ε) ∂planeArea := by rw [lintegral_const, Measure.restrict_apply_univ]
+      ENNReal.ofReal B * planeArea d.A =
+          ∫⁻ _ in d.A, ENNReal.ofReal B ∂planeArea := by rw [lintegral_const, Measure.restrict_apply_univ]
       _ ≤ ∫⁻ x in d.A, ENNReal.ofReal N * w x ∂planeArea := by
         apply lintegral_mono_ae
         filter_upwards [ae_restrict_mem₀ d.measurable_A] with x hx
-        rw [show w x = _ from dite_eq_left hx, ← ENNReal.ofReal_mul (zero_lt_one.trans d.one_lt).le,
-          ← hJac ⟨x, hx⟩]
-        exact ENNReal.ofReal_le_ofReal (by linarith [(abs_lt.mp (herr ⟨x, hx⟩)).1])
+        rw [show w x = _ from dite_eq_left hx, ← ENNReal.ofReal_mul (zero_lt_one.trans d.one_lt).le]
+        exact ENNReal.ofReal_le_ofReal (hweight ⟨x, hx⟩)
       _ ≤ planeArea (range (endpoint d)) := by
         rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-        exact hb⟩
+        simpa only [measure_toMeasurable] using harea.2.2.2.2⟩
 
 private theorem disk_area_le (r : ℝ) :
     planeArea (disk 0 r) ≤ ENNReal.ofReal (Real.pi * r ^ 2) := by
@@ -109,6 +106,66 @@ private theorem disk_area_le (r : ℝ) :
   by_cases hr : 0 ≤ r
   · rw [ENNReal.ofReal_pow hr, ← NNReal.coe_real_pi, ENNReal.ofReal_coe_nnreal]
   · simp [ENNReal.ofReal_eq_zero.mpr (le_of_not_ge hr)]
+
+private theorem sample_area {M : ℕ} {N B : ℝ} {S H : Set ℂ} {f : ℂ → ℂ}
+    (D : Fin M → Set ℂ) (φ ψ : Fin M → ℂ → ℂ) (T : Fin M → ℕ) (J : ℂ → ℂ → ℂ)
+    (hN : 1 < N) (hH : StretchNeighborhood H)
+    (hseg : Complex.ofReal '' Icc (1 : ℝ) N ⊆ H)
+    (hf : Differentiable ℂ f) (hS : MeasurableSet S)
+    (hpair : ∀ i, D12Complex.BiholomorphicPair (D i) unitDisk (φ i) (ψ i)) :
+    let label := selectCompetitionEntry f D T
+    let X := fun x => J x (N : ℂ)
+    (∀ x ∈ S, ∃ a, label x = some a) →
+    (∀ x ∈ S, ∀ a, label x = some a →
+      J x 1 = x ∧ Base.UnivalentOn H (J x) ∧
+      EqOn ((f^[a.1]) ∘ J x) (CDepthDef.depthLogChart (φ a.2) (ψ a.2) ((f^[a.1]) x)) H ∧
+      Base.UnivalentOn H ((f^[a.1 + T a.2]) ∘ J x)) →
+    (∀ x ∈ S, ∀ y ∈ S, X x = X y → label x = label y) →
+    (∀ x ∈ S, B ≤ N * ‖deriv (J x) (N : ℂ) / deriv (J x) 1‖ ^ 2) →
+    NullMeasurableSet (X '' S) planeArea ∧ ENNReal.ofReal B * planeArea S ≤ planeArea (X '' S) := by
+  classical
+  intro label X hcover hlift hrecover hweight
+  let L := ℕ × Fin M
+  have hlabels (x : S) : ∃ a : L, label x = some a := hcover x x.property
+  choose a ha using hlabels
+  have hentry (x : S) : (f^[(a x).1]) x ∈ D (a x).2 :=
+    ((YeChenExp.selectCompetitionEntry_eq_some (x := x.val)).mp (ha x)).1
+  let d : CLiftData N L :=
+    { one_lt := hN
+      A := S
+      measurable_A := hS.nullMeasurableSet
+      label := a
+      measurable_fiber := fun b => by
+        have hm := measurable_entry_fiber (T := T)
+          hS hf.continuous (fun i => (hpair i).1.1) b
+        apply MeasurableSet.nullMeasurableSet
+        convert hm using 1
+        ext x
+        change (∃ hx : x ∈ S, a ⟨x, hx⟩ = b) ↔ x ∈ S ∧ label x = some b
+        constructor
+        · rintro ⟨hx, hl⟩
+          exact ⟨hx, (ha ⟨x, hx⟩).trans (congrArg some hl)⟩
+        · rintro ⟨hx, hl⟩
+          exact ⟨hx, Option.some.inj ((ha ⟨x, hx⟩).symm.trans hl)⟩
+      U := fun b => (f^[b.1]) ⁻¹' D b.2
+      G := fun b => φ b.2 ∘ (f^[b.1])
+      holomorphic := fun b => ⟨(hpair b.2).1.1.preimage (hf.iterate b.1).continuous,
+        fun x hx => ((hpair b.2).1.2 _ hx).comp x (hf.iterate b.1 x)⟩
+      into_disk := fun b x hx => (hpair b.2).2.2.1 hx
+      input_mem := hentry
+      chart := fun x => by
+        obtain ⟨h1, hu, heq, hret⟩ := hlift x x.property (a x) (ha x)
+        exact chartOfEntry hN hH hseg (hpair (a x).2) (hentry x) h1 hu heq hret }
+  have hend (x : S) : endpoint d x = X x := rfl
+  have himage : range (endpoint d) = X '' S := by
+    rw [show X '' S = range (fun x : S => X x) from image_eq_range _ _]
+    exact congrArg range (funext hend)
+  have hdlabel (x y : d.A) (he : endpoint d x = endpoint d y) : d.label x = d.label y := by
+    have hxy := (hrecover x x.property y y.property ((hend x).symm.trans (he.trans (hend y))))
+    exact Option.some.inj ((ha x).symm.trans (hxy.trans (ha y)))
+  have harea := area_of_charts (B := B) d hdlabel (fun x => hweight x x.property)
+  rw [himage] at harea
+  exact harea
 
 open Specs.YeChenExp.LAreaBound Specs.YeChenExp.LRecoverLabels
 
@@ -145,54 +202,17 @@ theorem _root_.YeChenExp.competitionAreaBound_conditional
     intro ε hε
     filter_upwards [hφ, hcover, hlift H hH, hlocal, huniform ε hε, hrecover, hinside] with
       j hjφ hjcover hjlift hjlocal hjuniform hjrecover hjinside
-    let L := ℕ × Fin (F j.1).M
-    have hlabels (x : S j) : ∃ a : L, label j x = some a := hjcover.2 x x.property
-    choose a ha using hlabels
-    have hpair (i : Fin (F j.1).M) : D12Complex.BiholomorphicPair (D j i) unitDisk (φ j i) (ψ j i) :=
-      (hjφ i).2.1
-    have hentry (x : S j) : (f^[(a x).1]) x ∈ D j (a x).2 :=
-      ((YeChenExp.selectCompetitionEntry_eq_some (x := x.val)).mp (ha x)).1
-    let d : CLiftData N L :=
-      { one_lt := hN
-        A := S j
-        measurable_A := (hS j).nullMeasurableSet
-        label := a
-        measurable_fiber := fun b => by
-          have hm := measurable_entry_fiber (T := fun i => (F j.1).T i j.2)
-            (hS j) hf.continuous (fun i => (hpair i).1.1) b
-          apply MeasurableSet.nullMeasurableSet
-          convert hm using 1
-          ext x
-          change (∃ hx : x ∈ S j, a ⟨x, hx⟩ = b) ↔ x ∈ S j ∧ label j x = some b
-          constructor
-          · rintro ⟨hx, hl⟩
-            exact ⟨hx, (ha ⟨x, hx⟩).trans (congrArg some hl)⟩
-          · rintro ⟨hx, hl⟩
-            exact ⟨hx, Option.some.inj ((ha ⟨x, hx⟩).symm.trans hl)⟩
-        U := fun b => (f^[b.1]) ⁻¹' D j b.2
-        G := fun b => φ j b.2 ∘ (f^[b.1])
-        holomorphic := fun b => ⟨(hpair b.2).1.1.preimage (hf.iterate b.1).continuous,
-          fun x hx => ((hpair b.2).1.2 _ hx).comp x (hf.iterate b.1 x)⟩
-        into_disk := fun b x hx => (hpair b.2).2.2.1 hx
-        input_mem := hentry
-        chart := fun x => by
-          obtain ⟨h1, hu, heq, hret⟩ := hjlift x x.property (a x) (ha x)
-          exact chartOfEntry hN hH hseg (hpair (a x).2) (hentry x) h1 hu heq hret }
-    have hend (x : S j) : endpoint d x = X j x := rfl
-    have himage : range (endpoint d) = X j '' S j := by
-      rw [show X j '' S j = range (fun x : S j => X j x) from image_eq_range _ _]
-      exact congrArg range (funext hend)
-    have hdlabel (x y : d.A) (he : endpoint d x = endpoint d y) : d.label x = d.label y := by
-      have hxy := (hjrecover x x.property y y.property ((hend x).symm.trans (he.trans (hend y)))).1
-      exact Option.some.inj ((ha x).symm.trans (hxy.trans (ha y)))
-    have hdJac (x : d.A) : Base.Jac (P j x) x =
-        N * ‖deriv (d.chart x).J (N : ℂ) / deriv (d.chart x).J 1‖ ^ 2 :=
-      (hjlocal x x.property (a x) (ha x)).2.2.1
-    have hdErr (x : d.A) := (hjuniform x x.property).2.1
-    have hsub : range (endpoint d) ⊆ disk 0 (R + 1) := himage.symm ▸ hjinside
-    obtain ⟨hMeas, hLower⟩ := area_of_charts d (P j) _ hsub
-      Metric.isOpen_ball.measurableSet.nullMeasurableSet hdlabel hdJac hdErr
-    rw [himage] at hMeas hLower
+    have hweight : ∀ x ∈ S j, N - ε ≤ N *
+        ‖deriv (J j x) (N : ℂ) / deriv (J j x) 1‖ ^ 2 := by
+      intro x hx
+      obtain ⟨a, ha⟩ := hjcover.2 x hx
+      have hJac := (hjlocal x hx a ha).2.2.1
+      rw [← hJac]
+      linarith [(abs_lt.mp (hjuniform x hx).2.1).1]
+    obtain ⟨hMeas, hLower⟩ := sample_area (B := N - ε) (D j) (φ j) (ψ j)
+      (fun i => (F j.1).T i j.2) (J j) hN hH hseg hf (hS j)
+      (fun i => (hjφ i).2.1) hjcover.2 hjlift
+      (fun x hx y hy he => (hjrecover x hx y hy he).1) hweight
     exact ⟨hMeas, (mul_le_mul_right hjcover.1 _).trans hLower,
       (measure_mono hjinside).trans (disk_area_le _)⟩
   refine ⟨hinside, hbounds, ?_⟩

@@ -1,14 +1,11 @@
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L221
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LTimeGroup
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LGroupCharts
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LReturns
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Orbit
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSameEntry
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CDepth
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLift
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExpLaws
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CReturnTimes
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAutomorphism
 import Batteries.Tactic.OpenPrivate
 
@@ -282,24 +279,8 @@ private theorem area_vanishes_from_lifted_stretches
 open Specs.YeChenExp LReturns Limits LComponentData CPuzzleDef LLiftData L213
 open CDepthDef CReturnDef CAnnulusDef LInnerKernel LLiftNormalization
 
-private def FixedSectionRotations (U : FreeUltrafilter) (param : ℂ)
-    (r : ℕ → ℝ) (P : ℂ → ℂ) : Prop :=
-  ∀ (p q : ℕ → ℕ) (a b X : ℝ) (V W : ℕ → Set ℂ) (c : ℕ → ℂ)
-    (φ ψ : ℕ → ℂ → ℂ),
-    let f := Specs.YeChenExp.Exp.f param
-    let chart := fun i Z => (r i : ℂ) * P Z
-    let Φ := fun i => annulusPhi f (chart i) (V i) (W i) (p i) (q i) a b
-    let D := fun i => annulusInnerDisk (Φ i) X
-    let H := fun i => returnHeight (p i) (q i) a b
-    0 < X → ReturnData U.1 f (Ioi 0) chart p q a b →
-    IsSectionAnnulus U Φ chart f p q a b (Ioi 0) X 1 →
-    (∀ᶠ i in freeFilter U, 0 ∉ closure (D i) ∧
-      IsAnnulusRiemannCoordinate (D i) (c i) (φ i) (ψ i) ∧
-      (f^[returnGCD (p i) (q i)]) (c i) = c i ∧
-      ∀ y ∈ D i, (f^[p i]) y = y → y = c i) →
-    ∀ b₀ > (0 : ℝ),
-      DepthRotationAt (freeFilter U) D φ H f 1 p (fun _ => a) b₀ ∧
-      DepthRotationAt (freeFilter U) D φ H f 1 q (fun _ => -b) b₀
+open private band_depth_coordinates from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LFixedLift
 
 /-- Assemble the two frozen dynamical premises in the supplied translation
 coordinates. The rotation comparison must apply to the very disk and
@@ -319,8 +300,7 @@ private theorem fixed_disk_vanishing_area_in_chart
     (hβ : Function.Injective β) (hnd : ¬ DiscreteTopology (range β))
     (htrans : ∀ t : G,
       EqOn (Q ∘ LAut.toPlaneMap (returnAutomorphism param U r (returnComponent param U r d mark) t) ∘ P)
-        (fun Z => Z + (β t : ℂ) * Complex.I) depthHalfPlane)
-    (hrotation : FixedSectionRotations U param r P) :
+        (fun Z => Z + (β t : ℂ) * Complex.I) depthHalfPlane) :
     ∀ w ∈ returnComponent param U r d mark, ∃ (V : Set ℂ) (η : ℝ),
       IsOpen V ∧ w ∈ V ∧ IsCompact (closure V) ∧
       closure V ⊆ returnComponent param U r d mark ∧
@@ -347,7 +327,6 @@ private theorem fixed_disk_vanishing_area_in_chart
     lift hd hΓ hLeb G hG P Q β hP hβ hnd htrans Z Xminus X Xplus hm hmx hxp hpZ hgap
   let a := β (basis 0)
   let b := -β (basis 1)
-  let H := fun i => returnHeight (p i) (q i) a b
   let D := fun y i => annulusInnerDisk
     (annulusPhi f (fun z => (r i : ℂ) * P z) (V i) (W i) (p i) (q i) a b) y
   let A := fun i => {x | ∃ k, QualifyingVisit param E O (r i) w η x k}
@@ -356,13 +335,10 @@ private theorem fixed_disk_vanishing_area_in_chart
   · apply hcl.trans
     rintro _ ⟨z, hz, rfl⟩
     exact hP.2.2.1 ((hm.trans hmx).trans (hxp.trans hz))
-  have hrot := hrotation p q a b X V W center φ ψ (hm.trans hmx) hret hann
-    (hentries.mono fun _ hi => ⟨hi.2.1, hi.2.2.1, hi.2.2.2.1, hi.2.2.2.2.1⟩)
-  have hH : Tendsto H (freeFilter U) atTop := by
-    obtain ⟨_, _, hI, hne, hord, _, _, hpos, hc, hpc, hqc, _⟩ := hret
-    exact YeChenExp.returnHeight_tendsto U.1 p q a b ha hb
-      (YeChenExp.returnSliceCount_tendsto U.1 f (Ioi 0) _ p q a b
-        hI hne hord ha hb hpos hc hpc hqc)
+  obtain ⟨_, _, _, _, _, hH, hHpos, hrotate⟩ :=
+    band_depth_coordinates (U := U) (V := V) (W := W) hret (hm.trans hmx) hxp hann
+  have hrot := hrotate center φ ψ
+    (hentries.mono fun _ hi => ⟨hi.2.2.1, hi.2.2.2.2.1⟩)
   have hcoord : ∀ᶠ i in freeFilter U, D12Complex.BiholomorphicPair (D X i) unitDisk (φ i) (ψ i) :=
     hentries.mono fun _ hi => hi.2.2.1.2.1
   apply area_vanishes_from_lifted_stretches (l := U.1) (A := A) hmeas
@@ -375,32 +351,28 @@ private theorem fixed_disk_vanishing_area_in_chart
   · intro x s hsource
     classical
     let k (i : ℕ) : ℕ := if hx : x i ∈ A i then hx.choose else 0
-    have hdata : ∀ᶠ i in freeFilter U, QualifyingVisit param E O (r i) (P Z) η (x i) (k i) ∧
-        IsFirstLiftEntry param (D X i) (r i) (‖P Z‖ - η) (x i) (s i) ((f^[s i]) (x i)) := by
+    have hchoice : ∀ᶠ i in freeFilter U,
+        (QualifyingVisit param E O (r i) (P Z) η (x i) (k i) ∧
+          IsFirstLiftEntry param (D X i) (r i) (‖P Z‖ - η) (x i) (s i) ((f^[s i]) (x i))) ∧
+          ∀ j < s i, (f^[j]) (x i) ∉ closure (D Xminus i) \ D Xplus i := by
       filter_upwards [hentries, hsource] with i hi hxi
       have hk : QualifyingVisit param E O (r i) (P Z) η (x i) (k i) := by
         rw [hPw]
         simpa only [k, dite_eq_left hxi.1] using hxi.1.choose_spec
-      have ⟨_, t, _, _, ht⟩ := hi.2.2.2.2.2 _ _ hk
+      obtain ⟨hband, t, ht₀, _, ht⟩ := hi.2.2.2.2.2 _ _ hk
       have he : t = s i := le_antisymm
         (le_of_not_gt fun h => (ht.2.2 _ h).1 hxi.2.1)
         (le_of_not_gt fun h => hxi.2.2 _ h ht.2.1)
-      exact ⟨hk, he ▸ ht⟩
-    obtain ⟨κ, hκ, hlim, hstretch⟩ := hLift x k s hdata
-    obtain ⟨hδ, hδpos, J, hJ, hJN⟩ := hstretch
+      subst t
+      exact ⟨⟨hk, ht⟩, fun j hj => hband j (hj.le.trans ht₀)⟩
+    obtain ⟨κ, hκ, hlim, hδ, hδpos, J, hJ, hJN⟩ :=
+      hLift x k s (hchoice.mono fun _ hn => hn.1)
     have hbefore : ∀ᶠ i in freeFilter U,
         0 < depthDelta (φ i) ((f^[s i]) (x i)) ∧ x i ∈ E ∧ (f^[s i]) (x i) ∈ D X i ∧
         ∀ j < s i, (f^[j]) (x i) ∉ D X i ∧
           (f^[j]) (x i) ∉ closure (D Xminus i) \ D Xplus i := by
-      filter_upwards [hδpos, hdata, hentries] with i hδi hdi hei
-      obtain ⟨hband, t, ht, _, hti⟩ := hei.2.2.2.2.2 _ _ hdi.1
-      have he : t = s i := le_antisymm
-        (le_of_not_gt fun h => (hti.2.2 _ h).1 hdi.2.2.1)
-        (le_of_not_gt fun h => (hdi.2.2.2 _ h).1 hti.2.1)
-      refine ⟨hδi.1, hdi.1.1, hdi.2.2.1, fun j hj => ⟨(hdi.2.2.2 j hj).1, ?_⟩⟩
-      exact hband j (hj.le.trans (he ▸ ht))
-    have hHpos : ∀ᶠ i in freeFilter U, 0 < H i :=
-      ((tendsto_atTop.mp hH) 1).mono fun _ hi => zero_lt_one.trans_le hi
+      filter_upwards [hδpos, hchoice] with i hδi ⟨⟨hv, ht⟩, hband⟩
+      exact ⟨hδi.1, hv.1, ht.2.1, fun j hj => ⟨(ht.2.2 j hj).1, hband j hj⟩⟩
     refine ⟨J, hδpos.mono (fun _ hi => hi.1),
       fun B hB => (hJ B hB).mono fun _ hi => ⟨hi.1, hi.2.1, hi.2.2.1⟩, ?_⟩
     intro M hM
@@ -411,53 +383,10 @@ private theorem fixed_disk_vanishing_area_in_chart
     exact ⟨hsame.mono (fun _ hi => hi.2), hnear, F, hF.mono (fun _ hi => hi.2.2.2.1), hconv⟩
 
 
-/-- Transfer the circle-coordinate estimates once the annular section has
-been identified with the disk used by the lift. At that section the center
-is determined by uniqueness of the fixed point of the p-return. -/
-private theorem rotation_at_of_section_agreement
-    {l : Ultrafilter ℕ} {f : ℂ → ℂ} {p q : ℕ → ℕ} {a b X : ℝ}
-    {H : ℕ → ℝ} {D : ℕ → Set ℂ} {Φ : (i : ℕ) → ℝ → AddCircle (H i) → ℂ}
-    {c c' : ℕ → ℂ} {φ ψ : ℕ → ℂ → ℂ}
-    (hAgree : ∀ᶠ i in l.toFilter, annulusInnerDisk (Φ i) X = D i)
-    (hFixed : ∀ᶠ i in l.toFilter, c' i ∈ annulusInnerDisk (Φ i) X ∧ (f^[p i]) (c' i) = c' i)
-    (hCoord : ∀ᶠ i in l.toFilter, IsAnnulusRiemannCoordinate (D i) (c i) (φ i) (ψ i) ∧
-      ∀ z ∈ D i, (f^[p i]) z = z → z = c i)
-    (hEst :
-      (∀ᶠ i in l.toFilter, D12Complex.BiholomorphicPair unitDisk
-        (annulusInnerDisk (Φ i) X) (ψ i) (φ i) ∧ φ i (c' i) = 0) →
-      ∀ b₀ > (0 : ℝ),
-        (∀ᶠ i in l.toFilter, ∀ y,
-          ENNReal.ofReal b₀ ≤ depth (annulusInnerDisk (Φ i) X) (φ i) (H i) y →
-          (f^[p i]) y ∈ annulusInnerDisk (Φ i) X ∧ (f^[q i]) y ∈ annulusInnerDisk (Φ i) X) ∧
-        ∀ ε > (0 : ℝ), ∀ᶠ i in l.toFilter, ∀ y,
-          ENNReal.ofReal b₀ ≤ depth (annulusInnerDisk (Φ i) X) (φ i) (H i) y →
-          H i * ‖φ i ((f^[p i]) y) - CRotation.returnRotation (H i) 1 a * φ i y‖ ≤ ε ∧
-          H i * ‖φ i ((f^[q i]) y) - CRotation.returnRotation (H i) 1 (-b) * φ i y‖ ≤ ε) :
-    ∀ b₀ > (0 : ℝ),
-      DepthRotationAt l.toFilter D φ H f 1 p (fun _ => a) b₀ ∧
-      DepthRotationAt l.toFilter D φ H f 1 q (fun _ => -b) b₀ := by
-  have hc' : ∀ᶠ i in l.toFilter,
-      D12Complex.BiholomorphicPair unitDisk (annulusInnerDisk (Φ i) X) (ψ i) (φ i) ∧
-        φ i (c' i) = 0 := by
-    filter_upwards [hAgree, hFixed, hCoord] with i he hf hc
-    rw [he]
-    obtain ⟨_, ⟨hφ, hψ, hmφ, hmψ, hl, hr⟩, hzero⟩ := hc.1
-    refine ⟨⟨hψ, hφ, hmψ, hmφ, hr, hl⟩, ?_⟩
-    rw [hc.2 _ (he ▸ hf.1) hf.2, hzero]
-  intro b₀ hb₀
-  obtain ⟨hin, herror⟩ := hEst hc' b₀ hb₀
-  have hin' := (hAgree.and hin).mono fun i ⟨he, hi⟩ => by simpa only [he] using hi
-  have herr (ε : ℝ) (hε : 0 < ε) :=
-    (hAgree.and (herror ε hε)).mono fun i ⟨he, hi⟩ => by simpa only [he] using hi
-  exact ⟨⟨hin'.mono (fun _ hi y hy => (hi y hy).1),
-    fun ε hε => (herr ε hε).mono (fun _ hi y hy => by
-      simpa only [CRotation.returnRotation, Int.cast_one, neg_mul] using (hi y hy).1)⟩,
-    ⟨hin'.mono (fun _ hi y hy => (hi y hy).2),
-    fun ε hε => (herr ε hε).mono (fun _ hi y hy => by
-      simpa only [CRotation.returnRotation, Int.cast_one, neg_mul] using (hi y hy).2)⟩⟩
-
-
+-- The centralizer now supplies a single chart for the whole group.
 open private upper_to_right from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.DiskAut
+open private translation_chart commute_conjugate from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LGroupCharts
 open D12Complex.HalfplaneAutomorphisms (pair_comp pair_symm)
 
 /-- The parabolic centralizer gives a single coordinate and an additive
@@ -485,11 +414,8 @@ private theorem parabolic_signed_time_chart
   let V : ℂ → ℂ := fun z => P (-Complex.I * z)
   have hUV : D12Complex.BiholomorphicPair A ℍ U V :=
     pair_comp (pair_symm hPQ) (pair_symm upper_to_right)
-  obtain ⟨C, hC, _, hconj⟩ := MAutomorphism.chart_conjugacy hUV
-  let F : G →* Aut ℍ := C.toMonoidHom.comp G.subtype
-  have hF : Function.Injective F := C.injective.comp Subtype.val_injective
-  have hFc : Continuous F := hC.comp continuous_subtype_val
-  have hbase : EqOn (LAut.toPlaneMap (F g)) (fun z => z + ((-b : ℝ) : ℂ)) ℍ := by
+  obtain ⟨C, _, _, hconj⟩ := MAutomorphism.chart_conjugacy hUV
+  have hbase : EqOn (LAut.toPlaneMap (C (g : Aut A))) (fun z => z + ((-b : ℝ) : ℂ)) ℍ := by
     apply (hconj (g : Aut A) _).1
     intro x hx
     have hq := hPQ.2.2.2.1 hx
@@ -506,179 +432,32 @@ private theorem parabolic_signed_time_chart
       Complex.I * (Q x + (b : ℂ) * Complex.I) =
           Complex.I * Q x + (b : ℂ) * (Complex.I * Complex.I) := by ring
       _ = _ := by simp
-  have hall (k : G) : ∃ a : ℝ, EqOn (LAut.toPlaneMap (F k)) (fun z => z + (a : ℂ)) ℍ := by
-    apply (MAutomorphism.parabolic_centralizer (F g) (F k) (-b) (neg_ne_zero.mpr hb) hbase).1
-    change F k * F g = F g * F k
-    rw [← map_mul, ← map_mul, hcomm k g]
-  have hI : Complex.I ∈ ℍ := by simp [ℍ, D12Complex.upperHalfPlane]
-  let displacement (k : G) : ℝ := (LAut.toPlaneMap (F k) Complex.I).re
-  have hd (k : G) : EqOn (LAut.toPlaneMap (F k)) (fun z => z + (displacement k : ℂ)) ℍ := by
-    obtain ⟨a, ha⟩ := hall k
-    have he : displacement k = a := by
-      dsimp [displacement]
-      rw [ha hI]
-      simp
-    simpa only [he] using ha
-  have hdi : Function.Injective displacement := by
-    intro g k he
-    apply hF
-    apply (Aut.ext_iff _ _).2
-    intro z hz
-    change LAut.toPlaneMap (F g) z = LAut.toPlaneMap (F k) z
-    rw [hd g hz, hd k hz, he]
-  have hdc : Continuous displacement := by
-    let z : ℍ := ⟨Complex.I, hI⟩
-    have hev : Continuous (fun f : ContinuousMap ℍ ℍ => f z) := continuous_eval_const z
-    have hv : Continuous (fun k : G => (F k z : ℂ)) :=
-      continuous_subtype_val.comp (hev.comp (Aut.continuous_toContinuousMap.comp hFc))
-    exact (Complex.continuous_re.comp hv).congr fun k =>
-      congrArg Complex.re (Aut.toPlaneMap_apply_of_mem (F k) hI).symm
-  have hmul (k j : G) : displacement (k * j) = displacement k + displacement j := by
-    change (LAut.toPlaneMap (F (k * j)) Complex.I).re = _
-    rw [map_mul]
-    have he : LAut.toPlaneMap (F k * F j) Complex.I =
-        LAut.toPlaneMap (F k) (LAut.toPlaneMap (F j) Complex.I) :=
-      Aut.mul_apply _ _ hI
-    rw [he, hd k ((F j).mapsTo hI)]
-    change (LAut.toPlaneMap (F j) Complex.I + (displacement k : ℂ)).re = _
-    rw [hd j hI]
-    simp [add_comm]
-  let β : S →+ ℝ :=
-    { toFun := fun t => -displacement (e (Multiplicative.ofAdd t))
-      map_zero' := by
-        change -displacement (e 1) = 0
-        rw [map_one]
-        have h := hmul 1 1
-        rw [one_mul] at h
-        linarith
-      map_add' := fun t s => by
-        change -displacement (e (Multiplicative.ofAdd t * Multiplicative.ofAdd s)) = _
-        rw [map_mul, hmul]
-        exact neg_add _ _ }
-  have hβnd : ¬ DiscreteTopology (range β) := by
-    intro h
-    let := h
-    have hr : range (fun k => -displacement k) = range β := by
-      exact (e.surjective.comp Multiplicative.ofAdd.surjective).range_comp (fun k => -displacement k) |>.symm
-    exact hnd (DiscreteTopology.of_continuous_injective
-      (f := fun k => (⟨-displacement k, hr ▸ mem_range_self k⟩ : range β))
-      (hdc.neg.subtype_mk _) (fun _ _ h => hdi (neg_injective (congrArg Subtype.val h))))
-  refine ⟨P, Q, β, hPQ, neg_injective.comp (hdi.comp (e.injective.comp Multiplicative.ofAdd.injective)), hβnd, ?_⟩
-  intro t z hz
-  let k := e (Multiplicative.ofAdd t)
-  have hc := (hconj (k : Aut A) (fun z => z + (displacement k : ℂ))).2 (hd k)
-    (hPQ.2.2.1 hz)
-  change Complex.I * Q (LAut.toPlaneMap (k : Aut A) (P z)) =
-    Complex.I * Q (P z) + (displacement k : ℂ) at hc
-  rw [hPQ.2.2.2.2.1 hz] at hc
-  change Q (LAut.toPlaneMap (k : Aut A) (P z)) = z + ((-displacement k : ℝ) : ℂ) * Complex.I
-  apply mul_left_cancel₀ Complex.I_ne_zero
-  rw [hc]
-  calc
-    Complex.I * z + (displacement k : ℂ) =
-        Complex.I * z + (displacement k : ℂ) * (Complex.I * Complex.I) * (-1) := by simp
-    _ = Complex.I * (z + ((-displacement k : ℝ) : ℂ) * Complex.I) := by push_cast; ring
+  have hfam (k : G) : ∃ a : ℝ, EqOn (Q ∘ LAut.toPlaneMap (k : Aut A))
+      (fun z => Q z + (a : ℂ) * Complex.I) A := by
+    obtain ⟨a, ha⟩ := (MAutomorphism.parabolic_centralizer _ _ (-b)
+      (neg_ne_zero.mpr hb) hbase).mp (commute_conjugate hcomm C k g)
+    have hx := (hconj (k : Aut A) (fun z => z + (a : ℂ))).mpr ha
+    refine ⟨-a, fun z hz => ?_⟩
+    have hc : Complex.I * Q (LAut.toPlaneMap (k : Aut A) z) =
+        Complex.I * Q z + (a : ℂ) := hx hz
+    change Q (LAut.toPlaneMap (k : Aut A) z) = Q z + ((-a : ℝ) : ℂ) * Complex.I
+    apply mul_left_cancel₀ Complex.I_ne_zero
+    rw [hc, Complex.ofReal_neg]
+    calc
+      _ = Complex.I * Q z + (a : ℂ) * (Complex.I * Complex.I) * (-1) := by simp
+      _ = _ := by ring
+  have hS : depthHalfPlane.Nonempty := ⟨1, by change 0 < (1 : ℂ).re; simp⟩
+  obtain ⟨β, hi, hn, hβ⟩ := translation_chart (pair_symm hPQ) hS hnd hfam e
+  exact ⟨P, Q, β, hPQ, hi, hn, hβ⟩
 
 
-/-- Two matching disks determine the inward sign and transfer the rotation
-estimates for the second cylinder to the lift disk. -/
-private theorem rotation_at_of_two_sections
-    {U : FreeUltrafilter} {f : ℂ → ℂ} {p q : ℕ → ℕ} {a b X σ : ℝ}
-    {chart : ℕ → ℂ → ℂ} {c c' : ℕ → ℂ} {φ ψ : ℕ → ℂ → ℂ}
-    {Φ Φ' : (i : ℕ) → ℝ → AddCircle (returnHeight (p i) (q i) a b) → ℂ}
-    (hX : 0 < X)
-    (hSection : IsSectionAnnulus U Φ chart f p q a b (Ioi 0) X 1)
-    (hσ : σ = 1 ∨ σ = -1)
-    (hc : ∀ᶠ i in freeFilter U, 0 ∉ closure (annulusInnerDisk (Φ i) X) ∧
-      IsAnnulusRiemannCoordinate (annulusInnerDisk (Φ i) X) (c i) (φ i) (ψ i) ∧
-      ∀ z ∈ annulusInnerDisk (Φ i) X, (f^[p i]) z = z → z = c i)
-    (hnest : ∀ α γ, IsAnnulusInterval (Ioi 0) α γ →
-      ∀ᶠ i in freeFilter U, CNesting.AnnulusNestingOn (Φ' i) id α γ σ)
-    (ha : ∀ᶠ i in freeFilter U,
-      annulusInnerDisk (Φ' i) X = annulusInnerDisk (Φ i) X ∧
-      annulusInnerDisk (Φ' i) (X + 1) = annulusInnerDisk (Φ i) (X + 1))
-    (hcenter' : ∀ᶠ i in freeFilter U,
-      c' i ∈ annulusInnerDisk (Φ' i) X ∧ (f^[p i]) (c' i) = c' i)
-    (hest : (∀ t : ℝ, 0 ≤ t → X + σ * t ∈ Ioi 0) →
-      (∀ᶠ i in freeFilter U, D12Complex.BiholomorphicPair unitDisk
-        (annulusInnerDisk (Φ' i) X) (ψ i) (φ i) ∧ φ i (c' i) = 0) →
-      ∀ b₀ > (0 : ℝ),
-        (∀ᶠ i in freeFilter U, ∀ y,
-          ENNReal.ofReal b₀ ≤ depth (annulusInnerDisk (Φ' i) X) (φ i)
-            (returnHeight (p i) (q i) a b) y →
-          (f^[p i]) y ∈ annulusInnerDisk (Φ' i) X ∧ (f^[q i]) y ∈ annulusInnerDisk (Φ' i) X) ∧
-        ∀ ε > (0 : ℝ), ∀ᶠ i in freeFilter U, ∀ y,
-          ENNReal.ofReal b₀ ≤ depth (annulusInnerDisk (Φ' i) X) (φ i)
-            (returnHeight (p i) (q i) a b) y →
-          returnHeight (p i) (q i) a b *
-            ‖φ i ((f^[p i]) y) - CRotation.returnRotation (returnHeight (p i) (q i) a b) σ a * φ i y‖ ≤ ε ∧
-          returnHeight (p i) (q i) a b *
-            ‖φ i ((f^[q i]) y) - CRotation.returnRotation (returnHeight (p i) (q i) a b) σ (-b) * φ i y‖ ≤ ε) :
-    ∀ b₀ > (0 : ℝ),
-      DepthRotationAt (freeFilter U) (fun i => annulusInnerDisk (Φ i) X) φ
-        (fun i => returnHeight (p i) (q i) a b) f 1 p (fun _ => a) b₀ ∧
-      DepthRotationAt (freeFilter U) (fun i => annulusInnerDisk (Φ i) X) φ
-        (fun i => returnHeight (p i) (q i) a b) f 1 q (fun _ => -b) b₀ := by
-  let : (freeFilter U).NeBot := U.1.neBot
-  let D := fun y i => annulusInnerDisk (Φ i) y
-  let α := X / 2
-  let γ := X + 2
-  have hI : IsAnnulusInterval (Ioi (0 : ℝ)) α γ := by
-    constructor
-    · dsimp [α, γ]; linarith
-    · intro x hx
-      exact lt_of_lt_of_le (half_pos hX) hx.1
-  have hx : X ∈ Ioo α γ := by
-    dsimp [α, γ]
-    exact ⟨by linarith, by linarith⟩
-  have hy : X + 1 ∈ Icc α γ := by
-    dsimp [α, γ]
-    exact ⟨by linarith, by linarith⟩
-  have hsign : σ = 1 := by
-    rcases hσ with h | h
-    · exact h
-    exfalso
-    obtain ⟨i, ⟨hi, hi'⟩, hAi, hci⟩ :=
-      (((hSection.2 α γ hI hx).1.and (hnest α γ hI)).and (ha.and hc)).exists
-    have hb := (hi.2.2.2 X ⟨hx.1.le, hx.2.le⟩ (X + 1) hy (by linarith)).1
-    have hb' := (hi'.2.2.2 X ⟨hx.1.le, hx.2.le⟩ (X + 1) hy (by linarith)).1
-    have hxy : closure (D (X + 1) i) ⊆ D X i :=
-      hb.2 X ⟨le_rfl, by linarith⟩ (X + 1) ⟨by linarith, le_rfl⟩ (by linarith)
-    have hyx : closure (D X i) ⊆ D (X + 1) i := by
-      change closure (annulusInnerDisk (Φ i) X) ⊆ annulusInnerDisk (Φ i) (X + 1)
-      rw [← hAi.1, ← hAi.2]
-      exact hb'.2 (X + 1) ⟨by linarith, le_rfl⟩ X ⟨le_rfl, by linarith⟩
-        (by rw [h]; linarith)
-    have hclosed : IsClosed (D X i) :=
-      closure_subset_iff_isClosed.mp
-        (hyx.trans (subset_closure.trans hxy))
-    rcases isClopen_iff.mp ⟨hclosed, hci.2.1.2.1.1.1⟩ with hempty | huniv
-    · have hm : c i ∈ D X i := hci.2.1.1
-      rw [hempty] at hm
-      exact hm
-    · have hm : (0 : ℂ) ∈ D X i := huniv ▸ mem_univ _
-      exact hci.1 (subset_closure hm)
-  have hray : ∀ t : ℝ, 0 ≤ t → X + σ * t ∈ Ioi 0 := by
-    intro t ht
-    simp only [hsign, one_mul, mem_Ioi]
-    exact add_pos_of_pos_of_nonneg hX ht
-  apply rotation_at_of_section_agreement (Φ := Φ') (c' := c')
-    (ha.mono fun _ hi => hi.1) hcenter'
-    (hc.mono fun _ hi => ⟨hi.2.1, hi.2.2⟩)
-  intro hpair
-  simpa only [hsign, Limits.freeFilter, YeChenExp.freeFilter] using hest hray hpair
-
-
+-- The choice of chart precedes the choice of the marked disk.
 /-- Closing the signed-time and fixed-section inputs gives the original
 Proposition 22.1 statement, with the chart chosen from parabolicity. -/
 private theorem fixed_disk_area_with_return_laws
     (lift : LFixedLift.fixed_disk_first_entry_lift_type)
     (same : LSameEntry.fixed_disk_same_entry_type)
-    {param μ U r d mark Γ E R}
-    (hRot : ∀ {param μ U r d mark P Q},
-      LComponentData param μ U r d mark →
-      D12Complex.BiholomorphicPair depthHalfPlane (returnComponent param U r d mark) P Q →
-      FixedSectionRotations U param r P) :
+    {param μ U r d mark Γ E R} :
     LComponentData param μ U r d mark → PuzzleBoundary param Γ →
     (∀ g : returnGroup param U r (returnComponent param U r d mark), g ≠ 1 →
       L221.IsParabolic (g : LAut.Aut (returnComponent param U r d mark))) →
@@ -704,352 +483,6 @@ private theorem fixed_disk_area_with_return_laws
       (fun z => z + (β t : ℂ) * Complex.I) depthHalfPlane
     simpa only [he t] using hconj t
   exact fixed_disk_vanishing_area_in_chart lift same hData hΓ hR hE hLeb hG hPQ hβ hβnd htrans
-    (hRot hData hPQ)
-
-
-open private annulusPhi_half_open from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
-open private annulusTime_lt annulusSliceHeight_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSlices
-
-private theorem cylinder_coordinates_of_slice_point
-    {H B α γ X X₀ s t R ε v : ℝ} {Φ : ℝ → AddCircle H → ℂ} {Ξ : ℂ → ℂ}
-    {z : ℂ}
-    (hX : X ∈ Icc α γ)
-    (hEmb : Topology.IsEmbedding (annulusCylinderMap Φ α γ))
-    (hCover : CAnnulus.AnnulusChartOn Φ id Ξ B α γ 1 X₀ s t R ε)
-    (hH : 2 * (R + ε) < H) (hε : 0 < ε) (hR : 0 ≤ R)
-    (hv : v ∈ Icc 0 R) (hz : z ∈ returnRectangle s t (-R) R)
-    (hEq : Φ X (↑(B + v) : AddCircle H) = Ξ z) :
-    |X - z.re| < ε ∧ |v - z.im| < ε := by
-  obtain ⟨x, y, hx, hxr, hyi, he⟩ := hCover.1 z hz
-  have hpair : ((⟨x, ⟨hx.1.le, hx.2.le⟩⟩, (↑(B + y) : AddCircle H)) :
-      Icc α γ × AddCircle H) = (⟨X, hX⟩, ↑(B + v)) :=
-    hEmb.injective (he.trans hEq.symm)
-  have hxeq : x = X := congrArg (fun p : Icc α γ × AddCircle H => p.1.val) hpair
-  have hycoe : (↑(B + y) : AddCircle H) = ↑(B + v) := congrArg Prod.snd hpair
-  have lower := (abs_lt.mp hyi).1
-  have upper := (abs_lt.mp hyi).2
-  have him : z.im ∈ Icc (-R) R := hz.2
-  have hy_mem : B + y ∈ Ico (B - (R + ε)) (B - (R + ε) + H) :=
-    ⟨by linarith [him.1], by linarith [him.2]⟩
-  have hv_mem : B + v ∈ Ico (B - (R + ε)) (B - (R + ε) + H) :=
-    ⟨by linarith [hv.1], by linarith [hv.2]⟩
-  let : Fact (0 < H) := ⟨by linarith⟩
-  have hy_eq : y = v := add_left_cancel ((AddCircle.coe_eq_coe_iff_of_mem_Ico hy_mem hv_mem).mp hycoe)
-  exact ⟨hxeq ▸ hxr, hy_eq ▸ hyi⟩
-
-/-- A straight interpolation whose points in a closed rectangle avoid its
-boundary has its endpoint in that rectangle. The half-open parameter
-interval suffices, since an exterior endpoint forces an earlier exit. -/
-private theorem segment_endpoint_in_rectangle
-    {X a R : ℝ} {z : ℂ} (ha : 0 < a) (hR : 0 < R)
-    (havoid : ∀ u ∈ Ico (0 : ℝ) 1,
-      let w := (X : ℂ) + (u : ℂ) * (z - X)
-      w ∈ returnRectangle (X - a) (X + a) (-R) R →
-      |w.re - X| < a ∧ |w.im| < R) :
-    z ∈ returnRectangle (X - a) (X + a) (-R) R := by
-  by_contra hz
-  let d := max (|z.re - X| / a) (|z.im| / R)
-  have hd : 1 < d := by
-    apply lt_of_not_ge
-    intro hd'
-    have h₁ := (div_le_iff₀ ha).mp ((le_max_left _ _).trans hd')
-    have h₂ := (div_le_iff₀ hR).mp ((le_max_right _ _).trans hd')
-    rw [one_mul] at h₁ h₂
-    exact hz ⟨⟨by linarith [(abs_le.mp h₁).1], by linarith [(abs_le.mp h₁).2]⟩,
-      abs_le.mp h₂⟩
-  have hd0 : 0 < d := zero_lt_one.trans hd
-  let u : ℝ := d⁻¹
-  have hu : u ∈ Ico (0 : ℝ) 1 :=
-    ⟨(inv_pos.mpr hd0).le, inv_lt_one_of_one_lt₀ hd⟩
-  let w := (X : ℂ) + (u : ℂ) * (z - X)
-  have hwre : |w.re - X| = u * |z.re - X| := by
-    dsimp [w]
-    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
-      Complex.sub_re, zero_mul, sub_zero, add_sub_cancel_left, abs_mul, abs_of_nonneg hu.1]
-  have hwim : |w.im| = u * |z.im| := by
-    dsimp [w]
-    simp only [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
-      Complex.sub_im, zero_mul, sub_zero, add_zero, zero_add, abs_mul, abs_of_nonneg hu.1]
-  have hra : |z.re - X| ≤ d * a :=
-    (div_le_iff₀ ha).mp (le_max_left _ _)
-  have hia : |z.im| ≤ d * R :=
-    (div_le_iff₀ hR).mp (le_max_right _ _)
-  have hud : u * d = 1 := inv_mul_cancel₀ hd0.ne'
-  have hwr : |w.re - X| ≤ a := by
-    rw [hwre]
-    calc
-      u * |z.re - X| ≤ u * (d * a) := mul_le_mul_of_nonneg_left hra hu.1
-      _ = a := by rw [← mul_assoc, hud, one_mul]
-  have hwi : |w.im| ≤ R := by
-    rw [hwim]
-    calc
-      u * |z.im| ≤ u * (d * R) := mul_le_mul_of_nonneg_left hia hu.1
-      _ = R := by rw [← mul_assoc, hud, one_mul]
-  have hw : w ∈ returnRectangle (X - a) (X + a) (-R) R :=
-    ⟨⟨by linarith [(abs_le.mp hwr).1], by linarith [(abs_le.mp hwr).2]⟩, abs_le.mp hwi⟩
-  obtain ⟨hstrict, histrict⟩ := havoid u hu hw
-  change |w.re - X| < a at hstrict
-  change |w.im| < R at histrict
-  rw [hwre] at hstrict
-  rw [hwim] at histrict
-  have hra' : |z.re - X| < d * a := by
-    rw [show u = 1 / d by simp [u], div_mul_eq_mul_div, one_mul] at hstrict
-    simpa only [mul_comm d a] using (div_lt_iff₀ hd0).mp hstrict
-  have hia' : |z.im| < d * R := by
-    rw [show u = 1 / d by simp [u], div_mul_eq_mul_div, one_mul] at histrict
-    simpa only [mul_comm d R] using (div_lt_iff₀ hd0).mp histrict
-  exact (lt_irrefl d) (max_lt ((div_lt_iff₀ ha).mpr hra') ((div_lt_iff₀ hR).mpr hia'))
-
-private theorem annulus_transition_in_rectangle
-    {f chart : ℂ → ℂ} {V W : Set ℂ} {p q j : ℕ}
-    {a b α γ X X₀ A R ε : ℝ}
-    (hp : 0 < p) (hq : 0 < q) (ha : 0 < a) (hb : 0 < b)
-    (hj : j < returnSliceCount p q) (hX : X ∈ Icc α γ)
-    (hε : 0 < ε) (hA : ε < A) (hR : max a b + ε < R)
-    (hH : 2 * (R + ε) < returnHeight p q a b)
-    (hEmb : Topology.IsEmbedding
-      (annulusCylinderMap (annulusPhi f chart V W p q a b) α γ))
-    (hCover : CAnnulus.AnnulusChartOn (annulusPhi f chart V W p q a b) id
-      (annulusIterateChart f chart p q j) (annulusBaseHeight p q a b j)
-      α γ 1 X₀ (X - A) (X + A) R ε) :
-    annulusTransition f chart V W p q j (X : ℂ) ∈
-      returnRectangle (X - A) (X + A) (-R) R := by
-  let L := annulusSliceHeight p q a b j
-  have hl : 0 < L := by
-    exact annulusSliceHeight_pos ha hb _
-  have hL : L ≤ max a b := by
-    change (if CAnnulusDef.annulusTime p q j < q then a else b) ≤ max a b
-    split
-    · exact le_max_left _ _
-    · exact le_max_right _ _
-  apply segment_endpoint_in_rectangle (hε.trans hA)
-    (by linarith [hl, hL])
-  intro u hu
-  dsimp only
-  let v := u * L
-  have hv : v ∈ Ico 0 L := by
-    exact ⟨mul_nonneg hu.1 hl.le, by
-      simpa [v] using (mul_lt_mul_of_pos_right hu.2 hl)⟩
-  let Z := annulusSliceCoordinate f chart V W p q a b j X v
-  have hZ : Z = (X : ℂ) + (u : ℂ) * (annulusTransition f chart V W p q j (X : ℂ) - X) := by
-    change (X : ℂ) + ((v / L : ℝ) : ℂ) * _ = _
-    rw [show v / L = u from mul_div_cancel_right₀ _ hl.ne']
-  rw [← hZ]
-  intro hz
-  have hvR : v ∈ Icc 0 R := ⟨hv.1, by linarith [hv.2]⟩
-  have hEq := annulusPhi_half_open (χ := chart) (U := V) (V := W) (f := f) (x := X)
-    hp hq ha hb hj hv
-  obtain ⟨hRe, hIm⟩ :=
-    cylinder_coordinates_of_slice_point hX hEmb hCover hH hε (hvR.1.trans hvR.2) hvR hz hEq
-  have hre : |Z.re - X| < A := by simpa only [abs_sub_comm] using hRe.trans hA
-  have him : |Z.im| < R := by
-    apply abs_lt.mpr
-    obtain ⟨hlo, hhi⟩ := abs_lt.mp hIm
-    exact ⟨by linarith [hv.1, hl], by linarith [hv.2]⟩
-  exact ⟨hre, him⟩
-
-
-open private annulusPhi_at_base from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
-
-/-- Once the transition endpoint is in the holomorphic chart, continuity
-identifies its image with the next seam mark. No global continuity of the
-total chart representative is required. -/
-private theorem annulus_transition_at_seam
-    {f chart : ℂ → ℂ} {V W : Set ℂ} {p q j : ℕ}
-    {a b α γ X : ℝ}
-    (hp : 0 < p) (hq : 0 < q) (ha : 0 < a) (hb : 0 < b)
-    (hj : j < returnSliceCount p q) (hX : X ∈ Icc α γ)
-    (hf : Continuous f)
-    (hχ : ContinuousAt chart (annulusTransition f chart V W p q j (X : ℂ)))
-    (hΦ : Continuous (annulusCylinderMap (annulusPhi f chart V W p q a b) α γ)) :
-    annulusIterateChart f chart p q j (annulusTransition f chart V W p q j (X : ℂ)) =
-      annulusIterateChart f chart p q ((j : ℤ) + 1) (X : ℂ) := by
-  let H := returnHeight p q a b
-  let B := annulusBaseHeight p q a b j
-  let L := annulusSliceHeight p q a b j
-  let Z := annulusSliceCoordinate f chart V W p q a b j X
-  let T := annulusTransition f chart V W p q j (X : ℂ)
-  let Φ := annulusPhi f chart V W p q a b
-  let F := annulusIterateChart f chart p q j
-  have hL : 0 < L := annulusSliceHeight_pos ha hb _
-  have hZT : Z L = T := by
-    change (X : ℂ) + ((L / L : ℝ) : ℂ) * (T - X) = T
-    rw [div_self hL.ne']
-    simp
-  let P : ℝ → ℂ := fun v => Φ X (↑(B + v) : AddCircle H)
-  have hP : Continuous P := by
-    let Lft : ℝ → Icc α γ × AddCircle H := fun v => (⟨X, hX⟩, ↑(B + v))
-    have hlft : Continuous Lft := continuous_const.prodMk
-      ((AddCircle.continuous_mk' H).comp (continuous_const.add continuous_id))
-    exact hΦ.comp hlft
-  have hZ : Continuous Z := by
-    change Continuous (fun v : ℝ => (X : ℂ) + ((v / L : ℝ) : ℂ) * (T - X))
-    fun_prop
-  have hF : ContinuousAt F (Z L) := by
-    rw [hZT]
-    exact (hf.iterate _).continuousAt.comp hχ
-  have hleft : (𝓝[Ico 0 L] L).NeBot := by
-    rw [← mem_closure_iff_nhdsWithin_neBot, closure_Ico hL.ne]
-    exact ⟨hL.le, le_rfl⟩
-  have hmem : ∀ᶠ v in 𝓝[Ico 0 L] L, v ∈ Ico 0 L := self_mem_nhdsWithin
-  have heq : P =ᶠ[𝓝[Ico 0 L] L] F ∘ Z :=
-    hmem.mono fun _ hv => annulusPhi_half_open hp hq ha hb hj hv
-  have hlim : P L = F (Z L) := tendsto_nhds_unique hP.continuousAt.continuousWithinAt
-    ((hF.comp hZ.continuousAt).continuousWithinAt.tendsto.congr' heq.symm)
-  have hB : B + L = annulusBaseHeight p q a b ((j : ℤ) + 1) := by
-    have h := YeChenExp.annulusBaseHeight_succ p q a b j
-    dsimp only [B, L]
-    linarith
-  have hseam := annulusPhi_at_base (f := f) (χ := chart) (U := V) (V := W)
-    (x := X) hp hq ha hb (Nat.succ_le_of_lt hj)
-  rw [hZT] at hlim
-  have hs : P L = annulusIterateChart f chart p q ((j : ℤ) + 1) (X : ℂ) := by
-    change Φ X (↑(B + L) : AddCircle H) = _
-    rw [hB, ← Nat.cast_succ]
-    exact hseam
-  exact hlim.symm.trans hs
-
-
-open private annulusPhi_eq_of_sliceMaps from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CFluxTotal
-
-/-- The covered section agrees with the section determined by local
-transitions in any larger rectangle of injectivity containing the two
-sets of transition endpoints. -/
-private theorem annulus_section_eq_of_local_transitions
-    {f chart : ℂ → ℂ} {V W K : Set ℂ} {p q : ℕ}
-    {a b α γ X X₀ A R ε : ℝ}
-    (hp : 0 < p) (hq : 0 < q) (ha : 0 < a) (hb : 0 < b)
-    (hX : X ∈ Icc α γ) (hf : Continuous f)
-    (hε : 0 < ε) (hA : ε < A) (hR : max a b + ε < R)
-    (hH : 2 * (R + ε) < returnHeight p q a b)
-    (hsub : returnRectangle (X - A) (X + A) (-R) R ⊆ interior K)
-    (hc : ContinuousOn chart K)
-    (hinj : ∀ u ≤ returnTime p q, InjOn ((f^[u]) ∘ chart) K)
-    (hEmb : Topology.IsEmbedding
-      (annulusCylinderMap (annulusPhi f chart V W p q a b) α γ))
-    (hCover : ∀ j : ℤ, CAnnulus.AnnulusChartOn (annulusPhi f chart V W p q a b) id
-      (annulusIterateChart f chart p q j) (annulusBaseHeight p q a b j)
-      α γ 1 X₀ (X - A) (X + A) R ε)
-    (hLocal : ∀ j : ℕ, j < returnSliceCount p q →
-      let T := annulusTransition f chart K K p q j (X : ℂ)
-      T ∈ K ∧
-      annulusIterateChart f chart p q j T = annulusIterateChart f chart p q ((j : ℤ) + 1) (X : ℂ)) :
-    annulusPhi f chart V W p q a b X = annulusPhi f chart K K p q a b X := by
-  apply annulusPhi_eq_of_sliceMaps
-  intro j hj v hv
-  have ht := hsub (annulus_transition_in_rectangle hp hq ha hb hj hX hε hA hR hH hEmb (hCover j))
-  have hseam := annulus_transition_at_seam hp hq ha hb hj hX hf
-    ((hc _ (interior_subset ht)).continuousAt (mem_interior_iff_mem_nhds.mp ht))
-    hEmb.continuous
-  obtain ⟨ht', hseam'⟩ := hLocal j hj
-  have htime : annulusTime p q j ≤ returnTime p q :=
-    (annulusTime_lt (Nat.add_pos_left hp q) (j : ℤ)).le
-  have htransition : annulusTransition f chart V W p q j (X : ℂ) =
-      annulusTransition f chart K K p q j (X : ℂ) :=
-    hinj _ htime (interior_subset ht) ht' (hseam.trans hseam'.symm)
-  change annulusIterateChart f chart p q j
-      ((X : ℂ) + ((v / annulusSliceHeight p q a b j : ℝ) : ℂ) *
-        (annulusTransition f chart V W p q j (X : ℂ) - X)) = _
-  rw [htransition]
-  rfl
-
-
-open private eventual_rect_transitions from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
-open private rectangle_compact from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CReturnTimes
-
-/-- The covered annulus agrees at every fixed positive section with the
-annulus using the exhausting rectangles of local univalence as branch
-domains. Each fixed section has its own eventual bound. -/
-private theorem fixed_section_eq_of_exhausting_rectangles
-    {U : FreeUltrafilter} {f : ℂ → ℂ} {p q : ℕ → ℕ} {a b X : ℝ}
-    {chart : ℕ → ℂ → ℂ} {V W K : ℕ → Set ℂ}
-    (hData : ReturnData U.1 f (Ioi 0) chart p q a b) (hX : 0 < X)
-    (hK : ∀ L : Set ℂ, IsCompact L → L ⊆ returnStrip (Ioi 0) →
-      ∀ᶠ n in freeFilter U, L ⊆ interior (K n))
-    (hKC : ∀ᶠ n in freeFilter U, ContinuousOn (chart n) (K n) ∧
-      ∀ u ≤ returnTime (p n) (q n), InjOn ((f^[u]) ∘ chart n) (K n)) :
-    let Φ := fun n => annulusPhi f (chart n) (V n) (W n) (p n) (q n) a b
-    let Φ' := fun n => annulusPhi f (chart n) (K n) (K n) (p n) (q n) a b
-    IsSectionAnnulus U Φ chart f p q a b (Ioi 0) X 1 →
-    ∀ Y > (0 : ℝ), ∀ᶠ n in freeFilter U, Φ n Y = Φ' n Y := by
-  intro Φ Φ' hAnn Y hY
-  have hdata := hData
-  obtain ⟨hf, _, hI, hne, hord, ha, hb, hpos, hchart, hp, hq, _⟩ := hData
-  let A := Y / 4
-  let ε := A / 2
-  let R := max a b + ε + 1
-  let α := min X Y / 2
-  let γ := max X Y + Y
-  have hα : 0 < α := half_pos (lt_min hX hY)
-  have hXα : α < X := by dsimp [α]; linarith [min_le_left X Y]
-  have hαγ : X < γ := by dsimp [γ]; linarith [le_max_left X Y]
-  have hαY : α < Y - A := by dsimp [α, A]; linarith [min_le_right X Y]
-  have hγY : Y + A < γ := by dsimp [γ, A]; linarith [le_max_right X Y]
-  have hA : 0 < A := by dsimp [A]; positivity
-  have hε : 0 < ε := half_pos hA
-  have hεA : ε < A := by dsimp [ε]; linarith
-  have hR : 0 < R := by dsimp [R]; linarith [le_max_left a b]
-  have hJ : IsAnnulusInterval (Ioi 0) α γ :=
-    ⟨le_of_lt (hXα.trans hαγ), fun _ hz => hα.trans_le hz.1⟩
-  have hYJ : Y ∈ Icc α γ := ⟨by linarith, by linarith⟩
-  have hex := hK (returnRectangle (Y - A) (Y + A) (-R) R) (rectangle_compact ..)
-    (fun z hz => hα.trans (hαY.trans_le hz.1.1))
-  obtain ⟨hnest, hcover⟩ := hAnn.2 α γ hJ ⟨hXα, hαγ⟩
-  have hH := returnHeight_tendsto U.1 p q a b ha hb
-    (returnSliceCount_tendsto U.1 f (Ioi 0) chart p q a b hI hne hord ha hb hpos hchart hp hq)
-  have hT := eventual_rect_transitions hdata hJ hK
-    (hKC.mono fun _ h => h.2) 1 zero_lt_one
-  filter_upwards [hpos, hnest, hcover (Y - A) (Y + A) hαY (by linarith) hγY R hR ε hε,
-    hKC, hex, hH.eventually (eventually_gt_atTop (2 * (R + ε))), hT] with
-    n hn he hcov hkc hsub hHn ht
-  exact annulus_section_eq_of_local_transitions hn.1 hn.2 ha hb hYJ hf.continuous hε hεA
-    (by dsimp [R]; linarith) hHn hsub hkc.1 hkc.2 he.1 hcov
-    (fun j _ => ⟨interior_subset (ht Y hYJ j).2.1, (ht Y hYJ j).2.2.1⟩)
-
-
-open private projectedReturnData projected_annulus_agrees from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
-
-/-- Evaluate the depth result on a projected chart. Its branch choices are
-then pinned down by the seams, and the covered annulus gives the same disks. -/
-private theorem fixed_section_rotations_from_depth
-    (hDepth : CDepth.annulusDepthRotations_type)
-    (U : FreeUltrafilter) (param : ℂ) (r : ℕ → ℝ) (P : ℂ → ℂ) :
-    FixedSectionRotations U param r P := by
-  intro p q a b X V W c φ ψ f chart Φ D H hX hData hSection hc
-  obtain ⟨K, ρ, hρ, hK, hKC, hProj⟩ := projectedReturnData hData
-  let chart' := fun n => chart n ∘ ρ n
-  obtain ⟨V', W', σ, c', hσ, hnest, hcenter, hest⟩ := hDepth hProj hX
-  let Φ' := fun n => annulusPhi f (chart' n) (V' n) (W' n) (p n) (q n) a b
-  have hK' : ∀ᶠ n in freeFilter U, ContinuousOn (chart n) (K n) ∧
-      ∀ u ≤ returnTime (p n) (q n), InjOn ((f^[u]) ∘ chart n) (K n) := by
-    filter_upwards [hKC] with n hn
-    refine ⟨hn.1.continuousOn.congr (fun z hz => ?_), hn.2⟩
-    change chart n z = chart n (ρ n z)
-    rw [(hρ n).2.2.1 hz]
-    rfl
-  have hCanonical := fixed_section_eq_of_exhausting_rectangles hData hX hK hK' hSection
-  have hProjected (Y : ℝ) (hY : 0 < Y) :
-      ∀ᶠ n in freeFilter U,
-        Φ' n Y = annulusPhi f (chart n) (K n) (K n) (p n) (q n) a b Y := by
-    have hI : IsAnnulusInterval (Ioi 0) Y Y := ⟨le_rfl, by simpa using hY⟩
-    have hT := eventual_rect_transitions hData hI hK (hKC.mono (fun _ h => h.2)) 1 zero_lt_one
-    filter_upwards [hData.2.2.2.2.2.2.2.1, hKC, hnest Y Y hI, hT] with n hpq hn hn' ht
-    exact projected_annulus_agrees hpq.1 hpq.2 hData.2.2.2.2.2.1 hData.2.2.2.2.2.2.1
-      (hρ n).1 (hρ n).2.1 (hρ n).2.2.1 (hρ n).2.2.2 hn.2 hData.1.continuous
-      hn.1 hn'.1.continuous
-      (fun y hy j => ⟨(ht y hy j).1, (ht y hy j).2.1, (ht y hy j).2.2.1⟩)
-      Y ⟨le_rfl, le_rfl⟩
-  have hDisk (Y : ℝ) (hY : 0 < Y) :
-      ∀ᶠ n in freeFilter U, annulusInnerDisk (Φ' n) Y = annulusInnerDisk (Φ n) Y := by
-    filter_upwards [hProjected Y hY, hCanonical Y hY] with n hp hc
-    exact congrArg (fun F => annulusInnerDisk (fun _ => F) Y) (hp.trans hc.symm)
-  exact rotation_at_of_two_sections hX hSection hσ
-    (hc.mono fun _ h => ⟨h.1, h.2.1, h.2.2.2⟩) hnest
-    ((hDisk X hX).and (hDisk (X + 1) (by linarith)))
-    ((hcenter X hX (by simp)).mono fun _ h => ⟨h.1, h.2.1⟩)
-    (fun hray hpair => ((hest hray).2.2.2 ψ φ hpair).2.2)
-
-
 /-- Proposition 22.1 follows from the signed return-time group and the
 first-entry lift and preservation laws on the parabolic component. -/
 theorem fixed_disk_vanishing_area_conditional
@@ -1057,10 +490,7 @@ theorem fixed_disk_vanishing_area_conditional
     (same : LSameEntry.fixed_disk_same_entry_type) :
     Specs.YeChenExp.L221.fixed_disk_vanishing_area_type := by
   intro param μ U r d mark Γ E R hData hΓ A hpara hR hE hLeb w hw
-  exact fixed_disk_area_with_return_laws lift same
-    (fun {param _ U r _ _ P _} _ _ =>
-      fixed_section_rotations_from_depth YeChenExp.annulusDepthRotations U param r P)
-    hData hΓ hpara hR hE hLeb w hw
+  exact fixed_disk_area_with_return_laws lift same hData hΓ hpara hR hE hLeb w hw
 
 end YeChenExp
 

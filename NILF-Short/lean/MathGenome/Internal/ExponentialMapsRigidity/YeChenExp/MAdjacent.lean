@@ -202,21 +202,22 @@ private theorem marks_at_record {c : ℂ} (hc : c ≠ 0) {m : ℕ} (hm : 1 ≤ m
     · exact ⟨hn, fun j hj hjm => hzm j hj (hj' j hjm), hza.le⟩
 
 
-private theorem exists_three_marks_of_no_adjacent_bound
-    (havoid : Specs.YeChenExp.MAvoid.disk_avoidance_type)
-    {c : ℂ} {μ : ℂ → ℂ} (hcμ : Specs.YeChenExp.MRegime.MRegime c μ)
-    (h : ∀ C : ℝ, 0 < C → ∃ n : ℕ, 2 ≤ n ∧
-      C * (b c n).toReal < (b c (n - 1)).toReal) :
-    ∃ s : ℕ → ThreeMarkedOrbitData, Admissible (⟨c, hcμ.1.1⟩) atTop s := by
+private theorem adjacent_at_deep_records {c : ℂ} {μ : ℂ → ℂ}
+    (hcμ : Specs.YeChenExp.MRegime.MRegime c μ)
+    (hno : ¬ ∃ s : ℕ → ThreeMarkedOrbitData, Admissible ⟨c, hcμ.1.1⟩ atTop s)
+    {ε : ℝ} (hε : 0 < ε)
+    (test : ∀ m : ℕ, ‖a c (m + 1)‖ < ε * (b c m).toReal / 16 →
+      ∀ j : ℕ, 1 ≤ j → j ≤ m → ∀ z : ℂ,
+        ε * (b c m).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖) :
+    ∃ C : ℝ, 0 < C ∧ ∀ n : ℕ, 2 ≤ n → (b c (n - 1)).toReal ≤ C * (b c n).toReal := by
   have hc : c ≠ 0 := hcμ.1.1
-  obtain ⟨δ₀, hδ₀, havoid₀⟩ := havoid c μ hcμ
-  let δ := min 1 δ₀
-  have hδ : 0 < δ := lt_min zero_lt_one hδ₀
+  by_contra! h
+  apply hno
+  let δ := min 1 ε
+  have hδ : 0 < δ := lt_min zero_lt_one hε
   have hδ₁ : δ ≤ 1 := min_le_left _ _
-  have hav (N j : ℕ) (hj : 1 ≤ j) (hjN : j ≤ N) (z : ℂ) :
-      δ * (b c N).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖ :=
-    (mul_le_mul_of_nonneg_right (min_le_right _ _) ENNReal.toReal_nonneg).trans
-      (havoid₀ N j hj hjN z)
+  have hv (m : ℕ) : δ * (b c m).toReal ≤ ε * (b c m).toReal :=
+    mul_le_mul_of_nonneg_right (min_le_right _ _) ENNReal.toReal_nonneg
   have hη : 0 < δ / 16 := by positivity
   have hη₁ : δ / 16 ≤ 1 := by linarith
   choose m hm ha using small_records_of_no_bound hc hη hη₁ h
@@ -229,7 +230,9 @@ private theorem exists_three_marks_of_no_adjacent_bound
         mul_le_mul_of_nonneg_right (div_le_self hη.le (hden k)) ENNReal.toReal_nonneg
       _ = _ := by ring
   choose s hsA hsB hx hy hdist₁ hdist₂ hz horbit using fun k =>
-    marks_at_record hc (hm₁ k) hδ hδ₁ (hsmall k) (hav (m k))
+    marks_at_record hc (hm₁ k) hδ hδ₁ (hsmall k) (fun j hj hjm z =>
+      (hv (m k)).trans (test (m k)
+        ((hsmall k).trans_le (div_le_div_of_nonneg_right (hv (m k)) (by norm_num))) j hj hjm z))
   refine ⟨s, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have hm_top : Tendsto m atTop atTop :=
       tendsto_atTop.mpr fun n => eventually_atTop.mpr
@@ -281,13 +284,61 @@ theorem adjacent_return_bound_of_no_three_marked_orbits
     (havoid : Specs.YeChenExp.MAvoid.disk_avoidance_type)
     (htriple : Specs.YeChenExp.MNoTriple.no_three_marked_orbits_type) :
     Specs.YeChenExp.MAdjacent.adjacent_return_bound_type := by
-  intro c μ hcμ
-  by_contra! h
-  have h' : ∀ C : ℝ, 0 < C → ∃ n : ℕ, 2 ≤ n ∧
-      C * (b c n).toReal < (b c (n - 1)).toReal := h
-  exact htriple ⟨c, hcμ.1.1⟩ μ hcμ (exists_three_marks_of_no_adjacent_bound havoid hcμ h')
+  intro c μ hc
+  obtain ⟨ε, hε, hav⟩ := havoid c μ hc
+  exact adjacent_at_deep_records hc (htriple ⟨c, hc.1.1⟩ μ hc) hε (fun m _ => hav m)
+
+open private marks_of_failed_avoidance from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAvoid
+open private compact_or_support from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+open private no_three_on_support from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MNoTriple
+open MeasureTheory
+open Specs.YeChenExp.Base (planeArea)
+
+private theorem return_scales_on_support {c : ℂ} {μ : ℂ → ℂ}
+    (hc : Specs.YeChenExp.MRegime.MRegime c μ)
+    {S : Set ℂ} (hS : NullMeasurableSet S planeArea) (hp : 0 < planeArea S)
+    (hg : ∀ᵐ x ∂planeArea.restrict S, ‖μ x‖ = 1 ∧ MapClusterPt (0 : ℂ) atTop
+      (fun n : ℕ => (f c)^[n] x)) :
+    ∃ A δ : ℝ, 0 < A ∧ 0 < δ ∧ δ < 1 ∧
+      (∀ n : ℕ, 2 ≤ n → (b c (n - 1)).toReal ≤ A * (b c n).toReal) ∧
+      ∀ N : ℕ, 1 ≤ N → ∀ j, 1 ≤ j → j ≤ N + 1 → ∀ z : ℂ,
+        δ * (b c N).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖ := by
+  have hno := no_three_on_support hc hS hp hg
+  have hd : ∃ ε : ℝ, 0 < ε ∧ ∀ j : ℕ, 1 ≤ j → ∀ z : ℂ,
+      ε * (b c j).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖ := by
+    by_contra! bad
+    apply hno
+    apply marks_of_failed_avoidance hc
+    intro ε hε
+    obtain ⟨j, hj, z, hz⟩ := bad ε hε
+    exact ⟨j, j, hj, le_rfl, z, hz⟩
+  obtain ⟨ε, hε, he⟩ := hd
+  have hav (m j : ℕ) (hj : 1 ≤ j) (hjm : j ≤ m) (z : ℂ) :
+      ε * (b c m).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖ :=
+    (mul_le_mul_of_nonneg_left
+      (ENNReal.toReal_mono (b_finite c hj).ne (b_antitone c hjm)) hε.le).trans (he j hj z)
+  obtain ⟨A, hA, hstep⟩ := adjacent_at_deep_records hc hno hε (fun m _ => hav m)
+  refine ⟨A, min (ε / A) (1 / 2), hA, lt_min (div_pos hε hA) (by norm_num),
+    (min_le_right _ _).trans_lt (by norm_num), hstep, ?_⟩
+  intro N hN j hj hjN z
+  have hs := hstep (N + 1) (by omega)
+  rw [Nat.add_sub_cancel] at hs
+  calc
+    _ ≤ ε / A * (b c N).toReal :=
+      mul_le_mul_of_nonneg_right (min_le_left _ _) ENNReal.toReal_nonneg
+    _ ≤ ε / A * (A * (b c (N + 1)).toReal) :=
+      mul_le_mul_of_nonneg_left hs (div_pos hε hA).le
+    _ = ε * (b c (N + 1)).toReal := by rw [← mul_assoc, div_mul_cancel₀ _ hA.ne']
+    _ ≤ _ := hav (N + 1) j hj hjN z
+
+theorem _root_.«YeChenExp».«adjacent_return_bound» : _root_.«Specs».«YeChenExp».«MAdjacent».«adjacent_return_bound_type» := by
+  intro c μ hc
+  rcases compact_or_support hc.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hp, hg⟩
+  · exact (compact_witness_impossible d).elim
+  obtain ⟨A, _, hA, _, _, hstep, _⟩ := return_scales_on_support hc hS hp hg
+  exact ⟨A, hA, hstep⟩
 
 end YeChenExp
-
-theorem _root_.«YeChenExp».«adjacent_return_bound» : _root_.«Specs».«YeChenExp».«MAdjacent».«adjacent_return_bound_type» :=
-  @_root_.«YeChenExp».«adjacent_return_bound_of_no_three_marked_orbits» (@_root_.«YeChenExp».«disk_avoidance») (@_root_.«YeChenExp».«no_three_marked_orbits»)

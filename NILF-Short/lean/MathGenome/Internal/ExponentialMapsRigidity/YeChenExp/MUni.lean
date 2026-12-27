@@ -238,14 +238,21 @@ private theorem upper_univalence_radius {c : ℂ} (hc : c ≠ 0)
     not_hyperbolic_of_all_repelling hrep
   exact no_trapping_closedBall hnh hj (by positivity : 0 < 2 * s) htrap
 
-theorem return_univalence_conditional
-    (adjacent : Specs.YeChenExp.MAdjacent.adjacent_return_bound_type)
-    (record : Specs.YeChenExp.MRecordNormal.record_normal_type) :
-    Specs.YeChenExp.MUni.return_univalence_type := by
-  intro c μ hreg
+private theorem univalence_from_record_scales {c : ℂ} {μ : ℂ → ℂ}
+    (hreg : Specs.YeChenExp.MRegime.MRegime c μ) {B δ η : ℝ}
+    (hB : ∀ n : ℕ, 2 ≤ n → (b c (n - 1)).toReal ≤ B * (b c n).toReal)
+    (hδ : 0 < δ) (hη : 0 < η)
+    (hrecord : ∀ p, StrictRecord c p → ∀ j, 1 ≤ j → j ≤ p → ∀ z ∈ ball (0 : ℂ) η,
+      ‖(f c)^[j] ((↑(δ * (b c p).toReal) : ℂ) * z) / a c j - 1‖ < 1 / 2) :
+    ∃ κ C : ℝ, 0 < κ ∧ 0 < C ∧ ∀ N : ℕ, 1 ≤ N →
+      let s := (b c N).toReal
+      let U := Specs.YeChenExp.Base.disk 0 (κ * s)
+      (∀ j : ℕ, j < N → ∀ z ∈ U, ‖(f c)^[j] z - a c j‖ ≤ Real.log 2) ∧
+      Specs.YeChenExp.Base.UnivalentOn U ((f c)^[N]) ∧
+      ENNReal.ofReal (κ * s) ≤ univalenceRadius ((f c)^[N]) ∧
+      univalenceRadius ((f c)^[N]) ≤ ENNReal.ofReal (C * s) ∧
+      ∀ j : ℕ, j < N → s * ‖D c j‖ ≤ C := by
   have hc := hreg.1.1
-  obtain ⟨B, _, hB⟩ := adjacent c μ hreg
-  obtain ⟨δ, η, hδ, _, hη, _, hrecord⟩ := record c μ hreg
   obtain ⟨A, hA, hupper⟩ := upper_univalence_radius hc hreg.1.2.2.1
   have hmax : 0 < max 1 B := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
   let κ := (δ * η / 2) / max 1 B
@@ -303,7 +310,29 @@ theorem return_univalence_conditional
     s * ‖D c j‖ * κ = ‖D c j‖ * (κ * s) := by ring
     _ ≤ Real.log 2 := hmul
 
-end YeChenExp
+theorem return_univalence_conditional
+    (adjacent : Specs.YeChenExp.MAdjacent.adjacent_return_bound_type)
+    (record : Specs.YeChenExp.MRecordNormal.record_normal_type) :
+    Specs.YeChenExp.MUni.return_univalence_type := by
+  intro c μ hreg
+  obtain ⟨B, _, hB⟩ := adjacent c μ hreg
+  obtain ⟨δ, η, hδ, _, hη, _, hrecord⟩ := record c μ hreg
+  exact univalence_from_record_scales hreg hB hδ hη hrecord
 
-theorem _root_.«YeChenExp».«return_univalence» : _root_.«Specs».«YeChenExp».«MUni».«return_univalence_type» :=
-  @_root_.«YeChenExp».«return_univalence_conditional» (@_root_.«YeChenExp».«adjacent_return_bound») (@_root_.«YeChenExp».«record_normal»)
+open private return_scales_on_support from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
+open private compact_or_support from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+open private normal_at_records from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRecordNormal
+
+theorem _root_.«YeChenExp».«return_univalence» : _root_.«Specs».«YeChenExp».«MUni».«return_univalence_type» := by
+  intro c μ hc
+  rcases compact_or_support hc.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hp, hg⟩
+  · exact (compact_witness_impossible d).elim
+  obtain ⟨A, δ, _, hδ, hδ₁, hstep, hav⟩ :=
+    return_scales_on_support hc hS hp hg
+  obtain ⟨η, hη, _, hclose⟩ := normal_at_records hc hδ hδ₁
+    (fun p hr j hj hjp z => hav p hr.1 j hj (Nat.le_succ_of_le hjp) z)
+  exact univalence_from_record_scales hc hstep hδ hη hclose
+
+end YeChenExp

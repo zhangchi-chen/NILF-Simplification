@@ -4,6 +4,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGener
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtStrip
 import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 
 noncomputable section
 
@@ -19,7 +20,7 @@ open CoefficientSpec FieldsSpec LimitSpec GermSpec DegreeDefsSpec LagSpec RtLagC
 open RtOppDataSpec RtExtendShortSpec RtRelativeSpec
 open private rect_antitone rect_move rect_open opposite_chart_univalent rat_prefix_holomorphic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
-open private return_displacement_data from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtExtendShort
+open private return_displacement_data mean_near from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtExtendShort
 
 namespace RelativeReturnProof
 
@@ -34,43 +35,25 @@ private theorem period_segment {a : ℝ} (ha : 0 < a) {F : ℂ → ℂ}
     (hbound : ∀ t ∈ Icc (0 : ℝ) 1, ‖F (u + ((t * a : ℝ) : ℂ))‖ ≤ M) :
     ∀ z : ℂ, z.im = u.im → ‖F z‖ ≤ M := by
   intro z hz
-  let j : ℤ := ⌊(z.re - u.re) / a⌋
-  let w := z - (j : ℂ) * (a : ℂ)
-  have hwim : w.im = u.im := by simp [w, Complex.mul_im, hz]
-  have hw : w ∈ RtStripSpec.strip lo hi := by
-    rw [mem_strip, hwim]
-    exact mem_strip.mp hu
-  have hfloor := Int.floor_le ((z.re - u.re) / a)
-  have hceil := Int.lt_floor_add_one ((z.re - u.re) / a)
-  change (j : ℝ) ≤ (z.re - u.re) / a at hfloor
-  change (z.re - u.re) / a < (j : ℝ) + 1 at hceil
-  have hwr : w.re = z.re - (j : ℝ) * a := by simp [w, Complex.mul_re]
-  let t := (w.re - u.re) / a
-  have ht : t ∈ Icc (0 : ℝ) 1 := by
-    refine ⟨div_nonneg ?_ ha.le, (div_le_iff₀ ha).2 ?_⟩
-    · rw [hwr]; linarith [(le_div_iff₀ ha).1 hfloor]
-    · rw [hwr]; linarith [(div_lt_iff₀ ha).1 hceil]
-  have hwt : w = u + ((t * a : ℝ) : ℂ) := by
+  let G := fun t : ℝ => F (u + ((t * a : ℝ) : ℂ))
+  have hp : Function.Periodic G 1 := by
+    intro t
+    have hs (s : ℝ) : u + (s : ℂ) ∈ RtStripSpec.strip lo hi := by
+      simpa [mem_strip] using hu
+    simpa only [G, add_mul, one_mul, Complex.ofReal_add, ← add_assoc] using
+      hperiod _ (hs (t * a)) (by simpa only [Complex.ofReal_add, ← add_assoc] using hs (t * a + a))
+  let t := (z.re - u.re) / a
+  have ht : z = u + ((t * a : ℝ) : ℂ) := by
     apply Complex.ext
     · simp [t, div_mul_cancel₀ _ ha.ne']
-    · simpa using hwim
-  have per (k : ℤ) : F (w + (k : ℂ) * (a : ℂ)) = F w := by
-    have hs (k : ℤ) : w + (k : ℂ) * (a : ℂ) ∈ RtStripSpec.strip lo hi := by
-      simpa [mem_strip, Complex.mul_im] using mem_strip.mp hw
-    have hstep (k : ℤ) : F (w + ((k + 1 : ℤ) : ℂ) * (a : ℂ)) =
-        F (w + (k : ℂ) * (a : ℂ)) := by
-      have he : w + ((k + 1 : ℤ) : ℂ) * (a : ℂ) =
-          (w + (k : ℂ) * (a : ℂ)) + (a : ℂ) := by push_cast; ring
-      exact he ▸ hperiod _ (hs k) (he ▸ hs (k + 1))
-    induction k using Int.induction_on with
-    | zero => simp
-    | succ k ih => exact (hstep k).trans ih
-    | pred k ih =>
-      have h := hstep (-(k : ℤ) - 1)
-      rw [sub_add_cancel] at h
-      exact h.symm.trans ih
-  rw [← show w + (j : ℂ) * (a : ℂ) = z by dsimp [w]; abel, per, hwt]
-  exact hbound t ht
+    · simpa using hz
+  have he : G t = G (Int.fract t) := by
+    simpa only [zsmul_one, Int.fract, sub_add_cancel] using
+      hp.zsmul ⌊t⌋ (Int.fract t)
+  change ‖F z‖ ≤ M
+  rw [ht]
+  exact (congrArg norm he).le.trans (hbound (Int.fract t)
+    ⟨Int.fract_nonneg _, (Int.fract_lt_one _).le⟩)
 
 private theorem strip_estimate {A : OppositeChoice} {D : ℂ → ℂ} {m u v : ℂ}
     (ha : 0 < A.a) (hr₁ : Real.sqrt A.a ≤ 1)
@@ -172,140 +155,11 @@ private theorem strip_estimate {A : OppositeChoice} {D : ℂ → ℂ} {m u v : �
     hratio, mul_one_div] at hdec
   exact hdec
 
-open private rat_componentwiseNonconstant from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Ram
-open private degree_one_of_injOn componentwiseNonconstant_of_injOn from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
-open private normalized_return from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.GenCompact
-open private constant_of_normalized_limit displacement_agreement return_identity_of_displacement
-  norm_one_of_normalization normalize_maximum from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
-
-private theorem rat_change_index {d e : ℕ} (h : d = e) (f : Rat d) :
-    ∃ g : Rat e, g.val = f.val := by
-  subst e
-  exact ⟨f, rfl⟩
-
-/-- Choose physical infinity at a critical point. Only the dynamical compactness
-argument uses this conjugacy; the field and its flow argument use the original charts. -/
-private theorem critical_conjugate {d : ℕ} (f : Rat d) {c : S}
-    (hc : c ∈ DegreeDefsSpec.criticalSet univ f.val) :
-    ∃ (g : Rat d) (H : S → S), DiskSpec.SphereUnivalentOn univ H ∧
-      H c = DiskSpec.sphereInfty ∧ DiskSpec.sphereInfty ∈ DegreeDefsSpec.criticalSet univ g.val ∧
-      ∀ j z, ratIterate g j (H z) = H (ratIterate f j z) := by
-  open D12Complex.Mobius in
-  obtain ⟨M, hM, hpole⟩ := exists_mobius_pole c
-  let H := mobiusMap M
-  let J := mobiusMap (inverseCoefficients M)
-  have hJ := regular_inverseCoefficients M hM
-  have hjh : LeftInverse J H := (mobiusMap_inverse M hM).1
-  have hh : DiskSpec.SphereUnivalentOn univ H :=
-    ⟨mobiusMap_holomorphic M hM, (mobiusMap_bijective M hM).1.injOn⟩
-  obtain ⟨h, he⟩ := (degree_one_iff_mobius H).2 ⟨M, hM, rfl⟩
-  obtain ⟨j, je⟩ := (degree_one_iff_mobius J).2 ⟨_, hJ, rfl⟩
-  obtain ⟨b, be⟩ := rat_comp h f
-  obtain ⟨hb, hhb⟩ := rat_change_index (Nat.one_mul d) b
-  have hbe : hb.val = H ∘ f.val := by
-    simpa only [he, hhb] using be
-  obtain ⟨g₀, ge₀⟩ := rat_comp hb j
-  obtain ⟨g, hg⟩ := rat_change_index (Nat.mul_one d) g₀
-  have ge : g.val = (H ∘ f.val) ∘ J := by
-    simpa only [hg, hbe, je] using ge₀
-  have hstep (z : S) : g.val (H z) = H (f.val z) := by simp [ge, hjh z]
-  have hcomp : g.val ∘ H = H ∘ f.val := funext hstep
-  have hHh : Holomorphic (M := .sphere) (N := .sphere) univ H := hh.1
-  have hHi : InjOn H (univ : Set (Model.Point .sphere)) := hh.2
-  have hdegree {x : S} (k : Rat d) :
-      localDegree (H ∘ k.val) x = localDegree k.val x := by
-    change degree (M := .sphere) (N := .sphere) (H ∘ k.val) x = degree (M := .sphere) (N := .sphere) k.val x
-    rw [Germs.degree_comp (M := .sphere) (N := .sphere) (P := .sphere)
-      (rat_holomorphic k) hHh (mapsTo_univ _ _) (rat_componentwiseNonconstant k)
-      (componentwiseNonconstant_of_injOn (M := .sphere) (N := .sphere) hHh.1 hHi) (mem_univ x),
-      degree_one_of_injOn (M := .sphere) (N := .sphere) hHh hHi (mem_univ _), mul_one]
-  have hrel : localDegree g.val (H c) = localDegree f.val c := by
-    have h := Germs.degree_comp (M := .sphere) (N := .sphere) (P := .sphere)
-      hHh (rat_holomorphic g) (mapsTo_univ _ _)
-      (componentwiseNonconstant_of_injOn (M := .sphere) (N := .sphere) hHh.1 hHi) (rat_componentwiseNonconstant g)
-      (mem_univ c)
-    rw [degree_one_of_injOn (M := .sphere) (N := .sphere) hHh hHi (mem_univ _), one_mul, hcomp] at h
-    exact h.symm.trans (hdegree f)
-  refine ⟨g, H, hh, hpole, ?_, ?_⟩
-  · rw [← hpole]
-    refine ⟨mem_univ _, ?_⟩
-    change 1 < localDegree g.val (H c)
-    exact hrel.symm ▸ hc.2
-  · intro n z
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-      simpa only [RatdefsSpec.ratIterate, iterate_succ_apply'] using
-        (congrArg g.val ih).trans (hstep (ratIterate f n z))
-
-private theorem compact_omitting_critical {d : ℕ} {f : Rat d} {c : S}
-    (hd : 2 ≤ d) (hc : c ∈ DegreeDefsSpec.criticalSet univ f.val) {p : ℕ → ℕ}
-    (hp : ∀ n, 1 ≤ p n) {R : ℕ → ℝ} (hR : Tendsto R atTop atTop)
-    {Y : ℕ → ℂ → S}
-    (hY : ∀ᶠ n in atTop, DiskSpec.PlaneSphereUnivalentOn (ball 0 (R n)) (Y n) ∧
-      c ∉ Y n '' ball 0 (R n))
-    (hsep : NearDiagonalSeparation atTop f (fun n => ball 0 (R n)) Y p)
-    (hid : LagReturnIdentity atTop f (fun n => ball 0 (R n)) Y p univ) :
-    GenCompactSpec.normalizedDisplacementLimit f (fun n => ball 0 (R n)) Y p := by
-  obtain ⟨g, H, hH, hpole, hinf, hiter⟩ := critical_conjugate f hc
-  let U := fun n => ball (0 : ℂ) (R n)
-  let Z := fun n z => D12Complex.finiteCoordinate (H (Y n z))
-  let Y' := fun n z => DiskSpec.sphereFinite (Z n z)
-  have hfinite : ∀ᶠ n in atTop, ∀ z ∈ U n, H (Y n z) ≠ DiskSpec.sphereInfty := by
-    filter_upwards [hY] with n hn z hz
-    exact fun e => hn.2 ⟨z, hz, hH.2 (mem_univ _) (mem_univ _) (e.trans hpole.symm)⟩
-  have heq : ∀ᶠ n in atTop, EqOn (Y' n) (H ∘ Y n) (U n) := by
-    filter_upwards [hfinite] with n hn z hz
-    exact (D12Complex.sphere_eq_finiteCoordinate_of_ne_infty (hn z hz)).symm
-  have hZ : ∀ᶠ n in atTop, DiskSpec.UnivalentOn (U n) (Z n) := by
-    filter_upwards [hY, hfinite, heq] with n hn hfin he
-    refine ⟨⟨hn.1.1.1, fun z hz => ?_⟩, ?_⟩
-    · exact (D12Complex.planeSphereHolomorphicAt_finite
-        (D12Complex.Reflection.planeSphereHolomorphicAt_comp (hH.1.2 _ (mem_univ _))
-          (hn.1.1.2 z hz)) (hfin z hz)).differentiableAt
-    · intro z hz w hw e
-      exact hn.1.2 hz hw (hH.2 (mem_univ _) (mem_univ _)
-        ((he hz).symm.trans ((congrArg DiskSpec.sphereFinite e).trans (he hw))))
-  have graph (n i : ℕ) (he : EqOn (Y' n) (H ∘ Y n) (U n))
-      {z w : ℂ} (hz : z ∈ U n) (hw : w ∈ U n) :
-      ratIterate g i (Y' n z) = Y' n w ↔ ratIterate f i (Y n z) = Y n w := by
-    rw [he hz, he hw]
-    change ratIterate g i (H (Y n z)) = H (Y n w) ↔ _
-    rw [hiter]
-    exact ⟨hH.2 (mem_univ _) (mem_univ _), congrArg H⟩
-  have hs' : NearDiagonalSeparation atTop g U Y' p := by
-    intro K hK
-    obtain ⟨δ, hδ, hs⟩ := hsep K hK
-    refine ⟨δ, hδ, ?_⟩
-    filter_upwards [hs, heq] with n hs he i z w hz hj
-    exact hs i z w hz ⟨hj.1, hj.2.1, hj.2.2.1,
-      (graph n i he hj.2.1 hj.2.2.1).1 hj.2.2.2⟩
-  have hi' : LagReturnIdentity atTop g U Y' p univ := by
-    intro K hK hKu ε hε
-    filter_upwards [hid K hK hKu ε hε, heq] with n hi he z hz
-    obtain ⟨hzu, w, hwu, hh, hb⟩ := hi z hz
-    exact ⟨hzu, w, hwu, (graph n (p n) he hzu hwu).2 hh, hb⟩
-  have hbound := (genCompactUnivalent g p hd hinf hp R Z hR hZ hs' hi').1
-  apply normalized_return hd hp (hY.mono fun _ hn => hn.1) hid
-  intro θ hθ hθ0 hsmall
-  have transfer (K : Set ℂ) (B : ℕ → ℝ) :
-      LagReturnWithin atTop f U Y p K B ↔ LagReturnWithin atTop g U Y' p K B := by
-    constructor
-    · intro h
-      filter_upwards [h, heq] with n hn he z hz
-      obtain ⟨hzu, w, hwu, hh, hb⟩ := hn z hz
-      exact ⟨hzu, w, hwu, (graph n (p n) he hzu hwu).2 hh, hb⟩
-    · intro h
-      filter_upwards [h, heq] with n hn he z hz
-      obtain ⟨hzu, w, hwu, hh, hb⟩ := hn z hz
-      exact ⟨hzu, w, hwu, (graph n (p n) he hzu hwu).1 hh, hb⟩
-  obtain ⟨z, r, hr, hs⟩ := hsmall
-  have hh := hbound θ hθ hθ0 ⟨z, r, hr, fun K hK hsub => by
-    obtain ⟨B, hB, hb⟩ := hs K hK hsub
-    exact ⟨B, hB, (transfer K _).1 hb⟩⟩
-  intro K hK hsub
-  obtain ⟨B, hB, hb⟩ := hh K hK hsub
-  exact ⟨B, hB, (transfer K _).2 hb⟩
+open private mobius_conjugate_rat criticalUnderConjugacy conjugateJuliaField
+  conjugateChartLimit finite_chart_univalent pull_eqOn_of_eqOn
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
+open private l1_replace finite_charts generator_at_pair return_identity_of_displacement
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 
 private theorem constant_limit_in_omitting_charts {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
     {μ : SphereCoefficient univ} (hμ : NormalizedJuliaField hd f μ)
@@ -320,64 +174,66 @@ private theorem constant_limit_in_omitting_charts {d : ℕ} {hd : 2 ≤ d} {f : 
     (∀ K : Set ℂ, IsCompact K → ∀ᶠ n in atTop, ∀ z ∈ K,
       z ∈ U n ∧ z + W n z ∈ U n ∧ ratIterate f (p n) (Y n z) = Y n (z + W n z)) →
     TendstoLocallyUniformlyOn atTop dist U W univ (fun _ => 0) →
-    (∀ K : Set ℂ, IsCompact K → ∀ᶠ n in atTop, ∀ z ∈ K, W n (z + 1) = W n z) →
+    (∀ᶠ n in atTop, W n 1 = W n 0) →
     ∃ (θ : ℕ → ℝ) (φ : ℕ → ℕ) (v : ℂ),
       (∀ n, 0 < θ n) ∧ StrictMono φ ∧ ‖v‖ = 1 ∧
       TendstoLocallyUniformlyOn atTop dist (U ∘ φ)
         (fun n z => W (φ n) z / (θ (φ n) : ℂ)) univ (fun _ => v) := by
   intro U hY hL hsep hgraph hzero hperiod
-  have hid := return_identity_of_displacement hgraph hzero
-  obtain ⟨M, θ, φ, V, hM, hθ, hθ₀, hmax, hφ, hV, _, hlim⟩ :=
-    compact_omitting_critical hd hc hp hR hY hsep hid 0 1 one_pos
-  have hφt := hφ.tendsto_atTop
-  obtain ⟨heq, hmaxW⟩ := displacement_agreement (hY.mono fun _ hn => hn.1.2) hgraph hM hmax
-  have hW : TendstoLocallyUniformlyOn atTop dist (U ∘ φ)
-      (fun n z => W (φ n) z / (θ (φ n) : ℂ)) univ V := by
-    refine ⟨hlim.1, ?_⟩
-    intro K hK hKu ε hε
-    filter_upwards [hlim.2 K hK hKu ε hε, hφt.eventually (heq K hK)] with n hn he z hz
-    simpa only [he z hz] using hn z hz
-  have hLφ : BaseTransportSpec.ModelCoefficientTendstoLocallyL1 (M := .plane) atTop (U ∘ φ)
-      (fun n => planeSphereBeltramiPull (Y (φ n)) μ) univ (fun _ => ν) := by
-    refine ⟨fun K hK hKu => hφt.eventually (hL.1 K hK hKu), ?_⟩
-    intro K hK hKu
-    obtain ⟨hi, he, ht⟩ := hL.2 K hK hKu
-    exact ⟨hi, hφt.eventually he, ht.comp hφt⟩
-  have hconst := constant_of_normalized_limit hμ hν
-    (hφt.eventually (hY.mono fun _ hn => hn.1)) hLφ
-    (fun K hK => hφt.eventually (hgraph K hK))
-    (fun K hK => hφt.eventually (hperiod K hK))
-    (fun n => hθ (φ n)) (hθ₀.comp hφt) hV hW
-  have hVeq : V = fun _ => V 0 := funext hconst
-  have hN := norm_one_of_normalization hW
-    ((hφt.eventually hmaxW).mono fun n hn => normalize_maximum (hθ (φ n)) hn) hconst
-  exact ⟨θ, φ, V 0, hθ, hφ, hN, hVeq ▸ hW⟩
-
-private theorem scaled_mean {a : ℝ} (ha : 0 < a) (D : ℂ → ℂ) (u : ℂ) :
-    (∫ t in (0 : ℝ)..1, D (u + ((t * a : ℝ) : ℂ)) / (a : ℂ)) =
-      RtStripSpec.mean a D u / (a : ℂ) := by
-  simp only [div_eq_mul_inv, intervalIntegral.integral_mul_const]
-  have he := intervalIntegral.integral_comp_mul_right (a := 0) (b := 1)
-    (f := fun t : ℝ => D (u + (t : ℂ))) ha.ne'
-  rw [zero_mul, one_mul] at he
-  rw [he, RtStripSpec.mean, Complex.real_smul, Complex.ofReal_inv]
-
-private theorem mean_limit {F : ℕ → ℂ → ℂ} {V : ℕ → Set ℂ} {v : ℂ}
-    (h : TendstoLocallyUniformlyOn atTop dist V F univ (fun _ => v))
-    (hi : ∀ᶠ n in atTop, IntervalIntegrable (fun t : ℝ => F n (t : ℂ)) volume 0 1) :
-    Tendsto (fun n => ∫ t in (0 : ℝ)..1, F n (t : ℂ)) atTop (𝓝 v) := by
-  let K := (fun t : ℝ => (t : ℂ)) '' Icc 0 1
-  have hK : IsCompact K := isCompact_Icc.image Complex.continuous_ofReal
-  rw [Metric.tendsto_nhds]
-  intro ε hε
-  filter_upwards [h.2 K hK (subset_univ _) (ε / 2) (by positivity), hi] with n hn hin
-  rw [dist_eq_norm, ← show (∫ _ in (0 : ℝ)..1, v) = v by simp,
-    ← intervalIntegral.integral_sub hin intervalIntegrable_const]
-  apply lt_of_le_of_lt _ (show ε / 2 < ε by linarith)
-  simpa using (intervalIntegral.norm_integral_le_of_norm_le_const (a := 0) (b := 1)
-    (C := ε / 2) (f := fun t : ℝ => F n (t : ℂ) - v) (fun t ht => by
-      rw [uIoc_of_le zero_le_one] at ht
-      exact le_of_lt (by simpa only [dist_eq_norm] using hn _ ⟨t, ⟨ht.1.le, ht.2⟩, rfl⟩)))
+  obtain ⟨M, hM, hpole⟩ := exists_mobius_pole c
+  obtain ⟨g, hg⟩ := mobius_conjugate_rat f hM
+  obtain ⟨β, hβ, hβeq⟩ := conjugateJuliaField hM hμ hg
+  let H := D12Complex.Mobius.mobiusMap M
+  have hH := D12Complex.Mobius.mobiusMap_holomorphic M hM
+  have hI : Injective H := (D12Complex.Mobius.mobiusMap_bijective M hM).1
+  have hsem : Semiconj H f.val g.val := by
+    intro z
+    rw [hg, comp_apply, comp_apply, (D12Complex.Mobius.mobiusMap_inverse M hM).1 z]
+  have hinf := (criticalUnderConjugacy hM hg c).2 hc
+  rw [hpole] at hinf
+  let Z n := DiskSpec.finiteChart ∘ H ∘ Y n
+  let Y' n := DiskSpec.sphereFinite ∘ Z n
+  have hcharts : ∀ᶠ n in atTop,
+      DiskSpec.UnivalentOn (U n) (Z n) ∧ EqOn (H ∘ Y n) (Y' n) (U n) := by
+    filter_upwards [hY] with n hn
+    have hfin : MapsTo (H ∘ Y n) (U n) DiskSpec.finiteChart.source :=
+      fun z hz he => hn.2 ⟨z, hz, hI (he.trans hpole.symm)⟩
+    have hU : DiskSpec.PlaneSphereUnivalentOn (U n) (H ∘ Y n) :=
+      ⟨Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .sphere)
+        hn.1.1 hH (mapsTo_univ _ _), hI.injOn.comp hn.1.2 (mapsTo_univ _ _)⟩
+    exact ⟨finite_chart_univalent hU hfin, fun z hz => (DiskSpec.finiteChart.left_inv (hfin hz)).symm⟩
+  have hL' : CoefficientTendstoLocallyL1 atTop U
+      (fun n => planeSphereBeltramiPull (Y' n) β) univ (fun _ => ν) := by
+    have hT := conjugateChartLimit hM hβeq (hY.mono fun _ hn => hn.1) hL
+    refine l1_replace hT hL.1 EventuallyEq.rfl ?_
+    filter_upwards [hcharts] with n hn
+    filter_upwards [ae_restrict_mem (show MeasurableSet (U n) from isOpen_ball.measurableSet)] with z hz
+    exact pull_eqOn_of_eqOn (μ := (β : S → ℂ)) isOpen_ball hn.2 hz
+  have graph (n i : ℕ) (he : EqOn (H ∘ Y n) (Y' n) (U n))
+      {z w : ℂ} (hz : z ∈ U n) (hw : w ∈ U n) :
+      ratIterate g i (Y' n z) = Y' n w ↔ ratIterate f i (Y n z) = Y n w := by
+    rw [← he hz, ← he hw, comp_apply, comp_apply]
+    exact ⟨fun h => hI ((hsem.iterate_right i (Y n z)).trans h),
+      fun h => (hsem.iterate_right i (Y n z)).symm.trans (congrArg H h)⟩
+  have hs' : NearDiagonalSeparation atTop g U Y' p := by
+    intro K hK
+    obtain ⟨δ, hδ, hs⟩ := hsep K hK
+    refine ⟨δ, hδ, ?_⟩
+    filter_upwards [hs, hcharts] with n hs hn i z w hz hj
+    exact hs i z w hz ⟨hj.1, hj.2.1, hj.2.2.1,
+      (graph n i hn.2 hj.2.1 hj.2.2.1).1 hj.2.2.2⟩
+  have hg' : ∀ K : Set ℂ, IsCompact K → ∀ᶠ n in atTop, ∀ z ∈ K,
+      z ∈ U n ∧ z + W n z ∈ U n ∧ ratIterate g (p n) (Y' n z) = Y' n (z + W n z) := by
+    intro K hK
+    filter_upwards [hgraph K hK, hcharts] with n hK' hn z hz
+    obtain ⟨hu, hw, he⟩ := hK' z hz
+    exact ⟨hu, hw, (graph n (p n) hn.2 hu hw).2 he⟩
+  have hZ := hcharts.mono fun _ hn => hn.1
+  have hid := return_identity_of_displacement hg' hzero
+  obtain ⟨θ, φ, v, hθ, _, _, hφ, hv, hlim⟩ :=
+    generator_at_pair hβ hν (finite_charts hZ) hL' hg' hperiod
+      (genCompactUnivalent g p hd hinf hp R Z hR hZ hs' hid).2
+  exact ⟨θ, φ, v, hθ, hφ, hv, hlim⟩
 
 private theorem center_in_trim {A : OppositeChoice} {u : ℂ} {r : ℝ} (hr : 0 < r)
     (h : disk u (7 * r) ⊆ oppositeRectangle A 0) :
@@ -441,6 +297,37 @@ private theorem sqrt_scale {a : ℕ → ℝ} (ha : ∀ᶠ n in atTop, 0 < a n)
         (Real.sqrt (a n))⁻¹ * (Real.sqrt (a n) * Real.sqrt (a n)) :=
       congrArg _ (by simpa only [pow_two] using (Real.sq_sqrt hn.le).symm)
     _ = _ := by rw [← mul_assoc, inv_mul_cancel₀ hrn, one_mul]
+
+private theorem relative_error_from_segment {a ε : ℝ} {u m c : ℂ}
+    {V : Set ℂ} {D : ℂ → ℂ} (han : 0 < a) (hε : 0 < ε) (hc : 0 < ‖c‖)
+    (hDj : DifferentiableOn ℂ D V)
+    (hm : ∀ z ∈ V, z + (a : ℂ) ∈ V →
+      m = (a : ℂ)⁻¹ * ∫ t in (0 : ℝ)..a, D (z + (t : ℂ)))
+    (hs : ∀ t ∈ Icc (0 : ℝ) 1, u + ((t * a : ℝ) : ℂ) ∈ V ∧
+      ‖D (u + ((t * a : ℝ) : ℂ)) - c‖ ≤ min (1 / 4) (ε / 4) * ‖c‖) :
+    m ≠ 0 ∧ ∀ t ∈ Icc (0 : ℝ) 1, ‖D (u + ((t * a : ℝ) : ℂ)) / m - 1‖ < ε := by
+  let δ := min (1 / 4) (ε / 4)
+  have hm' : ‖m - c‖ ≤ δ * ‖c‖ := by
+    rw [hm (u) (by simpa using (hs 0 (by norm_num)).1)
+      (by simpa using (hs 1 (by norm_num)).1)]
+    refine mean_near (z := u) (c := c) han hDj ?_
+    intro t ht
+    rw [uIcc_of_le han.le] at ht
+    have hx : t / a ∈ Icc (0 : ℝ) 1 :=
+      ⟨div_nonneg ht.1 han.le, (div_le_iff₀ han).2 (by simpa using ht.2)⟩
+    simpa only [div_mul_cancel₀ _ han.ne'] using hs _ hx
+  have hmlo : ‖c‖ / 2 < ‖m‖ := by
+    rw [norm_sub_rev] at hm'
+    linarith [norm_le_norm_sub_add c (m), mul_le_mul_of_nonneg_right
+      (show δ ≤ 1 / 4 from min_le_left _ _) hc.le]
+  have hmpos : 0 < ‖m‖ := (half_pos hc).trans hmlo
+  have hne := norm_pos_iff.mp hmpos
+  refine ⟨hne, fun t ht => ?_⟩
+  rw [← div_self hne, ← sub_div, norm_div, div_lt_iff₀ hmpos]
+  have hcm : ‖c - m‖ ≤ δ * ‖c‖ := by rw [norm_sub_rev]; exact hm'
+  have he := (norm_sub_le_norm_sub_add_norm_sub _ c _).trans (add_le_add (hs t ht).2 hcm)
+  nlinarith [mul_le_mul_of_nonneg_right (show δ ≤ ε / 4 from min_le_right _ _) hc.le,
+    mul_lt_mul_of_pos_left hmlo hε]
 
 private theorem zoom_return_relative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
     {μ : SphereCoefficient univ} {ν : UnitPhase} {I : ℕ → OppositeInitialData}
@@ -568,12 +455,11 @@ private theorem zoom_return_relative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
       change ratIterate f (p n) (Y n z) = P n (L n (z + W n z))
       rw [he']
       exact he.symm
-  have hperiod (K : Set ℂ) (hK : IsCompact K) : ∀ᶠ n in atTop, ∀ z ∈ K,
-      W n (z + 1) = W n z := by
-    filter_upwards [hcomp K hK, hcomp ((fun z : ℂ => z + 1) '' K) (hK.image (by fun_prop)),
-      hL, hprop] with n h₁ h₂ hl hpr z hz
-    have he : L n (z + 1) = L n z + (a n : ℂ) := by dsimp [L]; ring
-    have hh := hpr.2.1 (L n z) (hl (h₁ hz)) (he ▸ hl (h₂ ⟨z, hz, rfl⟩))
+  have hperiod : ∀ᶠ n in atTop, W n 1 = W n 0 := by
+    filter_upwards [hcomp {0} isCompact_singleton, hcomp {1} isCompact_singleton,
+      hL, hprop] with n h₀ h₁ hl hpr
+    have he : L n 1 = L n 0 + (a n : ℂ) := by simp [L]
+    have hh := hpr.2.1 (L n 0) (hl (h₀ (mem_singleton _))) (he ▸ hl (h₁ (mem_singleton _)))
     simpa only [W, he] using congrArg (fun x : ℂ => x / (a n : ℂ)) hh
   have hν : (ν : ℂ) ≠ 0 := by
     intro h
@@ -582,75 +468,39 @@ private theorem zoom_return_relative {d : ℕ} {hd : 2 ≤ d} {f : Rat d}
   obtain ⟨θ, φ, v, hθ, hφ, hv, hlim⟩ :=
     constant_limit_in_omitting_charts hI.2.1 hc hp hR hν hY hL1 hSep hgraph hW hperiod
   refine ⟨φ, hφ, ?_⟩
+  intro ε hε
+  let δ := min (1 / 4) (ε / 4)
+  have hδ : 0 < δ := by dsimp [δ]; positivity
   let K : Set ℂ := (fun t : ℝ => (t : ℂ)) '' Icc 0 1
   have hK : IsCompact K := isCompact_Icc.image Complex.continuous_ofReal
   have hφt := hφ.tendsto_atTop
-  have hmean : ∀ᶠ n in atTop, (∫ t in (0 : ℝ)..1,
-      W (φ n) (t : ℂ) / (θ (φ n) : ℂ)) =
-        m (φ n) / (a (φ n) : ℂ) / (θ (φ n) : ℂ) := by
-    filter_upwards [hφt.eventually ha, hφt.eventually (hcomp K hK), hφt.eventually hL,
-      hφt.eventually hprop] with n han hk hn hpr
-    have hb (t : ℝ) (ht : t ∈ Icc (0 : ℝ) 1) := hn (hk ⟨t, ht, rfl⟩)
-    have hme : m (φ n) = RtStripSpec.mean (a (φ n)) (D (φ n)) (u (φ n)) := by
-      apply hpr.2.2.2
-      · simpa [L] using hb 0 (by norm_num)
-      · simpa [L] using hb 1 (by norm_num)
-    simp only [div_eq_mul_inv, intervalIntegral.integral_mul_const]
-    have h := scaled_mean han (D (φ n)) (u (φ n))
-    simp only [div_eq_mul_inv, intervalIntegral.integral_mul_const] at h
-    have hL' (t : ℝ) : L (φ n) (t : ℂ) = u (φ n) + ((t * a (φ n) : ℝ) : ℂ) := by
-      push_cast
-      dsimp [L]
-      ring
-    simp only [W, div_eq_mul_inv, hL', intervalIntegral.integral_mul_const]
-    rw [h, ← hme]
-  have hint : ∀ᶠ n in atTop, IntervalIntegrable
-      (fun t : ℝ => W (φ n) (t : ℂ) / (θ (φ n) : ℂ)) volume 0 1 := by
-    filter_upwards [hφt.eventually hP, hφt.eventually hprop,
-      hφt.eventually (hcomp K hK), hφt.eventually hL] with n hpn hpr hk hl
-    have hsub : V (φ n) ⊆ U (φ n) := fun z hz => (hpr.1 hz).1
-    have hh := rat_prefix_holomorphic f (p (φ n)) hpn.1
-    have hd := return_displacement_data hpn hh (rect_open _ _) hsub (fun z hz => (hpr.1 hz).2)
-    apply ContinuousOn.intervalIntegrable
-    apply ContinuousOn.div_const
-    apply ContinuousOn.div_const
-    apply hd.continuousOn.comp (by dsimp [L]; fun_prop)
-    intro t ht
-    rw [uIcc_of_le zero_le_one] at ht
-    exact hl (hk ⟨t, ht, rfl⟩)
-  have hml := (mean_limit hlim hint).congr' hmean
-  -- The norm of the normalized mean is the ratio of the mean's norm to the
-  -- closed-unit-disk maximum in the rescaled coordinate.
-  let M n := m (φ n) / (a (φ n) : ℂ) / (θ (φ n) : ℂ)
-  have hMnorm : Tendsto (fun n => ‖M n‖) atTop (𝓝 1) := hv ▸ hml.norm
-  intro ε hε
-  let δ := ε / 8
-  have hδ : 0 < δ := by positivity
-  rw [Metric.tendsto_nhds] at hml
-  filter_upwards [hml δ hδ, hlim.2 K hK (subset_univ _) δ hδ, hφt.eventually ha,
-    hMnorm.eventually (lt_mem_nhds (show (1 / 2 : ℝ) < 1 by norm_num))]
-    with n hn hw han hnM
-  change dist (M n) v < δ at hn
-  change 1 / 2 < ‖M n‖ at hnM
-  have hmne : m (φ n) ≠ 0 := by
-    intro e
-    norm_num [M, e] at hnM
-  refine ⟨hmne, fun t ht => ?_⟩
-  have hwt := hw (t : ℂ) ⟨t, ht, rfl⟩
-  have hne : (a (φ n) : ℂ) ≠ 0 := by exact_mod_cast han.ne'
-  have htne : (θ (φ n) : ℂ) ≠ 0 := by exact_mod_cast (hθ (φ n)).ne'
-  have hratio : D (φ n) (u (φ n) + ((t * a (φ n) : ℝ) : ℂ)) / m (φ n) - 1 =
-      (W (φ n) (t : ℂ) / (θ (φ n) : ℂ) - M n) / M n := by
-    push_cast
-    dsimp [W, L, M]
-    field_simp
-  rw [hratio, norm_div]
-  apply (div_lt_iff₀ (by linarith : 0 < ‖M n‖)).2
-  rw [← dist_eq_norm]
-  have htriangle := dist_triangle (W (φ n) (t : ℂ) / (θ (φ n) : ℂ)) v (M n)
-  rw [dist_comm v (M n)] at htriangle
-  dsimp [δ] at hn hwt
-  nlinarith [mul_lt_mul_of_pos_left hnM hε]
+  filter_upwards [hlim.2 K hK (subset_univ _) δ hδ, hφt.eventually ha, hφt.eventually hP,
+    hφt.eventually hprop, hφt.eventually (hcomp K hK), hφt.eventually hL]
+    with n hw han hpn hpr hk hl
+  let j := φ n
+  let b := (a j : ℂ) * (θ j : ℂ)
+  let c := b * v
+  have hab : (a j : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr han.ne'
+  have htb : (θ j : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hθ j).ne'
+  have hbc : ‖c‖ = ‖b‖ := by rw [show c = b * v from rfl, norm_mul, hv, mul_one]
+  have hc : 0 < ‖c‖ := by rw [hbc]; exact norm_pos_iff.mpr (mul_ne_zero hab htb)
+  have hs (t : ℝ) (ht : t ∈ Icc (0 : ℝ) 1) :
+      u j + ((t * a j : ℝ) : ℂ) ∈ V j ∧ ‖D j (u j + ((t * a j : ℝ) : ℂ)) - c‖ ≤ δ * ‖c‖ := by
+    have hx : (t : ℂ) ∈ K := ⟨t, ht, rfl⟩
+    have he : L j (t : ℂ) = u j + ((t * a j : ℝ) : ℂ) := by simp [L, mul_comm]
+    rw [← he]
+    refine ⟨hl (hk hx), ?_⟩
+    have hid : D j (L j (t : ℂ)) - c = (W j (t : ℂ) / (θ j : ℂ) - v) * b := by
+      dsimp only [W, c, b]
+      field_simp
+    rw [hid, norm_mul, hbc]
+    exact mul_le_mul_of_nonneg_right (by simpa only [dist_eq_norm] using (hw _ hx).le) (norm_nonneg _)
+  have hsub : V j ⊆ U j := fun z hz => (hpr.1 hz).1
+  have hDj : DifferentiableOn ℂ (D j) (V j) :=
+    return_displacement_data hpn (rat_prefix_holomorphic f (p j) hpn.1)
+      (rect_open _ _) hsub (fun z hz => (hpr.1 hz).2)
+  exact relative_error_from_segment (D := D j) (u := u j) (m := m j)
+    han hε hc hDj hpr.2.2.2 hs
 
 end RelativeReturnProof
 

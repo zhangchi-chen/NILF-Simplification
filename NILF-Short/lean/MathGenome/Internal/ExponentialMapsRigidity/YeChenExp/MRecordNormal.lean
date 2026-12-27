@@ -6,7 +6,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Poisson
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExpLaws
 import Mathlib.Analysis.Complex.AbsMax
 
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAvoid
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch23.SchottkyPropagation
 import Mathlib.Analysis.Complex.Schwarz
 noncomputable section
@@ -255,31 +255,49 @@ private theorem record_ratio_control {c : ℂ} (hc : c ≠ 0)
   exact hclose G β hβ hβ' hG0 hG fun v hv =>
     ⟨div_ne_zero (iterate_ne_zero hc hj _) ha, ho v hv⟩
 
+private theorem normal_at_records {c : ℂ} {μ : ℂ → ℂ}
+    (hreg : Specs.YeChenExp.MRegime.MRegime c μ) {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ < 1)
+    (hav₀ : ∀ p, Specs.YeChenExp.MRegime.StrictRecord c p →
+      ∀ j, 1 ≤ j → j ≤ p → ∀ z : ℂ,
+        δ * (b c p).toReal ≤ max ‖z‖ ‖(f c)^[j] z‖) :
+    ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ ∀ p, Specs.YeChenExp.MRegime.StrictRecord c p →
+      ∀ j, 1 ≤ j → j ≤ p → ∀ z ∈ ball (0 : ℂ) η,
+        ‖(f c)^[j] ((↑(δ * (b c p).toReal) : ℂ) * z) / a c j - 1‖ < 1 / 2 := by
+  have hc : c ≠ 0 := hreg.1.1
+  have hnh : ¬ Specs.YeChenExp.Exp.Hyperbolic ⟨c, hc⟩ :=
+    not_hyperbolic_of_all_repelling hreg.1.2.2.1
+  obtain ⟨η, hη, hη1, hclose⟩ := record_ratio_control hc hnh hδ hδ le_rfl hδ1.le
+  refine ⟨η, hη, hη1, ?_⟩
+  intro p hp j hj hjp
+  have hp' := hav₀ p hp
+  have hb : (b c p).toReal = ‖a c p‖ := record_norm hp
+  rw [hb] at hp' ⊢
+  exact hclose hj hjp (hp' p hp.1 le_rfl) (fun _ => hp' j hj hjp)
+
 theorem record_normal_conditional :
     Specs.YeChenExp.MAvoid.disk_avoidance_type →
       Specs.YeChenExp.MRecordNormal.record_normal_type := by
   intro diskAvoid c μ hreg
-  have hc : c ≠ 0 := hreg.1.1
-  have hnh : ¬ Specs.YeChenExp.Exp.Hyperbolic ⟨c, hc⟩ :=
-    not_hyperbolic_of_all_repelling hreg.1.2.2.1
-  obtain ⟨δ₀, hδ₀, hav₀⟩ := diskAvoid c μ hreg
-  let δ := min δ₀ (1 / 2)
-  have hδ : 0 < δ := lt_min hδ₀ (by norm_num)
-  have hδ1 : δ < 1 := (min_le_right _ _).trans_lt (by norm_num)
-  have hav (p j : ℕ) (hp : Specs.YeChenExp.MRegime.StrictRecord c p)
-      (hj : 1 ≤ j) (hjp : j ≤ p) (z : ℂ) :
-      δ * ‖a c p‖ ≤ max ‖z‖ ‖(f c)^[j] z‖ := by
-    have hav' := hav₀ p j hj hjp z
-    rw [record_norm hp] at hav'
-    exact (mul_le_mul_of_nonneg_right (min_le_left _ _) (norm_nonneg _)).trans hav'
-  obtain ⟨η, hη, hη1, hclose⟩ :=
-    record_ratio_control hc hnh hδ hδ le_rfl hδ1.le
-  refine ⟨δ, η, hδ, hδ1, hη, hη1, ?_⟩
-  intro p hp j hj hjp
-  rw [record_norm hp]
-  exact hclose hj hjp (hav p p hp hp.1 le_rfl) (fun _ => hav p j hp hj hjp)
+  obtain ⟨δ, hd, hav⟩ := diskAvoid c μ hreg
+  have ht : 0 < min δ (1 / 2) := lt_min hd (by norm_num)
+  have ht₁ : min δ (1 / 2) < 1 := (min_le_right _ _).trans_lt (by norm_num)
+  obtain ⟨η, hη, hη₁, hb⟩ := normal_at_records hreg ht ht₁
+    (fun p _ j hj hjp z => (mul_le_mul_of_nonneg_right (min_le_left _ _) ENNReal.toReal_nonneg).trans
+      (hav p j hj hjp z))
+  exact ⟨min δ (1 / 2), η, ht, ht₁, hη, hη₁, hb⟩
+
+open private return_scales_on_support from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
+open private compact_or_support from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+
+theorem _root_.«YeChenExp».«record_normal» : _root_.«Specs».«YeChenExp».«MRecordNormal».«record_normal_type» := by
+  intro c μ hc
+  rcases compact_or_support hc.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hpos, hgood⟩
+  · exact (compact_witness_impossible d).elim
+  obtain ⟨_, δ, _, hd, hd₁, _, hav⟩ := return_scales_on_support hc hS hpos hgood
+  obtain ⟨η, hη, hη₁, hb⟩ := normal_at_records hc hd hd₁
+    (fun p hp j hj hjp z => hav p hp.1 j hj (Nat.le_succ_of_le hjp) z)
+  exact ⟨δ, η, hd, hd₁, hη, hη₁, hb⟩
 
 end YeChenExp
-
-theorem _root_.«YeChenExp».«record_normal» : _root_.«Specs».«YeChenExp».«MRecordNormal».«record_normal_type» :=
-  @_root_.«YeChenExp».«record_normal_conditional» (@_root_.«YeChenExp».«disk_avoidance»)

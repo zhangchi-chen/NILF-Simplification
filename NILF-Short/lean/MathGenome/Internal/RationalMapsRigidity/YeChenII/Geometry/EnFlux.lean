@@ -18,7 +18,8 @@ open D12Complex (SphereCoordinate sphereCoordinate)
 open GermSpec (Holomorphic degree)
 open MeasureLaplacianSpec (HasSpherePositiveLaplacianOn IsCountingPullback)
 open private continuous_chartTest from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
-open private green_nonnegative from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private green_nonnegative green_at_continuum omitted_by_continuum
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
 open private coordinateLaplacian_eq_zero_off_support from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.MeasureLaplacian
 
 /-- Away from the pole, the extended Green function has the boundary probability
@@ -139,97 +140,13 @@ private theorem green_sum_of_boundary_vanishing {ι : Type} [Fintype ι]
       simpa using ENNReal.toReal_mono ENNReal.coe_ne_top htotal) hC
 
 
-open private exists_rotation_center dist_zero_infty from
-  MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 open private sphere_locallyConnected open_component_compl from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Harmonic
 
-private theorem antipodal_center (a : S) :
-    ∃ b : S, DiskSpec.sphericalDist a b = Real.pi / 2 ∧
-      ∀ x : S, x ≠ a → DiskSpec.sphericalDist b x < Real.pi / 2 := by
-  obtain ⟨d, u, _, hb⟩ := exists_rotation_center a
-  let R := DiskSpec.rotationAt d u a
-  have hR := rotationAt_isometry d u a
-  refine ⟨R DiskSpec.sphereInfty, ?_, ?_⟩
-  · calc
-      _ = DiskSpec.sphericalDist (R (DiskSpec.sphereFinite 0)) (R DiskSpec.sphereInfty) :=
-        congrArg (fun x => DiskSpec.sphericalDist x (R DiskSpec.sphereInfty)) hb.symm
-      _ = Real.pi / 2 := (hR.2 _ _).trans dist_zero_infty
-  · intro x hx
-    obtain ⟨z, rfl⟩ := hR.1.surjective x
-    dsimp [R]
-    rw [hR.2]
-    rcases D12Complex.sphere_eq_infty_or_finite z with rfl | ⟨w, rfl⟩
-    · change Real.arcsin (D12Complex.Chordal.chordal DiskSpec.sphereInfty DiskSpec.sphereInfty) < _
-      rw [D12Complex.Chordal.chordal_infty.1, Real.arcsin_zero]
-      positivity
-    · have hw : w ≠ 0 := fun h => hx (h ▸ hb)
-      change Real.arcsin (D12Complex.Chordal.chordal DiskSpec.sphereInfty (DiskSpec.sphereFinite w)) < _
-      rw [Real.arcsin_lt_pi_div_two, (D12Complex.Chordal.chordal_infty.2 w).2]
-      apply (div_lt_one (by positivity)).mpr
-      have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
-      rw [Real.lt_sqrt (by norm_num)]
-      nlinarith
-
-private theorem point_on_spherical_segment {a b : S} {r : ℝ}
-    (hr : 0 ≤ r) (hrb : r ≤ DiskSpec.sphericalDist a b) :
-    ∃ x : S, DiskSpec.sphericalDist a x = r ∧ DiskSpec.sphericalDist x b = DiskSpec.sphericalDist a b - r := by
-  obtain ⟨γ, h₀, h₁, hγ⟩ := sphericalGeodesic a b
-  have hd := hr.trans hrb
-  refine ⟨γ r, ?_, ?_⟩
-  · rw [← h₀, hγ 0 ⟨le_rfl, hd⟩ r ⟨hr, hrb⟩, zero_sub, abs_neg, abs_of_nonneg hr]
-  · nth_rw 1 [← h₁]
-    rw [hγ r ⟨hr, hrb⟩ _ ⟨hd, le_rfl⟩, abs_of_nonpos (sub_nonpos.mpr hrb), neg_sub]
-
-/-- The closed distance neighborhood of a nonempty closed set is uniformly
-perfect at scales below the cutoff radius and the spherical diameter. -/
-private theorem spherical_cutoff_perfect
-    (m : MetricSpace S) (ht : m.toUniformSpace.toTopologicalSpace = (inferInstance : TopologicalSpace S))
-    (hd : ∀ x y, @dist S m.toDist x y = DiskSpec.sphericalDist x y)
-    (hc : @CompactSpace S m.toUniformSpace.toTopologicalSpace)
-    {K : Set S} (hK : IsClosed K) (hne : K.Nonempty) {ε : ℝ} (hε : 0 < ε) :
-    CoverdefsSpec.IsUniformlyPerfect {{x : S | @infDist S m.toPseudoMetricSpace x K ≤ ε}} := by
-  let : MetricSpace S := m.replaceTopology ht.symm
-  have : CompactSpace S := Eq.mp (congrArg (@CompactSpace S) ht) hc
-  refine ⟨1 / 4, min ε (Real.pi / 2), by norm_num, lt_min hε (by positivity),
-    ?_⟩
-  intro E hE
-  obtain rfl := mem_singleton_iff.mp hE
-  refine ⟨?_, ?_⟩
-  · exact (isClosed_le (continuous_infDist_pt K) continuous_const).isCompact
-  intro a ha r hr hr'
-  change infDist a K ≤ ε at ha
-  obtain ⟨k, hk, hdk⟩ := hK.isCompact.exists_infDist_eq_dist hne a
-  rw [hd] at hdk
-  have hrε := (lt_min_iff.mp hr').1
-  by_cases hfar : r / 4 ≤ DiskSpec.sphericalDist a k
-  · obtain ⟨b, hab, hbk⟩ := point_on_spherical_segment (by positivity) hfar
-    refine ⟨b, ?_, by linarith, by linarith⟩
-    change infDist b K ≤ ε
-    have hb := infDist_le_dist_of_mem hk (x := b)
-    rw [hd, hbk, ← hdk] at hb
-    linarith
-  · obtain ⟨k', hk', _⟩ := antipodal_center k
-    obtain ⟨b, hkb, _⟩ := point_on_spherical_segment (a := k) (b := k')
-      (show 0 ≤ r / 2 by positivity) (by rw [hk']; linarith [(lt_min_iff.mp hr').2])
-    refine ⟨b, ?_, ?_, ?_⟩
-    · change infDist b K ≤ ε
-      have hb := infDist_le_dist_of_mem hk (x := b)
-      rw [dist_comm, hd, hkb] at hb
-      linarith
-    · have ht := dist_triangle k a b
-      simp only [hd, hkb] at ht
-      rw [← hd, dist_comm a k, hd] at hfar
-      linarith
-    · have ht := dist_triangle a k b
-      simp only [hd, hkb] at ht
-      linarith
-
 private theorem cutoff_boundary_vanishing {W : Set S} {c : S}
-    (hthick : CoverdefsSpec.IsUniformlyThick {W}) (hc : c ∈ W) :
+    (hW : HasSphereGreen W c)
+    (hball : ∀ b ∈ frontier W, ∃ k : S, 0 < DiskSpec.sphericalDist b k ∧
+      ∀ z, DiskSpec.sphericalDist z k ≤ DiskSpec.sphericalDist b k → z ∈ Wᶜ) :
     HasBoundaryVanishingGreen W c := by
-  have h := uniformlyThick_green hthick
-  obtain ⟨_, _, _, _, _, _, hgreen⟩ := h.1
-  have hW := (hgreen W rfl c hc).1
   have : LocallyConnectedSpace S := sphere_locallyConnected
   apply hasBoundaryVanishingGreen_of_tendsto_zero W c hW
   intro b hb
@@ -245,7 +162,37 @@ private theorem cutoff_boundary_vanishing {W : Set S} {c : S}
       obtain ⟨x, hx, hx'⟩ := hm
       exact hx.2 hx'
     exact hb.2 (hW.1.connectedComponentIn.interior_eq.symm ▸ hbC)
-  exact (h.2.2.2.1 W rfl c hc b hb').mono_left nhdsWithin_le_nhds
+  obtain ⟨k, hk, hsub⟩ := hball b hb'
+  let L := DiskSpec.sphericalDist b k
+  let T := Icc 0 L
+  have h0 : (0 : ℝ) ∈ T := ⟨le_rfl, hk.le⟩
+  have hL : L ∈ T := ⟨hk.le, le_rfl⟩
+  obtain ⟨γ, hγ0, hγL, hγ⟩ := sphericalGeodesic b k
+  change γ L = k at hγL
+  obtain ⟨m, ht, hd, _⟩ := sphericalMetric
+  let : MetricSpace S := m.replaceTopology ht.symm
+  have hc : ContinuousOn γ T :=
+    (LipschitzOnWith.of_dist_le_mul (K := 1) (fun s hs t ht' => by
+      rw [hd, hγ s hs t ht', Real.dist_eq]
+      simp)).continuousOn
+  have hbC : b ∈ γ '' T := ⟨0, h0, hγ0⟩
+  have hkC : k ∈ γ '' T := ⟨L, hL, hγL⟩
+  have hne : b ≠ k := by
+    intro e
+    rw [e, ← hd, dist_self] at hk
+    exact (lt_irrefl _) hk
+  have hout : γ '' T ⊆ Wᶜ := by
+    rintro _ ⟨t, ht', rfl⟩
+    apply hsub
+    change DiskSpec.sphericalDist (γ t) k ≤ L
+    have he : DiskSpec.sphericalDist (γ t) k = |t - L| := by
+      simpa only [hγL] using hγ t ht' L hL
+    rw [he, abs_of_nonpos (sub_nonpos.mpr ht'.2)]
+    linarith [ht'.1]
+  have hcl := (isCompact_Icc.image_of_continuousOn hc).isClosed
+  have hco : IsConnected (γ '' T) := ⟨⟨b, hbC⟩, isPreconnected_Icc.image γ hc⟩
+  exact ((green_at_continuum hW.1 hW.2.1 hcl hco
+    ⟨b, hbC, k, hkC, hne⟩ hout).2 b hbC).mono_left nhdsWithin_le_nhds
 
 /-- The common-pole Green sum of Section 4.3: the total multiplicity of the parameter maps bounds the Green
 sum at their marked points for a common pole. -/
@@ -256,7 +203,7 @@ theorem commonPoleGreenSum : EnFluxSpec.commonPoleGreenSum_type := by
   let C := (t + r) / (t - r) * Real.log (1 / ρ)
   by_cases hι : Nonempty ι
   swap
-  · letI : IsEmpty ι := not_nonempty_iff.mp hι
+  · let : IsEmpty ι := not_nonempty_iff.mp hι
     refine ⟨isEmptyElim, ?_⟩
     change ∑ i, sphereGreen (V i) c (y i) ≤ C * (M : ℝ)
     rw [Finset.univ_eq_empty, Finset.sum_empty]
@@ -276,72 +223,33 @@ theorem commonPoleGreenSum : EnFluxSpec.commonPoleGreenSum_type := by
     rw [← he]
     exact havoid i (show z ∈ unitDisk from (ball_subset_ball hr₁.le) hz)
   have h₀ : (0 : ℂ) ∈ unitDisk := mem_ball_self zero_lt_one
-  obtain ⟨W₀, O₀, g, h₀W, h₀O, _, _, hgO, _, hg, hleft, hright⟩ :=
+  obtain ⟨W₀, _, _, h₀W, _, _, hhol, _, _, _, hleft, _⟩ :=
     Germs.local_inverse (hφ i₀) h₀ (hdeg i₀ 0 h₀)
-  let O : Set S := O₀ ∩ g ⁻¹' (disk 0 ρ)
-  have hg' := (Germs.holomorphic_iff (M := .sphere) (N := .plane) O₀ g).mp hgO
-  have hgc : ContinuousOn g O₀ := fun z hz => (hg'.2 z hz).1.continuousWithinAt
-  have hO : IsOpen O := hgc.isOpen_inter_preimage hg'.1 isOpen_ball
-  have hOsub : O ⊆ Uᶜ := by
-    intro p hp hpu
-    exact disjoint_left.mp (hdisj i₀) ⟨g p, hp.2, hright hp.1⟩ hpu
-  have hpO : φ i₀ 0 ∈ O := by
-    refine ⟨h₀O, ?_⟩
-    change g (φ i₀ 0) ∈ disk 0 ρ
-    rw [hleft h₀W]
-    exact mem_ball_self hρ
+  have hloc := (Germs.holomorphic_iff (M := .plane) (N := .sphere) W₀ (φ i₀)).mp hhol
+  obtain ⟨δ, hδ, hδW⟩ := Metric.isOpen_iff.mp
+    (hloc.1.inter (show IsOpen (disk 0 ρ) from isOpen_ball)) 0 ⟨h₀W, mem_ball_self hρ⟩
+  let T := closedBall (0 : ℂ) (δ / 2)
+  have hT : T ⊆ W₀ ∩ disk 0 ρ := (closedBall_subset_ball (half_lt_self hδ)).trans hδW
+  have hz : (0 : ℂ) ∈ T := mem_closedBall_self (half_pos hδ).le
+  have hw : ((δ / 2 : ℝ) : ℂ) ∈ T := by
+    simp [T, abs_of_pos hδ]
+  have hi : φ i₀ 0 ≠ φ i₀ ((δ / 2 : ℝ) : ℂ) := fun e =>
+    (Complex.ofReal_ne_zero.mpr (half_pos hδ).ne') (hleft.injOn h₀W (hT hw).1 e).symm
+  let C₀ := φ i₀ '' T
+  have hct : ContinuousOn (φ i₀) T := fun z h => (hloc.2 z (hT h).1).1.continuousWithinAt
+  have hcl : IsClosed C₀ := ((isCompact_closedBall _ _).image_of_continuousOn hct).isClosed
+  have hco : IsConnected C₀ := ((convex_closedBall (0 : ℂ) (δ / 2)).isConnected ⟨_, hz⟩).image _ hct
+  have hpair : ∃ x ∈ C₀, ∃ y ∈ C₀, x ≠ y :=
+    ⟨_, mem_image_of_mem _ hz, _, mem_image_of_mem _ hw, hi⟩
+  have hout : C₀ ⊆ Uᶜ := fun _ h => disjoint_left.mp (hdisj i₀)
+    (image_mono (hT.trans inter_subset_right) h)
+  have hhyper := isHyperbolic_of_omitsThree U hU (omitted_by_continuum hco hpair hout)
+  have hGU := (green_at_continuum hU hcU hcl hco hpair hout).1
   obtain ⟨m, ht, hd, hcompact⟩ := sphericalMetric
   let : MetricSpace S := m.replaceTopology ht.symm
   have : CompactSpace S := Eq.mp (congrArg (@CompactSpace S) ht) hcompact
   let a := φ i₀ 0
-  obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp hO a hpO
-  obtain ⟨b, hb, hfar⟩ := antipodal_center a
-  let η := min (δ / 2) (Real.pi / 4)
-  have hη : 0 < η := lt_min (by positivity) (by positivity)
-  have hηδ : η < δ := (min_le_left _ _).trans_lt (by linarith)
-  obtain ⟨p, hap, _⟩ := point_on_spherical_segment (a := a) (b := b)
-    (show 0 ≤ η / 2 by positivity) (by rw [hb]; dsimp [η]; linarith [min_le_right (δ / 2) (Real.pi / 4)])
-  obtain ⟨q, haq, _⟩ := point_on_spherical_segment (a := a) (b := b)
-    hη.le (by rw [hb]; dsimp [η]; linarith [min_le_right (δ / 2) (Real.pi / 4)])
-  have inCompl {x : S} (hx : DiskSpec.sphericalDist a x < δ) : x ∈ Uᶜ :=
-    hOsub (hball (by rw [mem_ball, dist_comm, hd]; exact hx))
-  have haU : a ∈ Uᶜ := hOsub hpO
-  have hpU : p ∈ Uᶜ := inCompl (by linarith)
-  have hqU : q ∈ Uᶜ := inCompl (by linarith)
-  have hap' : a ≠ p := by
-    intro h
-    rw [← hd, ← h, dist_self] at hap
-    linarith
-  have haq' : a ≠ q := by
-    intro h
-    rw [← hd, ← h, dist_self] at haq
-    linarith
-  have hpq' : p ≠ q := by
-    intro h
-    rw [h, haq] at hap
-    linarith
-  have hhyper : IsHyperbolic U :=
-    isHyperbolic_of_omitsThree U hU ⟨a, haU, p, hpU, q, hqU, hap', haq', hpq'⟩
-  have hballU : U ⊆ (ball a δ)ᶜ := fun z hz hz' => hOsub (hball hz') hz
-  have hcompactBall : IsCompact ((ball a δ)ᶜ) := isOpen_ball.isClosed_compl.isCompact
-  obtain ⟨x, hx, hxmax⟩ := hcompactBall.exists_isMaxOn ⟨c, hballU hcU⟩
-    (continuous_id.dist (continuous_const (y := b))).continuousOn
-  have hxa : x ≠ a := fun he => hx (he ▸ mem_ball_self hδ)
-  have hxlt : dist x b < Real.pi / 2 := by
-    rw [dist_comm, hd]
-    exact hfar x hxa
-  let R := (dist x b + Real.pi / 2) / 2
-  have hGU : HasSphereGreen U c := by
-    apply sphereGreenInDisk hU (a := b) (r := R)
-    · dsimp [R]; linarith [dist_nonneg (x := x) (y := b), Real.pi_pos]
-    · dsimp [R]; linarith
-    · intro z hz
-      change DiskSpec.sphericalDist b z < R
-      rw [← hd, dist_comm]
-      have hle : dist z b ≤ dist x b := hxmax (hballU hz)
-      dsimp [R]
-      linarith
-    · exact hcU
+  have haU : a ∈ Uᶜ := hout (mem_image_of_mem _ hz)
   have hmono (i : ι) := sphereGreenMonotoneOfAmbient (hdom i).1 hhyper
     (fun z hz => mem_iUnion.mpr ⟨i, hz⟩) (hc i) hGU
   refine ⟨fun i => (hmono i).1, ?_⟩
@@ -369,24 +277,21 @@ theorem commonPoleGreenSum : EnFluxSpec.commonPoleGreenSum_type := by
     have hev : ∀ᶠ n in atTop, ε n < infDist z Uᶜ := hεlim (gt_mem_nhds (hδpos z hz))
     obtain ⟨n, hn⟩ := hev.exists
     exact mem_iUnion.mpr ⟨n, hn⟩
-  have hthick (n : ℕ) : CoverdefsSpec.IsUniformlyThick {W n} := by
-    apply (uniformlyThick_iff_uniformlyPerfect_complements
-      (fun Z hZ => (mem_singleton_iff.mp hZ).symm ▸ hWo n) ?_).mpr
-    · rw [image_singleton, show (W n)ᶜ = {z | infDist z Uᶜ ≤ ε n} from
-        Set.ext fun z => by
-          change (¬ ε n < infDist z Uᶜ) ↔ infDist z Uᶜ ≤ ε n
-          exact not_lt]
-      exact spherical_cutoff_perfect (m.replaceTopology ht.symm) rfl hd
-        (Eq.mp (congrArg (@CompactSpace S) ht) hcompact) hU.isClosed_compl ⟨a, haU⟩ (hε n)
-    · refine ⟨min (DiskSpec.sphericalDist a p) (min (DiskSpec.sphericalDist a q) (DiskSpec.sphericalDist p q)), ?_, ?_⟩
-      · simp only [lt_min_iff, ← hd, dist_pos]
-        exact ⟨hap', haq', hpq'⟩
-      · intro Z hZ
-        subst Z
-        exact ⟨a, fun h => haU (hWU n h), p, fun h => hpU (hWU n h), q,
-          fun h => hqU (hWU n h), min_le_left _ _,
-          (min_le_right _ _).trans (min_le_left _ _),
-          (min_le_right _ _).trans (min_le_right _ _)⟩
+  have hcut (n : ℕ) (hn : c ∈ W n) : HasBoundaryVanishingGreen (W n) c := by
+    apply cutoff_boundary_vanishing (sphereGreenMonotoneOfAmbient (hWo n) hhyper (hWU n) hn hGU).1
+    intro z hz
+    obtain ⟨k, hk, he⟩ := hClosed.isCompact.exists_infDist_eq_dist ⟨a, haU⟩ z
+    have hle : ε n ≤ infDist z Uᶜ := closure_minimal
+      (show W n ⊆ {w | ε n ≤ infDist w Uᶜ} from fun w hw => (show ε n < infDist w Uᶜ from hw).le)
+      (isClosed_le continuous_const (continuous_infDist_pt _)) (frontier_subset_closure hz)
+    have hge : infDist z Uᶜ ≤ ε n := le_of_not_gt fun h =>
+      hz.2 ((hWo n).interior_eq.symm ▸ (show z ∈ W n from h))
+    rw [hd] at he
+    refine ⟨k, (hε n).trans_le (hle.trans he.le), ?_⟩
+    intro w hw hwW
+    have hdist := infDist_le_dist_of_mem hk (x := w)
+    rw [hd] at hdist
+    exact not_lt_of_ge (hdist.trans (hw.trans (he.ge.trans hge))) hwW
   have hex := (sphereGreenExhaustion (U := W) c hWmono hWo
     (hWex.symm ▸ hhyper) (hWex.symm ▸ hGU)).2.2
   rw [hWex, hconn.connectedComponentIn hcU] at hex
@@ -395,7 +300,7 @@ theorem commonPoleGreenSum : EnFluxSpec.commonPoleGreenSum_type := by
   have hbound : ∀ᶠ n in atTop, ∑ i, sphereGreen (W n) c (y i) ≤ C * (M : ℝ) := by
     filter_upwards [hεlim (gt_mem_nhds (hδpos c hcU))] with n hn
     exact green_sum_of_boundary_vanishing (W n) c y φ M ρ r hρ hρ₁ hr hr₁
-      (cutoff_boundary_vanishing (hthick n) hn) hφ havoid hdeg hmult him
+      (hcut n hn) hφ havoid hdeg hmult him
       (fun i => (hdisj i).mono_right (hWU n))
   exact (Finset.sum_le_sum fun i _ => (hmono i).2 (y i)).trans (le_of_tendsto hsum hbound)
 

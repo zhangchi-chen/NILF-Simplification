@@ -221,29 +221,28 @@ private theorem H_smooth_regular {V W : Set S} {p : S → S} (hp : IsProperAnaly
   change H V W p ((sc c).symm w) + (ramificationOrder p a : ℝ) * Real.log ‖w - z‖ = F w at hEq
   simpa [Function.comp_apply, hn] using hEq
 
-private theorem B_harmonic_regular {V W : Set S} {p : S → S} (hp : IsProperAnalyticBoundaryMap V W p)
-    (c : SphereCoordinate) {z : ℂ} (hz : z ∈ region (V \ DegreeDefsSpec.criticalSet V p) c) :
-    HarmonicAt (B hp ∘ (sc c).symm) z := by
-  have he : (poles hp : Set S) = DegreeDefsSpec.criticalSet V p := (AnalyticBoundary.finite_critical_set hp).coe_toFinset
-  exact weightedGreen_harmonicAt hp.1.2.1 (fun a ha => (pole_data hp a ha).2)
-    (c := c) (z := z) (by rw [he]; exact hz)
-
 private abbrev perturbed {V W : Set S} {p : S → S} (hp : IsProperAnalyticBoundaryMap V W p)
     (ε : ℝ) (x : S) : ℝ := H V W p x - L hp x - ε * B hp x
 
-private theorem perturbed_smooth {V W : Set S} {p : S → S} (hp : IsProperAnalyticBoundaryMap V W p)
-    (ε : ℝ) (c : SphereCoordinate) {z : ℂ} (hz : z ∈ region (V \ DegreeDefsSpec.criticalSet V p) c) :
-    ContDiffAt ℝ 2 (perturbed hp ε ∘ (sc c).symm) z := by
-  have hb := (B_harmonic_regular hp c hz).1
-  have hl := hb.cosh.log (Real.cosh_pos _).ne'
-  exact ((H_smooth_regular hp c hz).sub hl).sub (hb.const_smul ε)
-
-private theorem perturbed_not_max {V W : Set S} {p : S → S}
+private theorem perturbed_regular {V W : Set S} {p : S → S}
     (hp : IsProperAnalyticBoundaryMap V W p) {ε : ℝ} (hε : 0 ≤ ε)
-    (c : SphereCoordinate) {z : ℂ} (hz : z ∈ region (V \ DegreeDefsSpec.criticalSet V p) c)
-    (hpos : 0 < perturbed hp ε ((sc c).symm z)) :
-    ¬ IsLocalMax (perturbed hp ε ∘ (sc c).symm) z := by
-  intro hmax
+    (c : SphereCoordinate) {z : ℂ} (hz : z ∈ region (V \ DegreeDefsSpec.criticalSet V p) c) :
+    ContinuousAt (perturbed hp ε ∘ (sc c).symm) z ∧
+      (0 < perturbed hp ε ((sc c).symm z) →
+        ¬ IsLocalMax (perturbed hp ε ∘ (sc c).symm) z) := by
+  have he : (poles hp : Set S) = DegreeDefsSpec.criticalSet V p :=
+    (AnalyticBoundary.finite_critical_set hp).coe_toFinset
+  have hb : HarmonicAt (B hp ∘ (sc c).symm) z :=
+    weightedGreen_harmonicAt hp.1.2.1 (fun _ ha => bordered_has_green hp.1 ((mem_poles hp).mp ha).1)
+      (c := c) (z := z) (by rw [he]; exact hz)
+  have hh : ContDiffAt ℝ 2 (H V W p ∘ (sc c).symm) z := H_smooth_regular hp c hz
+  have hb₂ := hb.1
+  have hl : ContDiffAt ℝ 2 (L hp ∘ (sc c).symm) z := hb₂.cosh.log (Real.cosh_pos _).ne'
+  have hDiff : ContDiffAt ℝ 2 ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm)) z :=
+    hh.sub hl
+  have hscale : ContDiffAt ℝ 2 (ε • (B hp ∘ (sc c).symm)) z := hb₂.const_smul ε
+  refine ⟨(hDiff.sub hscale).continuousAt, ?_⟩
+  intro hpos hmax
   let x := (sc c).symm z
   have hb0 : 0 ≤ B hp x := Finset.sum_nonneg fun a ha =>
     mul_nonneg (Nat.cast_nonneg _) (green_nonnegative V a x)
@@ -252,23 +251,15 @@ private theorem perturbed_not_max {V W : Set S} {p : S → S}
     change 0 < H V W p x - L hp x - ε * B hp x at hpos
     linarith
   have hΔH := LossCurvature.loss_curvature hp c z ⟨hz.1, hz.2.1⟩ hz.2.2
-  have he : (poles hp : Set S) = DegreeDefsSpec.criticalSet V p := (AnalyticBoundary.finite_critical_set hp).coe_toFinset
   have hΔL := weightedGreen_logCosh_laplacian V (poles hp) (ramificationOrder p)
     hp.1.2.1 (LossCurvature.analyticBordered_hyperbolic hp.1) (pole_data hp) c z
     (by rw [he]; exact hz)
   have hden : 0 < rho V c z :=
     ((density_regularity (M := .sphere) (LossCurvature.analyticBordered_hyperbolic hp.1) c).2 z ⟨hz.1, hz.2.1⟩).1
-  have hh : ContDiffAt ℝ 2 (H V W p ∘ (sc c).symm) z := H_smooth_regular hp c hz
-  have hb := (B_harmonic_regular hp c hz)
-  have hb₂ := hb.1
-  have hl : ContDiffAt ℝ 2 (L hp ∘ (sc c).symm) z := hb₂.cosh.log (Real.cosh_pos _).ne'
   change D12Complex.coordinateLaplacian (L hp ∘ (sc c).symm) z ≤
     rho V c z ^ 2 * (1 - Real.exp (-2 * L hp x)) at hΔL
   rw [coordinateLaplacian_eq_laplacian _ _ hl] at hΔL
   have hzero : Δ (B hp ∘ (sc c).symm) z = 0 := hb.2.eq_of_nhds
-  have hDiff : ContDiffAt ℝ 2 ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm)) z :=
-    hh.sub hl
-  have hscale : ContDiffAt ℝ 2 (ε • (B hp ∘ (sc c).symm)) z := hb₂.const_smul ε
   have hΔmax := laplacian_nonpos_at_localMax (hDiff.sub hscale) hmax
   change Δ ((H V W p ∘ (sc c).symm) - (L hp ∘ (sc c).symm) -
     ε • (B hp ∘ (sc c).symm)) z ≤ 0 at hΔmax
@@ -340,12 +331,14 @@ private theorem perturbed_near_pole {V W : Set S} {p : S → S}
   rw [eventually_nhdsWithin_iff] at he
   exact he.mono fun y hy hyr => hy (fun h => hyr.2 (h ▸ ha)) hyr
 
-private theorem perturbed_nonpos {V W : Set S} {p : S → S}
-    (hp : IsProperAnalyticBoundaryMap V W p) {ε : ℝ} (hε : 0 < ε)
-    {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) :
-    perturbed hp ε x ≤ 0 := by
+private theorem loss_le_logCosh_real {V W : Set S} {p : S → S}
+    (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) :
+    H V W p x ≤ L hp x := by
   classical
-  by_contra! hxpos
+  by_contra! hgap
+  obtain ⟨ε, hε, hlt⟩ := exists_pos_mul_lt (sub_pos.mpr hgap) (B hp x)
+  have hxpos : 0 < perturbed hp ε x :=
+    sub_pos.mpr ((mul_comm ε (B hp x)).trans_lt hlt)
   let D := V \ DegreeDefsSpec.criticalSet V p
   let K : Set S := {y ∈ D | perturbed hp ε x ≤ perturbed hp ε y}
   have hK : K.Nonempty := ⟨x, hx, le_rfl⟩
@@ -387,7 +380,7 @@ private theorem perturbed_nonpos {V W : Set S} {p : S → S}
     let c := chosenChart .sphere a
     have hc := Germs.chart_valid .sphere a
     have hz : sc c a ∈ region D c := ⟨(sc c).map_source hc, by rwa [mem_preimage, (sc c).left_inv hc]⟩
-    have hh := (perturbed_smooth hp ε c hz).continuousAt.comp (chart_continuous c hc)
+    have hh := (perturbed_regular hp hε.le c hz).1.comp (chart_continuous c hc)
     have he : ((perturbed hp ε ∘ (sc c).symm) ∘ sc c) =ᶠ[𝓝 a] perturbed hp ε := by
       filter_upwards [(chart_open c).mem_nhds hc] with y hy
       simp only [comp_apply, (sc c).left_inv hy]
@@ -406,17 +399,8 @@ private theorem perturbed_nonpos {V W : Set S} {p : S → S}
     by_cases hh : perturbed hp ε x ≤ perturbed hp ε ((sc c).symm w)
     · exact ham (subset_closure ⟨hw.2, hh⟩)
     · exact (le_of_not_ge hh).trans (ham (subset_closure ⟨hx, le_rfl⟩))
-  apply perturbed_not_max hp hε.le c hz _ hmax
+  apply (perturbed_regular hp hε.le c hz).2 _ hmax
   rwa [(sc c).left_inv hc]
-
-private theorem loss_le_logCosh_real {V W : Set S} {p : S → S}
-    (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) :
-    H V W p x ≤ L hp x := by
-  have hlim : Tendsto (fun ε : ℝ => ε * B hp x) (𝓝[>] 0) (𝓝 (0 * B hp x)) :=
-    (tendsto_nhdsWithin_of_tendsto_nhds tendsto_id).mul_const _
-  rw [zero_mul] at hlim
-  exact sub_nonpos.mp (le_of_tendsto_of_tendsto tendsto_const_nhds hlim
-    (eventually_mem_nhdsWithin.mono fun _ hε => sub_nonpos.mp (perturbed_nonpos hp hε hx)))
 
 private theorem weighted_power_regular {V W : Set S} {p : S → S}
     (hp : IsProperAnalyticBoundaryMap V W p) {x : S} (hx : x ∈ V \ DegreeDefsSpec.criticalSet V p) (m : ℕ) :

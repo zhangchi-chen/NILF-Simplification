@@ -365,36 +365,23 @@ private theorem petal_radius_unbounded {F : S → S} {a : S} (P : ReturnPetal F 
   rw [hi] at hb
   linarith [hg n, mul_le_mul_of_nonneg_left (hM n) hq₀]
 
+open private repelling_cycle_in_open from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseRepelling
+
 private theorem omittedPeriodicPoints {d : ℕ} (f : Rat d) (hd : 2 ≤ d)
     (a : S) (m : ℕ) :
     LoopSeparationSpec.OmitsThree
       {x : S | Tendsto (fun n : ℕ => (ratIterate f m)^[n] x) atTop (𝓝 a)} := by
   classical
-  let A : Set (Cycle f) := {C | IsRepellingCycle C ∧ (univ ∩ C.val).Nonempty ∧
-    ∀ x ∈ ({a} : Finset S), Disjoint C.val (forwardOrbit f x)}
-  have hA : A.Infinite := repellingCycles_infinite f hd isOpen_univ
-    (by simpa using juliaSet_nonempty f hd) {a}
-  let fallback : Cycle f := hA.nonempty.choose
   have hpick (L : Finset S) : ∃ x, x ∉ L ∧ IsPeriodic f x ∧ x ≠ a := by
-    let D : Set (Cycle f) := {C | ∃ x ∈ L, x ∈ C.val}
-    have hD : D.Finite := by
-      refine (L.finite_toSet.image (fun x => if hx : IsPeriodic f x then cycleOf f x hx
-        else fallback)).subset ?_
-      rintro C ⟨x, hxL, hx⟩
-      obtain ⟨b, p, hp, hb⟩ := C.property
-      have hb' : b ∈ C.val := hb.symm ▸ (show b ∈ forwardOrbit f b from ⟨0,rfl⟩)
-      have hx' : IsPeriodic f x := ⟨p, cycle_period_at hb' hx hp⟩
-      refine ⟨x, hxL, ?_⟩
-      dsimp only
-      rw [dite_eq_left hx']
-      exact Subtype.ext (forwardOrbit_eq_cycle hx)
-    obtain ⟨C, hC, hCD⟩ := hA.exists_notMem_finite hD
-    obtain ⟨x, p, hp, hx⟩ := C.property
-    have hxC : x ∈ C.val := hx.symm ▸ (show x ∈ forwardOrbit f x from ⟨0,rfl⟩)
-    refine ⟨x, fun hxL => hCD ⟨x, hxL, hxC⟩, ⟨p, hp⟩, ?_⟩
-    intro he
-    exact disjoint_left.mp (hC.2.2 a (Finset.mem_singleton_self a)) hxC
-      (he.symm ▸ (show a ∈ forwardOrbit f a from ⟨0,rfl⟩))
+    let E : Finset S := insert a L
+    obtain ⟨u, huJ, huE⟩ := (juliaSet_infinite f hd).exists_notMem_finite E.finite_toSet
+    obtain ⟨C, _, x, hxE, hxC⟩ := repelling_cycle_in_open f hd
+      E.finite_toSet.isClosed.isOpen_compl ⟨u, huE, huJ⟩
+    obtain ⟨b, p, hp, hb⟩ := C.property
+    have hb' : b ∈ C.val := hb.symm ▸ (show b ∈ forwardOrbit f b from ⟨0,rfl⟩)
+    change x ∉ insert a L at hxE
+    exact ⟨x, fun h => hxE (Finset.mem_insert.mpr (Or.inr h)), ⟨p, cycle_period_at hb' hxC hp⟩,
+      fun h => hxE (Finset.mem_insert.mpr (Or.inl h))⟩
   have homit (x : S) (hx : IsPeriodic f x) (hxa : x ≠ a) :
       ¬ Tendsto (fun n : ℕ => (ratIterate f m)^[n] x) atTop (𝓝 a) := by
     intro ht

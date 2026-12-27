@@ -51,6 +51,49 @@ private theorem recoverSource {N : ℝ} (hN : 1 < N) {U : Set ℂ}
     1 (left_mem_Icc.mpr hN.le)
   simpa only [Complex.ofReal_one, hx, hy] using h.symm
 
+private theorem labels_at_depth {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
+    {α : ℝ} {E Γ : Set ℂ} {ν : MeasureTheory.ProbabilityMeasure ℂ} {h m : ℕ}
+    (F : CompetitionFamily c U r α E ν h Γ m) (δ : ℝ) (n : ℕ)
+    (W : Fin F.M → Set ℂ) (X : ℂ → ℂ) (K : ℝ) :
+    let S := LCompetition.competitionSource F δ n
+    let f := Exp.f c
+    let D := fun i => LCompetition.competitionDisk F i n (W i)
+    let d := fun i => LCompetition.competitionDepth F i n (W i)
+    let T := fun i => F.T i n
+    let label := LCompetition.competitionLabel F n W
+    (∀ x ∈ S, ∃ a, label x = some a) →
+    (∀ x ∈ S, ∀ a, label x = some a →
+      ENNReal.ofReal K < d a.2 ((f^[a.1]) (X x))) →
+    (∀ x ∈ S, ∀ b, label x = some b → ∀ (k : ℕ) (u : Fin F.M),
+      k + T u ≤ b.1 + T b.2 → (f^[k]) x ∉ D u → (f^[k]) (X x) ∈ D u →
+      d u ((f^[k]) (X x)) ≤ ENNReal.ofReal K) →
+    ∀ x ∈ S, ∀ y ∈ S, X x = X y → label x = label y := by
+  intro S f D d T label hlabels hdeep hbound
+  have compare {x y : ℂ} (hx : x ∈ S) (hy : y ∈ S) {a b : ℕ × Fin F.M}
+      (ha : label x = some a) (hb : label y = some b) (he : X x = X y) :
+      LCompetition.competitionEntryKey T b ≤ LCompetition.competitionEntryKey T a := by
+    by_cases hm : (f^[a.1]) y ∈ D a.2
+    · exact (YeChenExp.selectCompetitionEntry_eq_some.mp hb).2 a hm
+    apply le_of_not_gt
+    intro hlt
+    rw [LCompetition.competitionEntryKey, LCompetition.competitionEntryKey,
+      Prod.Lex.toLex_lt_toLex'] at hlt
+    have hd := hdeep x hx a ha
+    rw [he] at hd
+    apply hd.not_ge
+    refine hbound y hy b hb a.1 a.2 hlt.1 hm ?_
+    by_contra hn
+    have hz : d a.2 ((f^[a.1]) (X y)) = 0 := by
+      change CDepthDef.depth (D a.2) _ _ ((f^[a.1]) (X y)) = 0
+      simp [CDepthDef.depth, hn]
+    exact hd.not_ge (hz.le.trans zero_le)
+  intro x hx y hy he
+  obtain ⟨a, ha⟩ := hlabels x hx
+  obtain ⟨b, hb⟩ := hlabels y hy
+  have hab : a = b := competitionEntryKey_injective T
+    (le_antisymm (compare hy hx hb ha he.symm) (compare hx hy ha hb he))
+  exact ha.trans ((congrArg some hab).trans hb.symm)
+
 /-- Conditional derivation of the injective stretch in Section 25.4. -/
 theorem competitionRecoversLabels_conditional
     (crossing : L252.competitionCrossingDepth_type)
@@ -72,43 +115,12 @@ theorem competitionRecoversLabels_conditional
         let hc := hj x hx a ha
         ⟨hc.1, hc.2.1, hc.2.2.2⟩)
   filter_upwards [hS, hcharts, hlocal, hdeep K, hbound] with j hj hchartj hlocalj hdeepj hboundj
-  let f := Exp.f c
-  let T := fun i : Fin (F j.1).M => (F j.1).T i j.2
-  let D := fun i : Fin (F j.1).M => _root_.«Specs».«YeChenExp».«LCompetition».«competitionDisk» (F j.1) i j.2 (W j i)
-  let d := fun i : Fin (F j.1).M => _root_.«Specs».«YeChenExp».«LCompetition».«competitionDepth» (F j.1) i j.2 (W j i)
-  let label := _root_.«Specs».«YeChenExp».«LCompetition».«competitionLabel» (F j.1) j.2 (W j)
-  let endpoint := fun x : ℂ => J j x (N : ℂ)
-  have noEarlierCollision
-      {x y : ℂ} (hx : x ∈ _root_.«Specs».«YeChenExp».«LCompetition».«competitionSource» (F j.1) (δ j.1) j.2)
-      (hy : y ∈ _root_.«Specs».«YeChenExp».«LCompetition».«competitionSource» (F j.1) (δ j.1) j.2)
-      {a b : ℕ × Fin (F j.1).M} (ha : label x = some a) (hb : label y = some b)
-      (heq : endpoint x = endpoint y) (hlt : _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T a < _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T b) :
-      False := by
-    have hmiss : (f^[a.1]) y ∉ D a.2 :=
-      fun hm => (not_le_of_gt hlt) ((YeChenExp.selectCompetitionEntry_eq_some.mp hb).2 a hm)
-    have hend : a.1 + T a.2 ≤ b.1 + T b.2 := by
-      rw [_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey», _root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey», Prod.Lex.toLex_lt_toLex'] at hlt
-      exact hlt.1
-    have hdeepx : ENNReal.ofReal K < d a.2 ((f^[a.1]) (endpoint x)) := hdeepj x hx a ha
-    rw [heq] at hdeepx
-    have hhit : (f^[a.1]) (endpoint y) ∈ D a.2 := by
-      by_contra hm
-      have hzero : d a.2 ((f^[a.1]) (endpoint y)) = 0 := by
-        change CDepthDef.depth (D a.2) _ _ ((f^[a.1]) (endpoint y)) = 0
-        simp [CDepthDef.depth, hm]
-      rw [hzero] at hdeepx
-      exact (not_lt_of_ge zero_le) hdeepx
-    exact (not_le_of_gt hdeepx) (hboundj y hy b hb a.1 a.2 hend hmiss hhit)
   intro x hx y hy heq
+  have same := labels_at_depth (F j.1) (δ j.1) j.2 (W j) (fun z => J j z (N : ℂ)) K
+    hj.2 hdeepj hboundj x hx y hy heq
   obtain ⟨a, ha⟩ := hj.2 x hx
-  obtain ⟨b, hb⟩ := hj.2 y hy
-  have hab : a = b := by
-    rcases lt_trichotomy (_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T a) (_root_.«Specs».«YeChenExp».«LCompetition».«competitionEntryKey» T b) with h | h | h
-    · exact (noEarlierCollision hx hy ha hb heq h).elim
-    · exact competitionEntryKey_injective T h
-    · exact (noEarlierCollision hy hx hb ha heq.symm h).elim
-  subst b
-  refine ⟨ha.trans hb.symm, ?_⟩
+  have hb := same.symm.trans ha
+  refine ⟨same, ?_⟩
   have hxchart := hchartj x hx a ha
   have hychart := hchartj y hy a hb
   have hxlocal := hlocalj x hx a ha

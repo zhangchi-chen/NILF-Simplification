@@ -276,11 +276,66 @@ private theorem rotate_translation {ι : Type*} {F : Filter ι} {B : ι → ℂ 
   have heq : z - v / ξ = (ξ * z - v) / ξ := by field_simp
   rwa [heq, dist_eq_norm, ← sub_div, norm_div, hξ, div_one, ← dist_eq_norm]
 
+private theorem gap_in_row {L : Filter ℕ} {a : ℕ → ℂ} {Y : ℕ → ℕ → ℂ}
+    {p T : ℕ → ℕ} {w : ℂ} {s ε : ℝ} (hs : 0 < s) (hε : 0 < ε)
+    (ha : Tendsto a L (𝓝 w))
+    (hd : Tendsto (fun n => ‖Y n (p n) - a n‖) L (𝓝 s))
+    (hmin : ∀ᶠ n in L, ∀ i, 1 ≤ i → i < T n →
+      ‖Y n (p n) - a n‖ ≤ ‖Y n i - a n‖) :
+    ∀ᶠ n in L, ∀ i, 1 ≤ i → i < T n →
+      (1 - ε) * s ≤ ‖Y n i - a n‖ ∧ (1 - ε) * s ≤ ‖Y n i - w‖ := by
+  have hp : 0 < ε * s / 2 := half_pos (mul_pos hε hs)
+  filter_upwards [hd.eventually_const_lt (sub_lt_self s hp),
+    Metric.tendsto_nhds.mp ha _ hp, hmin] with n h hn hleast i hi hiT
+  rw [dist_eq_norm] at hn
+  have hlow := h.trans_le (hleast i hi hiT)
+  have ht := norm_sub_le (Y n i - w) (a n - w)
+  rw [sub_sub_sub_cancel_right] at ht
+  constructor <;> linarith only [hp, hlow, hn, ht]
+
 set_option maxHeartbeats 800000 in
-/-- The consecutive-record translations from the two upstream propositions. -/
-theorem consecutiveRecordTranslations_conditional
+private theorem record_axes
     (widths : positiveWidthsZeroInfimum_type) (records : consecutiveReturnRecords_type) :
-    consecutiveRecordTranslations_type := by
+  ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
+    MRegime.MRegime c μ → PuzzleBoundary c Γ → IsScale U r →
+    FirstEntrySource c Γ μ E → IsEntryRadius c U r α →
+    IsEntryDistributionLimit c U r α E ν →
+    ∀ (m : ℕ) {w : ℂ} {x : ℕ → ℂ},
+      IsMarkedEntrySequence c U r α E ν w x →
+      ∀ V : FreeUltrafilter,
+      let F := jointFilter (freeFilter V) (freeFilter U)
+      let Q n := orbitFirstEntryTime c r α n (x n)
+      let a n := rescaledFirstEntry c r α n (x n)
+      let y n j := CPuzzleDef.lagPoint c (x n) (Q n) j
+      let Y n j := rescaledLagPoint c (x n) (r n) (Q n) j
+      let Δ n j := ‖Y n j - a n‖
+      ∃ (p T : ℕ × ℕ → ℕ) (s : ℕ → ℝ) (ξ : ℂ) (β : ℝ),
+        (∀ h, (fun n => p (h, n)) ∈ effectiveTimes c U r ∧
+          (fun n => T (h, n)) ∈ effectiveTimes c U r ∧
+          ∀ᶠ n in freeFilter U,
+            1 ≤ p (h, n) ∧ p (h, n) < T (h, n) ∧ T (h, n) ≤ Q n ∧
+            (∀ j, 1 ≤ j → j < p (h, n) → Δ n (p (h, n)) < Δ n j) ∧
+            (∀ j, 1 ≤ j → j < T (h, n) → Δ n (T (h, n)) < Δ n j ∧
+              Δ n (p (h, n)) ≤ Δ n j)) ∧
+        (∀ h, 0 < s h ∧
+          Tendsto (fun n => Δ n (p (h, n))) (freeFilter U) (𝓝 (s h))) ∧
+        Tendsto s atTop (𝓝 0) ∧
+        (let e (k : ℕ × ℕ) := CWidthDef.relativeWidth c Γ (x k.2) (Q k.2) m (T k)
+         Tendsto (fun k => (Exp.b c (T k)).toReal / r k.2) F (𝓝 0) ∧
+         Tendsto e F (𝓝 0) ∧ Tendsto (fun k => s k.1 / e k) F (𝓝 0)) ∧
+        (ξ = w / (α : ℂ) ∨ ξ = -(w / (α : ℂ))) ∧ β ∈ Icc (0 : ℝ) 1 ∧
+        ‖ξ‖ = 1 ∧
+        (let B (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) (z : ℂ) :=
+           (Scales.rescaledIterate c r (fun _ => j k) k.2
+             (w + (s k.1 : ℂ) * z) - w) / (s k.1 : ℂ)
+         TendstoLocallyUniformlyOn (B p) (fun z => z - (-(ξ * Complex.I))) F univ ∧
+         TendstoLocallyUniformlyOn (B T) (fun z => z - ξ * (Complex.I * (β : ℂ))) F univ ∧
+         Tendsto (fun k => recordCoordinate (r k.2) (s k.1) w ξ (y k.2 (T k)))
+           F (𝓝 (Complex.I * (β : ℂ)))) ∧
+        ∀ ε > (0 : ℝ), ∀ᶠ k in F, ∀ j ≤ T k,
+          α - ε * s k.1 ≤ ‖Y k.2 j‖ ∧
+          α - ε * s k.1 ≤ ‖Scales.rescaledIterate c r (fun _ => j) k.2 w‖ := by
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark V
   let F := jointFilter (freeFilter V) (freeFilter U)
   let J := jointUltrafilter V.1 U.1
@@ -306,7 +361,7 @@ theorem consecutiveRecordTranslations_conditional
     change ‖(Exp.f c)^[Q n] (x n) / (r n : ℂ)‖ ≤ α
     rw [norm_div, Complex.norm_of_nonneg (hr.1 n).le, div_le_iff₀ (hr.1 n)]
     exact hh.1.2
-  obtain ⟨H, hH, p, T, s, hrepeat, hrow, hs, hs0, he, hWp, hWT, hgap⟩ :=
+  obtain ⟨H, hH, p, T, s, hrepeat, hrow, hs, hs0, he, hWp, hWT, _⟩ :=
     records hreg hΓ hr hE hα hν m hmark V
   have htimes : ∀ᶠ k in F, 1 ≤ p k ∧ p k < T k ∧ T k ≤ Q k.2 ∧
       Δ k.2 (T k) ≤ Δ k.2 (p k) :=
@@ -494,6 +549,33 @@ theorem consecutiveRecordTranslations_conditional
   obtain ⟨ξ, β, hξ, hnξ, hβ, hvξ, hv'ξ⟩ :=
     oriented_tangent hα0 hw hvnorm hv'norm ht ht' hsep
   have hξ0 : ξ ≠ 0 := by intro h; simp [h] at hnξ
+  have hv'div : v' / ξ = Complex.I * (β : ℂ) := by rw [hv'ξ]; field_simp
+  refine ⟨p, T, s, ξ, β, ?_, fun h => ⟨(hs h).1, (hs h).2.1⟩, hs0, he, hξ, hβ,
+    hnξ, ⟨?_, ?_, ?_⟩, hmod⟩
+  · intro h
+    refine ⟨(hrow h).1, (hrow h).2.1, ?_⟩
+    exact (hrow h).2.2.mono fun n hn =>
+      ⟨hn.1, hn.2.1, hn.2.2.1, hn.2.2.2.2.2, fun j hj hjT =>
+        ⟨hn.2.2.2.1.trans_lt (hn.2.2.2.2.1 j hj hjT).1, (hn.2.2.2.2.1 j hj hjT).2⟩⟩
+  · simpa only [hvξ] using hBp
+  · simpa only [hv'ξ] using hBT
+  · change Tendsto (fun k => (Y k.2 (T k) - w) / ((s k.1 : ℂ) * ξ)) F
+      (𝓝 (Complex.I * (β : ℂ)))
+    simpa only [div_div, hv'div] using (hpast T v' hv').div_const ξ
+
+/-- The consecutive-record translations from the two upstream propositions. -/
+theorem consecutiveRecordTranslations_conditional
+    (widths : positiveWidthsZeroInfimum_type) (records : consecutiveReturnRecords_type) :
+    consecutiveRecordTranslations_type := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark V
+  let F := jointFilter (freeFilter V) (freeFilter U)
+  let Q n := orbitFirstEntryTime c r α n (x n)
+  let Y n j := rescaledLagPoint c (x n) (r n) (Q n) j
+  obtain ⟨p, T, s, ξ, β, htimes, hs, hs0, he, hξ, hβ, hnξ, ⟨hBp, hBT, hyT⟩, hmod⟩ :=
+    record_axes widths records hreg hΓ hr hE hα hν m hmark V
+  have hξ0 : ξ ≠ 0 := by intro h; simp [h] at hnξ
+  let B (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) (z : ℂ) :=
+    (Scales.rescaledIterate c r (fun _ => j k) k.2 (w + (s k.1 : ℂ) * z) - w) / (s k.1 : ℂ)
   have hM (j : ℕ × ℕ → ℕ) (z : ℂ)
       (hh : TendstoLocallyUniformlyOn (B j) (fun t => t - z) F univ) :
       TendstoLocallyUniformlyOn
@@ -503,32 +585,17 @@ theorem consecutiveRecordTranslations_conditional
     convert rotate_translation hnξ hh using 1
     funext k t
     simp only [B, recordCoordinate, L234.recordChart, Scales.rescaledIterate, div_div, mul_assoc]
-  have hvdiv : v / ξ = -Complex.I := by rw [hvξ]; field_simp
-  have hv'div : v' / ξ = Complex.I * (β : ℂ) := by rw [hv'ξ]; field_simp
-  refine ⟨p, T, s, ξ, β, ?_, fun h => ⟨(hs h).1, (hs h).2.1⟩, hs0, he, hξ, hβ,
-    ⟨?_, ?_, ?_⟩, ?_, hmod⟩
-  · intro h
-    refine ⟨(hrow h).1, (hrow h).2.1, ?_⟩
-    exact (hrow h).2.2.mono fun n hn =>
-      ⟨hn.1, hn.2.1, hn.2.2.1, hn.2.2.2.2.2, fun j hj hjT =>
-        ⟨hn.2.2.2.1.trans_lt (hn.2.2.2.2.1 j hj hjT).1, (hn.2.2.2.2.1 j hj hjT).2⟩⟩
-  · simpa only [hvdiv, sub_neg_eq_add] using hM p v hBp
-  · simpa only [hv'div] using hM T v' hBT
-  · change Tendsto (fun k => (Y k.2 (T k) - w) / ((s k.1 : ℂ) * ξ)) F
-      (𝓝 (Complex.I * (β : ℂ)))
-    simpa only [div_div, hv'div] using (hpast T v' hv').div_const ξ
+  refine ⟨p, T, s, ξ, β, htimes, hs, hs0, he, hξ, hβ, ⟨?_, ?_, hyT⟩, ?_, hmod⟩
+  · have hv : -(ξ * Complex.I) / ξ = -Complex.I := by field_simp
+    simpa only [hv, sub_neg_eq_add] using hM p (-(ξ * Complex.I)) hBp
+  · have hv : ξ * (Complex.I * (β : ℂ)) / ξ = Complex.I * (β : ℂ) := by field_simp
+    simpa only [hv] using hM T (ξ * (Complex.I * (β : ℂ))) hBT
   · intro ε hε
-    have hoε := Metric.tendsto_nhds.mp ho (ε / 2) (by positivity)
-    filter_upwards [hgap (ε / 2) (by positivity), hoε] with k hg ho' j hj hjT
-    have hh := hg j hj hjT
-    have ha' : ‖a k.2 - w‖ ≤ (ε / 2) * s k.1 := by
-      rw [dist_zero_right, norm_div, Complex.norm_of_nonneg (hs k.1).1.le,
-        div_lt_iff₀ (hs k.1).1] at ho'
-      exact ho'.le
-    have ht := norm_sub_le (Y k.2 j - w) (a k.2 - w)
-    rw [sub_sub_sub_cancel_right] at ht
-    change Δ k.2 j ≤ ‖Y k.2 j - w‖ + ‖a k.2 - w‖ at ht
-    refine ⟨?_, ?_⟩ <;> nlinarith only [hh, ht, ha', mul_pos hε (hs k.1).1]
+    apply on_rows
+    intro j
+    exact gap_in_row (Y := Y) (p := fun n => p (j,n)) (T := fun n => T (j,n))
+      (hs j).1 hε hmark.2.2 (hs j).2
+      ((htimes j).2.2.mono fun _ hn i hi hiT => (hn.2.2.2.2 i hi hiT).2)
 
 end YeChenExp
 

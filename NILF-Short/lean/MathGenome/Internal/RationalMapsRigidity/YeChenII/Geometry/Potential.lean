@@ -3,6 +3,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.KernelSeries
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Uniform
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Jordan
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch14.CanonicalGreen
 import Mathlib.Topology.UniformSpace.LocallyUniformConvergence
 import Mathlib.Analysis.Normed.Module.Ball.Homeomorph
@@ -378,7 +379,7 @@ private theorem spherical_disk_cover (a : S) {r : ℝ} (hr : 0 < r)
     simpa only [mul_zero] using h0
 
 private theorem disk_green_fiber {V : Set S} {p : ℂ → S}
-    (hp : IsPlaneSphereHolomorphicCover unitDisk V p) (hi : Injective p)
+    (hp : IsPlaneSphereHolomorphicCover unitDisk V p) (hi : InjOn p unitDisk)
     {x : S} (hx : x ∈ V) :
     HasSphereGreen V x ∧ ∀ {z w : ℂ}, z ∈ unitDisk → p z = x → w ∈ unitDisk →
       p w ≠ x → sphereGreen V x (p w) = diskGreen z w := by
@@ -386,15 +387,17 @@ private theorem disk_green_fiber {V : Set S} {p : ℂ → S}
   obtain ⟨z, hz, hzx⟩ := cover_has_preimage hp hx
   let a : PoleFiber p x := ⟨z, hz, hzx⟩
   let : Unique (PoleFiber p x) :=
-    ⟨⟨a⟩, fun b => Subtype.ext (hi (b.property.2.trans hzx.symm))⟩
+    ⟨⟨a⟩, fun b => Subtype.ext (hi b.property.1 hz (b.property.2.trans hzx.symm))⟩
   obtain ⟨w, hw, hwx⟩ : ∃ w ∈ unitDisk, p w ≠ x := by
     by_cases h : p 0 = x
-    · refine ⟨(1 / 2 : ℝ), ?_, fun e => ?_⟩
-      · change dist ((↑(1 / 2 : ℝ) : ℂ)) 0 < 1
+    · have hw : ((↑(1 / 2 : ℝ)) : ℂ) ∈ unitDisk := by
+        change dist ((↑(1 / 2 : ℝ) : ℂ)) 0 < 1
         rw [dist_zero_right, Complex.norm_real, Real.norm_eq_abs]
         norm_num
-      · have he : ((↑(1 / 2 : ℝ)) : ℂ) = 0 := hi (e.trans h.symm)
-        norm_num at he
+      refine ⟨_, hw, fun e => ?_⟩
+      have he : ((↑(1 / 2 : ℝ)) : ℂ) = 0 :=
+        hi hw (mem_ball_self one_pos) (e.trans h.symm)
+      norm_num at he
     · exact ⟨0, mem_ball_self one_pos, h⟩
   have hV : IsConnected V := by
     have hImage : p '' unitDisk = V :=
@@ -409,13 +412,13 @@ private theorem disk_green_fiber {V : Set S} {p : ℂ → S}
   rw [hs t ht htx]
   exact tsum_eq_single (f := fun j : PoleFiber p x => diskGreen j.val t)
     (⟨b, hb, hbx⟩ : PoleFiber p x)
-    (fun j hj => (hj (Subtype.ext (hi (j.property.2.trans hbx.symm)))).elim)
+    (fun j hj => (hj (Subtype.ext (hi j.property.1 hb (j.property.2.trans hbx.symm)))).elim)
 
 theorem sphericalDiskGreen : PotentialSpec.sphericalDiskGreen := by
   intro a r hr hr'
   obtain ⟨p, hp, hi, hzero, hdist⟩ := spherical_disk_cover a hr hr'
   have haz : a ∈ sphericalDisk a r := hzero ▸ cover_maps hp (mem_ball_self one_pos)
-  obtain ⟨hex, hf⟩ := disk_green_fiber hp hi haz
+  obtain ⟨hex, hf⟩ := disk_green_fiber hp hi.injOn haz
   refine ⟨hex, fun y hy => ?_⟩
   obtain ⟨w, hw, rfl⟩ := cover_has_preimage hp hy.1
   have hne : w ≠ 0 := fun e => hy.2 (e.symm ▸ hzero)
@@ -475,10 +478,108 @@ theorem sphereGreenInDisk : PotentialSpec.sphereGreenInDisk := by
     exact ⟨b, fun h => hb (hsub h), c, fun h => hc (hsub h), d, fun h => hd (hsub h),
       hbc, hbd, hcd⟩)
   obtain ⟨p, hp, hi, _, _⟩ := spherical_disk_cover a hr hr'
-  exact (sphereGreenMonotone hHyper hsub hx (disk_green_fiber hp hi (hsub hx)).1).1
+  exact (sphereGreenMonotone hHyper hsub hx (disk_green_fiber hp hi.injOn (hsub hx)).1).1
 
 
 open private locally_path_connected from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.PathSpace
+open private complement_component_connected
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Jordan
+
+private theorem simply_disk_green {W : Set S} (hw : IsOpen W) (hs : IsSimplyConnected W)
+    {p : ℂ → S} (hp : IsPlaneSphereHolomorphicCover unitDisk W p)
+    {a : S} (ha : a ∈ W) (hp0 : p 0 = a) :
+    HasSphereGreen W a ∧ ∀ b ∉ W, Tendsto (sphereGreen W a) (𝓝 b) (𝓝 0) := by
+  obtain ⟨hm, hsur, hcov⟩ := hp.2.2.1
+  let P : unitDisk → W := fun z => ⟨p z, hm z.property⟩
+  let : LocallyPathConnectedSpace W := locally_path_connected hw
+  let : SimplyConnectedSpace W := hs
+  let : SimplyConnectedSpace unitDisk := Lift.unitDisk_simplyConnected
+  let u : unitDisk := ⟨0, mem_ball_self one_pos⟩
+  obtain ⟨g, ⟨hg, hpg⟩, _⟩ :=
+    Lift.pointed_lift (p := P) ⟨hsur, hcov⟩ (ContinuousMap.id W) (P u) u rfl
+  have heq : (g : W → unitDisk) ∘ P = id :=
+    hcov.eq_of_comp_eq (g.continuous.comp hcov.continuous) continuous_id
+      (funext fun z => congr_fun hpg (P z)) u hg
+  have hi : InjOn p unitDisk := by
+    intro y hy z hz he
+    have hyz : P ⟨y, hy⟩ = P ⟨z, hz⟩ := Subtype.ext he
+    exact congrArg Subtype.val
+      (((congr_fun heq ⟨y, hy⟩).symm.trans (congrArg g hyz)).trans (congr_fun heq ⟨z, hz⟩))
+  obtain ⟨hgreen, hf⟩ := disk_green_fiber hp hi ha
+  refine ⟨hgreen, ?_⟩
+  intro b hb
+  apply Metric.tendsto_nhds.mpr
+  intro ε hε
+  obtain ⟨r, hr, hr1, hbound⟩ := Harmonic.diskGreenBoundary 0 (mem_ball_self one_pos) ε hε
+  have hsub : closedBall (0 : ℂ) r ⊆ unitDisk := closedBall_subset_ball hr1
+  have hk : IsCompact (p '' closedBall (0 : ℂ) r) :=
+    (isCompact_closedBall (0 : ℂ) r).image_of_continuousOn
+      (fun z hz => (hp.1.2 z (hsub hz)).1.continuousWithinAt)
+  have hout : b ∉ p '' closedBall (0 : ℂ) r := by
+    rintro ⟨z, hz, rfl⟩
+    exact hb (hm (hsub hz))
+  filter_upwards [hk.isClosed.isOpen_compl.mem_nhds hout] with y hy
+  by_cases hyW : y ∈ W
+  · obtain ⟨w, hw, rfl⟩ := cover_has_preimage hp hyW
+    have hwr : r < ‖w‖ := lt_of_not_ge fun h =>
+      hy ⟨w, by simpa only [mem_closedBall, dist_zero_right] using h, rfl⟩
+    have hne : p w ≠ a := fun h =>
+      hy ⟨0, mem_closedBall_self hr.le, hp0.trans h.symm⟩
+    rw [Real.dist_eq, sub_zero, hf (mem_ball_self one_pos) hp0 hw hne]
+    exact hbound w hw hwr
+  · have he : sphereGreen W a y = 0 := sphereGreen_eq_zero
+      (fun h => hyW (connectedComponentIn_subset W a h.1))
+    rwa [he, dist_self]
+
+private theorem omitted_by_continuum {C U : Set S} (hc : IsConnected C)
+    (hpair : ∃ x ∈ C, ∃ y ∈ C, x ≠ y) (hout : C ⊆ Uᶜ) :
+    LoopSeparationSpec.OmitsThree U := by
+  obtain ⟨x, hx, y, hy, hxy⟩ := hpair
+  have hcov : C ⊆ ({x} : Set S)ᶜ ∪ ({y} : Set S)ᶜ := by
+    intro z _
+    by_cases h : z = x
+    · exact Or.inr (show z ≠ y from h.trans_ne hxy)
+    · exact Or.inl h
+  obtain ⟨z, hz, hzx, hzy⟩ := hc.isPreconnected _ _
+    isClosed_singleton.isOpen_compl isClosed_singleton.isOpen_compl hcov
+    ⟨y, hy, hxy.symm⟩ ⟨x, hx, hxy⟩
+  exact ⟨x, hout hx, y, hout hy, z, hout hz, hxy,
+    (show z ≠ x from hzx).symm, (show z ≠ y from hzy).symm⟩
+
+private theorem green_at_continuum {V C : Set S} (ho : IsOpen V) {a : S} (ha : a ∈ V)
+    (hclosed : IsClosed C) (hc : IsConnected C) (hpair : ∃ x ∈ C, ∃ y ∈ C, x ≠ y)
+    (hout : C ⊆ Vᶜ) :
+    HasSphereGreen V a ∧ ∀ b ∈ C, Tendsto (sphereGreen V a) (𝓝 b) (𝓝 0) := by
+  let : LocallyConnectedSpace S := sphere_locallyConnected
+  let W := connectedComponentIn Cᶜ a
+  have hVC : V ⊆ Cᶜ := fun _ hv ht => hout ht hv
+  have hCW : C ⊆ Wᶜ := fun _ ht hw => connectedComponentIn_subset Cᶜ a hw ht
+  have hWo : IsOpen W := hclosed.isOpen_compl.connectedComponentIn
+  have hWc : IsConnected W := isConnected_connectedComponentIn_iff.mpr (hVC ha)
+  have haW : a ∈ W := mem_connectedComponentIn (hVC ha)
+  have hcomp := complement_component_connected hclosed hc a
+  have hsc := (sphere_simply_connected_iff W hWo hWc (nonempty_compl.mp hcomp.nonempty)).mpr hcomp
+  have hW := isHyperbolic_of_omitsThree W hWo (omitted_by_continuum hc hpair hCW)
+  obtain ⟨p, _, hp, hp0⟩ := hW.2 a haW
+  have he := hWc.isPreconnected.connectedComponentIn haW
+  rw [he] at hp
+  obtain ⟨hG, hzero⟩ := simply_disk_green hWo hsc hp haW hp0
+  have hleast : IsSphereLeastPositiveGreen W a (sphereGreen W a) := by
+    simpa only [he] using sphereGreen_isLeast hG
+  have hGC : HasSphereGreen Cᶜ a := ⟨hclosed.isOpen_compl, hVC ha, _, hleast⟩
+  have hv := isHyperbolic_of_omitsThree V ho (omitted_by_continuum hc hpair hout)
+  obtain ⟨hex, hmono⟩ := sphereGreenMonotone hv hVC ha hGC
+  have hup (z : S) : sphereGreen V a z ≤ sphereGreen W a z := by
+    apply (hmono z).trans
+    by_cases hz : z ∈ W \ {a}
+    · exact (sphereGreen_eqOn_of_isLeast hGC hleast hz).le
+    · have h : GreenSpec.sphereGreen Cᶜ a z = 0 := sphereGreen_eq_zero hz
+      rw [h]
+      exact green_nonnegative W a z
+  exact ⟨hex, fun b hb =>
+    tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (hzero b (hCW hb))
+      (Eventually.of_forall (green_nonnegative V a)) (Eventually.of_forall hup)⟩
+
 open private chart_mem harmonicAt_of_mem
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Harmonic
 open private coordinate_exists coordinate_open coordinate_inverse_continuous coordinate_continuousAt

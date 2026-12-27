@@ -159,70 +159,13 @@ private theorem nonzero_character_injective {C : Set ℂ} {Γ : AffinePermGroup}
   exact Subtype.ext ((orbit_probe hΓ t.property hneq).self_of_nhds _ g.property comm hfix)
 
 
-open private RadialUnitValues radial_disk_dense radial_disk_automorphism
-  diskPhi_boundary circleMap_mem_disk eventually_positive_lt_one
+open private RadialNorm radial_disk_range circleMap_mem_disk eventually_positive_lt_one
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInnerDisk
 open private radial_nt from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Fiber
-open private circle_mem_iff from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
-
-private theorem radial_log_limit {L : ℝ → ℂ} {w : ℂ}
-    (hc : ContinuousOn L (Ioo 0 1)) (hw : ‖w‖ = 1)
-    (he : Tendsto (Complex.exp ∘ L) (𝓝[<] 1) (𝓝 w)) :
-    ∃ l : ℂ, l.re = 0 ∧ Tendsto L (𝓝[<] 1) (𝓝 l) := by
-  have hw₀ : w ≠ 0 := norm_ne_zero_iff.mp (by rw [hw]; norm_num)
-  let U := fun t => Complex.exp (L t) / w
-  have hu : Tendsto U (𝓝[<] 1) (𝓝 1) := by
-    simpa only [Function.comp_apply, div_self hw₀] using he.div_const w
-  have hs : ∀ᶠ t : ℝ in 𝓝[<] 1, (0 < t ∧ t < 1) ∧ U t ∈ Complex.slitPlane :=
-    eventually_positive_lt_one.and
-      (hu.eventually (Complex.isOpen_slitPlane.mem_nhds Complex.one_mem_slitPlane))
-  obtain ⟨s, hs₁, htail⟩ := mem_nhdsLT_iff_exists_Ioo_subset.mp hs
-  have hL : ContinuousOn L (Ioo s 1) := hc.mono (fun _ ht => (htail ht).1)
-  have hU : ContinuousOn U (Ioo s 1) :=
-    (Complex.continuous_exp.comp_continuousOn hL).div_const w
-  let B := fun t => Complex.log (U t) + Complex.log w
-  have hB : ContinuousOn B (Ioo s 1) :=
-    (hU.clog (fun _ ht => (htail ht).2)).add continuousOn_const
-  have hexp : EqOn (Complex.exp ∘ L) (Complex.exp ∘ B) (Ioo s 1) := by
-    intro t ht
-    simp only [Function.comp_apply, B, Complex.exp_add]
-    rw [Complex.exp_log (Complex.slitPlane_ne_zero (htail ht).2), Complex.exp_log hw₀]
-    exact (div_mul_cancel₀ _ hw₀).symm
-  obtain ⟨n, hn⟩ := constant_log_difference isPreconnected_Ioo hL hB hexp
-  have hlog : ContinuousAt Complex.log 1 :=
-    (show ContinuousAt (fun z : ℂ => z) 1 from continuousAt_id).clog Complex.one_mem_slitPlane
-  have hlim : Tendsto B (𝓝[<] 1) (𝓝 (Complex.log w)) := by
-    simpa [B, Function.comp_def] using (hlog.tendsto.comp hu).add_const (Complex.log w)
-  refine ⟨Complex.log w + (n : ℂ) * period, ?_, ?_⟩
-  · simp [Complex.log_re, hw, period, Complex.mul_re, Complex.mul_im]
-  · apply (hlim.add_const ((n : ℂ) * period)).congr'
-    filter_upwards [Ioo_mem_nhdsLT hs₁] with t ht
-    simpa only [add_comm] using (eq_add_of_sub_eq (hn t ht)).symm
 
 private def halfPlane : Set ℂ := {w | 0 < w.re}
 private def diskCoordinate (w : ℂ) : ℂ := (w - 1) / (w + 1)
 private def halfPlaneCoordinate := SchwarzSpec.halfPlaneFromDisk 0 Complex.I
-
-private theorem diskCoordinate_denominator {w : ℂ} (hw : 0 ≤ w.re) : w + 1 ≠ 0 := by
-  intro h
-  have hh := congrArg Complex.re h
-  simp at hh
-  linarith
-
-private theorem norm_add_sq_sub_norm_sub_sq (w : ℂ) :
-    ‖w + 1‖ ^ 2 - ‖w - 1‖ ^ 2 = 4 * w.re := by
-  simp only [Complex.sq_norm, Complex.normSq_apply, Complex.add_re, Complex.sub_re,
-    Complex.add_im, Complex.sub_im, Complex.one_re, Complex.one_im]
-  ring
-
-private theorem diskCoordinate_boundary {w : ℂ} (hw : w.re = 0) :
-    ContinuousAt diskCoordinate w ∧ ‖diskCoordinate w‖ = 1 := by
-  have hd := diskCoordinate_denominator hw.ge
-  refine ⟨ContinuousAt.div (by fun_prop) (by fun_prop) hd, ?_⟩
-  have hh := norm_add_sq_sub_norm_sub_sq w
-  rw [hw] at hh
-  have he : ‖w - 1‖ = ‖w + 1‖ := by nlinarith [norm_nonneg (w - 1), norm_nonneg (w + 1)]
-  rw [diskCoordinate, norm_div, he, div_self (norm_ne_zero_iff.mpr hd)]
 
 private theorem coordinatePair :
     BiholomorphicPair halfPlane unitDisk diskCoordinate halfPlaneCoordinate := by
@@ -318,9 +261,9 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
     (hpres : ∀ g ∈ Γ, ∀ z ∈ C, F (g z) = F z)
     (htrans : ∀ z ∈ C, ∀ w ∈ C, F z = F w → ∃ g ∈ Γ, g z = w)
     {ψ φ : ℂ → ℂ} (hψ : BiholomorphicPair unitDisk C ψ φ)
-    (hb : ∀ᵐ θ : ℝ ∂volume, ∃ w ∈ unitCircle,
-      HiReflectionSpec.nontangentialLimit (fun z => F (ψ z) / (α : ℂ)) unitDisk
-        (HiRadialWeightSpec.radialPoint 1 θ) w)
+    (hb : ∀ᵐ θ : ℝ ∂volume, ∃ y : ℂ, α ≤ ‖y‖ ∧
+      HiReflectionSpec.nontangentialLimit (F ∘ ψ) unitDisk
+        (HiRadialWeightSpec.radialPoint 1 θ) y)
     {a : ℂ} (ha : a ∈ disk 0 α) (ha' : a ∉ F '' C) :
     ∃ M Mi Φ Φi : ℂ → ℂ, BiholomorphicPair (disk 0 α) unitDisk M Mi ∧ M a = 0 ∧
       BiholomorphicPair C halfPlane Φ Φi ∧ EqOn (M ∘ F) (fun z => Complex.exp (-Φ z)) C := by
@@ -354,29 +297,63 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
   have hQ : HolomorphicOn unitDisk Q :=
     ⟨hψ.1.1, fun z hz => (coordinatePair.1.2 _ (hΦm (hψ.2.2.1 hz))).comp z
       ((hΦ.2 _ (hψ.2.2.1 hz)).comp z (hψ.1.2 z hz))⟩
-  have hQb : RadialUnitValues Q := by
-    unfold RadialUnitValues
+  have hQb : ∀ a ∈ unitDisk, RadialNorm (DiskPhi a ∘ Q) := by
+    intro a ha
+    have p := D12Complex.DiskAutomorphisms.phi_biholomorphicPair a ha
+    let H := halfPlaneCoordinate ∘ D12Complex.DiskPhiInv a
+    have hH : ContinuousOn H unitDisk := fun z hz =>
+      ((coordinatePair.2.1.2 _ (p.2.2.2.1 hz)).comp z
+        (p.2.1.2 z hz)).continuousAt.continuousWithinAt
+    let E := fun z => Complex.exp (-(H z))
+    have hE : ContinuousOn E unitDisk :=
+      Complex.continuous_exp.comp_continuousOn hH.neg
+    have hED : MapsTo E unitDisk unitDisk := by
+      intro z hz
+      have hp : 0 < (H z).re := coordinatePair.2.2.2.1 (p.2.2.2.1 hz)
+      apply mem_ball_zero_iff.mpr
+      change ‖Complex.exp (-(H z))‖ < 1
+      rw [Complex.norm_exp, Real.exp_lt_one_iff, Complex.neg_re]
+      exact neg_lt_zero.mpr hp
+    let T := (fun z : ℂ => (α : ℂ) * z) ∘ D12Complex.DiskPhiInv b
+    have hT : ContinuousOn T unitDisk :=
+      fun z hz => (hM.2.1.2 z hz).continuousAt.continuousWithinAt
+    have he (z : ℂ) (hz : z ∈ unitDisk) :
+        (T ∘ E) (DiskPhi a (Q z)) = F (ψ z) := by
+      have hz' := hψ.2.2.1 hz
+      have e : E (DiskPhi a (Q z)) = M (F (ψ z)) := by
+        change Complex.exp (-halfPlaneCoordinate (D12Complex.DiskPhiInv a (DiskPhi a (Q z)))) = _
+        rw [p.2.2.2.2.1 (hQm hz)]
+        change Complex.exp (-halfPlaneCoordinate (diskCoordinate (Φ (ψ z)))) = _
+        rw [coordinatePair.2.2.2.2.1 (hΦm hz')]
+        simpa only [Φ, neg_neg, Function.comp_apply] using hLog _ hz'
+      exact (congrArg T e).trans (hM.2.2.2.2.1 (hm hz'))
+    unfold RadialNorm
     filter_upwards [ae_restrict_of_ae (s := Ioc (0 : ℝ) (2 * Real.pi)) hb] with θ hθ
     obtain ⟨w, hw, hwlim⟩ := hθ
-    obtain ⟨hc, hunit⟩ := diskPhi_boundary hb' (circle_mem_iff.mp hw)
-    let γ := fun t : ℝ => circleMap 0 t θ
-    have hγ : Continuous γ := by unfold γ circleMap; fun_prop
-    have hrad : Tendsto (fun t => F (ψ (γ t)) / (α : ℂ)) (𝓝[<] 1) (𝓝 w) := by
-      simpa [γ, HiRadialWeightSpec.radialPoint, circleMap, mul_comm] using radial_nt hwlim
-    let J := fun t => L (ψ (γ t))
-    have hJ : ContinuousOn J (Ioo 0 1) := by
-      intro t ht
-      have ht' : γ t ∈ unitDisk := circleMap_mem_disk ht.1.le ht.2 θ
-      exact (((hL.2 _ (hψ.2.2.1 ht')).continuousAt.comp
-        (hψ.1.2 _ ht').continuousAt).comp hγ.continuousAt).continuousWithinAt
-    have hexp : Tendsto (Complex.exp ∘ J) (𝓝[<] 1) (𝓝 (DiskPhi b w)) := by
-      apply (hc.tendsto.comp hrad).congr'
+    have hrad : Tendsto (fun t => F (ψ (circleMap 0 t θ)))
+        (𝓝[<] (1 : ℝ)) (𝓝 w) := by
+      simpa [Function.comp_def, HiRadialWeightSpec.radialPoint, circleMap, mul_comm]
+        using radial_nt hwlim
+    refine tendsto_order.2 ⟨?_, ?_⟩
+    · intro s hs
+      have hsub : Metric.closedBall (0 : ℂ) s ⊆ unitDisk :=
+        fun _ hz => mem_ball_zero_iff.mpr ((mem_closedBall_zero_iff.mp hz).trans_lt hs)
+      have hK := (isCompact_closedBall (0 : ℂ) s).image_of_continuousOn
+        ((hT.comp hE hED).mono hsub)
+      have hn : w ∈ ((T ∘ E) '' Metric.closedBall (0 : ℂ) s)ᶜ := by
+        rintro ⟨z, hz, e⟩
+        have hlt : ‖(T ∘ E) z‖ < α :=
+          mem_ball_zero_iff.mp (hM.2.2.2.1 (hED (hsub hz)))
+        exact (not_lt_of_ge hw) (e ▸ hlt)
+      filter_upwards [eventually_positive_lt_one, hrad.eventually
+        (hK.isClosed.isOpen_compl.mem_nhds hn)] with t ht hout
+      exact lt_of_not_ge fun h => hout ⟨_, mem_closedBall_zero_iff.mpr h,
+        he _ (circleMap_mem_disk ht.1.le ht.2 θ)⟩
+    · intro s hs
       filter_upwards [eventually_positive_lt_one] with t ht
-      exact (hLog _ (hψ.2.2.1 (circleMap_mem_disk ht.1.le ht.2 θ))).symm
-    obtain ⟨l, hl, hlim⟩ := radial_log_limit hJ hunit hexp
-    obtain ⟨hcd, hnd⟩ := diskCoordinate_boundary (w := -l) (by simp [hl])
-    exact ⟨diskCoordinate (-l), hnd, hcd.tendsto.comp hlim.neg⟩
-  have hdQ := radial_disk_dense Q hQ hQm hQb
+      exact (mem_ball_zero_iff.mp (p.2.2.1 (hQm
+        (circleMap_mem_disk ht.1.le ht.2 θ)))).trans hs
+  obtain ⟨hdQ, hfull⟩ := radial_disk_range Q hQ hQm hQb
   have hdΦ : halfPlane ⊆ closure (Φ '' C) := by
     intro w hw
     have hc : ContinuousAt halfPlaneCoordinate (diskCoordinate w) :=
@@ -406,7 +383,7 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
   have hΦi := lift_injective hC hψ hΓ hpres htrans hΦ hΦm hoΦ hdΦ hfiber
   have hQi : InjOn Q unitDisk := coordinatePair.2.2.2.2.1.injOn.comp
     (hΦi.comp hψ.2.2.2.2.1.injOn hψ.2.2.1) (hΦm.comp hψ.2.2.1)
-  obtain ⟨Qi, hQi'⟩ := radial_disk_automorphism Q ⟨hQ, hQi⟩ hQm hQb
+  obtain ⟨Qi, hQi'⟩ := hfull hQi
   let Ψ := ψ ∘ (Qi ∘ diskCoordinate)
   have hΨ := pair_comp (pair_comp (pair_symm hψ) hQi') (pair_symm coordinatePair)
   have hEq : EqOn (halfPlaneCoordinate ∘ (Q ∘ φ)) Φ C := by
@@ -430,17 +407,14 @@ open private FiberOrbits action_full_fiber orbits_of_fibers action_hyperbolic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
 open private sectors_of_orbits domain_of_pair affinePerm coefficientGroup
   coefficientGroup_discrete from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
-open private inner_from_sectors from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
+open private circle_mem_iff outer_from_sectors from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
 
 private theorem puncture_of_orbits :
     FiberOrbits → HiActionSpec.rescaledFiberGroup_geometry_type →
     (HiInnerSpec.rescaledFiberInner_type ∨ HiContinuationSpec.rescaledComponentRelationGap_type) →
     HiPunctureSpec.rescaledFiberPuncture_type := by
   intro fibers geometry source d f u h α hp h₀ hα a ha ha'
-  have inner : HiInnerSpec.rescaledFiberInner_type := by
-    rcases source with old | gap
-    · exact old
-    · exact inner_from_sectors fiberSectorBoundary gap (sectors_of_orbits geometry fibers)
   let C := h.positiveComponent α
   have hCsub : C ⊆ h.kernel ∩ h.F ⁻¹' disk 0 α := connectedComponentIn_subset _ _
   have hF : HolomorphicOn h.kernel h.F := hp.1.2.2.2.2.2.2.1.1
@@ -472,9 +446,19 @@ private theorem puncture_of_orbits :
     intro z hz w hw he
     obtain ⟨p, hp, hzw⟩ := hfib z hz w hw he
     exact ⟨affinePerm p.1 p.2 hp.1, ⟨p, hp, fun _ => rfl⟩, hzw⟩
-  exact puncture ((norm_nonneg _).trans_lt h₀) hC hsc
-    ⟨hC.2.1, fun z hz => hF.2 z (hCsub hz).1⟩ hm hΓ hpres htrans hψ'
-    (inner (h := h) α hp h₀ hα ψ φ hψ').2.2 ha ha'
+  refine puncture ((norm_nonneg _).trans_lt h₀) hC hsc
+    ⟨hC.2.1, fun z hz => hF.2 z (hCsub hz).1⟩ hm hΓ hpres htrans hψ' ?_ ha ha'
+  rcases source with old | gap
+  · filter_upwards [(old (h := h) α hp h₀ hα ψ φ hψ').2.2] with θ ht
+    obtain ⟨w, hw, hwlim⟩ := ht
+    have hpos : 0 < α := (norm_nonneg _).trans_lt h₀
+    have hn : (α : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hpos.ne'
+    refine ⟨w * (α : ℂ), ?_, fun M hM => ?_⟩
+    · simp [circle_mem_iff.mp hw, Complex.norm_real, Real.norm_eq_abs,
+        abs_of_pos hpos]
+    · simpa only [Function.comp_def, div_mul_cancel₀ _ hn] using (hwlim M hM).mul_const (α : ℂ)
+  · exact outer_from_sectors fiberSectorBoundary gap (sectors_of_orbits geometry fibers)
+      hp h₀ hα hψ'
 
 theorem rescaledFiberPuncture_conditional :
     HiActionSpec.rescaledFiberGroup_fibers_type →

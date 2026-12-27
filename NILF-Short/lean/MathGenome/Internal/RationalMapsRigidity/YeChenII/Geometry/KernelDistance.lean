@@ -22,7 +22,8 @@ local notation "disk" => DiskSpec.disk
 local notation "sphericalDist" => DiskSpec.sphericalDist
 open KernelDistanceSpec (PointedScales)
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
-open private half_le_arctan boundary_eq_infDist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
+open private half_le_arctan boundary_eq_infDist perfect_of_thick
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 
 attribute [local instance] sphericalSpace
 
@@ -207,7 +208,7 @@ private theorem scaled_bounded_triples {U : ℕ → Set S} {x : ℕ → S} {s : 
     intro V hV
     obtain ⟨n, rfl⟩ := hV
     exact ((thick_data h).1 n).1
-  have hperfect := (uniformlyThick_iff_uniformlyPerfect_complements hopen h.1.1).mp h.1
+  have hperfect := perfect_of_thick h.1
   obtain ⟨ρ, η, B, hρ, hη, hB, ht⟩ := uniformPerfect_scaledComplementTriples hopen hperfect
   obtain ⟨L, H, hL, hH, hcomp⟩ := (thick_data h).2
   have hsmall : ∀ᶠ n in atTop, s n < ρ / H :=

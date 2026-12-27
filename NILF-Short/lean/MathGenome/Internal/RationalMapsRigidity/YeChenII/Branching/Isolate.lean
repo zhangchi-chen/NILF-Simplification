@@ -161,37 +161,27 @@ private theorem locallyBoundedDiskLimit {ι : Type} (u : Ultrafilter ι) {F : ι
       DiskSpec.HolomorphicOn (disk 0 r) (F i) ∧ ∀ z ∈ disk 0 r, ‖F i z‖ ≤ B) :
     ∃ G : ℂ → ℂ, DiskSpec.HolomorphicOn unitDisk G ∧
       TendstoLocallyUniformlyOn u.toFilter dist (fun _ => unitDisk) F unitDisk G := by
-  classical
   let : u.toFilter.NeBot := u.neBot
-  let I := Set.Ioo (0 : ℝ) 1
-  have hex (r : I) : ∃ g : ℂ → ℂ, DiskSpec.HolomorphicOn (disk 0 r.val) g ∧
-      TendstoLocallyUniformlyOn u.toFilter dist (fun _ => disk 0 r.val) F (disk 0 r.val) g := by
-    obtain ⟨B, hB, hBd⟩ := hF r.val r.property.1 r.property.2
-    exact bounded_holomorphic_ultralimit u Metric.isOpen_ball F hB hBd
-  choose g hg using hex
-  have radius (z : ℂ) (hz : z ∈ unitDisk) : ∃ r : I, z ∈ disk 0 r.val := by
-    obtain ⟨r, hr, hr1, hz'⟩ := diskExhaustion (K := {z}) isCompact_singleton
-      (singleton_subset_iff.mpr hz)
-    exact ⟨⟨r, hr, hr1⟩, hz' (mem_singleton z)⟩
-  let G (z : ℂ) := if hz : z ∈ unitDisk then g (radius z hz).choose z else 0
-  have hEq (r : I) : EqOn G (g r) (disk 0 r.val) := by
-    intro z hz
-    have hzu : z ∈ unitDisk := Metric.ball_subset_ball r.property.2.le hz
-    rw [show G z = g (radius z hzu).choose z by simp only [G, dite_eq_left hzu]]
-    exact tendsto_nhds_unique
-      (eval_tendsto (hg _).2 (radius z hzu).choose_spec) (eval_tendsto (hg r).2 hz)
+  let G := fun z => limUnder u.toFilter (fun i => F i z)
+  have localLimit (r : ℝ) (hr : 0 < r) (hr1 : r < 1) :
+      ∃ g, DiskSpec.HolomorphicOn (disk 0 r) g ∧
+        TendstoLocallyUniformlyOn u.toFilter dist (fun _ => disk 0 r) F (disk 0 r) g ∧
+        EqOn G g (disk 0 r) := by
+    obtain ⟨B, hB, hBd⟩ := hF r hr hr1
+    obtain ⟨g, hg, hl⟩ := bounded_holomorphic_ultralimit u Metric.isOpen_ball F hB hBd
+    exact ⟨g, hg, hl, fun _ hz => (eval_tendsto hl hz).limUnder_eq⟩
   refine ⟨G, ⟨Metric.isOpen_ball, ?_⟩, fun K _ hKU => Eventually.of_forall fun _ => hKU, ?_⟩
   · intro z hz
-    obtain ⟨r, hr⟩ := radius z hz
-    apply ((hg r).1.2 z hr).congr_of_eventuallyEq
-    exact (show ∀ᶠ w in 𝓝 z, w ∈ disk 0 r.val from Metric.isOpen_ball.mem_nhds hr).mono
-      fun w hw => hEq r hw
+    obtain ⟨r, hr, hr1, hzr⟩ := diskExhaustion (K := {z}) isCompact_singleton
+      (singleton_subset_iff.mpr hz)
+    obtain ⟨g, hg, _, he⟩ := localLimit r hr hr1
+    have hv := hzr (mem_singleton z)
+    exact (hg.2 z hv).congr_of_eventuallyEq
+      (Filter.Eventually.mono (Metric.isOpen_ball.mem_nhds hv) fun _ hw => he hw)
   · intro K hK hKU ε hε
     obtain ⟨r, hr, hr1, hKr⟩ := diskExhaustion hK hKU
-    let t : I := ⟨r, hr, hr1⟩
-    exact ((hg t).2.2 K hK hKr ε hε).mono fun i hi z hz => by
-      rw [hEq t (hKr hz)]
-      exact hi z hz
+    obtain ⟨g, _, hl, he⟩ := localLimit r hr hr1
+    exact (hl.2 K hK hKr ε hε).mono fun i hi z hz => (he (hKr hz)).symm ▸ hi z hz
 
 /-- The identity germ identifies the two plane limits by analytic continuation. -/
 private theorem terminalLimitsAgree {ι : Type} {l : Filter ι} [l.NeBot]
@@ -289,32 +279,8 @@ private theorem rotationOfEventuallyProperLifts
   filter_upwards [hL.2 K hK hKU ε hε, he] with i hi hji z hz
   simpa only [Function.comp_apply, hji, id_eq] using hi z hz
 
-private theorem rotationImage {L G : ℂ → ℂ} {D : Set ℂ}
-    (hrot : ∃ c : ℂ, ‖c‖ = 1 ∧ EqOn L (fun z => c * z) unitDisk)
-    (hG : G '' unitDisk = D) :
-    (G ∘ L) '' unitDisk = D := by
-  obtain ⟨c, hc, he⟩ := hrot
-  have hc₀ : c ≠ 0 := by intro h; simp [h] at hc
-  have hL : L '' unitDisk = unitDisk := by
-    ext z
-    constructor
-    · rintro ⟨w, hw, rfl⟩
-      apply mem_ball_zero_iff.mpr
-      rw [he hw, norm_mul, hc, one_mul]
-      exact mem_ball_zero_iff.mp hw
-    · intro hz
-      refine ⟨z / c, ?_, ?_⟩
-      · exact mem_ball_zero_iff.mpr (by
-          rw [norm_div, hc, div_one]
-          exact mem_ball_zero_iff.mp hz)
-      · rw [he (mem_ball_zero_iff.mpr (by
-          rw [norm_div, hc, div_one]
-          exact mem_ball_zero_iff.mp hz))]
-        change c * (z / c) = z
-        rw [← mul_div_assoc, mul_div_cancel_left₀ _ hc₀]
-  change (fun z => G (L z)) '' unitDisk = D
-  rw [← image_image G L unitDisk, hL, hG]
-
+open private rotation_pair from
+  MathGenome.Internal.ComplexAnalysis.D12Complex.Ch06.DiskAutomorphisms
 /-- Central derivative bounds and univalence on each smaller disk yield a
 univalent compact-open limit on the full disk. -/
 private theorem univalentDiskLimit {ι : Type} (u : Ultrafilter ι) {Z : ι → ℂ → ℂ}
@@ -425,44 +391,7 @@ private theorem rescaledCover_deriv_lower {V : Set S} {P π : ℂ → S} {b : �
     b = ‖deriv Z 0‖ * ‖deriv g 0‖ := hnorm.symm
     _ ≤ ‖deriv Z 0‖ := mul_le_of_le_one_right (norm_nonneg _) hgder
 
-/-- The unnormalized terminal coordinate takes values in a bounded disk.
-Cauchy's estimate there, and convergence of the return derivative to one,
-give the upper bound independently of the Riemann map normalization. -/
-private theorem rescaledCover_deriv_upper {Z Q M : ℂ → ℂ} {B : ℝ}
-    (hz : DifferentiableAt ℂ Z 0) (hz0 : Z 0 = 0)
-    (hq : DiskSpec.HolomorphicOn unitDisk Q) (hB : ∀ z ∈ unitDisk, ‖Q z‖ ≤ B)
-    (hm : DifferentiableAt ℂ M 0) (hmder : 1 / 2 ≤ ‖deriv M 0‖)
-    (he : M ∘ Z =ᶠ[𝓝 (0 : ℂ)] Q) : ‖deriv Z 0‖ ≤ 4 * B := by
-  have h0 : (0 : ℂ) ∈ unitDisk := Metric.mem_ball_self zero_lt_one
-  have hqder : ‖deriv Q 0‖ ≤ 2 * B := by
-    simpa using Complex.norm_deriv_le_div_of_mapsTo_ball
-      (fun z hz' => (hq.2 z hz').differentiableWithinAt)
-      (fun z hz' => Metric.mem_closedBall.mpr <| by
-        rw [dist_eq_norm]
-        exact (norm_sub_le _ _).trans (by linarith [hB z hz', hB 0 h0]))
-      (show (0 : ℝ) < 1 from zero_lt_one)
-  have hMZ : HasDerivAt M (deriv M 0) (Z 0) := hz0.symm ▸ hm.hasDerivAt
-  have hcomp := hMZ.comp 0 hz.hasDerivAt
-  have hnorm := congrArg norm (hcomp.deriv.symm.trans he.deriv_eq)
-  rw [norm_mul] at hnorm
-  have hhalf := mul_le_mul_of_nonneg_right hmder (norm_nonneg (deriv Z 0))
-  linarith only [hhalf, hnorm, hqder]
-
 open D12Complex (DiskPhiInv)
-
-private theorem diskPhiInv_tendsto {ι : Type} {l : Filter ι} {a w : ι → ℂ}
-    {a₀ w₀ : ℂ} (ha₀ : a₀ ∈ unitDisk) (hw₀ : w₀ ∈ unitDisk)
-    (ha : Tendsto a l (𝓝 a₀)) (hw : Tendsto w l (𝓝 w₀)) :
-    Tendsto (fun i => DiskPhiInv (a i) (w i)) l (𝓝 (DiskPhiInv a₀ w₀)) := by
-  have hz : 1 + star a₀ * w₀ ≠ 0 := by
-    intro he
-    have h : star a₀ * w₀ = -1 := eq_neg_of_add_eq_zero_right he
-    have hnorm : ‖a₀‖ * ‖w₀‖ = 1 := by
-      simpa [norm_mul, Complex.norm_conj] using congrArg norm h
-    have hb : ‖a₀‖ * ‖w₀‖ < 1 := (mul_le_of_le_one_left (norm_nonneg _) (mem_ball_zero_iff.mp ha₀).le).trans_lt
-      (mem_ball_zero_iff.mp hw₀)
-    linarith
-  exact (hw.add ha).div (tendsto_const_nhds.add (ha.star.mul hw)) hz
 
 /-- Apply the supplied rotation theorem and transfer the limit back to the
 plane coordinates once the terminal disk has been conformally normalized. -/
@@ -507,25 +436,19 @@ private theorem returnOnTerminalDisk
   have hlmap : MapsTo l₀ unitDisk unitDisk := by
     intro z hz'
     have hbnd : ‖l₀ z‖ ≤ ‖z‖ := le_of_tendsto (eval_tendsto hLlim hz').norm <|
-      hL.mono fun i hi =>
-        Complex.norm_le_norm_of_mapsTo_ball (R := 1)
-          (fun w hw => (hi.1.2 w hw).differentiableWithinAt)
-          (hi.2.1.mono_right Metric.ball_subset_closedBall) hi.2.2.1 (mem_ball_zero_iff.mp hz')
+      hL.mono fun i hi => D12Complex.Schwarz.norm_le_norm _ hi.1 hi.2.1 hi.2.2.1 z hz'
     exact mem_ball_zero_iff.mpr (hbnd.trans_lt (mem_ball_zero_iff.mp hz'))
   let G₀ := G ∘ DiskPhiInv a₀
   have hpair := (diskAutomorphism_normalized a₀ ha₀).1
   have hGL : EqOn z₀ (G₀ ∘ l₀) unitDisk := by
     intro z hz'
-    have hlin := diskPhiInv_tendsto ha₀ (hlmap hz') ha (eval_tendsto hLlim hz')
-    have hwithin : Tendsto (fun i => DiskPhiInv (a i) (L i z)) u.toFilter
-        (𝓝[unitDisk] (DiskPhiInv a₀ (l₀ z))) := by
-      apply tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ hlin
-      have ha' := ha (Metric.isOpen_ball.mem_nhds ha₀)
-      filter_upwards [hL, ha'] with i hi hai
-      exact (diskAutomorphism_normalized (a i) hai).1.2.2.2.1 (hi.2.1 hz')
-    have hGLlim : Tendsto (fun i => G (DiskPhiInv (a i) (L i z))) u.toFilter _ :=
-      (show Tendsto G _ (𝓝 (G (DiskPhiInv a₀ (l₀ z)))) from
-        hGc _ (hpair.2.2.2.1 (hlmap hz'))).comp hwithin
+    have hw := eval_tendsto hLlim hz'
+    have hlin : Tendsto (fun i => DiskPhiInv (a i) (L i z)) u.toFilter
+        (𝓝 (DiskPhiInv a₀ (l₀ z))) :=
+      (hw.add ha).div (tendsto_const_nhds.add (ha.star.mul hw))
+        (D12Complex.DiskAutomorphisms.inverse_denominator_ne_zero a₀ ha₀ _ (hlmap hz'))
+    have hGLlim := (hGc.continuousAt
+      (Metric.isOpen_ball.mem_nhds (hpair.2.2.2.1 (hlmap hz')))).tendsto.comp hlin
     have hqG := (eval_tendsto hQlim hz').congr'
       (hL.mono fun i hi => (hi.2.2.2 hz').symm)
     exact (hql hz').trans (tendsto_nhds_unique hqG hGLlim)
@@ -534,16 +457,18 @@ private theorem returnOnTerminalDisk
     apply hz.2 hz' hw'
     rw [hGL hz', hGL hw']
     exact congrArg G₀ he
-  have hrot := rotationOfEventuallyProperLifts hrotation hgood hLlim ⟨hl, hli⟩
-  have hG₀ : G₀ '' unitDisk = D := by
-    have himg : DiskPhiInv a₀ '' unitDisk = unitDisk :=
-      hpair.2.2.2.1.image_subset.antisymm <| by
-        intro v hv
-        exact ⟨D12Complex.DiskPhi a₀ v, hpair.2.2.1 hv, hpair.2.2.2.2.1 hv⟩
-    change (fun z => G (DiskPhiInv a₀ z)) '' unitDisk = D
-    rw [← image_image G (DiskPhiInv a₀) unitDisk, himg, hGD]
-  have hzD : z₀ '' unitDisk = D :=
-    (hGL.image_eq).trans (rotationImage hrot hG₀)
+  obtain ⟨c, hc, he⟩ :=
+    rotationOfEventuallyProperLifts hrotation hgood hLlim ⟨hl, hli⟩
+  let J := DiskPhiInv a₀ ∘ (fun z : ℂ => c * z)
+  have hp := D12Complex.DiskAutomorphisms.biholomorphicPair_comp
+    (F := DiskPhiInv a₀) (G := D12Complex.DiskPhi a₀) (rotation_pair c hc)
+    ⟨hpair.2.1, hpair.1, hpair.2.2.2.1, hpair.2.2.1, hpair.2.2.2.2.2, hpair.2.2.2.2.1⟩
+  have him : J '' unitDisk = unitDisk := hp.2.2.1.image_subset.antisymm
+    (fun _ hy => ⟨_, hp.2.2.2.1 hy, hp.2.2.2.2.2 hy⟩)
+  have hzD : z₀ '' unitDisk = D := by
+    have heq : EqOn z₀ (G ∘ J) unitDisk := fun _ hx =>
+      (hGL hx).trans (congrArg G₀ (he hx))
+    rw [heq.image_eq, image_comp, him, hGD]
   rw [← hzD]
   apply returnOnLimitImage u.toFilter hz.1 hz.2 _ (fun r hr hr1 => (hZ r hr hr1).mono fun _ hi => hi.2)
     _ hEq
@@ -827,12 +752,13 @@ private theorem terminalCoverReturn
     (hR : 0 < R) (hD : AnalyticDisk D) (hD₀ : (0 : ℂ) ∈ D) (hB : 0 < B)
     (hDb : ∀ z ∈ D, ‖z‖ ≤ B)
     (hcharts : ∀ᶠ i in u.toFilter, y i ∈ (sphereCoordinate (c i)).source ∧ 0 < s i)
-    (hT : ∀ᶠ i in u.toFilter, DiskSpec.SphereHolomorphicOn univ (f i)^[h i])
+    (ξ : ℂ)
     (hshrink : ∀ r : ℝ, 0 < r → r < 1 → ∀ᶠ i in u.toFilter,
       sphericalDiam (π i '' Metric.closedBall 0 r) < Real.pi / 4)
     (hπinj : ∀ r : ℝ, 0 < r → r < 1 → ∀ᶠ i in u.toFilter, InjOn (π i) (disk 0 r)) :
     let P := fun i => A (c i) (phase i) (y i) (s i)
     let M := fun i => chartPrefix (f i) (P i) univ (h i)
+    (∀ᶠ i in u.toFilter, (f i)^[h i] (P i ξ) ∉ P i '' D) →
     (∀ᶠ i in u.toFilter, ChartReturnOn (f i) (h i) (P i) (M i) univ (disk 0 R)) →
     (∀ᶠ i in u.toFilter, V i = connectedComponentIn ((f i)^[h i] ⁻¹' (P i '' D)) (y i) ∧
       IsProperAnalyticBoundaryMap (V i) (P i '' D) ((f i)^[h i]) ∧
@@ -843,7 +769,7 @@ private theorem terminalCoverReturn
       (fun i => chartPrefixDomain (f i) (P i) univ (h i)) M D id := by
   classical
   let : u.toFilter.NeBot := u.neBot
-  intro P M hret hgood hlim
+  intro P M hmiss hret hgood hlim
   let T := fun i => (f i)^[h i]
   let Z := fun i => chartInverse univ (P i) ∘ π i
   let Q := fun i => chartInverse univ (P i) ∘ T i ∘ π i
@@ -916,27 +842,6 @@ private theorem terminalCoverReturn
     · change chartInverse univ (P i) (T i (P i (Z i z))) =
         chartInverse univ (P i) (T i (π i z))
       rw [hval z hz']
-  have hMhol : ∀ᶠ i in u.toFilter, DiskSpec.HolomorphicOn (disk 0 R) (M i) := by
-    filter_upwards [hP, hT, hret] with i hp ht hr
-    have hH : PlaneSphereHolomorphicOn (disk 0 R) (physicalPrefix (f i) (P i) (h i)) :=
-      Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .sphere)
-        ⟨Metric.isOpen_ball, fun z _ => hp.1.2 z (mem_univ z)⟩ ht (mapsTo_univ _ _)
-    exact Germs.holomorphic_comp (M := .plane) (N := .sphere) (P := .plane)
-      hH (inverse_holomorphic (M := .plane) (N := .sphere) hp.1 hp.2.1.injOn)
-      (fun z hz => ⟨M i z, mem_univ _, (hr.2.2 hz).symm⟩)
-  have hMder : ∀ᶠ i in u.toFilter, (1 : ℝ) / 2 ≤ ‖deriv (M i) 0‖ := by
-    have hml : _root_.TendstoLocallyUniformlyOn M id u.toFilter (disk 0 R) := by
-      apply (tendstoLocallyUniformlyOn_iff_forall_isCompact Metric.isOpen_ball).mpr
-      exact fun K hKU hK => Metric.tendstoUniformlyOn_iff.mpr (fun ε hε =>
-        (hlim.2 K hK hKU ε hε).mono fun i hi z hz => by
-          rw [dist_comm]; exact hi z hz)
-    have hd := hml.deriv (hMhol.mono fun i hi z hz => (hi.2 z hz).differentiableWithinAt)
-      Metric.isOpen_ball
-    have ht := (hd.tendsto_at h0R).norm
-    change Tendsto (fun i => ‖deriv (M i) 0‖) u.toFilter (𝓝 ‖deriv id (0 : ℂ)‖) at ht
-    simp only [deriv_id, norm_one] at ht
-    exact (show ∀ᶠ i in u.toFilter, ‖deriv (M i) 0‖ ∈ Ioi (1 / 2 : ℝ) from
-      ht (Ioi_mem_nhds (by norm_num : (1 : ℝ) / 2 < 1))).mono fun _ hi => le_of_lt hi
   obtain ⟨t, ht, htD⟩ := Metric.isOpen_iff.mp hDo 0 hD₀
   let b := min R t / 4
   have hb : 0 < b := div_pos (lt_min hR ht) (by norm_num)
@@ -963,17 +868,26 @@ private theorem terminalCoverReturn
       exact mem_image_of_mem _ (Metric.mem_ball_self hb)
     · rintro _ ⟨z, hz, rfl⟩
       exact ⟨M i z, hsmall' hz, (hr.2.2 (Metric.ball_subset_ball hbR.le hz)).symm⟩
-  have hder : ∀ᶠ i in u.toFilter, b ≤ ‖deriv (Z i) 0‖ ∧ ‖deriv (Z i) 0‖ ≤ 4 * B := by
+  let ZB := 8 * (‖ξ‖ + 1)
+  have hder : ∀ᶠ i in u.toFilter, b ≤ ‖deriv (Z i) 0‖ ∧ ‖deriv (Z i) 0‖ ≤ ZB := by
     let r : ℝ := 1 / 2
     have hr : 0 < r := by norm_num [r]
     have hr1 : r < 1 := by norm_num [r]
-    filter_upwards [hfin r hr hr1, hEq r hr hr1, hQ, hgood, hP,
-      hMhol, hMder, hVb] with i hz he hq hg hp hm hmd hv
-    have hZd := hz.2.1.2 0 (Metric.mem_ball_self hr)
-    exact ⟨rescaledCover_deriv_lower hb hp.1 hp.2.1
-      (hp.2.2.symm ▸ hg.2.2.2) (hp.2.2.symm ▸ hv) hZd,
-      rescaledCover_deriv_upper hZd hz.2.2.1 hq.1 (fun z hz' => hDb _ (hq.2.1 hz'))
-        (hm.2 0 h0R) hmd ((show ∀ᶠ z : ℂ in 𝓝 0, z ∈ disk 0 r from Metric.ball_mem_nhds (0 : ℂ) hr).mono fun z hz' => he.2 hz')⟩
+    filter_upwards [hfin r hr hr1, hZ r hr hr1, hQ, hgood, hP, hVb, hmiss]
+      with i hz hu hq hg hp hv hm
+    refine ⟨rescaledCover_deriv_lower hb hp.1 hp.2.1
+      (hp.2.2.symm ▸ hg.2.2.2) (hp.2.2.symm ▸ hv) (hz.2.1.2 0 (Metric.mem_ball_self hr)), ?_⟩
+    by_contra! hbig
+    have hξ : ξ ∈ disk (Z i 0) (r * ‖deriv (Z i) 0‖ / 4) := by
+      rw [show Z i 0 = 0 from hz.2.2.1]
+      apply mem_ball_zero_iff.mpr
+      dsimp [ZB, r] at hbig ⊢
+      linarith
+    obtain ⟨z, hz', he⟩ := quarter (Z i) 0 r hr hu hξ
+    have hu' : z ∈ unitDisk := Metric.ball_subset_ball hr1.le hz'
+    apply hm
+    rw [← he, show P i (Z i z) = π i z from hz.2.2.2 hz']
+    exact ⟨Q i z, hq.2.1 hu', hq.2.2 hu'⟩
   let H := fun i => P i ∘ G
   let q := fun i => sphereFinite ∘ DiskPhi (a i) ∘ chartInverse (disk 0 r₀) (H i)
   let p := fun i => q i ∘ T i
@@ -1004,7 +918,7 @@ private theorem terminalCoverReturn
       rw [← hp.2.2, show T i (P i 0) = P i (M i 0) from hr.2.2 h0R, hId]
       exact congrArg sphereFinite (diskAutomorphism_normalized (a i) (hJmap hm0)).2.1
     exact ⟨hp', hp0, hw _ hi.2.2.2.1 ▸ hi.2.2.1, hi.2.2.2⟩
-  apply returnOnTerminalDisk hrotation u hR hb hB (by positivity : 0 < 4 * B)
+  apply returnOnTerminalDisk hrotation u hR hb hB (by dsimp [ZB]; positivity : 0 < ZB)
     hlim hZ ((hfin (1 / 2) (by norm_num) (by norm_num)).mono fun _ hz => hz.2.2.1)
     hder (hQ.mono fun _ hq => ⟨hq.1, fun _ hz => hDb _ (hq.2.1 hz)⟩) hEq
     hGD.symm hGcont ha₀ ha hgood'
@@ -1049,8 +963,7 @@ open PeriodCoverSpec (ObstacleData CoverConclusion PointedPeriodCover)
 open IsolationSpec (NormalizedReturnOn PrefixDiametersShrink PrefixDerivativeLowerBound)
 open LimitSpec (FreeUltrafilter freeFilter jointFilter ordinaryFilter)
 open private cycle_is_finite orbit_step exact_period_iterate from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.LocalAttract
-open private iterate_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.PeriodCover
-open private segment_obstacles prefixes_univalent periodic_omission_for_charts curryUltrafilter
+open private segment_obstacles periodic_omission_for_charts curryUltrafilter
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Branching.Obstacles
 open scoped ENNReal
 
@@ -1220,49 +1133,24 @@ private theorem finishSegment
   obtain ⟨L, hL⟩ := (Metric.isBounded_iff_subset_ball (0 : ℂ)).mp hDb
   have hLpos : 0 < L := by simpa using mem_ball_zero_iff.mp (hL hD₀)
   refine ⟨(analyticDiskTopology haD).1, hDw, ?_⟩
+  have hmiss : ∀ᶠ i in u.toFilter, (f i).val^[h i] (P i b) ∉ P i '' D := by
+    filter_upwards [hc, ho] with i hi hi'
+    have hbB : b ∈ B := by rw [hB]; exact Metric.mem_closedBall_self hr.le
+    exact fun hm => Set.disjoint_left.mp ((hi'.2 0 hi.2.2.2.1).2.2 (h i) le_rfl)
+      ⟨P i b, ⟨b, hbB, rfl⟩, rfl⟩ hm
   apply terminalCoverReturn hrotation u (hR := hδ.trans hδR) haD hD₀ hLpos
     (fun z hz => (mem_ball_zero_iff.mp (hL hz)).le)
     (hc.mono fun _ hi => ⟨hi.1, hi.2.1⟩)
-    (Eventually.of_forall fun i => iterate_holomorphic (f i) (h i)) hshr hji
+    b hshr hji hmiss
     (hc.mono fun _ hi => hi.2.2.1) hgood hlim
 
-private theorem smallerNormalizedReturn {ι : Type} {l : Filter ι} [l.NeBot]
-    {d : ι → ℕ} (f : ∀ i, Rat (d i)) (h : ι → ℕ) (c : ι → SphereCoordinate)
-    (phase : ι → UnitPhase) (y : ι → S) (s : ι → ℝ) {R δ : ℝ}
-    (hn : NormalizedReturnOn l (fun i => (f i).val) h c phase y s R δ) :
-    let P := fun i => A (c i) (phase i) (y i) (s i)
-    ∃ τ : ℝ, 0 < τ ∧ τ < δ ∧ NormalizedReturnOn l (fun i => (f i).val) h c phase y s R τ ∧
-      ∀ᶠ i in l, PlaneSphereUnivalentOn (disk 0 τ) (physicalPrefix (f i).val (P i) (h i)) := by
-  intro P
-  obtain ⟨hδ, hδR, hc, hlim⟩ := hn
-  have hP : ∀ᶠ i in l, PlaneSphereHolomorphicOn univ (P i) ∧ Injective (P i) :=
-    hc.mono fun i hi => ⟨physical_chart_analytic hi.2.1, (physical_chart_structure hi.2.1).2.1⟩
-  obtain ⟨τ, hτ, hτδ, huni⟩ := prefixes_univalent f h hδ hδR hP
-    (hc.mono fun _ hi => hi.2.2.1) hlim
-  have hsm : disk 0 τ ⊆ disk 0 δ := Metric.ball_subset_ball hτδ.le
-  refine ⟨τ, hτ, hτδ, ⟨hτ, hτδ.trans hδR, ?_, hlim⟩, huni.mono fun i hi => hi _ le_rfl⟩
-  filter_upwards [hc] with i hi
-  refine ⟨hi.1, hi.2.1, hi.2.2.1, hi.2.2.2.1, fun j k hj hk => ?_⟩
-  exact (hi.2.2.2.2 j k hj hk).mono (image_mono (image_mono hsm)) (image_mono (image_mono hsm))
-
-open private sphericalDiam_mono from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Fill
-
-private theorem smallerPrefixDiameters {ι : Type} {l : Filter ι} {f : ι → S → S}
-    {h : ι → ℕ} {P : ι → ℂ → S} {δ τ : ℝ} (hτ : 0 < τ) (hτδ : τ ≤ δ)
-    (hp : PrefixDiametersShrink l f h P (disk 0 δ)) :
-    PrefixDiametersShrink l f h P (disk 0 τ) := by
-  intro ε hε
-  exact (hp ε hε).mono fun i hi j hj =>
-    (sphericalDiam_mono ((show (disk 0 τ).Nonempty from ⟨0, Metric.mem_ball_self hτ⟩).image _)
-      (image_mono (Metric.ball_subset_ball hτδ))).trans_lt (hi j hj)
-
 private theorem segmentCoverInputs {ι : Type} {l : Filter ι} {f : ι → S → S}
-    {h : ι → ℕ} {P : ι → ℂ → S} {y : ι → S} {R τ δ : ℝ} {w : ℂ}
-    {B D : Set ℂ} (hR : 0 < R) (hτδ : τ ≤ δ)
+    {h : ι → ℕ} {P : ι → ℂ → S} {y : ι → S} {R δ : ℝ} {w : ℂ}
+    {B D : Set ℂ} (hR : 0 < R)
     (hret : ∀ᶠ i in l, P i 0 = y i ∧
       ChartReturnOn (f i) (h i) (P i) (chartPrefix (f i) (P i) univ (h i)) univ (disk 0 R))
     (hlim : ChartIdentityLimit l f h P (fun _ => univ) (disk 0 R))
-    (hseg : SegmentObstacles l f h P τ w B D) (hDb : Bornology.IsBounded D) :
+    (hseg : SegmentObstacles l f h P δ w B D) (hDb : Bornology.IsBounded D) :
     IsOpen D ∧ Nonempty (D ≃ₜ ↥unitDisk) ∧ (∃ L > (0 : ℝ), D ⊆ Metric.closedBall 0 L) ∧
     B.Nonempty ∧ B ⊆ disk 0 δ ∧
     ∀ᶠ i in l, (f i)^[h i] (y i) ∈ P i '' D ∧
@@ -1277,7 +1165,7 @@ private theorem segmentCoverInputs {ι : Type} {l : Filter ι} {f : ι → S →
     exact ⟨b, Metric.mem_closedBall_self hr.le⟩
   · rw [he]
     exact (Metric.closedBall_subset_closedBall hrr'.le).trans (hsub.trans
-      (Metric.ball_subset_ball (hρτ.le.trans hτδ)))
+      (Metric.ball_subset_ball hρτ.le))
   have ht : Tendsto (fun i => chartPrefix (f i) (P i) univ (h i) 0) l (𝓝 0) :=
     eval_tendsto hlim (Metric.mem_ball_self hR)
   filter_upwards [hret, ht (hDo.mem_nhds hzD), ho] with i hi hval ho'
@@ -1309,14 +1197,12 @@ theorem isolateFixed_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
     have hN : NormalizedReturnOn u.toFilter (fun _ => f.val) h c phase y s R δ :=
       ⟨hδ, hδR, hc.filter_mono hu, (fun K hK hKU => (hlim.1 K hK hKU).filter_mono hu),
         fun K hK hKU ε hε => (hlim.2 K hK hKU ε hε).filter_mono hu⟩
-    obtain ⟨τ, hτ, hτδ, hN', huni⟩ :=
-      smallerNormalizedReturn (fun _ => f) h c phase y s hN
     apply returnOnPlane
     intro w
     have hsp' : PrefixDiametersShrink u.toFilter (fun _ => f.val) h P (disk 0 δ) :=
       fun ε hε => (hsp ε hε).filter_mono hu
-    obtain ⟨B, D, hseg, hDb⟩ := segment_obstacles u (fun _ => f) h c phase y s R τ hN'
-      (hs.mono_left hu) (smallerPrefixDiameters hτ hτδ.le hsp') (hmin.filter_mono hu) w
+    obtain ⟨B, D, hseg, hDb, huni⟩ := segment_obstacles u (fun _ => f) h c phase y s R δ hN
+      (hs.mono_left hu) hsp' (hmin.filter_mono hu) w
     have hcharts : ∀ᶠ i in u.toFilter, y i ∈ (sphereCoordinate (c i)).source ∧ 0 < s i :=
       (hc.filter_mono hu).mono fun _ hi => ⟨hi.1, hi.2.1⟩
     obtain ⟨x, E, _, hE, _, hmiss⟩ :=
@@ -1327,7 +1213,7 @@ theorem isolateFixed_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
       (hc.filter_mono hu).mono fun i hi =>
         ⟨physicalChart_zero (c i) (phase i) (y i) hi.1 (s i), hi.2.2.1⟩
     obtain ⟨hDo, hDh, hDbd, hBn, hBsub, havoid⟩ :=
-      segmentCoverInputs (hδ.trans hδR) hτδ.le hreturns hN.2.2.2 hseg hDb
+      segmentCoverInputs (hδ.trans hδR) hreturns hN.2.2.2 hseg hDb
     have hobs : ObstacleData u.toFilter f.val h P y (disk 0 δ) D B E :=
       ⟨hDo, hDh, hDbd, hBn, hBsub, hEf, hEthree, hEMap, hEPer,
         (havoid.and hmiss).mono fun _ hi => ⟨hi.1.1, hi.2, hi.1.2⟩⟩
@@ -1335,8 +1221,8 @@ theorem isolateFixed_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
       hδ hcharts (hs.mono_left hu) hsp' hobs
     obtain ⟨π, hπ⟩ := eventualWitness hpex
     have hcon := hpc π hπ
-    exact ⟨D, finishSegment hrotation u (fun _ => f) h c phase y s R τ w d
-      (fun _ => ⟨hd, le_rfl⟩) hN' hseg hDb huni
+    exact ⟨D, finishSegment hrotation u (fun _ => f) h c phase y s R δ w d
+      (fun _ => ⟨hd, le_rfl⟩) hN hseg hDb huni
       (hmiss.mono fun _ hi => ⟨hEMap, hi⟩) hπ
       (fun r hr hr1 => (hcon.1 r hr1 (Real.pi / 4) (by positivity)).mono fun i hi => by
         simpa using hi 0 (Nat.zero_le (h i)))
@@ -1358,8 +1244,6 @@ theorem isolateJoint_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
   obtain ⟨hδ, hδR, hc, hlim⟩ := hN
   have hN' : NormalizedReturnOn u.toFilter (fun i => (f i.1).val) h c phase y s R δ :=
     ⟨hδ, hδR, hc, hlim⟩
-  obtain ⟨τ, hτ, hτδ, hNt, huni⟩ :=
-    smallerNormalizedReturn (fun i => f i.1) h c phase y s hN'
   have hsj : Tendsto s u.toFilter (𝓝 0) :=
     innerTendstoJoint (freeFilter outer) (freeFilter inner) (fun a n => s (a,n)) 0 hs
   have hsp' : PrefixDiametersShrink u.toFilter (fun i => (f i.1).val) h P (disk 0 δ) := by
@@ -1367,8 +1251,8 @@ theorem isolateJoint_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
     exact eventually_curry_iff.mpr (hsp.mono fun _ hi => hi ε hε)
   apply returnOnPlane
   intro w
-  obtain ⟨B, D, hseg, hDb⟩ := segment_obstacles u (fun i => f i.1) h c phase y s R τ hNt
-    hsj (smallerPrefixDiameters hτ hτδ.le hsp') hmin w
+  obtain ⟨B, D, hseg, hDb, huni⟩ :=
+    segment_obstacles u (fun i => f i.1) h c phase y s R δ hN' hsj hsp' hmin w
   have hcharts : ∀ᶠ i in u.toFilter, y i ∈ (sphereCoordinate (c i)).source ∧ 0 < s i :=
     hc.mono fun _ hi => ⟨hi.1, hi.2.1⟩
   have hc' := eventually_curry_iff.mp (show ∀ᶠ i in u.toFilter, _ from hcharts)
@@ -1384,7 +1268,7 @@ theorem isolateJoint_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
         univ (disk 0 R) :=
     hc.mono fun i hi => ⟨physicalChart_zero (c i) (phase i) (y i) hi.1 (s i), hi.2.2.1⟩
   obtain ⟨hDo, hDh, hDbd, hBn, hBsub, havoid⟩ :=
-    segmentCoverInputs (hδ.trans hδR) hτδ.le hreturns hlim hseg hDb
+    segmentCoverInputs (hδ.trans hδR) hreturns hlim hseg hDb
   have hav := eventually_curry_iff.mp (show ∀ᶠ i in u.toFilter, _ from havoid)
   have hobs : ∀ᶠ a in freeFilter outer,
       ObstacleData (freeFilter inner) (f a).val (fun n => h (a,n)) (fun n => P (a,n))
@@ -1405,8 +1289,8 @@ theorem isolateJoint_conditional (hrotation : EnDiskareaSpec.enDiskareaRotation_
   have hE' : ∀ᶠ i in u.toFilter, MapsTo (f i.1).val (E i.1) (E i.1) ∧
       Disjoint (P i '' D) (E i.1) := eventually_curry_iff.mpr
     (hE.mono fun a ha => ha.2.mono fun n hn => ⟨(periodicOmission_properties ha.1).2.2.1, hn⟩)
-  exact ⟨D, finishSegment hrotation u (fun i => f i.1) h c phase y s R τ w dmax
-    (fun i => hd i.1) hNt hseg hDb huni hE' hπ hsh (fun r _ hr1 => hInj r hr1)⟩
+  exact ⟨D, finishSegment hrotation u (fun i => f i.1) h c phase y s R δ w dmax
+    (fun i => hd i.1) hN' hseg hDb huni hE' hπ hsh (fun r _ hr1 => hInj r hr1)⟩
 
 end YeChenII
 

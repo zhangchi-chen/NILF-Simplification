@@ -31,36 +31,7 @@ open private locallyL1_congr from MathGenome.Internal.ExponentialMapsRigidity.Ye
 private theorem sourceDisk_isDomain : IsDomain unitDisk :=
   ⟨⟨0, mem_ball_self zero_lt_one⟩, isOpen_ball, isPreconnected_ball⟩
 
-private theorem uniformDiskError_of_mean {c : ℂ} {μ : ℂ → ℂ} {x : ℕ → ℂ}
-    (hμ : Specs.YeChenExp.MRegime.MRegime c μ)
-    (h : Specs.YeChenExp.MMatchData.UniformUnitLebesgueSource μ x) :
-    UniformDiskError μ x := by
-  have hmeas := hμ.1.2.2.2.1.1
-  obtain ⟨E, _, _, _, he⟩ := hμ.1.2.2.2.1.2
-  have hb : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := by
-    filter_upwards [he] with z hz
-    rw [hz]
-    exact indicator_le_self' (fun _ _ => zero_le_one) z
-  intro ε hε
-  obtain ⟨δ, hδ, hd⟩ := h.2.2 ε hε
-  refine ⟨δ, hδ, fun n t ht htd => ?_⟩
-  let S := ball (x n) t
-  letI : IsFiniteMeasure (planeArea.restrict S) :=
-    ⟨by simpa [S] using (measure_ball_lt_top (μ := planeArea) (x := x n) (r := t))⟩
-  have hi : Integrable (fun z => ‖μ z - μ (x n)‖) (planeArea.restrict S) := by
-    apply (integrable_const (2 : ℝ)).mono'
-      ((hmeas.restrict.sub aemeasurable_const).norm.aestronglyMeasurable)
-    filter_upwards [ae_restrict_of_ae (s := S) hb] with z hz
-    rw [Real.norm_of_nonneg (norm_nonneg _)]
-    have hunit := (h.2.1 n).2
-    exact (norm_sub_le (μ z) (μ (x n))).trans (by linarith)
-  have hlt := (div_lt_iff₀ (show 0 < Real.pi * t ^ 2 by positivity)).mp (hd t ht htd n)
-  change (∫ z in S, ‖μ z - μ (x n)‖ ∂planeArea) < ε * (Real.pi * t ^ 2) at hlt
-  change (∫⁻ z in S, ‖μ z - μ (x n)‖ₑ ∂planeArea) < _
-  simp_rw [← ofReal_norm]
-  rw [← ofReal_integral_eq_lintegral_ofReal hi (Eventually.of_forall fun _ => norm_nonneg _),
-    mul_comm (Real.pi * t ^ 2) ε]
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr hlt
+open private uniform_error_of_field from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M131
 
 private theorem normalized_source_field {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
     {U : FreeUltrafilter} {r : ℕ → ℝ} {m : ℕ} {H : SourceDiskData} {w : ℂ}
@@ -125,7 +96,8 @@ private theorem normalized_source_field {c : ℂ} {μ : ℂ → ℂ} {Γ : Set �
       obtain ⟨B, hB⟩ := hS.isBounded.subset_closedBall (0 : ℂ)
       exact ⟨B, Eventually.of_forall fun n => (hmark n).symm ▸ mem_closedBall_zero_iff.mp (hB (hmem n))⟩
     · exact fun n => (hmark n).symm ▸ (h.2.2.2.2.2.1 n).2
-    · simpa only [hmark] using uniformDiskError_of_mean h.1.1 h.2.2.2.2
+    · simpa only [hmark] using
+        uniform_error_of_field (x := H.x) h.1.1.1.2.2.2.1 h.2.2.2.2.2.2
   obtain ⟨χ, ω, hχ, _, hχu, hχ0, hχ1, hω, hfield⟩ :=
     lebesgue_chart_pullback_ultralimit U c _ _ I _ 0 H.q μ hdata
   refine ⟨χ, ω, ?_, hχu, hχ0, hχ1, hω, ?_⟩

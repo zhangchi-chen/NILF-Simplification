@@ -7,6 +7,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 import Mathlib.Topology.UniformSpace.HeineCantor
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.TermReverse
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 open Filter Set Function Metric
 open scoped Topology
 
@@ -855,21 +856,21 @@ private theorem pull_eqOn_of_eqOn {Y P : ℂ → S} {D : Set ℂ} {μ : S → �
     ha.deriv_eq]
 
 private theorem regular_patch_of_constant_limit {l : Filter ℕ} {P : ℕ → ℂ → S}
-    {μ : SphereCoefficient univ}
+    {μ : SphereCoefficient univ} (τ : DiskSpec.UnitPhase)
     (hP : ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn univ (P n))
     (hv : CoefficientTendstoLocallyL1 l (fun _ => univ)
-      (fun n => CoefficientSpec.planeSphereBeltramiPull (P n) μ) univ (fun _ => 1)) :
+      (fun n => CoefficientSpec.planeSphereBeltramiPull (P n) μ) univ (fun _ => (τ : ℂ))) :
     SphereRegularPatch l (fun _ => univ) P μ (ball 0 1) := by
   let D := ball (0 : ℂ) 1
-  let ν : PlaneCoefficient D := AEEqFun.mk (fun _ => 1) aestronglyMeasurable_const
-  have hν : (ν : ℂ → ℂ) =ᵐ[DiskSpec.planeArea.restrict D] fun _ => 1 :=
+  let ν : PlaneCoefficient D := AEEqFun.mk (fun _ => (τ : ℂ)) aestronglyMeasurable_const
+  have hν : (ν : ℂ → ℂ) =ᵐ[DiskSpec.planeArea.restrict D] fun _ => (τ : ℂ) :=
     AEEqFun.coeFn_mk _ _
   refine ⟨⟨0, 1, zero_lt_one, rfl⟩, hP.mono fun _ h => ⟨h, mapsTo_univ _ _⟩,
     ν, ⟨isOpen_ball, ?_⟩, ?_⟩
   · intro p hp
-    refine ⟨D, id, ⟨1, by simp⟩, hp, subset_rfl,
+    refine ⟨D, id, τ, hp, subset_rfl,
       ⟨⟨isOpen_ball, fun _ _ => differentiableAt_id⟩, injective_id.injOn⟩, ?_⟩
-    have heq : CoefficientSpec.planeBeltramiPull id (fun _ => (1 : ℂ)) = (fun _ => 1) := by
+    have heq : CoefficientSpec.planeBeltramiPull id (fun _ => (τ : ℂ)) = (fun _ => (τ : ℂ)) := by
       funext z
       simp [CoefficientSpec.planeBeltramiPull, CoefficientSpec.beltramiPullValue]
     simpa only [heq] using hν
@@ -884,6 +885,7 @@ private theorem regular_patch_of_constant_limit {l : Filter ℕ} {P : ℕ → �
     rw [hz]
 
 open private transport_reparametrization from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.LatStraighten
+open private l1_replace from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 
 private theorem affine_patch_transport {l : Filter ℕ} [l.NeBot]
     {Y : ℕ → ℂ → S} {V : ℕ → ℂ → ℂ} {r s : ℕ → ℝ} {x ℓ : ℕ → ℂ}
@@ -897,69 +899,15 @@ private theorem affine_patch_transport {l : Filter ℕ} [l.NeBot]
     (hv : CoefficientTendstoLocallyL1 l (fun n => DiskSpec.disk 0 (r n))
       (fun n => CoefficientSpec.planeSphereBeltramiPull (Y n) μ) univ (fun _ => 1)) :
     SphereRegularPatch l (fun _ => univ) (fun n z => sphereFinite (x n + ℓ n * z)) μ (ball 0 1) := by
-  classical
-  let good (n : ℕ) := ℓ n ≠ 0 ∧ DiskSpec.PlaneSphereUnivalentOn (DiskSpec.disk 0 (r n)) (Y n) ∧
-    DiskSpec.UnivalentOn (DiskSpec.disk 0 (s n)) (V n) ∧
-    MapsTo (V n) (DiskSpec.disk 0 (s n)) (DiskSpec.disk 0 (r n)) ∧
-    EqOn (Y n ∘ V n) (fun z => sphereFinite (x n + ℓ n * z)) (DiskSpec.disk 0 (s n))
-  let Y' (n : ℕ) := if good n then Y n else sphereFinite
-  let V' (n : ℕ) := if good n then V n else id
-  let r' (n : ℕ) := if good n then r n else 1
-  let s' (n : ℕ) := if good n then s n else 1
-  have hgood : ∀ᶠ n in l, good n := hY
-  have hY' (n : ℕ) : DiskSpec.PlaneSphereUnivalentOn (DiskSpec.disk 0 (r' n)) (Y' n) := by
-    by_cases hn : good n
-    · simpa [Y', r', hn] using hn.2.1
-    · have ha := affine_sphere_univalent (x := 0) (ℓ := 1) one_ne_zero
-      have hh : DiskSpec.PlaneSphereUnivalentOn univ sphereFinite := by simpa using ha
-      simpa [Y', hn] using
-        (show DiskSpec.PlaneSphereUnivalentOn (DiskSpec.disk 0 (r' n)) sphereFinite from
-          ⟨⟨isOpen_ball, fun _ _ => hh.1.2 _ (mem_univ _)⟩, hh.2.mono (subset_univ _)⟩)
-  have hVU (n : ℕ) : DiskSpec.UnivalentOn (DiskSpec.disk 0 (s' n)) (V' n) := by
-    by_cases hn : good n
-    · simpa [V', s', hn, DiskSpec.disk] using hn.2.2.1
-    · simpa [V', s', hn, DiskSpec.disk] using
-        (show DiskSpec.UnivalentOn (ball 0 1) (id : ℂ → ℂ) from
-          ⟨⟨isOpen_ball, fun _ _ => differentiableAt_id⟩, injective_id.injOn⟩)
-  have hmap (n : ℕ) : MapsTo (V' n) (DiskSpec.disk 0 (s' n)) (DiskSpec.disk 0 (r' n)) := by
-    by_cases hn : good n
-    · simpa [V', s', r', hn] using hn.2.2.2.1
-    · simp [V', s', r', hn, mapsTo_id]
-  have hlimV : LimitSpec.TendstoLocallyUniformlyOn l dist (fun n => DiskSpec.disk 0 (s' n)) V' univ id := by
-    refine ⟨fun K hK hk => ?_, fun K hK hk e he => ?_⟩
-    · filter_upwards [hgood, hV.1 K hK hk] with n hn hkn
-      simpa [s', hn] using hkn
-    · filter_upwards [hgood, hV.2 K hK hk e he] with n hn hkn
-      simpa [V', hn] using hkn
-  have hlimY : CoefficientTendstoLocallyL1 l (fun n => DiskSpec.disk 0 (r' n))
-      (fun n => CoefficientSpec.planeSphereBeltramiPull (Y' n) μ) univ (fun _ => 1) := by
-    refine ⟨fun K hK hk => ?_, fun K hK hk => ?_⟩
-    · filter_upwards [hgood, hv.1 K hK hk] with n hn hk
-      simpa [r', hn] using hk
-    · obtain ⟨h₁, h₂, h₃⟩ := hv.2 K hK hk
-      refine ⟨h₁, ?_, h₃.congr' ?_⟩
-      · filter_upwards [hgood, h₂] with n hn hk
-        simpa [Y', hn] using hk
-      · filter_upwards [hgood] with n hn
-        simp [Y', hn]
-  have htrans := transport_reparametrization hJ hμ hY' hVU hmap hlimV hlimY
-  apply regular_patch_of_constant_limit (hgood.mono fun _ hn => affine_sphere_univalent hn.1)
-  refine ⟨fun _ _ hk => Eventually.of_forall (fun _ => hk), fun K hK hk => ?_⟩
-  obtain ⟨h₁, h₂, h₃⟩ := htrans.2 K hK hk
-  have he : ∀ᶠ n in l, CoefficientSpec.planeSphereBeltramiPull (Y' n ∘ V' n) μ =ᵐ[DiskSpec.planeArea.restrict K]
-      CoefficientSpec.planeSphereBeltramiPull (fun z => sphereFinite (x n + ℓ n * z)) μ := by
-    filter_upwards [hgood, hV.1 K hK hk] with n hn hkn
-    have hEq : EqOn (Y' n ∘ V' n) (fun z => sphereFinite (x n + ℓ n * z)) (DiskSpec.disk 0 (s n)) := by
-      simpa [Y', V', hn] using hn.2.2.2.2
-    exact ((pull_eqOn_of_eqOn isOpen_ball hEq).mono hkn).eventuallyEq_of_mem
-      (ae_restrict_mem hK.isClosed.measurableSet)
-  refine ⟨h₁, ?_, h₃.congr' ?_⟩
-  · filter_upwards [h₂, he] with n hn he
-    exact hn.congr_fun_ae he
-  · filter_upwards [he] with n hn
-    apply integral_congr_ae
-    filter_upwards [hn] with z hz
-    rw [hz]
+  have htrans := transport_reparametrization hJ hμ (hY.mono fun _ hn => hn.2.1)
+    (hY.mono fun _ hn => hn.2.2.1) (hY.mono fun _ hn => hn.2.2.2.1) hV hv
+  have hgood := hY
+  apply regular_patch_of_constant_limit ⟨1, by simp⟩ (hgood.mono fun _ hn => affine_sphere_univalent hn.1)
+  refine l1_replace htrans (fun _ _ _ => Eventually.of_forall fun _ => subset_univ _)
+    EventuallyEq.rfl ?_
+  filter_upwards [hY] with n hn
+  exact (pull_eqOn_of_eqOn (μ := (μ : S → ℂ)) isOpen_ball hn.2.2.2.2).eventuallyEq_of_mem
+    (ae_restrict_mem isOpen_ball.measurableSet)
 
 private theorem finite_chart_univalent {Z : ℂ → S} {D : Set ℂ}
     (hZ : DiskSpec.PlaneSphereUnivalentOn D Z)
@@ -1363,15 +1311,15 @@ private theorem conjugateJuliaField {d : ℕ} {f g : Rat d} {hd : 2 ≤ d}
   have hh : ∀ᵐ x ∂m, ‖ν x‖ ≤ 1 := hνnorm.mono fun _ h => h.elim (fun e => by simp [e]) le_of_eq
   simpa only [m, Measure.restrict_univ] using hh
 
-private theorem conjugateChartLimit {l : Filter ℕ} {r : ℕ → ℝ} {Z : ℕ → ℂ → S}
+private theorem conjugateChartLimit {l : Filter ℕ} {r : ℕ → ℝ} {Z : ℕ → ℂ → S} {κ : ℂ}
     {μ ν : SphereCoefficient univ} {M : Coefficients} (hM : Regular M)
     (hν : (ν : S → ℂ) =ᵐ[DiskSpec.sphericalArea.restrict univ]
       CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) (mobiusMap (inverseCoefficients M)) μ)
     (hZ : ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (ball 0 (r n)) (Z n))
     (hlim : CoefficientTendstoLocallyL1 l (fun n => ball 0 (r n))
-      (fun n => CoefficientSpec.planeSphereBeltramiPull (Z n) μ) univ (fun _ => 1)) :
+      (fun n => CoefficientSpec.planeSphereBeltramiPull (Z n) μ) univ (fun _ => κ)) :
     CoefficientTendstoLocallyL1 l (fun n => ball 0 (r n))
-      (fun n => CoefficientSpec.planeSphereBeltramiPull (mobiusMap M ∘ Z n) ν) univ (fun _ => 1) := by
+      (fun n => CoefficientSpec.planeSphereBeltramiPull (mobiusMap M ∘ Z n) ν) univ (fun _ => κ) := by
   let T := mobiusMap M
   let V := mobiusMap (inverseCoefficients M)
   have hT := D12Complex.Mobius.mobiusMap_holomorphic M hM
@@ -1381,27 +1329,14 @@ private theorem conjugateChartLimit {l : Filter ℕ} {r : ℕ → ℝ} {Z : ℕ 
     hV hT (mapsTo_univ _ _) (fun x _ => hinv x)
   have hTν := coefficientPull_ae (M := .sphere) (N := .sphere)
     hT (mobius_comp_base hM) isOpen_univ (mapsTo_univ _ _) hν
-  refine ⟨hlim.1, fun K hK hKU => ?_⟩
-  obtain ⟨h₁, h₂, h₃⟩ := hlim.2 K hK hKU
-  have he : ∀ᶠ n in l,
-      CoefficientSpec.planeSphereBeltramiPull (Z n) μ =ᵐ[DiskSpec.planeArea.restrict K]
-      CoefficientSpec.planeSphereBeltramiPull (T ∘ Z n) ν := by
-    filter_upwards [hZ, hlim.1 K hK hKU] with n hn hk
-    have hc := componentwiseNonconstant_of_injOn isOpen_ball hn.2
-    have hp₁ := coefficientPull_comp (M := .plane) (N := .sphere) (P := .sphere)
-      (⇑ν : S → ℂ) hn.1 hc hT (mapsTo_univ _ _)
-    have hp₂ := coefficientPull_ae (M := .plane) (N := .sphere)
-      hn.1 hc isOpen_univ (mapsTo_univ _ _) (hTν.trans hTv)
-    have hp := (hp₁.trans hp₂).symm
-    simp only [coefficientPull_coordinates.2.1] at hp
-    exact hp.filter_mono (ae_mono (Measure.restrict_mono hk le_rfl))
-  refine ⟨h₁, ?_, h₃.congr' ?_⟩
-  · filter_upwards [h₂, he] with n hn hh
-    exact hn.congr_fun_ae hh
-  · filter_upwards [he] with n he
-    apply integral_congr_ae
-    filter_upwards [he] with z hz
-    rw [hz]
+  refine l1_replace hlim hlim.1 EventuallyEq.rfl ?_
+  filter_upwards [hZ] with n hn
+  have hc := componentwiseNonconstant_of_injOn isOpen_ball hn.2
+  have hp₁ := coefficientPull_comp (M := .plane) (N := .sphere) (P := .sphere)
+    (⇑ν : S → ℂ) hn.1 hc hT (mapsTo_univ _ _)
+  have hp₂ := coefficientPull_ae (M := .plane) (N := .sphere)
+    hn.1 hc isOpen_univ (mapsTo_univ _ _) (hTν.trans hTv)
+  simpa only [coefficientPull_coordinates.2.1] using! (hp₁.trans hp₂).symm
 
 private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_type)
     {d : ℕ} {f : Rat d} {hd : 2 ≤ d} {μ : SphereCoefficient univ}

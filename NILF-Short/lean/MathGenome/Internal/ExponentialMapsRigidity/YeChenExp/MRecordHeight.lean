@@ -320,6 +320,19 @@ private theorem record_height_bound_of_earlier_return
   exact (no_trapping_closedBall hnh hjpos (by positivity : 0 < 2 * ‖F 0‖)
     (x := 0)) htrap
 
+private theorem earlier_of_minimum {c : ℂ} {n : ℕ} {y : ℂ} {B : ℝ} (hn2 : 2 ≤ n)
+    (hb : (b c (n - 1)).toReal ≤ B * ‖y‖) :
+    ∃ j : ℕ, 1 ≤ j ∧ j < n ∧ ‖a c j‖ ≤ B * ‖y‖ := by
+  have hI : (Finset.Icc 1 (n - 1)).Nonempty := ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩⟩
+  obtain ⟨j, hj, hjb⟩ := Finset.exists_mem_eq_inf (Finset.Icc 1 (n - 1)) hI
+    (fun k => ENNReal.ofReal ‖a c k‖)
+  obtain ⟨hjpos, hjn⟩ := Finset.mem_Icc.mp hj
+  have hjn' : j < n := by omega
+  have haj : ‖a c j‖ ≤ B * ‖y‖ := by
+    change b c (n - 1) = ENNReal.ofReal ‖a c j‖ at hjb
+    rwa [hjb, ENNReal.toReal_ofReal (norm_nonneg _)] at hb
+  exact ⟨j, hjpos, hjn', haj⟩
+
 /-- Only the comparison at a positive return whose endpoint has no larger
 modulus is needed to find the earlier singular return. -/
 theorem record_height_bound_of_diagonal_return
@@ -342,15 +355,7 @@ theorem record_height_bound_of_diagonal_return
       _ ≤ A * (‖y‖ / δ) := mul_le_mul_of_nonneg_left
         ((le_div_iff₀ hδ).mpr (by simpa only [mul_comm] using hbound)) hA.le
       _ = _ := by dsimp [B]; ring
-  have hI : (Finset.Icc 1 (n - 1)).Nonempty := ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩⟩
-  obtain ⟨j, hj, hjb⟩ := Finset.exists_mem_eq_inf (Finset.Icc 1 (n - 1)) hI
-    (fun k => ENNReal.ofReal ‖a c k‖)
-  obtain ⟨hjpos, hjn⟩ := Finset.mem_Icc.mp hj
-  have hjn' : j < n := by omega
-  have haj : ‖a c j‖ ≤ B * ‖y‖ := by
-    change b c (n - 1) = ENNReal.ofReal ‖a c j‖ at hjb
-    rwa [hjb, ENNReal.toReal_ofReal (norm_nonneg _)] at hb
-  exact ⟨j, hjpos, hjn', haj⟩
+  exact earlier_of_minimum hn2 hb
 
 /-- Equations (9.7) and (9.1) from the manuscript give the uniform height bound. -/
 theorem record_height_bound_of_disk_avoidance
@@ -366,7 +371,22 @@ theorem record_height_bound_of_disk_avoidance
   change δ * (b c n).toReal ≤ max ‖y‖ ‖(f c)^[n] y‖ at hbound
   rwa [max_eq_left hy] at hbound
 
-theorem record_height_bound : Specs.YeChenExp.MRecordHeight.record_height_bound_type :=
-  record_height_bound_of_disk_avoidance adjacent_return_bound disk_avoidance
+open private return_scales_on_support from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MAdjacent
+open private compact_or_support from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCompactWitness
+open private compact_witness_impossible from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M121
+
+theorem record_height_bound : Specs.YeChenExp.MRecordHeight.record_height_bound_type := by
+  apply record_height_bound_of_earlier_return
+  intro c μ hc
+  rcases compact_or_support hc.1 with ⟨⟨d⟩⟩ | ⟨S, hS, hp, hg⟩
+  · exact (compact_witness_impossible d).elim
+  obtain ⟨_, δ, _, hδ, _, _, hav⟩ :=
+    return_scales_on_support hc hS hp hg
+  refine ⟨δ⁻¹, inv_pos.mpr hδ, ?_⟩
+  intro n hn y hy
+  have hl := hav (n - 1) (by omega) n (by omega) (by omega) y
+  rw [max_eq_left hy] at hl
+  exact earlier_of_minimum hn ((le_inv_mul_iff₀ hδ).mpr hl)
 
 end YeChenExp

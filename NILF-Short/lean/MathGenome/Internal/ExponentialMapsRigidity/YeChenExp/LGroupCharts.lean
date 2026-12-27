@@ -31,7 +31,7 @@ private theorem translation_chart {A S : Set ℂ} {G : Subgroup (Aut A)}
     (hG : ¬ DiscreteTopology G)
     (h : ∀ H : G, ∃ b : ℝ,
       EqOn (p ∘ toPlaneMap (H : Aut A)) (fun z => p z + (b : ℂ) * Complex.I) A)
-    {V : Type} [AddGroup V] (e : Multiplicative V ≃* G) :
+    {V : Type*} [AddGroup V] (e : Multiplicative V ≃* G) :
     ∃ β : V →+ ℝ, Function.Injective β ∧ ¬ DiscreteTopology (Set.range β) ∧
       ∀ t, EqOn (p ∘ toPlaneMap (e (Multiplicative.ofAdd t) : Aut A) ∘ q)
         (fun z => z + (β t : ℂ) * Complex.I) S := by

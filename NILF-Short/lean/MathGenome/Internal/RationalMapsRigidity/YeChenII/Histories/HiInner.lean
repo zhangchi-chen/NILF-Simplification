@@ -158,16 +158,6 @@ private theorem radius_liminf_of_dyadic {P Q : ℝ → ℝ} {K : ℝ}
     exact dyadicRadius_tendsto.liminf_le_liminf_comp
   · exact le_liminf_of_le (h := Eventually.of_forall fun t => by exact_mod_cast hP t)
 
-private theorem radial1_arg {a : ℂ} (ha : a ∈ unitCircle) :
-    HiRadialWeightSpec.radialPoint 1 (Complex.arg a) = a := by
-  simpa [HiRadialWeightSpec.radialPoint, circle_mem_iff.mp ha] using Complex.norm_mul_exp_arg_mul_I a
-
-private theorem nontangential_unique {g : ℂ → ℂ} {a y w : ℂ} (ha : a ∈ unitCircle)
-    (hy : nontangentialLimit g unitDisk a y) (hw : nontangentialLimit g unitDisk a w) :
-    y = w := by
-  rw [← radial1_arg ha] at hy hw
-  exact tendsto_nhds_unique (radial_nt hy) (radial_nt hw)
-
 private theorem planeCoveringRadius_nonneg (B : Set ℂ) (z : ℂ) :
     0 ≤ planeCoveringRadius B z := by
   classical
@@ -175,7 +165,8 @@ private theorem planeCoveringRadius_nonneg (B : Set ℂ) (z : ℂ) :
   split <;> positivity
 
 
-open private domain_of_pair from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
+open private action_hyperbolic from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
 open private disk_image_data from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Fiber
 
 set_option maxHeartbeats 800000 in
@@ -215,18 +206,11 @@ private theorem positiveSector_angularNull
       parametrization := U
       parametrization_univalent := hU
       parametrization_image := hImage }
-  obtain ⟨_, b, hb, hbI, _, hbNull, hfin, hae⟩ :=
+  obtain ⟨_, b, _, hbI, _, hbNull, _, hae⟩ :=
     sectorBoundary C h.F ψ φ hψ ξ r δ hξ hr hr₁ hδ hδ₁ hG v g hv
-  let A := {a ∈ outerArc ξ δ | ∃ y ∈ disk 0 α,
+  let A := {a ∈ outerArc ξ δ | ¬ ∃ y : ℂ, α ≤ ‖y‖ ∧
       nontangentialLimit (h.F ∘ ψ) unitDisk a y}
   have hA : A ⊆ outerArc ξ δ := fun _ ha => ha.1
-  suffices hbad : angularNull A by
-    apply angular_bad_ae.mpr
-    have hgood : ∀ᵐ θ : ℝ ∂volume, HiRadialWeightSpec.radialPoint 1 θ ∉ A := by
-      simpa [HiRadialWeightSpec.radialPoint] using (measure_eq_zero_iff_ae_notMem.mp hbad)
-    filter_upwards [angular_bad_ae.mp hfin, hgood] with θ ht hn ha
-    obtain ⟨_, _, y, _, hy⟩ := ht ha
-    exact ⟨y, le_of_not_gt (fun hlt => hn ⟨ha, y, disk_mem_iff.mpr hlt, hy⟩), hy⟩
   apply (hbNull A hA).mp
   apply measure_eq_zero_iff_ae_notMem.mpr
   have hgapO : HasRescaledRelationGap h data.domain := restrict_relation_gap (h := h) hOC hgap
@@ -239,9 +223,8 @@ private theorem positiveSector_angularNull
   obtain ⟨a', ha', hba', x, hx, y, _, hFy, _, hux, hUy, _, hd⟩ :=
     hθ hθE
   have haa : a' = a := hbI ha' ha.1 (hba'.trans hba.symm)
-  obtain ⟨w, hw, hFw⟩ := ha.2
-  have hyw : y = w := nontangential_unique ha.1.1 (haa ▸ hFy) hFw
-  have hy : y ∈ disk 0 α := hyw ▸ hw
+  have hy : y ∈ disk 0 α := disk_mem_iff.mpr <|
+    lt_of_not_ge fun hle => ha.2 ⟨y, hle, haa ▸ hFy⟩
   have hyRad := radial_nt hUy
   obtain ⟨K, hK⟩ := hcompare θ y hy hyRad
   have hfront := positiveComponent_limit_frontier hp.1.2.2.2.2.2.2.1.1 hx
@@ -422,78 +405,6 @@ private theorem ae_of_arcs {P : ℂ → Prop}
   obtain ⟨hjT, hjball⟩ := mem_iUnion.mp hj
   exact hθ ⟨j, hjT⟩ ⟨hθC, hjball⟩
 
-
-
-open private inverse_pair_cover from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
-private theorem hyperbolic_of_disk_pair {C : Set ℂ} {ψ φ : ℂ → ℂ}
-    (hψ : D12Complex.BiholomorphicPair unitDisk C ψ φ) :
-    CoverdefsSpec.IsPlaneHyperbolic C := by
-  refine ⟨hψ.2.1.1, fun z hz => ?_⟩
-  let a := φ z
-  have ha : a ∈ unitDisk := hψ.2.2.2.1 hz
-  have hm := D12Complex.DiskAutomorphisms.phi_biholomorphicPair a ha
-  let q := ψ ∘ D12Complex.DiskPhiInv a
-  let g := D12Complex.DiskPhi a ∘ φ
-  have hq : LiftSpec.HolomorphicCover (E := .plane) (B := .plane) unitDisk C q :=
-    inverse_pair_cover (g := g)
-      ⟨hm.2.1.1, fun w hw => (hψ.1.2 _ (hm.2.2.2.1 hw)).comp w (hm.2.1.2 _ hw)⟩
-      ⟨hψ.2.1.1, fun w hw => (hm.1.2 _ (hψ.2.2.2.1 hw)).comp w (hψ.2.1.2 _ hw)⟩
-      (hψ.2.2.1.comp hm.2.2.2.1)
-      (hm.2.2.1.comp hψ.2.2.2.1)
-      (fun w hw => by
-        simpa only [g, q, Function.comp_apply, hψ.2.2.2.2.1 (hm.2.2.2.1 hw)] using hm.2.2.2.2.2 hw)
-      (fun w hw => by
-        simp only [g, q, Function.comp_apply, hm.2.2.2.2.1 (hψ.2.2.2.1 hw), hψ.2.2.2.2.2 hw])
-  have hconn : IsPreconnected C :=
-    (domain_of_pair hψ).1.2.2
-  refine ⟨q, hz, ?_, ?_⟩
-  · rw [hconn.connectedComponentIn hz]
-    exact hq
-  · simp [q, D12Complex.DiskPhiInv, a, hψ.2.2.2.2.2 hz]
-
-/-- The global boundary conclusion, given the source and target covering
-geometry and a conformally parametrized sector cover. -/
-private theorem positiveInner_of_sector_cover
-    (sectorBoundary : fiberSectorBoundary_type)
-    (relationGap : rescaledComponentRelationGap_type)
-    (boundaryTest : TrRadialSpec.radialBoundaryTest_type)
-    {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
-    {α : ℝ} (hp : IsPositiveRescaledHistory h) (hα₀ : ‖h.F 0‖ < α) (hα : α < h.α₀)
-    {ψ φ : ℂ → ℂ} (hψ : D12Complex.BiholomorphicPair unitDisk (h.positiveComponent α) ψ φ)
-    {T : Set ℂ} (hT : CoverdefsSpec.IsPlaneHyperbolic T) (hTc : IsPreconnected T)
-    (hFT : MapsTo h.F h.kernel T) (hΔ : disk 0 α ⊆ T)
-    {ι : Type} {E : Set ℂ} (hE : E.Countable)
-    (ξ : ι → ℂ) (r δ : ι → ℝ)
-    (hcover : unitCircle ⊆ E ∪ ⋃ i, outerArc (ξ i) (δ i))
-    (hcharts : ∀ i, ξ i ∈ unitCircle ∧ 0 < r i ∧ r i < 1 ∧
-      0 < δ i ∧ δ i < 1 ∧
-      UnivalentOn (HiSectorsSpec.annularSector (ξ i) (r i) (δ i)) (h.F ∘ ψ) ∧
-      ∃ v g, D12Complex.BiholomorphicPair unitDisk
-        (HiSectorsSpec.annularSector (ξ i) (r i) (δ i)) v g) :
-    let G := fun z => h.F (ψ z) / (α : ℂ)
-    HolomorphicOn unitDisk G ∧ MapsTo G unitDisk unitDisk ∧
-      ∀ᵐ θ : ℝ ∂volume, ∃ w ∈ unitCircle,
-        nontangentialLimit G unitDisk (HiRadialWeightSpec.radialPoint 1 θ) w := by
-  have hargs : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀ :=
-    fun _ => ⟨hα₀, hα⟩
-  have hgap : HasRescaledRelationGap h (h.positiveComponent α) := by
-    have hg := relationGap (h := h) α (Or.inl hp) hargs
-    dsimp only at hg
-    rwa [hp.2.1] at hg
-  have hlocal (i : ι) : angularNull {a ∈ outerArc (ξ i) (δ i) |
-      ¬ ∃ y : ℂ, α ≤ ‖y‖ ∧ nontangentialLimit (h.F ∘ ψ) unitDisk a y} := by
-    obtain ⟨hi, hr, hr₁, hδ, hδ₁, huniv, v, g, hv⟩ := hcharts i
-    apply positiveSector_angularNull sectorBoundary boundaryTest hp hα
-      hi hr hr₁ hδ hδ₁ hψ huniv hv hgap
-    intro θ y hy hlim
-    obtain ⟨K, V, hV, hcomp⟩ := component_radius_near_target hT hTc
-      hp.1.2.2.2.2.2.2.1.1 hFT hΔ hy (hyperbolic_of_disk_pair hψ) ⟨0, rfl⟩
-    refine ⟨K, ?_⟩
-    filter_upwards [radial_eventually_disk θ, hlim.eventually hV] with t ht hFv
-    exact hcomp _ (hψ.2.2.1 (disk_mem_iff.mpr (hv.2.2.1 ht).2.1)) hFv
-  apply inner_of_boundary_limits hp hα₀ hψ
-  exact ae_of_arcs (P := fun a => ∃ y : ℂ, α ≤ ‖y‖ ∧
-    nontangentialLimit (h.F ∘ ψ) unitDisk a y) ξ δ hE hcover hlocal
 
 
 open KerneldefsSpec KernelDistanceSpec CoverdefsSpec
@@ -685,44 +596,59 @@ private theorem positive_target_kernel {d : ℕ} {f : Rat d} {u : FreeUltrafilte
     fun z hz => hh (mem_union_left _ (mem_image_of_mem _ hz)),
     fun z hz => hh (mem_union_right _ hz)⟩
 
-private theorem inner_from_sectors
+private theorem outer_from_sectors
     (sectorBoundary : fiberSectorBoundary_type)
-
     (gap : rescaledComponentRelationGap_type)
-
-    (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type) :
-    rescaledFiberInner_type := by
-  intro d f u h α hp hα₀ hα ψ φ hψ
-  obtain ⟨T, hT, hTc, hFT, hΔ⟩ := positive_target_kernel hp hα₀ hα
-  have hψ' : D12Complex.BiholomorphicPair unitDisk
-      (HiActionSpec.rescaledFiberDomain_value h α) ψ φ := by
-    simpa [HiActionSpec.rescaledFiberDomain_value, hp.2.1] using hψ
-  obtain ⟨e₁, e₂, hs⟩ := sectors (h := h) α
-    (Or.inl hp) (fun _ => ⟨hα₀, hα⟩) ψ φ hψ'
+    (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type)
+    {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
+    {α : ℝ} (hp : IsPositiveRescaledHistory h) (h₀ : ‖h.F 0‖ < α) (ha : α < h.α₀)
+    {ψ φ : ℂ → ℂ} (hψ : D12Complex.BiholomorphicPair unitDisk (h.positiveComponent α) ψ φ) :
+    ∀ᵐ θ : ℝ ∂volume, ∃ y : ℂ, α ≤ ‖y‖ ∧
+      nontangentialLimit (h.F ∘ ψ) unitDisk (HiRadialWeightSpec.radialPoint 1 θ) y := by
+  have args : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀ := fun _ => ⟨h₀, ha⟩
+  have hgap : HasRescaledRelationGap h (h.positiveComponent α) := by
+    have hg := gap (h := h) α (Or.inl hp) args
+    dsimp only at hg
+    rwa [hp.2.1] at hg
+  have hce : HiActionSpec.rescaledFiberDomain_value h α = h.positiveComponent α := by
+    simp [HiActionSpec.rescaledFiberDomain_value, hp.2.1]
+  have hC := (action_hyperbolic (h := h) α (Or.inl hp) args).1
+  rw [hce] at hC
+  obtain ⟨T, hT, hTc, hFT, hΔ⟩ := positive_target_kernel hp h₀ ha
+  obtain ⟨e₁, e₂, hs⟩ := sectors (h := h) α (Or.inl hp) args ψ φ (by rwa [hce])
   let E : Set ℂ := {e₁, e₂}
   have hE : E.Countable := ((Set.finite_singleton e₂).insert e₁).countable
-  have hsectors (ξ : ℂ) (hξ : ξ ∈ unitCircle) (he : ξ ∉ E) :
-      ∃ r δ : ℝ, 0 < r ∧ r < 1 ∧ 0 < δ ∧ δ < 1 ∧
-        UnivalentOn (HiSectorsSpec.annularSector ξ r δ) (h.F ∘ ψ) := by
-    have h₁ : ξ ≠ e₁ := fun eq => he (Or.inl eq)
-    have h₂ : ξ ≠ e₂ := fun eq => he (Or.inr (mem_singleton_iff.mpr eq))
-    obtain ⟨r, δ, hr, hr', hδ, hδ', _, hu⟩ := hs ξ hξ h₁ h₂
-    exact ⟨r, δ, hr, hr', hδ, hδ', hu⟩
-  let I := {p : ℂ × ℝ × ℝ // p.1 ∈ unitCircle ∧
-    0 < p.2.1 ∧ p.2.1 < 1 ∧ 0 < p.2.2 ∧ p.2.2 < 1 ∧
-    UnivalentOn (HiSectorsSpec.annularSector p.1 p.2.1 p.2.2) (h.F ∘ ψ) }
-  apply positiveInner_of_sector_cover sectorBoundary
-    gap radialBoundaryTest hp hα₀ hα hψ hT hTc hFT hΔ hE
-    (fun i : I => i.1.1) (fun i => i.1.2.1) (fun i => i.1.2.2)
-  · intro ξ hξ
-    by_cases he : ξ ∈ E
+  let I := {a : ℂ // a ∈ unitCircle ∧ a ∉ E}
+  have charts (i : I) := hs i.1 i.2.1 (fun e => i.2.2 (Or.inl e))
+    (fun e => i.2.2 (Or.inr (mem_singleton_iff.mpr e)))
+  choose r δ hd using charts
+  apply ae_of_arcs (P := fun a => ∃ y : ℂ, α ≤ ‖y‖ ∧
+    nontangentialLimit (h.F ∘ ψ) unitDisk a y) (fun i : I => i.1) δ hE
+  · intro a ha'
+    by_cases he : a ∈ E
     · exact Or.inl he
-    · obtain ⟨r, δ, hr, hr₁, hδ, hδ₁, hu⟩ := hsectors ξ hξ he
-      let i : I := ⟨(ξ, r, δ), hξ, hr, hr₁, hδ, hδ₁, hu⟩
-      exact Or.inr (mem_iUnion.mpr ⟨i, hξ, Metric.mem_ball_self hδ⟩)
+    · let i : I := ⟨a, ha', he⟩
+      exact Or.inr (mem_iUnion.mpr ⟨i, ha', Metric.mem_ball_self (hd i).2.2.1⟩)
   · intro i
-    obtain ⟨hi, hr, hr₁, hδ, hδ₁, huniv⟩ := i.2
-    exact ⟨hi, hr, hr₁, hδ, hδ₁, huniv, sector_pair hi hr hr₁ hδ hδ₁⟩
+    obtain ⟨hr, hr', hδ, hδ', _, hu⟩ := hd i
+    obtain ⟨v, g, hv⟩ := sector_pair i.2.1 hr hr' hδ hδ'
+    apply positiveSector_angularNull sectorBoundary radialBoundaryTest hp ha
+      i.2.1 hr hr' hδ hδ' hψ hu hv hgap
+    intro θ y hy hlim
+    obtain ⟨K, V, hV, hc⟩ := component_radius_near_target hT hTc
+      hp.1.2.2.2.2.2.2.1.1 hFT hΔ hy hC ⟨0, rfl⟩
+    refine ⟨K, ?_⟩
+    filter_upwards [radial_eventually_disk θ, hlim.eventually hV] with t ht hFv
+    exact hc _ (hψ.2.2.1 (disk_mem_iff.mpr (hv.2.2.1 ht).2.1)) hFv
+
+private theorem inner_from_sectors
+    (sectorBoundary : fiberSectorBoundary_type)
+    (gap : rescaledComponentRelationGap_type)
+    (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type) :
+    rescaledFiberInner_type := by
+  intro d f u h α hp h₀ ha ψ φ hψ
+  exact inner_of_boundary_limits hp h₀ hψ
+    (outer_from_sectors sectorBoundary gap sectors hp h₀ ha hψ)
 
 /-- The positive-scale inner-function theorem, retaining both
 inputs for compatibility. The sector boundary estimate now suffices. -/

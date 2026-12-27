@@ -14,6 +14,30 @@ namespace YeChenExp
 open Specs.YeChenExp.M131
 open private pullback_chart_bound from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPullRegular
 
+private theorem uniform_error_of_field {μ : ℂ → ℂ} {x : ℕ → ℂ} {S : Set ℂ}
+    (hfield : Specs.YeChenExp.Field.LineFieldOn S μ)
+    (hmean : ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ t, 0 < t → t < δ →
+      ∀ n, Specs.YeChenExp.Field.meanNormError μ (x n) t < ε) :
+    UniformDiskError μ x := by
+  obtain ⟨hmeas, E, _, _, _, hE⟩ := hfield
+  have hbound : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := hE.mono fun z hz => by
+    change ‖μ z‖ = E.indicator (fun _ => (1 : ℝ)) z at hz
+    rw [hz]
+    by_cases hzE : z ∈ E <;> simp [hzE]
+  intro ε hε
+  obtain ⟨δ, hδ, h⟩ := hmean ε hε
+  refine ⟨δ, hδ, fun n t ht htd => ?_⟩
+  have hi : IntegrableOn (fun z => μ z - μ (x n)) (disk (x n) t) planeArea :=
+    ((integrableOn_const (C := (1 : ℝ)) measure_ball_lt_top.ne).mono'
+      (hmeas.aestronglyMeasurable.mono_measure Measure.restrict_le_self)
+      (ae_mono Measure.restrict_le_self hbound)).sub
+      (integrableOn_const measure_ball_lt_top.ne)
+  have hn := h t ht htd n
+  change (∫ z in disk (x n) t, ‖μ z - μ (x n)‖ ∂planeArea) / (Real.pi * t ^ 2) < ε at hn
+  rw [← ofReal_integral_norm_eq_lintegral_enorm hi]
+  apply (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2
+  exact (div_lt_iff₀ (by positivity)).mp hn |>.trans_le (by rw [mul_comm])
+
 private theorem chart_deriv_ne_zero {O : Set ℂ} {I : ℂ → ℂ} (hI : UnivalentOn O I)
     {z : ℂ} (hz : z ∈ O) : deriv I z ≠ 0 := by
   obtain ⟨r, hr, hsub⟩ := Metric.mem_nhds_iff.mp (hI.1.1.mem_nhds hz)

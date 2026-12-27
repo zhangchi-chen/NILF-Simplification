@@ -279,14 +279,11 @@ theorem fixed_disk_visit_geometry
     hband hdata T hT P Q β hPQ hinj hnd haction basis p q hp hq hpEq hqEq ha hb
       hirr hcomp heff hsmall Z₀ Xminus X Xplus hminus hX hplus hZ₀ hgap
   have hr := hdata.2.1.1
-  have hpp := hp
-  obtain ⟨_, p₀, hp₀, hp₀pos, _, _⟩ := hpp
-  have hpEq' : signedOfNat U p = signedOfNat U p₀ := hpEq.trans hp₀.symm
-  have hpeq : p =ᶠ[freeFilter U] p₀ := by
-    change (Germ.ofFun (fun n => (p n : ℤ))) = (Germ.ofFun (fun n => (p₀ n : ℤ))) at hpEq'
-    exact (Germ.coe_eq.mp hpEq').mono fun _ hn => Int.ofNat_inj.mp hn
+  have hp' : ∀ᶠ n in freeFilter U, 0 < p n := by
+    obtain ⟨H, hH⟩ := hp
+    exact YeChenExp.signedOfNat_pos_iff.mp ((YeChenExp.PositiveReturnLimit.time_pos hH).trans_eq hpEq.symm)
   have hpos : ∀ᶠ n in freeFilter U, 0 < p n + q n :=
-    (hpeq.and hp₀pos).mono fun n hn => Nat.add_pos_left (hn.1 ▸ hn.2) (q n)
+    hp'.mono fun n hn => Nat.add_pos_left hn (q n)
   have hratio := return_cutoff_ratio hsmall hpos
   have hN := rescaled_visit_neighborhood_inside (hminus.trans hX) hplus hPQ hNc hNin hann
   have hav' := hav.mono fun n hn x k (hk : QualifyingVisit param E N (r n) (P Z₀) η x k) =>
@@ -692,9 +689,17 @@ private theorem band_depth_coordinates
         IsAnnulusRiemannCoordinate (D X i) (c i) (φ i) (ψ i) ∧
         (f^[returnGCD (p i) (q i)]) (c i) = c i ∧
         ∀ z ∈ D X i, (f^[p i]) z = z → z = c i) ∧
-      ∀ ε > (0 : ℝ), ∀ᶠ i in freeFilter U, ∀ z ∈ D Xplus i,
+      (∀ ε > (0 : ℝ), ∀ᶠ i in freeFilter U, ∀ z ∈ D Xplus i,
         ENNReal.ofReal (Xplus - X - ε) ≤
-          depth (D X i) (φ i) (returnHeight (p i) (q i) a b) z := by
+          depth (D X i) (φ i) (returnHeight (p i) (q i) a b) z) ∧
+      let H := fun i => returnHeight (p i) (q i) a b
+      Tendsto H (freeFilter U) atTop ∧ (∀ᶠ i in freeFilter U, 0 < H i) ∧
+      ∀ (v : ℕ → ℂ) (φ₀ ψ₀ : ℕ → ℂ → ℂ),
+        (∀ᶠ i in freeFilter U, IsAnnulusRiemannCoordinate (D X i) (v i) (φ₀ i) (ψ₀ i) ∧
+          ∀ z ∈ D X i, (f^[p i]) z = z → z = v i) →
+        ∀ b₀ > (0 : ℝ),
+          CDepthDef.DepthRotationAt (freeFilter U) (D X) φ₀ H f 1 p (fun _ => a) b₀ ∧
+          CDepthDef.DepthRotationAt (freeFilter U) (D X) φ₀ H f 1 q (fun _ => -b) b₀ := by
   intro Φ D
   obtain ⟨R, ρ, hρ, hrect, hcont, hproject⟩ := projectedReturnData h
   obtain ⟨V', W', σ, c, hσ, hn', hc', hdepth⟩ := annulusDepthRotations hproject hX
@@ -750,9 +755,9 @@ private theorem band_depth_coordinates
     intro r hr
     rw [hσ1, one_mul]
     exact add_pos_of_pos_of_nonneg hX hr
-  obtain ⟨_, _, ⟨ψ, φ, hpair⟩, hsec⟩ := hdepth hray
+  obtain ⟨hH, hHpos, ⟨ψ, φ, hpair⟩, hsec⟩ := hdepth hray
   have hcenter := hc' X hX (by simp)
-  refine ⟨c, φ, ψ, ?_, ?_⟩
+  refine ⟨c, φ, ψ, ?_, ?_, hH, hHpos, ?_⟩
   · filter_upwards [hDisk, hpair, hcenter] with i hd ⟨hp, hzero⟩ hc
     have he : D' X i = D X i := hd (Ioo_subset_Icc_self hXJ)
     rw [← he]
@@ -768,6 +773,38 @@ private theorem band_depth_coordinates
     have hz' : ENNReal.ofReal (σ * (Xplus - X) - ε) ≤
         depth (D' X i) (φ i) (returnHeight (p i) (q i) a b) z := hs.2.1 z hxplus
     rwa [h0, hσ1, one_mul] at hz'
+  · intro v φ₀ ψ₀ hcoord b₀ hb₀
+    have hAgree : ∀ᶠ i in freeFilter U, annulusInnerDisk (Φ' i) X = D X i :=
+      hDisk.mono fun _ hi => hi (Ioo_subset_Icc_self hXJ)
+    have hnorm : ∀ᶠ i in freeFilter U,
+        D12Complex.BiholomorphicPair Base.unitDisk (annulusInnerDisk (Φ' i) X) (ψ₀ i) (φ₀ i) ∧
+          φ₀ i (c i) = 0 := by
+      filter_upwards [hAgree, hcenter, hcoord] with i he hf hc
+      rw [he]
+      obtain ⟨_, ⟨hφ, hψ, hmφ, hmψ, hl, hr⟩, hzero⟩ := hc.1
+      refine ⟨⟨hψ, hφ, hmψ, hmφ, hr, hl⟩, ?_⟩
+      rw [hc.2 _ (he ▸ hf.1) hf.2.1, hzero]
+    obtain ⟨hin, herror⟩ := (hsec ψ₀ φ₀ hnorm).2.2 b₀ hb₀
+    have hin' : ∀ᶠ i in freeFilter U, ∀ y, ENNReal.ofReal b₀ ≤
+        depth (D X i) (φ₀ i) (returnHeight (p i) (q i) a b) y →
+        (f^[p i]) y ∈ D X i ∧ (f^[q i]) y ∈ D X i := by
+      filter_upwards [hAgree, hin] with i he hi
+      rw [← he]
+      exact hi
+    have herr (ε : ℝ) (hε : 0 < ε) : ∀ᶠ i in freeFilter U, ∀ y,
+        let H := returnHeight (p i) (q i) a b
+        ENNReal.ofReal b₀ ≤ depth (D X i) (φ₀ i) H y →
+        H * ‖φ₀ i ((f^[p i]) y) - CRotation.returnRotation H 1 a * φ₀ i y‖ ≤ ε ∧
+        H * ‖φ₀ i ((f^[q i]) y) - CRotation.returnRotation H 1 (-b) * φ₀ i y‖ ≤ ε := by
+      filter_upwards [hAgree, herror ε hε] with i he hi
+      rw [← he]
+      simpa only [hσ1] using hi
+    exact ⟨⟨hin'.mono (fun _ hi y hy => (hi y hy).1),
+      fun ε hε => (herr ε hε).mono (fun _ hi y hy => by
+        simpa only [CRotation.returnRotation, Int.cast_one, neg_mul] using (hi y hy).1)⟩,
+      ⟨hin'.mono (fun _ hi y hy => (hi y hy).2),
+      fun ε hε => (herr ε hε).mono (fun _ hi y hy => by
+        simpa only [CRotation.returnRotation, Int.cast_one, neg_mul] using (hi y hy).2)⟩⟩
 
 
 open private transitions_for_rect annulusNestingOn_congr_sections from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
@@ -899,7 +936,8 @@ theorem fixed_disk_first_entry_lift_conditional
       ha (neg_pos.mp hb) hcomp
   have hXpos : 0 < X := hminus.trans hX
   have hzero := fixed_band_disk_closure_omits_zero hdata hPQ hXpos hret hann
-  obtain ⟨center, φ, ψ, hcenter, hdepth⟩ := band_depth_coordinates hret hXpos hplus hann
+  obtain ⟨center, φ, ψ, hcenter, hdepth, _⟩ :=
+    band_depth_coordinates hret hXpos hplus hann
   let α := X / 2
   let γ := X + 1
   have hXJ : X ∈ Ioo α γ := by

@@ -24,7 +24,9 @@ open Specs.YeChenExp.CInverse Specs.YeChenExp.LEntries Specs.YeChenExp.Limits
 open Specs.YeChenExp.LMarkedBranches Specs.YeChenExp.Scales
 open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 open private no_effective_coincidence from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparated
-open private return_pair_lim return_diagonal width_rows_of_infimum from
+open private EffectiveWidthRows width_rows_at_entry from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private return_pair_lim return_diagonal width_rows_of_infimum smallReturns_of_rows from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 private theorem liftInner {U V : FreeUltrafilter} {P : ℕ → Prop}
@@ -45,15 +47,15 @@ open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.E
 -- The two stages are kept separate so the scale-selection argument uses
 -- only the marked-history estimates and the exact crossing interface.
 private theorem threshold_before_crossing
-    (infimum : markedWidthInfimum_type)
-    (returns : smallReturns_type)
+    (rows : EffectiveWidthRows)
+    (window : smallReturns_type ∨ smallCrossing_type)
     {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
     {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ}
     (reg : MRegime.MRegime c μ) (boundary : PuzzleBoundary c Γ) (scale : IsScale U r)
     (source : FirstEntrySource c Γ μ E) (radius : IsEntryRadius c U r α)
     (distribution : IsEntryDistributionLimit c U r α E ν)
     (m : ℕ) {w : ℂ} {x : ℕ → ℂ} (marked : IsMarkedEntrySequence c U r α E ν w x)
-    (V : FreeUltrafilter) (l : ℕ × ℕ → ℕ) (u : ℕ × ℕ → ℝ) :
+    (V : FreeUltrafilter) (l : ℕ × ℕ → ℕ) :
     let F := jointFilter (freeFilter V) (freeFilter U)
     let Q n := orbitFirstEntryTime c r α n (x n)
     let W n := relativeWidth c Γ (x n) (Q n) m
@@ -63,15 +65,14 @@ private theorem threshold_before_crossing
     (∀ h, (fun n => l (h, n)) ∈ effectiveTimes c U r ∧
       ∀ᶠ n in freeFilter U, 1 ≤ l (h, n) ∧ l (h, n) ≤ Q n) →
     Tendsto (fun p => Δ p.2 (l p)) F (𝓝 0) →
-    (∀ᶠ p in F, 0 < u p ∧ ∀ j, 1 ≤ j → j < l p → u p ≤ Δ p.2 j) →
     (∀ i ∈ effectiveTimes c U r, ∀ᶠ p in F, i p.2 < l p) ∧
     Tendsto (fun p => (Exp.b c (l p)).toReal / r p.2) F (𝓝 0) ∧
     Tendsto e F (𝓝 0) ∧
     (∀ h, 0 < eStar h ∧
       Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h))) ∧
     (∀ᶠ h in freeFilter V, eStar h < ⊤) ∧
-    Tendsto (fun p => W p.2 (Q p.2) / e p) F (𝓝 0) ∧ Tendsto u F (𝓝 0) := by
-  intro F Q W Δ e eStar hrow hΔ hu
+    Tendsto (fun p => W p.2 (Q p.2) / e p) F (𝓝 0) := by
+  intro F Q W Δ e eStar hrow hΔ
   have : NeBot (freeFilter U) := U.1.neBot
   have : NeBot (freeFilter V) := V.1.neBot
   have hlag : ∀ᶠ p in F, 1 ≤ l p ∧ l p ≤ Q p.2 :=
@@ -96,6 +97,11 @@ private theorem threshold_before_crossing
     let j n := l (k n, n)
     have hj : j ∈ effectiveTimes c U r :=
       effectiveTime_of_eventually_le hi (hk.mono fun _ h => h.1)
+    have returns : smallReturns_type :=
+      by
+        rcases window with h | h
+        · exact h
+        · exact smallReturns_of_rows rows h
     exact no_effective_coincidence (.inr returns) reg boundary scale source radius distribution
       m marked j hj (hk.mono fun _ h => h.2.1) hbk
   have hb : Tendsto (fun p : ℕ × ℕ => (Exp.b c (l p)).toReal / r p.2) F (𝓝 0) := by
@@ -111,17 +117,22 @@ private theorem threshold_before_crossing
         reg.2 (scale.1 p.2) hε).2 hn)
     simpa [ENNReal.toReal_ofReal (mul_nonneg hε.le (scale.1 p.2).le)] using
       ENNReal.toReal_strict_mono ENNReal.ofReal_ne_top hlt
-  obtain ⟨hWQ, hwidth, _, _⟩ := infimum reg boundary scale source radius distribution m marked
-  obtain ⟨lower, upper⟩ := width_rows_of_infimum infimum reg boundary scale source radius
-    distribution m marked
+  obtain ⟨lower, upper⟩ := rows reg boundary scale source radius distribution m marked
+  have hδ (h : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (h,n) :=
+    lower (fun n => l (h,n)) (hrow h)
   have he : Tendsto e F (𝓝 0) := by
     refine real_zero_of_bounds (Eventually.of_forall fun p => relativeWidth_nonneg c Γ _ _ m _) fun ε hε => ?_
     obtain ⟨i, hi, hu⟩ := upper ε hε
     filter_upwards [hpass i hi, liftInner (V := V) hu] with p hp hw
     exact (relative_width_antitone c Γ _ _ m hp.le).trans_lt hw.2.2
   have hstar (h : ℕ) : 0 < eStar h ∧
-      Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h)) :=
-    hwidth (fun n => l (h,n)) ⟨(hrow h).1, (hrow h).2⟩
+      Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h)) := by
+    obtain ⟨δ, hd, hd'⟩ := hδ h
+    let A := U.1.map (fun n => (e (h,n) : EReal))
+    have ht : Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h)) :=
+      tendsto_nhds_limUnder ⟨A.lim, A.le_nhds_lim⟩
+    exact ⟨(EReal.coe_pos.mpr hd).trans_le
+      (ge_of_tendsto ht (hd'.mono fun _ h => EReal.coe_le_coe_iff.mpr h.le)), ht⟩
   have hfinite : ∀ᶠ h in freeFilter V, eStar h < ⊤ := by
     have hone := eventually_curry_iff.mp (he.eventually_lt_const zero_lt_one)
     filter_upwards [hone] with h hh
@@ -129,68 +140,40 @@ private theorem threshold_before_crossing
     apply le_of_tendsto (hstar h).2
     exact hh.mono fun n hn => EReal.coe_le_coe_iff.mpr hn.le
   have hratioW : Tendsto (fun p => W p.2 (Q p.2) / e p) F (𝓝 0) := by
-    have hδ (h : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (h,n) :=
-      lower (fun n => l (h,n)) (hrow h)
     have hn : ∀ᶠ p in F, 0 ≤ W p.2 (Q p.2) / e p :=
       Eventually.of_forall fun p => div_nonneg (relativeWidth_nonneg c Γ _ _ m _) (relativeWidth_nonneg c Γ _ _ m _)
     refine real_zero_of_bounds hn fun ε hε => eventually_curry_iff.mpr ?_
     apply Eventually.of_forall
     intro h
-    obtain ⟨δ, hp, hδ⟩ := hδ h
-    filter_upwards [hδ, hWQ.eventually_lt_const (mul_pos hε hp)] with n hd hn
-    exact (div_lt_iff₀ (hp.trans hd)).mpr (hn.trans (mul_lt_mul_of_pos_left hd hε))
-  have huz : Tendsto u F (𝓝 0) := by
-    obtain ⟨η, hanti, ηpos, ηzero⟩ := exists_seq_strictAnti_tendsto (0 : ℝ)
-    obtain ⟨_, D, γ, d, hd, hD, hγ, hconv, _, _⟩ :=
-      returns reg boundary scale source radius distribution m marked V η ηpos hanti.antitone ηzero
-    have hzero : (0 : ℂ) ∈ Base.disk 0 d := Metric.mem_ball_self hd
-    have hnormalized := (hconv.tendsto_at hzero).norm
-    have hnormalized' : Tendsto (fun p : ℕ × ℕ =>
-        ‖γ p (rescaledFirstEntry c r α p.2 (x p.2)) - rescaledFirstEntry c r α p.2 (x p.2)‖ / η p.1)
-        F (𝓝 0) := by
-      simpa only [mul_zero, add_zero, norm_div, Complex.norm_real, Real.norm_eq_abs,
-        abs_of_pos (ηpos _), id_eq, norm_zero] using hnormalized
-    refine real_zero_of_bounds (hu.mono fun _ hp => hp.1.le) fun ε hε => ?_
-    have hsmall : ∀ᶠ p in F, Δ p.2 (D p.1 p.2) < ε := by
-      have hη : ∀ᶠ p : ℕ × ℕ in F, η p.1 < ε :=
-        eventually_curry_iff.mpr (((ηzero.mono_left V.2).eventually_lt_const hε).mono
-          fun _ hh => Eventually.of_forall fun _ => hh)
-      filter_upwards [hnormalized'.eventually_lt_const zero_lt_one, hγ, hη] with p hp hg hv
-      rw [hg.2.1] at hp
-      exact ((div_lt_iff₀ (ηpos p.1)).mp hp).trans_le (by linarith)
-    obtain ⟨h, hsmallrow⟩ := (eventually_curry_iff.mp hsmall).exists
-    filter_upwards [hpass (D h) (hD h).2.1,
-      liftInner (V := V) (((hD h).2.2).mono fun _ hp => hp.1),
-      liftInner (V := V) hsmallrow, hu] with p hp hpos hlt hthr
-    exact (hthr.2 _ hpos hp).trans_lt hlt
-  exact ⟨hpass, hb, he, hstar, hfinite, hratioW, huz⟩
+    obtain ⟨δ, hp, hlower⟩ := hδ h
+    obtain ⟨i, _, hupper⟩ := upper (ε * δ) (mul_pos hε hp)
+    filter_upwards [hlower, hupper] with n hd hn
+    have hsmall : W n (Q n) < ε * δ :=
+      (relative_width_antitone c Γ _ _ m hn.2.1).trans_lt hn.2.2
+    exact (div_lt_iff₀ (hp.trans hd)).mpr
+      (hsmall.trans (mul_lt_mul_of_pos_left hd hε))
+  exact ⟨hpass, hb, he, hstar, hfinite, hratioW⟩
 
-private theorem threshold_of_small_returns
-    (infimum : markedWidthInfimum_type)
-    (crossing : smallCrossing_type)
-    (returns : smallReturns_type) :
+private theorem threshold_of_width_rows
+    (rows : EffectiveWidthRows) (crossing : smallCrossing_type)
+    (window : smallReturns_type ∨ smallCrossing_type) :
     closestReturnThreshold_type := by
   intro c Γ E μ U r α ν reg boundary scale source radius distribution m w x marked V l u
     F Q W Δ e eStar hrow hΔ hu
-  obtain ⟨hpass, hb, he, hstar, hfinite, hratioW, huz⟩ :=
-    threshold_before_crossing infimum returns reg boundary scale source radius
-      distribution m marked V l u (fun h => ⟨(hrow h).1,
+  obtain ⟨hpass, hb, he, hstar, hfinite, hratioW⟩ :=
+    threshold_before_crossing rows window reg boundary scale source radius
+      distribution m marked V l (fun h => ⟨(hrow h).1,
         (hrow h).2.mono fun _ hp => ⟨hp.1, hp.2.1⟩⟩) hΔ
-      (hu.mono fun _ hp => ⟨hp.1, hp.2.2⟩)
-  refine ⟨hpass, hb, he, hstar, hfinite, hratioW, huz, ?_⟩
   have hlag : ∀ᶠ p in F, 1 ≤ l p ∧ l p ≤ Q p.2 :=
     eventually_curry_iff.mpr (Eventually.of_forall fun h =>
       (hrow h).2.mono fun _ hp => ⟨hp.1, hp.2.1⟩)
   have hepos : ∀ᶠ p in F, 0 < e p := eventually_curry_iff.mpr
     (Eventually.of_forall fun h => ((hstar h).2.eventually_const_lt (hstar h).1).mono
       fun n hn => by exact_mod_cast hn)
-  let v (p : ℕ × ℕ) := e p + u p
+  let v (p : ℕ × ℕ) := e p + e p
   have hvz : Tendsto v F (𝓝 0) := by
     change Tendsto e F (𝓝 0) at he
-    change Tendsto u F (𝓝 0) at huz
-    have hadd := he.add huz
-    rw [zero_add] at hadd
-    exact hadd
+    simpa only [zero_add] using he.add he
   have hα : 0 < α := zero_lt_one.trans radius.1.1
   have hentry := firstEntryTime (U := U) source scale radius
   have hpre := (first_entry_estimates boundary.1 source scale radius m marked.2.1).2.2
@@ -210,15 +193,15 @@ private theorem threshold_of_small_returns
       ∀ j, 1 ≤ j → j ≤ q k → α * R k ≤ ‖CPuzzleDef.lagPoint c (z k) (q k) j‖ := by
     change ∀ᶠ k in map fpair F, _
     rw [eventually_map]
-    filter_upwards [hlag, hepos, hu, liftInner (V := V) hpre] with p hl hpe hup hprev
+    filter_upwards [hlag, hepos, liftInner (V := V) hpre] with p hl hpe hprev
     simp only [q, z, v', R, hpair]
-    refine ⟨hl.1, ?_, add_pos hpe hup.1, ?_, ?_⟩
+    refine ⟨hl.1, ?_, add_pos hpe hpe, ?_, ?_⟩
     · intro j hj
       change PuzzlePieceDefined c Γ (m + j) (CPuzzleDef.lagPoint c (CPuzzleDef.lagPoint c (x p.2) (Q p.2) (l p)) (l p) j)
       rw [lagPoint_truncate c _ hl.2 hj]
       exact hprev.2.1 j (hj.trans hl.2)
     · rw [relativeWidth_truncate (m := m) c Γ _ hl.2]
-      exact lt_add_of_pos_right _ hup.1
+      exact lt_add_of_pos_right _ hpe
     · intro j hj hjl
       rw [lagPoint_truncate c _ hl.2 hjl]
       exact hprev.2.2 j hj (hjl.trans hl.2)
@@ -294,26 +277,22 @@ private theorem threshold_of_small_returns
         (by change ‖(Exp.f c)^[Q p.2 - 0] (x p.2)‖ ≤ α * r p.2
             rw [Nat.sub_zero]
             exact (hentry p.2 (x p.2) (marked.2.1 p.2)).2.1)
-    have hvp : 0 < v p := add_pos hp hup.1
+    have hvp : 0 < v p := add_pos hp hp
     calc
       u p ≤ Δ p.2 (D k) := hup.2.2 _ hDpos hDlt
       _ = ‖y / (r p.2 : ℂ)‖ * ‖H k 0‖ := hnormEq
       _ ≤ α * ‖H k 0‖ := mul_le_mul_of_nonneg_right hna (norm_nonneg _)
       _ = α * (v p * s p) := by dsimp [s, k]; rw [mul_div_cancel₀ _ hvp.ne']
-  refine real_zero_of_bounds ((hu.and hepos).mono fun p hp => div_nonneg hp.1.1.le hp.2.le)
-    fun ε hε => ?_
-  have hε' : 0 < ε / (1 + ε) := by positivity
-  have has : Tendsto (fun p => α * s p) F (𝓝 0) := by simpa using hs.const_mul α
-  filter_upwards [has.eventually_lt_const hε', hreturn, hu, hepos] with p hsp hret hup hep
-  have hvp : 0 < v p := add_pos hep hup.1
-  apply (div_lt_iff₀ hep).mpr
-  have hh : u p < (ε / (1 + ε)) * v p := by
-    rw [mul_comm (v p) (s p), ← mul_assoc] at hret
-    exact hret.trans_lt (mul_lt_mul_of_pos_right hsp hvp)
-  have hmul := (lt_div_iff₀ (by positivity : 0 < 1 + ε)).mp
-    (show u p < ε * v p / (1 + ε) by simpa only [div_mul_eq_mul_div] using hh)
-  dsimp [v] at hmul
-  nlinarith
+  have huz : Tendsto u F (𝓝 0) :=
+    squeeze_zero' (hu.mono fun _ hp => hp.1.le) hreturn
+      (by simpa only [mul_zero] using (hvz.mul hs).const_mul α)
+  refine ⟨hpass, hb, he, hstar, hfinite, hratioW, huz, ?_⟩
+  have hlim : Tendsto (fun p => 2 * (α * s p)) F (𝓝 0) := by
+    simpa only [mul_zero] using (hs.const_mul α).const_mul (2 : ℝ)
+  refine squeeze_zero' ((hu.and hepos).mono fun _ h => div_nonneg h.1.1.le h.2.le) ?_ hlim
+  filter_upwards [hreturn, hepos] with p hp hep
+  apply (div_le_iff₀ hep).mpr
+  exact hp.trans_eq (by dsimp [v]; ring)
 
 theorem closestReturnThreshold_conditional
     (infimum : markedWidthInfimum_type)
@@ -321,9 +300,10 @@ theorem closestReturnThreshold_conditional
     (crossing : smallCrossing_type)
     (returns : smallReturns_type) :
     closestReturnThreshold_type :=
-  threshold_of_small_returns infimum crossing returns
+  threshold_of_width_rows (width_rows_of_infimum infimum) crossing (.inl returns)
 
 theorem closestReturnThreshold : closestReturnThreshold_type :=
-  threshold_of_small_returns markedWidthInfimum smallCrossing smallReturns
+  threshold_of_width_rows (width_rows_at_entry source_matching_pair) smallCrossing
+    (.inr smallCrossing)
 
 end YeChenExp

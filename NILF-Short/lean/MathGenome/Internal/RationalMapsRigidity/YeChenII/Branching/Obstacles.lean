@@ -603,51 +603,53 @@ private theorem chartPrefix_holomorphic {d : ℕ} (f : Rat d) (j : ℕ)
     (f := physicalPrefix f.val P j) (g := LimitSpec.chartInverse univ P) hH'
     (inverse_holomorphic hP hi.injOn) (fun _ hz => (hdom hz).2)
 
-open private coordinate_degree_id from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Germs
+open private compact_convergence_complex injOn_of_derivative_close from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 
 private theorem prefixes_univalent {ι : Type} {l : Filter ι} [l.NeBot] {d : ι → ℕ}
     (f : ∀ a, Rat (d a)) (h : ι → ℕ) {P : ι → ℂ → S} {δ R : ℝ}
-    (hδ : 0 < δ) (hδR : δ < R)
+    (hδR : δ < R)
     (hP : ∀ᶠ a in l, GermSpec.Holomorphic (M := .plane) (N := .sphere) univ (P a) ∧
       Injective (P a))
     (hr : ∀ᶠ a in l, ChartReturnOn (f a).val (h a) (P a)
       (chartPrefix (f a).val (P a) univ (h a)) univ (disk 0 R))
     (hlim : ChartIdentityLimit l (fun a => (f a).val) h P (fun _ => univ) (disk 0 R)) :
-    ∃ τ : ℝ, 0 < τ ∧ τ < δ ∧ ∀ᶠ a in l, ∀ j ≤ h a,
-      PlaneSphereUnivalentOn (disk 0 τ) (physicalPrefix (f a).val (P a) j) := by
+    ∀ᶠ a in l, ∀ j ≤ h a,
+      PlaneSphereUnivalentOn (disk 0 δ) (physicalPrefix (f a).val (P a) j) := by
   let M := fun a => chartPrefix (f a).val (P a) univ (h a)
-  have hconv : CompactConvergenceSpec.HolomorphicConvergence (M := .plane) (N := .plane)
-      l (fun _ => disk 0 R) M (disk 0 R) id := by
-    refine ⟨Metric.isOpen_ball, ?_, fun K _ hK => Eventually.of_forall fun _ => hK, hlim.2⟩
+  have hm : ∀ᶠ a in l, HolomorphicOn (disk 0 R) (M a) := by
     filter_upwards [hP, hr] with a ha hret
     apply chartPrefix_holomorphic (f a) (h a) ha.1 ha.2 Metric.isOpen_ball
     intro z hz
     refine ⟨mem_univ z, M a z, mem_univ _, ?_⟩
     exact (hret.2.2 hz).symm
-  have hdeg : GermSpec.degree (M := .plane) (N := .plane) id (0 : ℂ) = 1 :=
-    coordinate_degree_id (Germs.chart_valid .plane (0 : ℂ)) (Germs.chart_valid .plane (0 : ℂ))
-  have hzr : (0 : ℂ) ∈ disk 0 R := Metric.mem_ball_self (hδ.trans hδR)
-  obtain ⟨t, _, ht, _, _, _, _, hlocal, _⟩ :=
-    regularInverseGermConvergence (M := .plane) (N := .plane) (x := (0 : ℂ)) () ()
-      hconv hzr (mem_univ _) (mem_univ _) hdeg
-  let τ := min t δ / 2
-  have htδ : 0 < min t δ := lt_min ht hδ
-  have hτδ : τ < δ := (half_lt_self htδ).trans_le (min_le_right _ _)
-  have hτt : τ < t := (half_lt_self htδ).trans_le (min_le_left _ _)
-  refine ⟨τ, half_pos htδ, hτδ, ?_⟩
-  filter_upwards [hP, hr, hlocal] with a ha hret hinv j hj
+  have hml : _root_.TendstoLocallyUniformlyOn M id l (disk 0 R) :=
+    compact_convergence_complex (F := M) (U := disk 0 R) Metric.isOpen_ball hlim
+  have hd := hml.deriv (hm.mono fun a ha z hz => (ha.2 z hz).differentiableWithinAt)
+    Metric.isOpen_ball
+  have hu := (tendstoLocallyUniformlyOn_iff_forall_isCompact Metric.isOpen_ball).mp hd
+    (Metric.closedBall 0 δ) (Metric.closedBall_subset_ball hδR) (isCompact_closedBall _ _)
+  have he := Metric.tendstoUniformlyOn_iff.mp hu (1 / 2 : ℝ) (by norm_num)
+  filter_upwards [hP, hr, hm, he] with a ha hret hma hea j hj
+  have hinv : InjOn (M a) (disk 0 δ) := by
+    refine injOn_of_derivative_close (convex_ball _ _) one_ne_zero
+      (fun z hz => hma.2 z (Metric.ball_subset_ball hδR.le hz)) ?_
+    intro z hz
+    have hc := (hea z (Metric.ball_subset_closedBall hz)).le
+    rw [dist_comm] at hc
+    simp only [Function.comp_apply, deriv_id, dist_eq_norm] at hc
+    rwa [norm_one]
   have hH := prefix_holomorphic (f a) j ha.1
   refine ⟨⟨Metric.isOpen_ball, fun z _ => hH.2 z (mem_univ z)⟩, ?_⟩
   intro x hx y hy he
-  have hretEq (z : ℂ) (hz : z ∈ disk 0 τ) :
+  have hretEq (z : ℂ) (hz : z ∈ disk 0 δ) :
       (f a).val^[h a] (P a z) = P a (M a z) :=
-    hret.2.2 (Metric.ball_subset_ball (hτδ.trans hδR).le hz)
+    hret.2.2 (Metric.ball_subset_ball hδR.le hz)
   have heq : (f a).val^[h a] (P a x) = (f a).val^[h a] (P a y) := by
     rw [← Nat.sub_add_cancel hj, iterate_add_apply, iterate_add_apply]
     exact congrArg ((f a).val^[h a - j]) he
   rw [hretEq x hx, hretEq y hy] at heq
-  exact hinv.2.1 (Metric.ball_subset_ball hτt.le hx)
-    (Metric.ball_subset_ball hτt.le hy) (ha.2 heq)
+  exact hinv hx hy (ha.2 heq)
 
 /-- On a small common disk every strict prefix omits two of three fixed,
 distinct sphere points, by the established shrinkage of the images. -/
@@ -999,7 +1001,9 @@ private theorem segment_obstacles {ι : Type} [Countable ι] (u : Ultrafilter ι
     (hm : PrefixDerivativeLowerBound u.toFilter (fun a => (f a).val) h
       (fun a => A (c a) (phase a) (y a) (s a)) s) (w : ℂ) :
     ∃ B D : Set ℂ, SegmentObstacles u.toFilter (fun a => (f a).val) h
-      (fun a => A (c a) (phase a) (y a) (s a)) δ w B D ∧ Bornology.IsBounded D := by
+      (fun a => A (c a) (phase a) (y a) (s a)) δ w B D ∧ Bornology.IsBounded D ∧
+      ∀ᶠ a in u.toFilter, PlaneSphereUnivalentOn (disk 0 δ)
+        (physicalPrefix (f a).val (A (c a) (phase a) (y a) (s a)) (h a)) := by
   letI : u.toFilter.NeBot := u.neBot
   let P := fun a => A (c a) (phase a) (y a) (s a)
   obtain ⟨hδ, hδR, hevent, hconv⟩ := hn
@@ -1010,12 +1014,12 @@ private theorem segment_obstacles {ι : Type} [Countable ι] (u : Ultrafilter ι
       GermSpec.Holomorphic (M := .plane) (N := .sphere) univ (P a) ∧
       Continuous (P a) ∧ Injective (P a) ∧ IsOpenMap (P a) :=
     hcharts.mono fun a ha => ⟨physical_chart_analytic ha.2, physical_chart_structure ha.2⟩
-  obtain ⟨τ, hτ, hτδ, hfamily⟩ := prefixes_univalent f h hδ hδR
+  have hfamily := prefixes_univalent f h hδR
     (hP.mono fun a ha => ⟨ha.1, ha.2.2.1⟩) hr hconv
-  obtain ⟨σ, hσ, hfam⟩ := small_prefix_distortion_family hτδ.le
+  obtain ⟨σ, hσ, hfam⟩ := small_prefix_distortion_family (le_refl δ)
     (hfamily.mono fun _ ha j hj => ha j hj.le) hshrink
   obtain ⟨ρ, L, b₀, Q, hρ, hρτ, hL, hb₀, hgeom⟩ :=
-    nearby_prefix_geometry w hτ hτδ.le hσ hcharts hs hfam hiso hm
+    nearby_prefix_geometry w hδ (le_refl δ) hσ hcharts hs hfam hiso hm
   obtain ⟨N, idx, hidx⟩ := enumerate_eventually_finite u
     (fun a => nearbyPrefixes (f a).val (h a) (P a) ρ w)
     (fun a => nearby_prefixes_finite (f a).val (h a) (P a) ρ w)
@@ -1094,12 +1098,13 @@ private theorem segment_obstacles {ι : Type} [Countable ι] (u : Ultrafilter ι
   obtain ⟨b, r, r', hbr, hbrr, hbzero, hbsub, hbdisj⟩ :=
     obstacle_disk_of_limits hρ w G hGu
   obtain ⟨D, hKD, hD, hDb, hfinish⟩ :=
-    disk_from_prefix_limits f h P w (hρτ.trans (hτδ.trans hδR)) idx G b hbr hbrr hbsub
+    disk_from_prefix_limits f h P w (hρτ.trans hδR) idx G b hbr hbrr hbsub
       (fun j => ⟨hGu j, hbdisj j⟩) (hP.mono fun _ ha => ha.2) (hiso.mono fun _ ha => ha.1)
       hr hconv (hidx.mono fun _ ha => ha.2) hGl
   exact ⟨Metric.closedBall b r, D,
-    ⟨ρ, N, idx, G, b, r, r', hρ, hρτ.trans hτδ, hbr, hbrr, rfl, hbzero, hbsub,
-      fun j => ⟨hGu j, hbdisj j⟩, hidx, hGl, hKD, hD, hfinish⟩, hDb⟩
+    ⟨ρ, N, idx, G, b, r, r', hρ, hρτ, hbr, hbrr, rfl, hbzero, hbsub,
+      fun j => ⟨hGu j, hbdisj j⟩, hidx, hGl, hKD, hD, hfinish⟩, hDb,
+    hfamily.mono fun a ha => ha (h a) le_rfl⟩
 
 private theorem periodic_omission_for_charts {d : ℕ} (f : Rat d) (hd : 2 ≤ d)
     (u : Ultrafilter ℕ) {c : ℕ → SphereCoordinate} {phase : ℕ → UnitPhase} {y : ℕ → S}
@@ -1128,7 +1133,7 @@ theorem fixedSegmentObstacles : ObstaclesSpec.fixedSegmentObstacles_type := by
     ⟨hδ, hδR, he.filter_mono huv,
       fun K hK hKU => (hlim.1 K hK hKU).filter_mono huv,
       fun K hK hKU ε hε => (hlim.2 K hK hKU ε hε).filter_mono huv⟩
-  obtain ⟨B, D, hD, hb⟩ := segment_obstacles v (fun _ => f) h c phase y s R δ hN
+  obtain ⟨B, D, hD, hb, _⟩ := segment_obstacles v (fun _ => f) h c phase y s R δ hN
     (hs.mono_left huv) (fun ε hε => (hshrink ε hε).filter_mono huv)
     (hm.filter_mono huv) w
   exact ⟨B, D, hD, periodic_omission_for_charts f hd v
@@ -1146,7 +1151,8 @@ theorem jointSegmentObstacles : ObstaclesSpec.jointSegmentObstacles_type := by
     intro ε hε
     apply eventually_curry_iff.mpr
     exact hshrink.mono fun a ha => ha ε hε
-  obtain ⟨B, D, hD, hb⟩ := segment_obstacles u (fun a => f a.1) h c phase y s R δ hN hs hsh hm w
+  obtain ⟨B, D, hD, hb, _⟩ :=
+    segment_obstacles u (fun a => f a.1) h c phase y s R δ hN hs hsh hm w
   refine ⟨B, D, hD, ?_⟩
   have hchart : ∀ᶠ a in outer.val.toFilter, ∀ᶠ n in inner.val.toFilter,
       y (a,n) ∈ (sphereCoordinate (c (a,n))).source ∧ 0 < s (a,n) :=

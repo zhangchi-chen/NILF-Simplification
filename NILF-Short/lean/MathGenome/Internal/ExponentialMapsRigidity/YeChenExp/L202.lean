@@ -213,23 +213,7 @@ private theorem scale_pair {R : ℂ} (hR : R ≠ 0) :
   · intro z _
     simp [mul_div_cancel₀ _ hR]
 
-private theorem uniform_diskError_of_mean {μ : ℂ → ℂ} {x : ℕ → ℂ}
-    (hμ : AEMeasurable μ Base.planeArea) (hbound : ∀ᵐ z ∂Base.planeArea, ‖μ z‖ ≤ 1)
-    (hu : ∀ n, ‖μ (x n)‖ = 1)
-    (hmean : ∀ ε > 0, ∃ δ > 0, ∀ n t, 0 < t → t < δ →
-      Field.meanNormError μ (x n) t < ε) :
-    M131.UniformDiskError μ x := by
-  intro ε hε
-  obtain ⟨δ, hδ, hmean⟩ := hmean ε hε
-  refine ⟨δ, hδ, fun n t ht htδ => ?_⟩
-  have hInt : IntegrableOn (fun z => μ z - μ (x n)) (Base.disk (x n) t) Base.planeArea := by
-    apply (integrableOn_const (C := (2 : ℝ)) (measure_ball_lt_top (μ := Base.planeArea)).ne).mono'
-    · exact (hμ.mono_measure Measure.restrict_le_self).sub aemeasurable_const |>.aestronglyMeasurable
-    · filter_upwards [ae_restrict_of_ae hbound] with z hz
-      exact (norm_sub_le _ _).trans (by rw [hu n]; linarith)
-  rw [← ofReal_integral_norm_eq_lintegral_enorm hInt]
-  have hlt := (div_lt_iff₀ (by positivity : 0 < Real.pi * t ^ 2)).mp (hmean n t ht htδ)
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 (by simpa [mul_comm] using hlt)
+open private uniform_error_of_field from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M131
 
 open private component_nonconstant pullback_eqOn_of_eqOn pullback_id from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldLaws
 open private chart_deriv_ne_zero from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M131
@@ -467,18 +451,12 @@ private theorem field_contradiction_from_marked_lifts
       with n hn he z hz
     simpa only [he.2 (hKV hz)] using hn z hz
   obtain ⟨E, hE, hxE, hLeb, hmean⟩ := hx
-  obtain ⟨hμ, S, _, _, _, hnorm⟩ := hStanding.2.2.2.1
-  have hμle : ∀ᵐ z ∂Base.planeArea, ‖μ z‖ ≤ 1 :=
-    hnorm.mono fun z hz => by
-      change ‖μ z‖ = S.indicator (fun _ => (1 : ℝ)) z at hz
-      rw [hz]
-      exact indicator_le_self' (fun _ _ => zero_le_one) z
+  have hμ := hStanding.2.2.2.1.1
   have hUnit (n : ℕ) : ‖μ (I n (a n))‖ = 1 := (hI n).1 ▸ (hLeb _ (hxE n)).2
   have hErr : M131.UniformDiskError μ (fun n => I n (a n)) :=
-    uniform_diskError_of_mean hμ hμle hUnit
-      (fun ε hε => by
-        obtain ⟨δ, hδ, he⟩ := hmean ε hε
-        exact ⟨δ, hδ, fun n t ht htδ => (hI n).1 ▸ he (x n) (hxE n) t ht htδ⟩)
+    uniform_error_of_field hStanding.2.2.2.1 (fun ε hε => by
+      obtain ⟨δ, hδ, he⟩ := hmean ε hε
+      exact ⟨δ, hδ, fun t ht htδ n => (hI n).1 ▸ he (x n) (hxE n) t ht htδ⟩)
   obtain ⟨B, _, hB⟩ := hE.exists_pos_norm_le
   have hData : M131.ChartPullbackData (freeFilter U) c (fun _ => V) V I a v s μ :=
     ⟨hStanding.1, hV, hv, fun _ _ h => Eventually.of_forall fun _ => h,
@@ -716,7 +694,7 @@ private theorem radius_image_formula {V : Set ℂ} {P Q : ℂ → ℂ}
   have hprop : Base.unitDisk ≠ univ := by
     intro h
     have hm : (1 : ℂ) ∈ Base.unitDisk := h.symm ▸ mem_univ _
-    simp [Base.unitDisk, Base.disk, mem_ball_zero_iff] at hm
+    simp [Base.unitDisk, Base.disk] at hm
   have hr₁ := isRiemannComponent_of_domain hP.1.1
     (diskImage_isSimplyConnected (V := Base.unitDisk)
       (P := id) (Q := id) ⟨⟨hP.1.1, fun _ _ => differentiableAt_id⟩,

@@ -16,7 +16,7 @@ namespace YeChenExp
 open Specs.YeChenExp.CPuzzleDef Specs.YeChenExp.CHeightDef Specs.YeChenExp.CWidthDef
 open Specs.YeChenExp.CInverse Specs.YeChenExp.M131 Specs.YeChenExp.M143
 open Specs.YeChenExp.Field (LocallyL1ConvergesOn InvariantCoefficient)
-open private component_nonconstant ae_precomp pullback_eqOn_of_eqOn from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldLaws
+open private component_nonconstant pullback_eqOn_of_eqOn from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.FieldLaws
 open private chart_deriv_ne_zero from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M131
 
 
@@ -179,32 +179,8 @@ private theorem logarithmic_limit_of_unbounded_width
     rfl)
 
 
-private theorem scaledField_integrable {μ : ℂ → ℂ} {s : ℂ} (hs : s ≠ 0)
-    (hμ : AEMeasurable μ planeArea) (hb : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1)
-    {B : Set ℂ} (hB : IsCompact B) :
-    IntegrableOn (scaledField μ s) B planeArea := by
-  let g : ℂ → ℂ := fun z => s * z
-  have hd (z : ℂ) : HasDerivAt g s z := by
-    simpa only [g, id_eq, mul_one] using (hasDerivAt_id z).const_mul s
-  have hg : HolomorphicOn univ g := ⟨isOpen_univ, fun z _ => (hd z).differentiableAt⟩
-  have hnc := component_nonconstant hg.1 (fun z _ => (hd z).deriv.trans_ne hs)
-  have hm : AEMeasurable (pullback g μ) planeArea := by
-    simpa only [Measure.restrict_univ] using
-      aemeasurable_pullback univ univ g μ hg hnc MeasurableSet.univ.nullMeasurableSet
-        (mapsTo_univ _ _) (by simpa only [Measure.restrict_univ] using hμ)
-  have hn : ∀ᵐ z ∂planeArea, ‖μ (g z)‖ ≤ 1 := by
-    simpa only [Measure.restrict_univ] using
-      ae_precomp hg hnc MeasurableSet.univ.nullMeasurableSet (mapsTo_univ _ _)
-        (p := fun z => ‖μ z‖ ≤ 1) (by simpa only [Measure.restrict_univ] using hb)
-  have he : scaledField μ s = pullback g μ := by
-    funext z
-    simp only [scaledField, Specs.YeChenExp.Field.pullback, (hd z).deriv]
-    rfl
-  rw [he]
-  let : IsFiniteMeasure (planeArea.restrict B) := ⟨by simpa using hB.measure_lt_top (μ := planeArea)⟩
-  apply (integrable_const (1 : ℝ)).mono' hm.restrict.aestronglyMeasurable
-  filter_upwards [ae_restrict_of_ae hn] with z hz
-  rwa [norm_pullback g μ z ((hd z).deriv.trans_ne hs)]
+open private scaled_integrable radial_limit_at_norm from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M143
 
 private theorem logarithmic_error_eq {μ : ℂ → ℂ} {s v ω : ℂ} :
     ‖scaledField μ s (Complex.exp v) - ω * (Complex.exp v / starRingEnd ℂ (Complex.exp v))‖ =
@@ -227,9 +203,8 @@ private theorem logarithmic_error_eq {μ : ℂ → ℂ} {s v ω : ℂ} :
 
 /-- The exponential sends a measurable part of a bounded fundamental strip
 bijectively onto each compact test set in the punctured plane. -/
-private theorem radial_limit_of_logarithmic_limit {μ : ℂ → ℂ} {s : ℕ → ℂ} {ω : ℂ}
-    (hs : ∀ n, s n ≠ 0) (hμ : AEMeasurable μ planeArea)
-    (hb : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1)
+private theorem radial_limit_of_logarithmic_limit {c : ℂ} {μ : ℂ → ℂ} {s : ℕ → ℂ} {ω : ℂ}
+    (hrg : Specs.YeChenExp.MRegime.MRegime c μ) (hs : ∀ n, s n ≠ 0)
     (hlim : LocallyL1ConvergesOn atTop (fun _ => univ) univ
       (fun n => pullback (logarithmicTerminal (s n)) μ) (fun _ => ω)) :
     LocallyL1ConvergesOn atTop (fun _ => ({0} : Set ℂ)ᶜ) ({0} : Set ℂ)ᶜ
@@ -242,7 +217,7 @@ private theorem radial_limit_of_logarithmic_limit {μ : ℂ → ℂ} {s : ℕ �
     intro z hz
     exact (continuousAt_const.mul (continuousAt_id.div (Complex.continuous_conj.continuousAt)
       (star_ne_zero.mpr (hz0 hz)))).continuousWithinAt
-  have hsf n := scaledField_integrable (hs n) hμ hb hB
+  have hsf n : IntegrableOn (scaledField μ (s n)) B planeArea := scaled_integrable hrg (hs n) hB
   refine ⟨hν, Eventually.of_forall fun n => ⟨hB0, hsf n⟩, ?_⟩
   let S : Set ℂ := {v | -Real.pi < v.im ∧ v.im ≤ Real.pi} ∩ Complex.exp ⁻¹' B
   have hSm : MeasurableSet S :=
@@ -308,23 +283,28 @@ private theorem radial_limit_of_logarithmic_limit {μ : ℂ → ℂ} {s : ℕ �
   exact squeeze_zero' (Eventually.of_forall fun _ => integral_nonneg fun _ => norm_nonneg _)
     hbnd hupper
 
-theorem source_width_bounded_conditional
+private theorem source_bound_from_radial_alternative
     (hscale : Specs.YeChenExp.M141.singular_orbit_scale_type)
-    (hradial : no_scaled_radial_limit_type) :
+    (hradial : no_scaled_radial_limit_type ∨ Specs.YeChenExp.MNoRadialLimit.no_radial_limit_type) :
     Specs.YeChenExp.MSourceBound.source_width_bounded_type := by
   intro c μ Γ K x q m hrg hΓ hK hx hunit hmean hadm hcenter hsep hr hu
   by_contra hW
   obtain ⟨s, ω, hs, hs0, hω, hlog⟩ := logarithmic_limit_of_unbounded_width hscale
     hrg hΓ hK hx hunit hmean hadm hcenter hsep hr hu hW
-  obtain ⟨hmeas, E, _, _, _, hE⟩ := hrg.1.2.2.2.1
-  have hbound : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := by
-    filter_upwards [hE] with z hz
-    rw [hz]
-    by_cases hzE : z ∈ E <;> simp [hzE]
-  exact hradial c μ Γ hrg hΓ atTop le_rfl s hs hs0 ω
-    (mem_sphere_zero_iff_norm.mpr hω) (radial_limit_of_logarithmic_limit hs hmeas hbound hlog)
+  have him := radial_limit_of_logarithmic_limit hrg hs hlog
+  rcases hradial with h | h
+  · exact h c μ Γ hrg hΓ atTop le_rfl s hs hs0 ω (mem_sphere_zero_iff_norm.mpr hω) him
+  exact h c μ Γ hrg hΓ atTop le_rfl (fun n => ‖s n‖)
+    (fun n => norm_pos_iff.mpr (hs n)) (by simpa using hs0.norm) ω
+    (mem_sphere_zero_iff_norm.mpr hω) (radial_limit_at_norm hrg hs him)
 
-end YeChenExp
+theorem source_width_bounded_conditional
+    (hscale : Specs.YeChenExp.M141.singular_orbit_scale_type)
+    (hradial : no_scaled_radial_limit_type) :
+    Specs.YeChenExp.MSourceBound.source_width_bounded_type :=
+  source_bound_from_radial_alternative hscale (Or.inl hradial)
 
 theorem _root_.«YeChenExp».«source_width_bounded» : _root_.«Specs».«YeChenExp».«MSourceBound».«source_width_bounded_type» :=
-  @_root_.«YeChenExp».«source_width_bounded_conditional» (@_root_.«YeChenExp».«singular_orbit_scale») (@_root_.«YeChenExp».«no_scaled_radial_limit»)
+  source_bound_from_radial_alternative singular_orbit_scale (Or.inr no_radial_limit)
+
+end YeChenExp

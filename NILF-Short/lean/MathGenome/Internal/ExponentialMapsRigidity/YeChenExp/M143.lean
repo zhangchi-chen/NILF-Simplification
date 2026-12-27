@@ -189,11 +189,12 @@ private lemma rotate_limit {c : ℂ} {μ : ℂ → ℂ} (hμ : MRegime.MRegime c
         exact add_le_add le_rfl (hpoint n z (hKD hz))
 
 
-theorem no_scaled_radial_limit_conditional
-    (hRadial : MNoRadialLimit.no_radial_limit_type) : no_scaled_radial_limit_type := by
-  intro c μ Γ hμ hΓ l _ hl s hs hs0 ω hω h
-  apply hRadial c μ Γ hμ hΓ l hl (fun n => ‖s n‖)
-    (fun n => norm_pos_iff.mpr (hs n)) (by simpa using hs0.norm) ω hω
+private lemma radial_limit_at_norm {c : ℂ} {μ : ℂ → ℂ} (hμ : MRegime.MRegime c μ)
+    {l : Filter ℕ} {s : ℕ → ℂ} {ω : ℂ} (hs : ∀ n, s n ≠ 0)
+    (h : Field.LocallyL1ConvergesOn l (fun _ => ({0} : Set ℂ)ᶜ) ({0} : Set ℂ)ᶜ
+      (fun n => scaledField μ (s n)) (fun z => ω * (z / starRingEnd ℂ z))) :
+    Field.LocallyL1ConvergesOn l (fun _ => ({0} : Set ℂ)ᶜ) ({0} : Set ℂ)ᶜ
+      (fun n z => μ ((‖s n‖ : ℂ) * z)) (fun z => ω * (z / starRingEnd ℂ z)) := by
   refine rotate_limit hμ hs (ν := fun z => ω * (z / starRingEnd ℂ z))
     (g := fun z => ω * (z / starRingEnd ℂ z)) (err := fun _ => 0) ?_ ?_ h tendsto_const_nhds ?_
   · intro u hu z hz
@@ -210,6 +211,13 @@ theorem no_scaled_radial_limit_conditional
       field_simp [hu, hz']
     change ‖_ - _‖ ≤ (0 : ℝ)
     rw [heq, sub_self, norm_zero]
+
+theorem no_scaled_radial_limit_conditional
+    (hRadial : MNoRadialLimit.no_radial_limit_type) : no_scaled_radial_limit_type := by
+  intro c μ Γ hμ hΓ l _ hl s hs hs0 ω hω h
+  apply hRadial c μ Γ hμ hΓ l hl (fun n => ‖s n‖)
+    (fun n => norm_pos_iff.mpr (hs n)) (by simpa using hs0.norm) ω hω
+  exact radial_limit_at_norm hμ hs h
 
 private lemma small_reciprocal_index (ε : ℝ) (hε : 0 < ε) (R : ℝ) :
     ∃ k : ℕ, 0 < k ∧ R ≤ k ∧ 1 / (k : ℝ) < ε := by

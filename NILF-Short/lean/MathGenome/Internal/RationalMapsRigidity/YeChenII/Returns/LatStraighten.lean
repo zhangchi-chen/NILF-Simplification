@@ -1,6 +1,6 @@
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.LatStraighten
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtAverage
-import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.WeakAnalysis.Deform
 import Batteries.Tactic.OpenPrivate
 import Mathlib.Algebra.Order.Floor.Ring
@@ -765,109 +765,32 @@ private theorem conjugate_transition {W γ : ℂ → ℂ} {D : Set ℂ} {H : S �
 
 open CoefficientSpec (CoefficientTendstoLocallyL1)
 open LimitSpec (TendstoLocallyUniformlyOn)
-open BaseTransportSpec (ModelCoefficientTendstoLocallyL1)
-open CoefficientLawsSpec (coefficientPull)
-open private pull_aestronglyMeasurable from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
+open private transport_chart_limit from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstantGenerator
 open private nonconstant_plane_source_of_inj from MathGenome.Internal.RationalMapsRigidity.YeChenII.WeakAnalysis.Deform
-
-private theorem locallyL1_congr {l : Filter ℕ} {U : ℕ → Set ℂ}
-    {v w : ℕ → ℂ → ℂ} {ν ν₂ : ℂ → ℂ}
-    (h : CoefficientTendstoLocallyL1 l U v univ ν)
-    (hν : ν =ᵐ[planeArea] ν₂)
-    (hv : ∀ K : Set ℂ, IsCompact K → ∀ᶠ n in l, v n =ᵐ[planeArea.restrict K] w n) :
-    CoefficientTendstoLocallyL1 l U w univ ν₂ := by
-  refine ⟨h.1, fun K hK _ => ?_⟩
-  obtain ⟨hνi, hvi, hlim⟩ := h.2 K hK (subset_univ _)
-  have hνK := hν.filter_mono (ae_restrict_le (μ := planeArea) (s := K))
-  refine ⟨hνi.congr_fun_ae hνK, ?_, hlim.congr' ?_⟩
-  · filter_upwards [hvi, hv K hK] with n hni hn
-    exact hni.congr_fun_ae hn
-  · filter_upwards [hv K hK] with n hn
-    apply integral_congr_ae
-    filter_upwards [hn, hνK] with x hx hxν
-    rw [hx, hxν]
 
 private theorem transport_reparametrization {l : Filter ℕ} [l.NeBot]
     {Y : ℕ → ℂ → S} {C : ℕ → ℂ → ℂ} {r s : ℕ → ℝ}
     {μ : SphereCoefficient univ} {ν : ℂ} {J : ℝ}
     (hJ : 0 ≤ J) (hμ : ∀ᵐ x ∂sphericalArea.restrict univ, ‖μ x‖ ≤ J)
-    (hY : ∀ n, DiskSpec.PlaneSphereUnivalentOn (disk 0 (r n)) (Y n))
-    (hC : ∀ n, DiskSpec.UnivalentOn (disk 0 (s n)) (C n))
-    (hmap : ∀ n, MapsTo (C n) (disk 0 (s n)) (disk 0 (r n)))
+    (hY : ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (disk 0 (r n)) (Y n))
+    (hC : ∀ᶠ n in l, DiskSpec.UnivalentOn (disk 0 (s n)) (C n))
+    (hmap : ∀ᶠ n in l, MapsTo (C n) (disk 0 (s n)) (disk 0 (r n)))
     (hClim : TendstoLocallyUniformlyOn l dist (fun n => disk 0 (s n)) C univ id)
     (hlim : CoefficientTendstoLocallyL1 l (fun n => disk 0 (r n))
       (fun n => CoefficientSpec.planeSphereBeltramiPull (Y n) μ) univ (fun _ => ν)) :
     CoefficientTendstoLocallyL1 l (fun n => disk 0 (s n))
       (fun n => CoefficientSpec.planeSphereBeltramiPull (Y n ∘ C n) μ) univ (fun _ => ν) := by
-  let U := fun n => disk 0 (r n)
   let V := fun n => disk 0 (s n)
-  let v := fun n => CoefficientLawsSpec.coefficientPull (M := .plane) (N := .sphere) (Y n) μ
-  have hvEq (n : ℕ) : v n = CoefficientSpec.planeSphereBeltramiPull (Y n) μ :=
-    YeChenII.coefficientPull_coordinates.2.1 _ _
-  have hn (n : ℕ) := nonconstant_plane_source_of_inj (N := .sphere)
-    (Germs.holomorphic_iff (M := .plane) (N := .sphere) _ _ |>.mp (hY n).1).1 (hY n).2
-  have hv (n : ℕ) : AEStronglyMeasurable ((U n).indicator (v n)) (planeArea.restrict univ) := by
-    rw [Measure.restrict_univ]
-    apply (aestronglyMeasurable_indicator_iff Metric.isOpen_ball.measurableSet).2
-    exact pull_aestronglyMeasurable (M := .plane) (N := .sphere)
-      (hY n).1 (Subset.rfl : U n ⊆ U n) μ.measurable
-  let vL (n : ℕ) := AEEqFun.mk ((U n).indicator (v n)) (hv n)
-  let νL : CoefficientSpec.PlaneCoefficient univ :=
-    AEEqFun.mk (fun _ => ν) aestronglyMeasurable_const
-  have hvRep (n : ℕ) : (vL n : ℂ → ℂ) =ᵐ[planeArea] (U n).indicator (v n) :=
-    (AEEqFun.coeFn_mk _ _).filter_mono (by rw [Measure.restrict_univ])
-  have hνRep : (νL : ℂ → ℂ) =ᵐ[planeArea] fun _ => ν :=
-    (AEEqFun.coeFn_mk _ _).filter_mono (by rw [Measure.restrict_univ])
-  have hvRep' (n : ℕ) : (vL n : ℂ → ℂ) =ᵐ[planeArea.restrict (U n)] v n := by
-    filter_upwards [(hvRep n).filter_mono (ae_restrict_le (μ := planeArea) (s := U n)),
-      ae_restrict_mem Metric.isOpen_ball.measurableSet (μ := planeArea)] with x hx hxU
-    rwa [indicator_of_mem hxU] at hx
-  have hbound (n : ℕ) : ∀ᵐ x ∂planeArea.restrict univ, ‖vL n x‖ ≤ J := by
-    have h := (YeChenII.coefficientPull_norm (M := .plane) (N := .sphere) (⇑μ : S → ℂ) (hY n).1 (hn n) isOpen_univ
-      (mapsTo_univ _ _)).2 J hμ
-    have h' := (ae_restrict_iff' Metric.isOpen_ball.measurableSet).1 h
-    apply Filter.Eventually.filter_mono (ae_restrict_le (μ := planeArea) (s := univ))
-    filter_upwards [hvRep n, h'] with x hx hxJ
-    rw [hx]
-    by_cases hxU : x ∈ U n
-    · rw [indicator_of_mem hxU]
-      exact hxJ hxU
-    · rwa [indicator_of_notMem hxU, norm_zero]
-  have hvLim : CoefficientTendstoLocallyL1 l U v univ (fun _ => ν) := by
-    rw [show v = _ from funext hvEq]
-    exact hlim
-  have hvLim' : CoefficientTendstoLocallyL1 l (fun _ => univ) (fun n => vL n) univ νL := by
-    obtain ⟨_, hh⟩ := locallyL1_congr hvLim hνRep.symm (fun K hK => by
-      filter_upwards [hvLim.1 K hK (subset_univ _)] with n hn
-      exact ((hvRep' n).symm.filter_mono (ae_mono (Measure.restrict_mono hn le_rfl))))
-    exact ⟨fun _ _ h => Filter.Eventually.of_forall (fun _ => h), hh⟩
   have hid : ComponentwiseNonconstant (univ : Set ℂ) id :=
     nonconstant_plane_source_of_inj (N := .plane) isOpen_univ Function.injective_id.injOn
   have hHC : CompactConvergenceSpec.HolomorphicConvergence (M := .plane) (N := .plane)
       l V C univ id :=
-    ⟨isOpen_univ, Filter.Eventually.of_forall fun n => (hC n).1, hClim⟩
-  have ht := YeChenII.baseTransport (M := .plane) (N := .plane) vL νL hHC hid isOpen_univ (mapsTo_univ _ _)
-    ⟨J, hJ, Filter.Eventually.of_forall hbound⟩ hvLim'
-  have htid : CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) id νL = νL := by
-    rw [YeChenII.coefficientPull_coordinates.1]
-    funext x
-    simp [CoefficientSpec.planeBeltramiPull, CoefficientSpec.beltramiPullValue]
-  change CoefficientTendstoLocallyL1 l (fun i => V i ∩ C i ⁻¹' univ)
-    (fun i => CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) (C i) (vL i)) univ
-    (CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) id νL) at ht
-  rw [htid] at ht
-  have ht' : CoefficientTendstoLocallyL1 l V
-      (fun n => CoefficientLawsSpec.coefficientPull (M := .plane) (N := .plane) (C n) (vL n)) univ νL := by
-    simpa only [preimage_univ, inter_univ]
-      using ht
-  refine locallyL1_congr ht' hνRep (fun K hK => ?_)
-  filter_upwards [hClim.1 K hK (subset_univ _)] with n hKV
-  have hnon := nonconstant_plane_source_of_inj (N := .plane) Metric.isOpen_ball (hC n).2
-  have hh := YeChenII.coefficientPull_ae (M := .plane) (N := .plane) (hC n).1 hnon Metric.isOpen_ball (hmap n) (hvRep' n)
-  have hcomp := YeChenII.coefficientPull_comp (M := .plane) (N := .plane) (P := .sphere) (⇑μ : S → ℂ) (hC n).1 hnon (hY n).1 (hmap n)
-  have he := hh.trans hcomp.symm
-  rw [YeChenII.coefficientPull_coordinates.2.1] at he
-  exact he.filter_mono (ae_mono (Measure.restrict_mono hKV le_rfl))
+    ⟨isOpen_univ, hC.mono fun _ hn => hn.1, hClim⟩
+  refine transport_chart_limit hJ hμ hY hlim hHC hid ?_ (hC.mono fun _ hn => hn.2)
+    hmap (Eventually.of_forall fun _ _ _ => rfl) hClim.1
+  rw [YeChenII.coefficientPull_coordinates.1]
+  funext z
+  simp [CoefficientSpec.planeBeltramiPull, CoefficientSpec.beltramiPullValue]
 
 open LatStraightenSpec
 open RatdefsSpec (ratIterate)
@@ -1143,7 +1066,8 @@ theorem _root_.YeChenII.latStraighten : latStraighten_type := by
     have hJ' : ∀ᵐ x ∂sphericalArea.restrict univ, ‖μ x‖ ≤ max J 0 := by
       exact (hJ.filter_mono (ae_restrict_le (μ := sphericalArea) (s := univ))).mono
         (fun x hx => hx.trans (le_max_left ..))
-    exact transport_reparametrization (le_max_right J 0) hJ' hY
-      (fun n => (hCgood n).2.1) (fun n => (hCgood n).2.2) hClim hfield
+    exact transport_reparametrization (le_max_right J 0) hJ' (Eventually.of_forall hY)
+      (Eventually.of_forall fun n => (hCgood n).2.1)
+      (Eventually.of_forall fun n => (hCgood n).2.2) hClim hfield
 
 end YeChenII.LatStraighten

@@ -10,7 +10,7 @@ noncomputable section
 namespace YeChenII
 
 open BranchSpec BranchdefsSpec CoverdefsSpec
-open private thick_of_perfect hyperbolic_of_triple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
+open private thick_of_perfect from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 open private sphericalSpace sphericalSpace_dist from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 open private model_locallyPathConnected degree_positive continuousOn_holomorphic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Proper
@@ -127,15 +127,40 @@ theorem analyticBordered_thick : analyticBordered_thick_type := by
   change dist a w = r at he
   exact ⟨w, connectedComponentIn_subset _ _ hw, by simp [← sphericalSpace_dist, he]⟩
 
+open private green_at_continuum omitted_by_continuum
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+
+private theorem boundary_continua {V : Set S} (hV : IsAnalyticBorderedDomain V) :
+    ∃ (n : ℕ), 0 < n ∧ ∃ C : Fin n → Set S, frontier V = (⋃ i, C i) ∧
+      ∀ i, IsClosed (C i) ∧ IsConnected (C i) ∧
+        (∃ x ∈ C i, ∃ y ∈ C i, x ≠ y) ∧ C i ⊆ Vᶜ := by
+  obtain ⟨n, hn, C, hC, _, hf⟩ := hV.2.2
+  refine ⟨n, hn, C, hf, fun i => ?_⟩
+  obtain ⟨hc, hp⟩ := analytic_curve_connected_pair (hC i)
+  refine ⟨?_, hc, hp, ?_⟩
+  · obtain ⟨γ, hγ, _, he, _⟩ := hC i
+    rw [← he]
+    exact (isCompact_range hγ).isClosed
+  · intro z hz
+    have h : z ∈ frontier V := hf ▸ mem_iUnion_of_mem i hz
+    rw [frontier, hV.1.interior_eq] at h
+    exact h.2
+
 private theorem bordered_has_green {V : Set S} (hV : IsAnalyticBorderedDomain V)
     {a : S} (ha : a ∈ V) : GreenSpec.HasSphereGreen V a := by
-  obtain ⟨_, _, _, _, _, _, _, _, hG, _⟩ := uniformlyThick_greenBounds (analyticBordered_thick hV)
-  exact (hG V (mem_singleton _) a ha).1
+  obtain ⟨n, hn, C, _, hC⟩ := boundary_continua hV
+  obtain ⟨hcl, hc, hp, ho⟩ := hC ⟨0, hn⟩
+  exact (green_at_continuum hV.1 ha hcl hc hp ho).1
 
 theorem analyticBordered_green : analyticBordered_green_type := by
   intro V hV a ha
-  exact ⟨bordered_has_green hV ha,
-    (uniformlyThick_greenDecay (analyticBordered_thick hV)).2.1 V (mem_singleton _) a ha⟩
+  refine ⟨bordered_has_green hV ha, ?_⟩
+  intro b hb
+  obtain ⟨_, _, C, hf, hC⟩ := boundary_continua hV
+  rw [hf] at hb
+  obtain ⟨i, hi⟩ := mem_iUnion.mp hb
+  obtain ⟨hcl, hc, hp, ho⟩ := hC i
+  exact (green_at_continuum hV.1 ha hcl hc hp ho).2 b hi
 
 
 open GermSpec
@@ -234,8 +259,9 @@ private theorem bordered_extended_symm {V : Set S} (hV : IsAnalyticBorderedDomai
   have h2 : sphereGreenExtended V z a = ENNReal.ofReal (sphereGreen V z a) :=
     sphereGreenExtended_of_ne he
   rw [h1, h2]
-  obtain ⟨σ, hσ, htrip⟩ := (analyticBordered_thick hV).1
-  have hh := hyperbolic_of_triple hV.1 hσ (htrip V (mem_singleton V))
+  obtain ⟨_, hn, _, _, hC⟩ := boundary_continua hV
+  obtain ⟨_, hc, hpair, hout⟩ := hC ⟨0, hn⟩
+  have hh := isHyperbolic_of_omitsThree V hV.1 (omitted_by_continuum hc hpair hout)
   rw [(sphereGreenSymmetric hh ha hz (bordered_has_green hV ha)).2]
 
 private theorem sphere_harmonic_comp {U T : Set S} {p : S → S} {u : S → ℝ}
@@ -477,8 +503,9 @@ private theorem proper_green_pullback_real {V W : Set S} {p : S → S}
       nhdsWithin_le_nhds (s.finite_toSet.isClosed.isOpen_compl.mem_nhds hbs)] with y hy hys
     exact (he ⟨hy, hys⟩).symm
   have hproper : V ≠ univ := by
-    obtain ⟨σ, hσ, h⟩ := (analyticBordered_thick hp.1).1
-    obtain ⟨b, hb, _⟩ := h V (mem_singleton _)
+    obtain ⟨_, hn, _, _, hC⟩ := boundary_continua hp.1
+    obtain ⟨_, hc, hpair, hout⟩ := hC ⟨0, hn⟩
+    obtain ⟨b, hb, _⟩ := omitted_by_continuum hc hpair hout
     exact fun e => hb (e ▸ mem_univ b)
   have upper {v : S → ℝ} (hv : SphereHarmonicOn V v)
       (hl : ∀ b ∈ frontier V, Tendsto v (𝓝[V] b) (𝓝 0)) : v z ≤ 0 := by
