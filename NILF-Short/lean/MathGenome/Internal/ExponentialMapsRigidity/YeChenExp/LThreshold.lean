@@ -22,9 +22,10 @@ open Specs.YeChenExp.LInfimum Specs.YeChenExp.LSmallCrossing Specs.YeChenExp.LSm
 open Specs.YeChenExp.CPuzzleDef Specs.YeChenExp.CWidthDef Specs.YeChenExp.CHeightDef
 open Specs.YeChenExp.CInverse Specs.YeChenExp.LEntries Specs.YeChenExp.Limits
 open Specs.YeChenExp.LMarkedBranches Specs.YeChenExp.Scales
-
+open private first_entry_history from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
 open private no_effective_coincidence from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparated
-open private return_pair_lim return_diagonal from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
+open private return_pair_lim return_diagonal width_rows_of_infimum from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 private theorem liftInner {U V : FreeUltrafilter} {P : ℕ → Prop}
     (h : ∀ᶠ n in freeFilter U, P n) :
@@ -110,19 +111,14 @@ private theorem threshold_before_crossing
         reg.2 (scale.1 p.2) hε).2 hn)
     simpa [ENNReal.toReal_ofReal (mul_nonneg hε.le (scale.1 p.2).le)] using
       ENNReal.toReal_strict_mono ENNReal.ofReal_ne_top hlt
-  obtain ⟨hWQ, hwidth, hiInf, _⟩ := infimum reg boundary scale source radius distribution m marked
+  obtain ⟨hWQ, hwidth, _, _⟩ := infimum reg boundary scale source radius distribution m marked
+  obtain ⟨lower, upper⟩ := width_rows_of_infimum infimum reg boundary scale source radius
+    distribution m marked
   have he : Tendsto e F (𝓝 0) := by
     refine real_zero_of_bounds (Eventually.of_forall fun p => relativeWidth_nonneg c Γ _ _ m _) fun ε hε => ?_
-    have hlt : (⨅ i : {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
-        limUnder (freeFilter U) (fun n => (W n (i.val n) : EReal))) < (ε : EReal) := by
-      have hiInf' : (⨅ i : {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
-          limUnder (freeFilter U) (fun n => (W n (i.val n) : EReal))) = 0 := hiInf
-      rw [hiInf']
-      exact_mod_cast hε
-    obtain ⟨i, hi⟩ := iInf_lt_iff.mp hlt
-    have hsmall := liftInner (V := V) ((hwidth i.val i.property).2.eventually_lt_const hi)
-    filter_upwards [hpass i.val i.property.1, hsmall] with p hp hs
-    exact (relative_width_antitone c Γ _ _ m hp.le).trans_lt (EReal.coe_lt_coe_iff.mp hs)
+    obtain ⟨i, hi, hu⟩ := upper ε hε
+    filter_upwards [hpass i hi, liftInner (V := V) hu] with p hp hw
+    exact (relative_width_antitone c Γ _ _ m hp.le).trans_lt hw.2.2
   have hstar (h : ℕ) : 0 < eStar h ∧
       Tendsto (fun n => (e (h,n) : EReal)) (freeFilter U) (𝓝 (eStar h)) :=
     hwidth (fun n => l (h,n)) ⟨(hrow h).1, (hrow h).2⟩
@@ -133,10 +129,8 @@ private theorem threshold_before_crossing
     apply le_of_tendsto (hstar h).2
     exact hh.mono fun n hn => EReal.coe_le_coe_iff.mpr hn.le
   have hratioW : Tendsto (fun p => W p.2 (Q p.2) / e p) F (𝓝 0) := by
-    have hδ (h : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (h,n) := by
-      obtain ⟨δ, hp, hl⟩ := EReal.lt_iff_exists_real_btwn.mp (hstar h).1
-      exact ⟨δ, by exact_mod_cast hp, ((hstar h).2.eventually_const_lt hl).mono
-        fun n hn => EReal.coe_lt_coe_iff.mp hn⟩
+    have hδ (h : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (h,n) :=
+      lower (fun n => l (h,n)) (hrow h)
     have hn : ∀ᶠ p in F, 0 ≤ W p.2 (Q p.2) / e p :=
       Eventually.of_forall fun p => div_nonneg (relativeWidth_nonneg c Γ _ _ m _) (relativeWidth_nonneg c Γ _ _ m _)
     refine real_zero_of_bounds hn fun ε hε => eventually_curry_iff.mpr ?_
@@ -199,10 +193,7 @@ private theorem threshold_of_small_returns
     exact hadd
   have hα : 0 < α := zero_lt_one.trans radius.1.1
   have hentry := firstEntryTime (U := U) source scale radius
-  have hpre : ∀ᶠ n in freeFilter U, ∀ j < Q n, α * r n < ‖(Exp.f c)^[j] (x n)‖ := by
-    obtain ⟨δ, hd, hall⟩ := firstEntryRecordBounds (U := U) boundary.1 source radius 1 zero_lt_one
-    exact (scale.2.eventually_lt_const hd).mono fun n hn =>
-      (hall n (scale.1 n) hn (x n) (marked.2.1 n)).1
+  have hpre := first_entry_history boundary.1 source scale radius m marked.2.1
   let fpair : ℕ × ℕ → ℕ := Nat.pairEquiv
   let q (k : ℕ) := l (Nat.unpair k)
   let z (k : ℕ) := CPuzzleDef.lagPoint c (x (Nat.unpair k).2) (Q (Nat.unpair k).2) (q k)
@@ -225,15 +216,12 @@ private theorem threshold_of_small_returns
     · intro j hj
       change PuzzlePieceDefined c Γ (m + j) (CPuzzleDef.lagPoint c (CPuzzleDef.lagPoint c (x p.2) (Q p.2) (l p)) (l p) j)
       rw [lagPoint_truncate c _ hl.2 hj]
-      have hav := (source.2.2.2.2.1 (x p.2) (marked.2.1 p.2)).2.2.1
-      change (Exp.f c)^[m + j] ((Exp.f c)^[Q p.2 - j] (x p.2)) ∉ Γ
-      rw [← Function.iterate_add_apply]
-      exact hav _
+      exact hprev.2.1 j (hj.trans hl.2)
     · rw [relativeWidth_truncate (m := m) c Γ _ hl.2]
       exact lt_add_of_pos_right _ hup.1
     · intro j hj hjl
       rw [lagPoint_truncate c _ hl.2 hjl]
-      exact (hprev (Q p.2 - j) (by omega)).le
+      exact hprev.2.2 j hj (hjl.trans hl.2)
   have hz : Tendsto (fun k => lagPoint c (z k) (q k) 0 / (R k : ℂ)) J (𝓝 w) := by
     change Tendsto _ (map fpair F) _
     rw [tendsto_map'_iff]

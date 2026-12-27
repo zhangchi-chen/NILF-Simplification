@@ -22,17 +22,9 @@ open Specs.YeChenExp.MShiftRadii (shifted_radius_estimate_type)
 
 private theorem sum_shifted_Icc (f : ℕ → ℝ) {l h T : ℕ} (hT : T ≤ h) :
     ∑ j ∈ Finset.Icc (l + T) h, f (j - T) = ∑ j ∈ Finset.Icc l (h - T), f j := by
-  refine Finset.sum_bij (fun j _ => j - T) ?_ ?_ ?_ (fun _ _ => rfl)
-  · intro j hj
-    rw [Finset.mem_Icc] at hj ⊢
-    omega
-  · intro j hj k hk heq
-    rw [Finset.mem_Icc] at hj hk
-    omega
-  · intro j hj
-    rw [Finset.mem_Icc] at hj
-    refine ⟨j + T, Finset.mem_Icc.mpr ?_, by omega⟩
-    omega
+  have hs := Finset.sum_Ico_add' (fun j => f (j - T)) l (h - T + 1) T
+  rw [show h - T + 1 + T = h + 1 by omega] at hs
+  simpa only [Nat.add_sub_cancel, Finset.Ico_add_one_right_eq_Icc] using hs.symm
 
 -- The common middle interval cancels, leaving one bounded end block on each side.
 private theorem middle_sum_difference (f : ℕ → ℝ) (hf : ∀ j, 0 ≤ f j)
@@ -43,10 +35,7 @@ private theorem middle_sum_difference (f : ℕ → ℝ) (hf : ∀ j, 0 ≤ f j)
   have hsplit (i j k : ℕ) (hij : 1 ≤ j) (hij' : i ≤ j) (hjk : j ≤ k + 1) :
       (∑ n ∈ Finset.Icc i (j - 1), f n) + (∑ n ∈ Finset.Icc j k, f n) =
         ∑ n ∈ Finset.Icc i k, f n := by
-    simp only [← Finset.Ico_succ_right_eq_Icc]
-    change (∑ n ∈ Finset.Ico i (j - 1 + 1), f n) + (∑ n ∈ Finset.Ico j (k + 1), f n) =
-      ∑ n ∈ Finset.Ico i (k + 1), f n
-    rw [Nat.sub_add_cancel hij]
+    simp only [← Finset.Ico_add_one_right_eq_Icc, Nat.sub_add_cancel hij]
     exact Finset.sum_Ico_consecutive f hij' hjk
   have h₁ := hsplit l (l + T) (h - T) (by omega) (by omega) (by omega)
   have h₂ := hsplit (l + T) (h - T + 1) h (by omega) (by omega) (by omega)
@@ -67,25 +56,17 @@ private theorem exists_height_le_average (I : Finset ℕ) (u v : ℕ → ℝ)
   -- A positive denominator supplies a strict term. Zero weights only give nonnegative terms.
   by_contra! hn
   obtain ⟨j, hj, hjpos⟩ := (Finset.sum_pos_iff_of_nonneg (fun i _ => sq_nonneg (u i))).mp hD
+  have hstrict (i : ℕ) (hi : i ∈ I) (h : 0 < u i) : Q * u i ^ 2 < v i ^ 2 := by
+    refine (mul_le_mul_of_nonneg_right hQA₂ (sq_nonneg (u i))).trans_lt ?_
+    rw [← mul_pow]
+    exact pow_lt_pow_left₀ (hn i hi h) (mul_nonneg (zero_le_one.trans hA) h.le) (by decide)
   have hlt : ∑ i ∈ I, Q * u i ^ 2 < ∑ i ∈ I, v i ^ 2 := by
-    apply Finset.sum_lt_sum
-    · intro i hi
-      by_cases hp : 0 < u i
-      · have hvi := hn i hi hp
-        calc
-          Q * u i ^ 2 ≤ A ^ 2 * u i ^ 2 := mul_le_mul_of_nonneg_right hQA₂ (sq_nonneg _)
-          _ ≤ v i ^ 2 := by
-            rw [← mul_pow]
-            exact pow_le_pow_left₀ (mul_nonneg (by linarith) (hu i)) hvi.le _
-      · have hz := le_antisymm (le_of_not_gt hp) (hu i)
-        simpa [hz] using sq_nonneg (v i)
-    · refine ⟨j, hj, ?_⟩
-      have hp : 0 < u j := lt_of_le_of_ne (hu j) (fun he => by simp [← he] at hjpos)
-      calc
-        Q * u j ^ 2 ≤ A ^ 2 * u j ^ 2 := mul_le_mul_of_nonneg_right hQA₂ (sq_nonneg _)
-        _ < v j ^ 2 := by
-          rw [← mul_pow]
-          exact pow_lt_pow_left₀ (hn j hj hp) (mul_nonneg (by linarith) (hu j)) (by decide)
+    refine Finset.sum_lt_sum ?_ ⟨j, hj, hstrict j hj (lt_of_le_of_ne (hu j)
+      (fun he => by simp [← he] at hjpos))⟩
+    intro i hi
+    rcases (hu i).eq_or_lt with he | hp
+    · simpa only [← he, zero_pow (by decide : 2 ≠ 0), mul_zero] using sq_nonneg (v i)
+    · exact (hstrict i hi hp).le
   rw [← Finset.mul_sum, div_mul_cancel₀ _ hD.ne'] at hlt
   exact lt_irrefl _ hlt
 
@@ -146,35 +127,95 @@ private theorem distance_tendsto_zero_of_green {F : Filter ℕ} {V : ℕ → Set
     rw [ENNReal.toReal_ofReal (le_trans zero_le_one (le_max_right _ _))] at hreal
     exact (le_max_left _ _).trans hreal
 
+private theorem middle_shift_geometry
+    (radii : shifted_radius_estimate_type) {c μ Γ U r m x q ζ ε w C a b T l h}
+    (hist : Specs.YeChenExp.MVanishingData.VanishingWidthHistory c μ Γ U r m x q ζ)
+    (thirds : ThirdsSelection c Γ U m x q ε w C a b T l h)
+    (hg : ∀ L : ℝ, ∀ᶠ n in freeFilter U, ∀ j, l n ≤ j → j ≤ h n →
+      ENNReal.ofReal L ≤ green (lagPiece c Γ (x n) (q n) m j)
+        (lagPoint c (x n) (q n) j) (lagPoint c (x n) (q n) (j + T n)))
+    (s : ℕ → ℕ)
+    (hs : ∀ᶠ n in freeFilter U, l n + T n ≤ s n ∧ s n ≤ h n ∧
+      0 < (lagHeight c Γ (x n) (q n) m (s n)).toReal ^ 2) :
+    let F := freeFilter U
+    let t := fun n => s n - T n
+    let y := fun n => lagPoint c (x n) (q n)
+    let P := fun n => lagPiece c Γ (x n) (q n) m
+    (∀ᶠ n in F, PuzzleActive c Γ (x n) (q n) m (s n) ∧
+      PuzzleActive c Γ (x n) (q n) m (t n) ∧
+      puzzlePiece c Γ (m + t n) (y n (s n)) = P n (t n)) ∧
+    Tendsto (fun n => hyperbolicDistance (P n (t n)) (y n (t n)) (y n (s n))) F (𝓝 0) ∧
+    Tendsto (fun n => lagRadius c Γ (x n) (q n) m (s n) /
+      conformalRadius (P n (t n)) (y n (s n))) F (𝓝 1) := by
+  intro F t y P
+  have hadm := eventually_central_admissible c μ Γ U r m x q ζ hist.1
+  have hmem : ∀ᶠ n in F, PuzzleActive c Γ (x n) (q n) m (s n) ∧
+      PuzzleActive c Γ (x n) (q n) m (t n) ∧ y n (s n) ∈ P n (t n) := by
+    filter_upwards [hs, thirds.1, hadm] with n hn ht hd
+    obtain ⟨hls, hsh, hp⟩ := hn
+    obtain ⟨_, hal, _, hhb, hbq, _, _, _, _, _, _, _, _, shift⟩ := ht
+    have hact : PuzzleActive c Γ (x n) (q n) m (s n) := by
+      refine ⟨by omega, ?_⟩
+      by_contra hz
+      simp [lagHeight_of_zero_not_mem c Γ (x n) (q n) m (s n) hz] at hp
+    obtain ⟨ha, hsub⟩ := shift (s n) (by omega) (by omega) hact
+    exact ⟨hact, ha, hsub (mem_connectedComponentIn (hd.2 _ (by omega)))⟩
+  refine ⟨hmem.mono fun _ hn => ⟨hn.1, hn.2.1, (connectedComponentIn_eq hn.2.2).symm⟩, ?_, ?_⟩
+  · apply distance_tendsto_zero_of_green
+    · filter_upwards [hmem, hadm] with n hn hd
+      have htdef := hd.2 (t n) hn.2.1.1
+      obtain ⟨hdom, hsc, hp⟩ := puzzlePiece_domain hist.1.2.1 htdef
+      exact ⟨hdom.2.1, hsc, hp, mem_connectedComponentIn htdef, hn.2.2⟩
+    · intro L
+      filter_upwards [hg L, hs] with n hgn hn
+      have he : t n + T n = s n := by dsimp [t]; omega
+      simpa only [he] using hgn (t n) (by dsimp [t]; omega) ((Nat.sub_le _ _).trans hn.2.1)
+  · have hrange : ∀ᶠ n in F, 1 ≤ a n ∧ 1 ≤ T n ∧ a n + T n ≤ l n ∧
+        l n ≤ h n ∧ h n ≤ b n ∧ b n < q n ∧ relativeWidth c Γ (x n) (q n) m (a n) ≤ 1 := by
+      filter_upwards [thirds.1, thirds.2.1.eventually_ge_atTop 1] with n hn he
+      obtain ⟨ha, _, hlh, hhb, hbq, hT, _, hW, _⟩ := hn
+      refine ⟨ha, hT, ?_, hlh, hhb.le, hbq, hW⟩
+      by_contra! hbad
+      change 1 ≤ ∑ j ∈ Finset.Icc (a n + T n) (l n - 1 - T n),
+        (lagHeight c Γ (x n) (q n) m j).toReal ^ 2 at he
+      rw [Finset.Icc_eq_empty_of_lt (by omega : l n - 1 - T n < a n + T n),
+        Finset.sum_empty] at he
+      norm_num at he
+    obtain ⟨_, _, _, _, hradius, hδ⟩ :=
+      radii c μ Γ U r m x q ζ a b T l h hist hrange thirds.2.1
+    apply tendsto_iff_dist_tendsto_zero.mpr
+    refine squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) ?_ hδ
+    filter_upwards [hradius, hs, hmem] with n hr hn hm
+    obtain ⟨hpos, hle⟩ := hr.2 (s n) (by omega) hn.2.1
+    have he : puzzlePiece c Γ (m + t n) (y n (s n)) = P n (t n) :=
+      (connectedComponentIn_eq hm.2.2).symm
+    change 0 ≤ 1 - lagRadius c Γ (x n) (q n) m (s n) /
+      conformalRadius (puzzlePiece c Γ (m + t n) (y n (s n))) (y n (s n)) at hpos
+    change dist (lagRadius c Γ (x n) (q n) m (s n) /
+      conformalRadius (P n (t n)) (y n (s n))) 1 ≤ _
+    rw [← he, Real.dist_eq, abs_of_nonpos (sub_nonpos.mpr (sub_nonneg.mp hpos)), neg_sub]
+    exact hle
+
 theorem vanishing_width_shift_pair_conditional :
     vanishing_width_shift_proximity_type → shifted_radius_estimate_type →
       vanishing_width_shift_pair_type := by
   classical
   intro proximity radii c μ Γ U r m x q ζ hist
-  obtain ⟨ε, w, C, κ, hε, hw, hC, _, a, b, T, l, h, sLast, thirds, hlast, hgreen⟩ :=
+  obtain ⟨ε, w, C, _, hε, hw, hC, _, a, b, T, l, h, _, thirds, _, hgreen⟩ :=
     proximity c μ Γ U r m x q ζ hist
   let F := Specs.YeChenExp.Limits.freeFilter U
   let u := fun n j => (lagHeight c Γ (x n) (q n) m j).toReal
-  let y := fun n => lagPoint c (x n) (q n)
-  let P := fun n => lagPiece c Γ (x n) (q n) m
   let E := fun n i j => Specs.YeChenExp.CEnergyDef.intervalEnergy c Γ (x n) (q n) m i j
   let A := fun n => ∑ j ∈ Finset.Icc (l n + T n) (h n), u n (j - T n) ^ 2
   let D := fun n => E n (l n + T n) (h n)
   have energy_sum (n i j : ℕ) : E n i j = ∑ k ∈ Finset.Icc i j, u n k ^ 2 := rfl
-  have hThirds := thirds
-  obtain ⟨hblocks, hfirst, hmiddle, _⟩ := hThirds
+  have hblocks := thirds.1
+  have hmiddle := thirds.2.2.1
   have hFmid : ∀ᶠ n in F, l n + T n ≤ h n - T n := by
     filter_upwards [hmiddle.eventually_ge_atTop 1] with n hn
     by_contra! ht
     change 1 ≤ E n (l n + T n) (h n - T n) at hn
     rw [energy_sum, Finset.Icc_eq_empty_of_lt ht, Finset.sum_empty] at hn
-    norm_num at hn
-  have hFfirst : ∀ᶠ n in F, a n + T n ≤ l n := by
-    filter_upwards [hfirst.eventually_ge_atTop 1] with n hn
-    by_contra! ht
-    change 1 ≤ E n (a n + T n) (l n - 1 - T n) at hn
-    rw [energy_sum, Finset.Icc_eq_empty_of_lt (show l n - 1 - T n < a n + T n by omega),
-      Finset.sum_empty] at hn
     norm_num at hn
   have hD : Tendsto D F atTop := by
     refine tendsto_atTop_mono (fun n => ?_) hmiddle
@@ -204,68 +245,15 @@ theorem vanishing_width_shift_pair_conditional :
     exact exists_height_le_average _ (u n) (fun j => u n (j - T n))
       (fun _ => ENNReal.toReal_nonneg) (by linarith)
   let s := fun n => Classical.epsilon (Good n)
-  let t := fun n => s n - T n
   have hs : ∀ᶠ n in F, Good n (s n) :=
     hGood.mono fun _ hn => Classical.epsilon_spec hn
-  have hΓ := hist.1.2.1
-  have hadm := eventually_central_admissible c μ Γ U r m x q ζ hist.1
-  have hpieces : ∀ᶠ n in F,
-      l n + T n ≤ s n ∧ s n ≤ h n ∧
-      PuzzleActive c Γ (x n) (q n) m (s n) ∧ PuzzleActive c Γ (x n) (q n) m (t n) ∧
-      0 < u n (s n) ∧ 0 ≤ η n ∧ u n (t n) ≤ (1 + η n) * u n (s n) ∧
-      puzzlePiece c Γ (m + t n) (y n (s n)) = P n (t n) := by
-    filter_upwards [hs, hblocks, hadm] with n hsn hn hdn
-    obtain ⟨hsn, hupos, hule⟩ := hsn
-    obtain ⟨hls, hsh⟩ := Finset.mem_Icc.mp hsn
-    obtain ⟨ha, hal, hlh, hhb, hbq, hT, hab, hW, _, _, _, _, hbound, hshift⟩ := hn
-    have hact : PuzzleActive c Γ (x n) (q n) m (s n) := by
-      refine ⟨by omega, ?_⟩
-      by_contra hz
-      have hzero := lagHeight_of_zero_not_mem c Γ (x n) (q n) m (s n) hz
-      change 0 < (lagHeight c Γ (x n) (q n) m (s n)).toReal at hupos
-      simp [hzero] at hupos
-    obtain ⟨htact, hsub⟩ := hshift (s n) (by omega) (by omega) hact
-    have hy : y n (s n) ∈ P n (t n) := hsub (mem_connectedComponentIn (hdn.2 _ (by omega)))
-    refine ⟨hls, hsh, hact, htact, hupos, abs_nonneg _, hule, ?_⟩
-    exact (connectedComponentIn_eq hy).symm
-  have hrange : ∀ᶠ n in F,
-      1 ≤ a n ∧ 1 ≤ T n ∧ a n + T n ≤ l n ∧ l n ≤ h n ∧ h n ≤ b n ∧
-      b n < q n ∧ relativeWidth c Γ (x n) (q n) m (a n) ≤ 1 := by
-    filter_upwards [hblocks, hFfirst] with n hn hfl
-    obtain ⟨ha, _, hlh, hhb, hbq, hT, _, hW, _⟩ := hn
-    exact ⟨ha, hT, hfl, hlh, hhb.le, hbq, hW⟩
-  obtain ⟨M, k, _, _, hradius, hδ⟩ := radii c μ Γ U r m x q ζ a b T l h hist hrange hfirst
-  refine ⟨ε, w, C, hε, hw, hC, a, b, T, l, h, s, η, thirds, hratio, hη, hpieces, ?_, ?_⟩
-  · apply distance_tendsto_zero_of_green
-    · filter_upwards [hpieces, hadm, hblocks, hlast] with n hpair hdn hn hlastn
-      obtain ⟨hls, hsh, hsact, htact, _⟩ := hpair
-      obtain ⟨_, _, _, hhb, hbq, _, _⟩ := hn
-      have htq : t n ≤ q n := htact.1
-      have htdef := hdn.2 (t n) htq
-      obtain ⟨hdom, hsc, hp⟩ := puzzlePiece_domain hΓ htdef
-      have htlast : t n ≤ sLast n - T n := by dsimp [t]; omega
-      have hts : t n + T n = s n := by dsimp [t]; omega
-      refine ⟨hdom.2.1, hsc, hp, mem_connectedComponentIn htdef, ?_⟩
-      simpa only [hts] using hlastn.2.2.2.2.2.1 (t n) htlast
-    · intro L
-      filter_upwards [hgreen L, hpieces] with n hgn hpair
-      obtain ⟨hls, hsh, _⟩ := hpair
-      have hts : t n + T n = s n := by dsimp [t]; omega
-      have htlo : l n ≤ t n := by dsimp [t]; omega
-      have hthi : t n ≤ h n := by dsimp [t]; omega
-      simpa only [hts] using hgn (t n) htlo hthi
-  · apply tendsto_iff_dist_tendsto_zero.mpr
-    refine squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) ?_ hδ
-    filter_upwards [hradius, hpieces] with n hrn hpair
-    obtain ⟨hls, hsh, _, _, _, _, _, heq⟩ := hpair
-    obtain ⟨hnonneg, hle⟩ := hrn.2 (s n) (by omega) hsh
-    change 0 ≤ 1 - lagRadius c Γ (x n) (q n) m (s n) /
-      conformalRadius (puzzlePiece c Γ (m + t n) (y n (s n))) (y n (s n)) at hnonneg
-    change dist (lagRadius c Γ (x n) (q n) m (s n) /
-      conformalRadius (P n (t n)) (y n (s n))) 1 ≤ _
-    rw [← heq, Real.dist_eq, abs_of_nonpos (sub_nonpos.mpr (sub_nonneg.mp hnonneg)),
-      neg_sub]
-    exact hle
+  obtain ⟨hact, hdist, hrad⟩ := middle_shift_geometry radii hist thirds hgreen s
+    (hs.mono fun _ hn => ⟨(Finset.mem_Icc.mp hn.1).1, (Finset.mem_Icc.mp hn.1).2,
+      pow_pos hn.2.1 2⟩)
+  refine ⟨ε, w, C, hε, hw, hC, a, b, T, l, h, s, η, thirds, hratio, hη, ?_, hdist, hrad⟩
+  filter_upwards [hs, hact] with n hn ha
+  obtain ⟨hls, hsh⟩ := Finset.mem_Icc.mp hn.1
+  exact ⟨hls, hsh, ha.1, ha.2.1, hn.2.1, abs_nonneg _, hn.2.2, ha.2.2⟩
 
 end YeChenExp
 

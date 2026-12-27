@@ -23,30 +23,26 @@ open Specs.YeChenExp
 open CWidthDef LEntries LMarkedBranches LSmallCrossing Scales
 open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
+open private first_entry_history from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private EffectiveWidthRows width_rows_at_entry from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
 
-private theorem choose_return_rows {c : ℂ} {U : FreeUltrafilter} {r η : ℕ → ℝ}
-    {Q : ℕ → ℕ} {W : ℕ → ℕ → ℝ}
-    (hη : ∀ h, 0 < η h)
-    (hwidth : ∀ i ∈ {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
-      0 < limUnder (freeFilter U) (fun n => (W n (i n) : EReal)) ∧
-      Tendsto (fun n => (W n (i n) : EReal)) (freeFilter U)
-        (𝓝 (limUnder (freeFilter U) (fun n => (W n (i n) : EReal)))))
-    (hinf : (⨅ i : {i ∈ effectiveTimes c U r | ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n},
-      limUnder (freeFilter U) (fun n => (W n (i.1 n) : EReal))) = 0) :
-    ∃ i : ℕ → ℕ → ℕ, ∀ h, i h ∈ effectiveTimes c U r ∧
-      ∀ᶠ n in freeFilter U, 1 ≤ i h n ∧ i h n ≤ Q n ∧ W n (i h n) < η h := by
-  suffices ∀ h, ∃ i : ℕ → ℕ, i ∈ effectiveTimes c U r ∧
-      ∀ᶠ n in freeFilter U, 1 ≤ i n ∧ i n ≤ Q n ∧ W n (i n) < η h by
-    choose i hi using this
-    exact ⟨i, hi⟩
-  intro h
-  have hh : (0 : EReal) < (η h : EReal) := EReal.coe_pos.mpr (hη h)
-  have hlt := hinf ▸ hh
-  obtain ⟨i, hi⟩ := iInf_lt_iff.mp hlt
-  have he := (hwidth i i.2).2.eventually_lt_const hi
-  refine ⟨i, i.2.1, ?_⟩
-  filter_upwards [i.2.2, he] with n hn hlt
-  exact ⟨hn.1, hn.2, EReal.coe_lt_coe_iff.mp hlt⟩
+private theorem width_rows_of_infimum (infimum : LInfimum.markedWidthInfimum_type) :
+    EffectiveWidthRows := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx l Q W I
+  obtain ⟨_, hwidth, hinf, _⟩ := infimum hreg hΓ hr hE hα hν m hx
+  constructor
+  · intro i hi
+    obtain ⟨hp, ht⟩ := hwidth i hi
+    obtain ⟨δ, hd, hlt⟩ := EReal.exists_between_coe_real hp
+    exact ⟨δ, EReal.coe_pos.mp hd, (ht.eventually_const_lt hlt).mono
+      fun _ h => EReal.coe_lt_coe_iff.mp h⟩
+  · intro ε hε
+    have hh : (0 : EReal) < (ε : EReal) := EReal.coe_pos.mpr hε
+    rw [← hinf] at hh
+    obtain ⟨i, hi⟩ := iInf_lt_iff.mp hh
+    refine ⟨i, i.2.1, ?_⟩
+    filter_upwards [i.2.2, (hwidth i i.2).2.eventually_lt_const hi] with n hn hu
+    exact ⟨hn.1, hn.2, EReal.coe_lt_coe_iff.mp hu⟩
 
 private theorem return_pair_lim {V U : FreeUltrafilter} {X : Type*} [TopologicalSpace X]
     {f : ℕ → X} {a : X} (hf : Tendsto f (freeFilter U) (𝓝 a)) :
@@ -62,7 +58,7 @@ private theorem return_outer_lim {V U : FreeUltrafilter} {η : ℕ → ℝ}
     (show ∀ᶠ h in freeFilter V, η h ∈ s from (hf.mono_left V.2) hs).mono fun h hh => Eventually.of_forall fun _ => hh
 
 private theorem return_history_selection
-    (infimum : LInfimum.markedWidthInfimum_type) (crossing : smallCrossing_type)
+    (rows : EffectiveWidthRows) (crossing : smallCrossing_type)
     {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
     {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ}
     (hreg : MRegime.MRegime c μ) (hΓ : CPuzzleDef.PuzzleBoundary c Γ) (hr : IsScale U r)
@@ -96,20 +92,10 @@ private theorem return_history_selection
   let Q n := orbitFirstEntryTime c r α n (x n)
   let W n := CWidthDef.relativeWidth c Γ (x n) (Q n) m
   let y n := CPuzzleDef.lagPoint c (x n) (Q n)
-  obtain ⟨_, hwidth, hinf, _⟩ := infimum hreg hΓ hr hE hα hν m hx
-  obtain ⟨i, hi⟩ := choose_return_rows hη hwidth hinf
-  obtain ⟨δ, hδ, hrecord⟩ := firstEntryRecordBounds hΓ.1 hE hα 1 zero_lt_one
+  obtain ⟨_, upper⟩ := rows hreg hΓ hr hE hα hν m hx
+  choose i hi using (fun h : ℕ => upper (η h) (hη h))
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
-  have horbit : ∀ᶠ n in freeFilter U, 1 ≤ Q n ∧ CPuzzleDef.PuzzleAdmissible c Γ (x n) (Q n) m ∧
-      ∀ j, 1 ≤ j → j ≤ Q n → α * r n ≤ ‖y n j‖ := by
-    filter_upwards [hr.2.eventually_lt_const hδ] with n hn
-    refine ⟨(firstEntryTime hE hr hα n (x n) (hx.2.1 n)).1, ?_, ?_⟩
-    · intro j hj
-      change (Exp.f c)^[m + j] ((Exp.f c)^[Q n - j] (x n)) ∉ Γ
-      rw [← iterate_add_apply, Nat.add_assoc, Nat.add_comm j, Nat.sub_add_cancel hj]
-      exact (hE.2.2.2.2.1 _ (hx.2.1 n)).2.2.1 _
-    · intro j hj hjQ
-      exact ((hrecord n (hr.1 n) hn (x n) (hx.2.1 n)).1 (Q n - j) (show Q n - j < Q n by omega)).le
+  have horbit := first_entry_history hΓ.1 hE hr hα m hx.2.1
   have hrows : ∀ᶠ p in L, 1 ≤ i p.1 p.2 ∧ i p.1 p.2 ≤ Q p.2 ∧
       W p.2 (i p.1 p.2) < η p.1 :=
     Filter.eventually_curry_iff.mpr (Eventually.of_forall fun h => (hi h).2)
@@ -117,12 +103,10 @@ private theorem return_history_selection
       CPuzzleDef.PuzzleAdmissible c Γ (x p.2) (Q p.2) m ∧
       0 < η p.1 ∧ W p.2 (Q p.2) < η p.1 ∧
       ∀ j, 1 ≤ j → j ≤ Q p.2 → α * r p.2 ≤ ‖y p.2 j‖ := by
-    have horbit' : ∀ᶠ p in L, 1 ≤ Q p.2 ∧ CPuzzleDef.PuzzleAdmissible c Γ (x p.2) (Q p.2) m ∧
-        ∀ j, 1 ≤ j → j ≤ Q p.2 → α * r p.2 ≤ ‖y p.2 j‖ :=
-      Filter.eventually_curry_iff.mpr (Eventually.of_forall fun _ => horbit)
-    filter_upwards [hrows, horbit'] with p hp ho
-    exact ⟨ho.1, ho.2.1, hη p.1,
-      (relative_width_antitone c Γ (x p.2) (Q p.2) m hp.2.1).trans_lt hp.2.2, ho.2.2⟩
+    apply Filter.eventually_curry_iff.mpr
+    exact Eventually.of_forall fun h => ((hi h).2.and horbit).mono fun n ⟨hp, ho⟩ =>
+      ⟨ho.1, ho.2.1, hη h,
+        (relative_width_antitone c Γ (x n) (Q n) m hp.2.1).trans_lt hp.2.2, ho.2.2⟩
   have hmark : Tendsto (fun p : ℕ × ℕ => y p.2 0 / (r p.2 : ℂ)) L (𝓝 w) := by
     exact return_pair_lim (V := V) hx.2.2
   have hv := return_outer_lim (V := V) (U := U) hηlim
@@ -270,52 +254,49 @@ private theorem return_univalent_restrict {f : ℂ → ℂ} {S T : Set ℂ}
   ⟨⟨hs, fun z hz => h.1.2 z (hst hz)⟩, h.2.mono hst⟩
 
 private theorem return_normalization_limits {ι : Type*} {L : Filter ι}
-    {a : ι → ℂ} {w : ℂ} {η : ι → ℝ} {γ : ι → ℂ → ℂ} {d : ℝ}
+    {a : ι → ℂ} {w : ℂ} {η : ι → ℝ} {γ F : ι → ℂ → ℂ} {d : ℝ}
     (hd : 0 < d) (hη : ∀ p, 0 < η p) (hηlim : Tendsto η L (𝓝 0))
-    (ha : Tendsto a L (𝓝 w))
-    (hγ : ∀ᶠ p in L, Base.UnivalentOn (ball (a p) (d * η p)) (γ p))
+    (ha : Tendsto a L (𝓝 w)) (hF : ∀ p, Differentiable ℂ (F p))
     (hnorm : TendstoLocallyUniformlyOn
-      (fun p z => (γ p (a p + (η p : ℂ) * z) - a p) / (η p : ℂ)) id L (ball 0 d)) :
+      (fun p z => (γ p (a p + (η p : ℂ) * z) - a p) / (η p : ℂ)) id L (ball 0 d))
+    (hf : TendstoLocallyUniformlyOn
+      (fun p z => (F p (a p + (η p : ℂ) * z) - a p) / (η p : ℂ)) id L (ball 0 d)) :
     Tendsto (fun p => γ p (a p)) L (𝓝 w) ∧
-      Tendsto (fun p => deriv (γ p) (a p)) L (𝓝 1) := by
-  let N p z := (γ p (a p + (η p : ℂ) * z) - a p) / (η p : ℂ)
-  have hz : (0 : ℂ) ∈ ball 0 d := mem_ball_self hd
-  have hc := hnorm.tendsto_at hz
-  have hc' : Tendsto (fun p => N p 0) L (𝓝 0) := hc
+      Tendsto (fun p => deriv (F p) (γ p (a p))) L (𝓝 1) := by
+  let b p := (γ p (a p) - a p) / (η p : ℂ)
+  let A (p : ι) (z : ℂ) := (F p (a p + (η p : ℂ) * z) - a p) / (η p : ℂ)
+  have hb : Tendsto b L (𝓝 0) := by
+    simpa only [b, mul_zero, add_zero, id_eq] using hnorm.tendsto_at (mem_ball_self hd)
+  have harg (p : ι) : a p + (η p : ℂ) * b p = γ p (a p) := by
+    dsimp [b]
+    rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr (hη p).ne')]
+    ring
   have hηc : Tendsto (fun p => (η p : ℂ)) L (𝓝 0) := by
     simpa only [Function.comp_def, Complex.ofReal_zero] using
       Complex.continuous_ofReal.continuousAt.tendsto.comp hηlim
-  have hval := ha.add (hηc.mul hc')
-  constructor
-  · simp only [mul_zero, add_zero] at hval
-    convert hval using 1
-    funext p
-    dsimp [N]
-    rw [mul_zero, add_zero, ← mul_div_assoc,
-      mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.mpr (hη p).ne')]
-    ring
-  · have hdiff : ∀ᶠ p in L, DifferentiableOn ℂ (N p) (ball 0 d) := by
-      filter_upwards [hγ] with p hp z hz
-      have hmem : a p + (η p : ℂ) * z ∈ ball (a p) (d * η p) := by
-        rw [mem_ball, dist_eq_norm, add_sub_cancel_left, norm_mul, Complex.norm_real,
-          Real.norm_eq_abs, abs_of_pos (hη p)]
-        have hh := mem_ball_zero_iff.mp hz
-        simpa [mul_comm] using mul_lt_mul_of_pos_left hh (hη p)
-      apply DifferentiableAt.differentiableWithinAt
-      exact (((hp.1.2 _ hmem).comp z
-        ((differentiableAt_id.const_mul (η p : ℂ)).const_add (a p))).sub_const (a p)).div_const _
-    have hder := (hnorm.deriv hdiff isOpen_ball).tendsto_at hz
-    have heq : ∀ᶠ p in L, deriv (N p) 0 = deriv (γ p) (a p) := by
-      filter_upwards [hγ] with p hp
-      have hm := hp.1.2 _ (mem_ball_self (mul_pos hd (hη p)))
-      have hlin : HasDerivAt (fun z : ℂ => a p + (η p : ℂ) * z) (η p : ℂ) 0 := by
-        simpa using (((hasDerivAt_id (0 : ℂ)).const_mul (η p : ℂ)).const_add (a p))
-      have hcomp := (show HasDerivAt (γ p) (deriv (γ p) (a p))
-          (a p + (η p : ℂ) * 0) by simpa using hm.hasDerivAt).comp 0 hlin
-      change deriv (N p) 0 = _
-      rw [show deriv (N p) 0 = _ from ((hcomp.sub_const (a p)).div_const (η p : ℂ)).deriv,
-        mul_div_cancel_right₀ _ (Complex.ofReal_ne_zero.mpr (hη p).ne')]
-    exact (show Tendsto (fun p => deriv (N p) 0) L (𝓝 1) by simpa only [Function.comp_apply, deriv_id] using hder).congr' heq
+  have hval := ha.add (hηc.mul hb)
+  rw [mul_zero, add_zero] at hval
+  refine ⟨hval.congr harg, ?_⟩
+  have hA (p : ι) : Differentiable ℂ (A p) := by
+    dsimp [A]
+    have hp := hF p
+    fun_prop
+  have hlim := hf.deriv (Eventually.of_forall fun p => (hA p).differentiableOn) isOpen_ball
+  have hu := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hlim _
+    (closedBall_subset_ball (half_lt_self hd)) (isCompact_closedBall _ _)
+  apply Metric.tendsto_nhds.mpr
+  intro ε hε
+  filter_upwards [hb.eventually (closedBall_mem_nhds _ (half_pos hd)),
+    Metric.tendstoUniformlyOn_iff.mp hu ε hε] with p hp hεp
+  have hlin : HasDerivAt (fun z : ℂ => a p + (η p : ℂ) * z) (η p : ℂ) (b p) := by
+    simpa using (((hasDerivAt_id (b p)).const_mul (η p : ℂ)).const_add (a p))
+  have hc := (hF p (a p + (η p : ℂ) * b p)).hasDerivAt.comp (b p) hlin
+  have heq : deriv (A p) (b p) = deriv (F p) (γ p (a p)) := by
+    rw [show deriv (A p) (b p) = _ from ((hc.sub_const (a p)).div_const (η p : ℂ)).deriv,
+      mul_div_cancel_right₀ _ (Complex.ofReal_ne_zero.mpr (hη p).ne'), harg]
+  have h := hεp (b p) hp
+  change dist (deriv (id : ℂ → ℂ) (b p)) (deriv (A p) (b p)) < ε at h
+  rwa [deriv_id, heq, dist_comm] at h
 
 private theorem return_diagonal {V U : FreeUltrafilter} {X : Type*} [PseudoMetricSpace X]
     {P : ℕ × ℕ → Prop} {b : ℕ × ℕ → X} {w : X}
@@ -343,8 +324,8 @@ private theorem return_iterate_differentiable (c : ℂ) (r : ℕ → ℝ) (j : �
   exact ((hf.iterate (j n)).comp hscale).div_const _
 
 set_option maxHeartbeats 1200000 in
-theorem smallReturns_conditional
-    (infimum : LInfimum.markedWidthInfimum_type) (crossing : smallCrossing_type) :
+private theorem smallReturns_of_rows
+    (rows : EffectiveWidthRows) (crossing : smallCrossing_type) :
     LSmallReturns.smallReturns_type := by
   classical
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx V η hη _ hηlim
@@ -370,7 +351,7 @@ theorem smallReturns_conditional
       hmod.eventually_lt_const (show α < B by dsimp [B]; linarith)] with p h₁ h₂
     exact ⟨h₁.le, h₂.le⟩
   obtain ⟨i, D, h, d, hd, hrows, hlag, hinv, hforward⟩ :=
-    return_history_selection infimum crossing hreg hΓ hr hE hα hν m hx V η hη hηlim
+    return_history_selection rows crossing hreg hΓ hr hE hα hν m hx V η hη hηlim
   let γ (p : ℕ × ℕ) (z : ℂ) := h p (D p.1 p.2) ((z - a p.2) / a p.2) / (r p.2 : ℂ)
   let d' := A * d
   have hd' : 0 < d' := mul_pos hA hd
@@ -444,24 +425,20 @@ theorem smallReturns_conditional
     Filter.eventually_curry_iff.mpr (Eventually.of_forall hD)
   have hηL : Tendsto (fun p : ℕ × ℕ => η p.1) L (𝓝 0) :=
     return_outer_lim (V := V) (U := U) hηlim
-  have hγL : ∀ᶠ p : ℕ × ℕ in L, Base.UnivalentOn (ball (a p.2) (d' * η p.1)) (γ p) :=
-    hbranch.mono fun _ h => h.1
   have hmarks := return_normalization_limits (L := L) (a := fun p : ℕ × ℕ => a p.2)
-    (η := fun p : ℕ × ℕ => η p.1) (γ := γ) hd' (fun p => hη p.1) hηL haL hγL hnorm
+    (η := fun p => η p.1) (γ := γ) (F := fun p => rescaledIterate c r (D p.1) p.2)
+    hd' (fun p => hη p.1) hηL haL
+    (fun p => return_iterate_differentiable c r (D p.1) p.2) hnorm hfnorm
   obtain ⟨k, hk, hpair⟩ := return_diagonal (V := V) (U := U)
     ((hle.and hDL).and hbranch) (hmarks.1.prodMk_nhds hmarks.2)
   have hbk := hpair.fst_nhds
-  have hsk := hpair.snd_nhds
   let e n := D (k n) n
   have he : e ∈ effectiveTimes c U r :=
     effectiveTime_of_eventually_le hj (hk.mono fun _ hn => hn.1.1)
   have hepos : ∀ᶠ n in freeFilter U, 1 ≤ e n := hk.mono fun _ hn => hn.1.2.1
-  obtain ⟨_, hwidth, _, _⟩ := infimum hreg hΓ hr hE hα hν m hx
-  have hjW := hwidth e ⟨he, hk.mono fun _ hn => hn.1.2⟩
-  obtain ⟨δ, hδ, hδW⟩ := EReal.exists_between_coe_real hjW.1
-  have hδpos : 0 < δ := EReal.coe_pos.mp hδ
-  have hW : ∀ᶠ n in freeFilter U, δ ≤ W n (e n) :=
-    (hjW.2.eventually_const_lt hδW).mono fun _ hn => (EReal.coe_lt_coe_iff.mp hn).le
+  obtain ⟨δ, hδpos, hδW⟩ :=
+    (rows hreg hΓ hr hE hα hν m hx).1 e ⟨he, hk.mono fun _ hn => hn.1.2⟩
+  have hW : ∀ᶠ n in freeFilter U, δ ≤ W n (e n) := hδW.mono fun _ h => h.le
   obtain ⟨H, c₀, C, _, hc₀, _, hbounds⟩ :=
     markedRescaledBranchBounds c μ Γ E m U r α ν w hreg hΓ hE hr hα
   let R := c₀ * min 1 δ
@@ -486,28 +463,19 @@ theorem smallReturns_conditional
     exact ⟨J, hJu, hJi, hJm⟩
   obtain ⟨J, hJgood⟩ := choose_eventually hJ
   let b n := γ (k n, n) (a n)
-  -- The derivative of the forward map is already determined by the small inverse.
-  have hdF : Tendsto (fun n => deriv (F n) (b n)) (freeFilter U) (𝓝 1) := by
-    have ht := (tendsto_const_nhds (x := (1 : ℂ))).div hsk one_ne_zero
-    rw [div_one] at ht
-    refine ht.congr' (hk.mono ?_)
-    intro n hn
-    have hs := mul_pos hd' (hη (k n))
-    have hloc : F n ∘ γ (k n,n) =ᶠ[𝓝 (a n)] id :=
-      Filter.mem_of_superset (ball_mem_nhds _ hs) fun _ hz => hn.2.2.2 hz
-    have hcomp := (return_iterate_differentiable c r e n (γ (k n,n) (a n))).hasDerivAt.comp (a n)
-      (hn.2.1.1.2 _ (mem_ball_self hs)).hasDerivAt
-    have hmul : 1 = deriv (F n) (b n) * deriv (γ (k n,n)) (a n) := by
-      simpa only [deriv_id] using (hcomp.congr_of_eventuallyEq hloc.symm).deriv
-    have hne : deriv (γ (k n,n)) (a n) ≠ 0 := fun h => by simp [h] at hmul
-    exact (div_eq_iff hne).mpr hmul
+  have hdF : Tendsto (fun n => deriv (F n) (b n)) (freeFilter U) (𝓝 1) := hpair.snd_nhds
   obtain ⟨d₀, G, hd₀, _, hGc, hGu, hGm, _⟩ :=
     germ_of_uniform_inverse U F J a b w R hR ha hbk hdF
       (hJgood.mono fun n hn => ⟨return_iterate_differentiable c r e n, hn⟩)
   exact hα.2 ⟨w, Or.inl ⟨e, he, hepos, d₀, hd₀, G, hGu, hGm,
     fun K hK hKV => ⟨Eventually.of_forall fun _ => subset_univ _, (hGc.2.2 hK hKV).2⟩⟩, hw⟩
 
-end YeChenExp
+theorem smallReturns_conditional
+    (infimum : LInfimum.markedWidthInfimum_type) (crossing : smallCrossing_type) :
+    LSmallReturns.smallReturns_type :=
+  smallReturns_of_rows (width_rows_of_infimum infimum) crossing
 
 theorem _root_.«YeChenExp».«smallReturns» : _root_.«Specs».«YeChenExp».«LSmallReturns».«smallReturns_type» :=
-  @_root_.«YeChenExp».«smallReturns_conditional» (@_root_.«YeChenExp».«markedWidthInfimum») (@_root_.«YeChenExp».«smallCrossing»)
+  smallReturns_of_rows (width_rows_at_entry width_return) smallCrossing
+
+end YeChenExp

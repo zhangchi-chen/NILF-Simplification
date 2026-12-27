@@ -246,44 +246,28 @@ private theorem recorded_of_rescaled_translation {f : S → S} {Y : ℂ → S}
     (he : ∀ z ∈ ball ξ 20,
       f^[j] (Y (z₀ + (D : ℂ) * z)) = Y (z₀ + (D : ℂ) * (z + τ))) :
     RecordedTranslation f R Y (j : ℤ) ((D : ℂ) * τ) := by
-  let g (y : ℂ) := (y - z₀) / (D : ℂ)
-  let V := g ⁻¹' ball ξ 20
-  have hDc : (D : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hD.ne'
-  have hg (y : ℂ) : z₀ + (D : ℂ) * g y = y := by
-    dsimp [g]
-    rw [mul_div_cancel₀ _ hDc, add_sub_cancel]
-  have hg' (z : ℂ) : g (z₀ + (D : ℂ) * z) = z := by
-    simp [g, hDc]
+  let H := (Homeomorph.mulLeft₀ (D : ℂ) (Complex.ofReal_ne_zero.mpr hD.ne')).trans
+    (Homeomorph.addLeft z₀)
   have hnorm : ‖(D : ℂ)‖ = D := by simp [abs_of_pos hD]
-  refine ⟨by rwa [norm_mul, hnorm], j, Or.inl ⟨rfl, V, ?_, ?_, ?_⟩⟩
-  · exact isOpen_ball.preimage ((continuous_id.sub continuous_const).div_const _)
-  · refine ⟨z₀ + (D : ℂ) * ξ, ?_⟩
-    change g (z₀ + (D : ℂ) * ξ) ∈ ball ξ 20
-    rw [hg']
-    exact mem_ball_self (by norm_num)
-  · intro y hy
-    change g y ∈ ball ξ 20 at hy
-    have hh := mem_ball.mp hy
-    rw [dist_eq_norm] at hh
-    have hs : ‖g y‖ ≤ ‖g y - ξ‖ + ‖ξ‖ := by
-      simpa only [sub_add_cancel] using norm_add_le (g y - ξ) ξ
-    have hc (s : ℂ) (hs' : ‖s‖ ≤ ‖ξ‖ + 20 + ‖τ‖) :
-        z₀ + (D : ℂ) * s ∈ DiskSpec.disk 0 R := by
-      apply mem_ball_zero_iff.mpr
-      calc
-        _ ≤ ‖z₀‖ + ‖(D : ℂ) * s‖ := norm_add_le _ _
-        _ ≤ ‖z₀‖ + D * (‖ξ‖ + 20 + ‖τ‖) := by
-          rw [norm_mul, hnorm]
-          gcongr
-        _ < R := hr
-    have hmul : z₀ + (D : ℂ) * (g y + τ) = y + (D : ℂ) * τ := by
-      rw [mul_add, ← add_assoc, hg]
-    refine ⟨?_, ?_, ?_⟩
-    · rw [← hg y]
-      exact hc _ (by linarith [norm_nonneg τ])
-    · rw [← hmul]
-      exact hc _ (by linarith [norm_add_le (g y) τ])
-    · simpa only [hg, hmul] using he _ hy
+  refine ⟨by rwa [norm_mul, hnorm], j, Or.inl ⟨rfl, H '' ball ξ 20,
+    H.isOpenMap _ isOpen_ball, ⟨H ξ, ξ, mem_ball_self (by norm_num), rfl⟩, ?_⟩⟩
+  rintro _ ⟨z, hz, rfl⟩
+  have hz' : ‖z‖ ≤ ‖ξ‖ + 20 := by
+    have h := norm_sub_le_norm_sub_add_norm_sub z ξ 0
+    rw [sub_zero, sub_zero] at h
+    linarith [show ‖z - ξ‖ < 20 by simpa [mem_ball, dist_eq_norm] using hz]
+  have hc (u : ℂ) (hu : ‖u‖ ≤ ‖ξ‖ + 20 + ‖τ‖) :
+      z₀ + (D : ℂ) * u ∈ DiskSpec.disk 0 R := by
+    apply mem_ball_zero_iff.mpr
+    apply (norm_add_le _ _).trans_lt
+    rw [norm_mul, hnorm]
+    exact (add_le_add le_rfl (mul_le_mul_of_nonneg_left hu hD.le)).trans_lt hr
+  change z₀ + (D : ℂ) * z ∈ DiskSpec.disk 0 R ∧
+    z₀ + (D : ℂ) * z + (D : ℂ) * τ ∈ DiskSpec.disk 0 R ∧
+    f^[j] (Y (z₀ + (D : ℂ) * z)) = Y (z₀ + (D : ℂ) * z + (D : ℂ) * τ)
+  rw [add_assoc, ← mul_add]
+  exact ⟨hc z (hz'.trans (le_add_of_nonneg_right (norm_nonneg _))),
+    hc (z + τ) ((norm_add_le _ _).trans (add_le_add hz' le_rfl)), he z hz⟩
 
 private theorem reverse_pair_det_bound {b w : ℂ} {D : ℝ} (hD : 0 < D) :
     |RtTranslationsSpec.translationDet b w| ≤
@@ -345,55 +329,36 @@ private theorem affine_normalized_with_inverse {F : ℂ → ℂ} {r : ℝ}
     (by rw [hU']; simp)
   exact ⟨V, hV, hmap, he, hb⟩
 
-private theorem affine_normalized_estimates {C : ℝ}
-    (hc : ∀ (F : ℂ → ℂ) (a : ℂ) (R : ℝ), 0 < R →
-      DiskSpec.UnivalentOn (DiskSpec.disk a R) F →
-      ∀ z ∈ closedBall a (R / 2), ∀ w ∈ closedBall a (R / 2),
-        ‖deriv F z / deriv F w - 1‖ ≤ C * (‖z - w‖ / R) ∧
-        (z ≠ w →
-          ‖((F z - F w) / (z - w)) / deriv F w - 1‖ ≤ C * (‖z - w‖ / R)))
-    {F : ℂ → ℂ} {r : ℝ} (hr : 0 < r) (hF : DiskSpec.UnivalentOn (ball 0 r) F)
-    {z w : ℂ} (hz : z ∈ closedBall 0 (r / 2)) (hw : w ∈ closedBall 0 (r / 2)) :
-    let U := fun z => (F z - F 0) / deriv F 0
-    ‖deriv U z - 1‖ ≤ C * (‖z‖ / r) ∧
-    ‖U z - U w - (z - w)‖ ≤
-      ‖z - w‖ * (C * (‖w‖ / r) +
-        (1 + C * (‖w‖ / r)) * (C * (‖z - w‖ / r))) := by
-  let U := fun z => (F z - F 0) / deriv F 0
-  have hzero : (0 : ℂ) ∈ closedBall 0 (r / 2) := mem_closedBall_self (by positivity)
-  have hz' : z ∈ ball (0 : ℂ) r :=
-    closedBall_subset_ball (by linarith) hz
-  have hw' : w ∈ ball (0 : ℂ) r :=
-    closedBall_subset_ball (by linarith) hw
-  have hℓ := univalent_deriv_ne hr hF (mem_ball_self hr)
-  have hd := univalent_deriv_ne hr hF hw'
-  have hu' : deriv U z = deriv F z / deriv F 0 :=
-    ((((hF.1.2 z hz').hasDerivAt).sub_const _).div_const _).deriv
-  refine ⟨by simpa [hu'] using (hc F 0 r hr hF z hz 0 hzero).1, ?_⟩
-  by_cases he : z = w
-  · subst w
-    simp
-  let S := ((F z - F w) / (z - w)) / deriv F w
-  let A := deriv F w / deriv F 0
-  have hS := (hc F 0 r hr hF z hz w hw).2 he
-  have hA : ‖A - 1‖ ≤ C * (‖w‖ / r) := by
-    simpa [A] using (hc F 0 r hr hF w hw 0 hzero).1
-  have hAn : ‖A‖ ≤ 1 + C * (‖w‖ / r) := by
-    have ht := norm_add_le (A - 1) (1 : ℂ)
-    rw [sub_add_cancel, norm_one] at ht
-    linarith
-  have hU : U z - U w - (z - w) = (z - w) * ((A - 1) + A * (S - 1)) := by
-    dsimp [U, A, S]
-    field_simp [hℓ, hd, sub_ne_zero.mpr he]
-    ring
-  rw [hU, norm_mul]
-  apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
-  calc
-    _ ≤ ‖A - 1‖ + ‖A * (S - 1)‖ := norm_add_le _ _
-    _ ≤ _ := by
-      rw [norm_mul]
-      exact add_le_add hA (mul_le_mul hAn hS (norm_nonneg _)
-        ((norm_nonneg _).trans hAn))
+private theorem affine_normalized_secants {l : Filter ℕ} {r : ℕ → ℝ} {F : ℕ → ℂ → ℂ}
+    (hr : Tendsto r l atTop)
+    (hF : ∀ᶠ n in l, 0 < r n ∧ DiskSpec.UnivalentOn (ball 0 (r n)) (F n))
+    (K ε : ℝ) (_hK : 0 ≤ K) (hε : 0 < ε) :
+    let U := fun n z => (F n z - F n 0) / deriv (F n) 0
+    ∀ᶠ n in l,
+      (∀ z, ‖z‖ ≤ K → ‖deriv (U n) z - 1‖ < ε) ∧
+      ∀ z w, ‖z‖ ≤ K → ‖w‖ ≤ K →
+        ‖U n w - U n z - (w - z)‖ ≤ ε * ‖w - z‖ := by
+  intro U
+  obtain ⟨C, hC, hc⟩ := koebeHalfDiskQuotients
+  filter_upwards [hF, hr.eventually_gt_atTop (2 * K), hr.eventually_gt_atTop (C * K / ε)]
+    with n hn hR hE
+  obtain ⟨_, hU, _, hd⟩ := affine_normalized hn.1 hn.2
+  change deriv (U n) 0 = 1 at hd
+  have hder (z : ℂ) (hz : ‖z‖ ≤ K) : ‖deriv (U n) z - 1‖ < ε := by
+    have h := (hc (U n) 0 (r n) hn.1 hU z (mem_closedBall_zero_iff.mpr (by linarith))
+      0 (mem_closedBall_self (by linarith : 0 ≤ r n / 2))).1
+    rw [hd, div_one, sub_zero, ← mul_div_assoc] at h
+    exact h.trans_lt ((div_lt_iff₀ hn.1).mpr (by
+      linarith [(div_lt_iff₀ hε).mp hE, mul_le_mul_of_nonneg_left hz hC.le]))
+  refine ⟨hder, fun z w hz hw => ?_⟩
+  have hi : closedBall (0 : ℂ) K ⊆ ball 0 (r n) := closedBall_subset_ball (by linarith)
+  have h := (convex_closedBall (0 : ℂ) K).norm_image_sub_le_of_norm_hasDerivWithin_le
+    (f := fun u => U n u - u) (f' := fun u => deriv (U n) u - 1)
+    (fun u hu => (((hU.1.2 u (hi hu)).hasDerivAt).sub (hasDerivAt_id u)).hasDerivWithinAt)
+    (fun u hu => (hder u (mem_closedBall_zero_iff.mp hu)).le)
+    (mem_closedBall_zero_iff.mpr hz) (mem_closedBall_zero_iff.mpr hw)
+  convert h using 2
+  ring
 
 /-- After the affine reverse step has been transferred to the return chart,
 the periodicity and lattice bounds force a contradiction at that index. -/
@@ -665,52 +630,23 @@ private theorem affine_normalization_limits {l : Filter ℕ} {r : ℕ → ℝ} {
     exact (hVU z hz).symm.trans ((congrArg (U n) he).trans (hVU w hw))
   refine ⟨hs, V, hV, ?_⟩
   intro K hK ε hε
-  obtain ⟨C, hC, hCest⟩ := koebeHalfDiskQuotients
-  filter_upwards [hF, hV, hr.eventually_gt_atTop
-    (max (64 * K) (max (C * (2 * K) / ε) (C * (2 * K)^2 / ε)))] with n hn hv hrn z hz
-  have hr₀ := hn.1
-  have hK₂ : 2 * K ≤ r n / 2 := by linarith [(le_max_left _ _).trans_lt hrn]
-  have hK₆₄ : K < r n / 64 := by linarith [(le_max_left _ _).trans_lt hrn]
+  let E := ε / (2 * K + 1)
+  have hE : 0 < E := by dsimp [E]; positivity
+  have he : E * (2 * K + 1) = ε := div_mul_cancel₀ _ (by positivity)
+  have hsec := affine_normalized_secants (F := F) hr
+    (hF.mono fun _ h => ⟨h.1, h.2.1⟩) (2 * K) E (by positivity) hE
+  filter_upwards [hV, hsec, hr.eventually_gt_atTop (64 * K)] with n hv hs hrn z hz
   have hEst (w : ℂ) (hw : ‖w‖ ≤ 2 * K) : ‖U n w - w‖ < ε := by
-    have hw₀ : w ∈ closedBall (0 : ℂ) (r n / 2) :=
-      mem_closedBall_zero_iff.mpr (hw.trans hK₂)
-    have hh := (affine_normalized_estimates hCest hr₀ hn.2.1 hw₀
-      (mem_closedBall_self (by positivity : 0 ≤ r n / 2))).2
-    have hU₀ : U n 0 = 0 := by simp [U]
-    change ‖U n w - U n 0 - (w - 0)‖ ≤ _ at hh
-    simp only [hU₀, sub_zero, norm_zero, zero_div, mul_zero, zero_add, add_zero, one_mul] at hh
-    apply hh.trans_lt
-    have he₁ : ‖w‖ * (C * (‖w‖ / r n)) ≤ C * (2 * K)^2 / r n := by
-      rw [← mul_div_assoc, ← mul_div_assoc]
-      apply div_le_div_of_nonneg_right _ hr₀.le
-      calc
-        ‖w‖ * (C * ‖w‖) = C * (‖w‖ * ‖w‖) := by ring
-        _ ≤ _ := by
-          rw [pow_two]
-          exact mul_le_mul_of_nonneg_left
-            (mul_le_mul hw hw (norm_nonneg _) (by positivity)) hC.le
-    refine he₁.trans_lt ((div_lt_iff₀ hr₀).mpr ?_)
-    have he₃ : C * (2 * K)^2 / ε < r n :=
-      (le_max_right _ _).trans_lt ((le_max_right _ _).trans_lt hrn)
-    linarith [(div_lt_iff₀ hε).mp he₃]
-  have hzz : z ∈ ball (0 : ℂ) (r n / 16) :=
-    mem_ball_zero_iff.mpr (hz.trans_lt (by linarith))
-  refine ⟨hEst z (by linarith), ?_, ?_⟩
-  · have hVz : ‖V n z‖ ≤ 2 * K :=
-      (hv.2.2.2.2.2 z (hz.trans hK₆₄.le)).trans (by gcongr)
-    have hh := hEst (V n z) hVz
-    rw [hv.2.2.2.2.1 z hzz, norm_sub_rev] at hh
-    exact hh
-  · have hz₀ : z ∈ closedBall (0 : ℂ) (r n / 2) :=
-      mem_closedBall_zero_iff.mpr (by linarith)
-    apply ((affine_normalized_estimates hCest hr₀ hn.2.1 hz₀
-      (mem_closedBall_self (by positivity : 0 ≤ r n / 2))).1).trans_lt
-    rw [← mul_div_assoc]
-    apply (div_lt_iff₀ hr₀).mpr
-    have he₂ : C * (2 * K) / ε < r n :=
-      (le_max_left _ _).trans_lt ((le_max_right _ _).trans_lt hrn)
-    linarith [(div_lt_iff₀ hε).mp he₂, mul_le_mul_of_nonneg_left hz hC.le,
-      mul_nonneg hC.le hK]
+    have h := hs.2 0 w (by rw [norm_zero]; positivity) hw
+    change ‖U n w - U n 0 - (w - 0)‖ ≤ E * ‖w - 0‖ at h
+    rw [show U n 0 = 0 by simp [U], sub_zero, sub_zero] at h
+    exact h.trans_lt ((mul_lt_mul_of_pos_left (show ‖w‖ < 2 * K + 1 by linarith) hE).trans_eq he)
+  have hz' : z ∈ ball (0 : ℂ) (r n / 16) := mem_ball_zero_iff.mpr (by linarith)
+  refine ⟨hEst z (by linarith), ?_, (hs.1 z (by linarith)).trans_le ?_⟩
+  · have h := hEst (V n z) ((hv.2.2.2.2.2 z (by linarith)).trans (by linarith))
+    rw [hv.2.2.2.2.1 z hz', norm_sub_rev] at h
+    exact h
+  · exact (le_mul_of_one_le_right hE.le (by linarith : 1 ≤ 2 * K + 1)).trans he.le
 
 private theorem affine_separation {d : ℕ} {l : Filter ℕ} {f : RatdefsSpec.Rat d}
     {Z : ℕ → ℂ → S} {x ℓ : ℕ → ℂ} {V : ℕ → ℂ → ℂ} {h : ℕ → ℕ}
@@ -1056,58 +992,27 @@ private theorem eventual_affine_shift {d : ℕ} {l : Filter ℕ} {f : RatdefsSpe
     obtain ⟨B, hB⟩ := hK.isBounded.subset_ball (0 : ℂ)
     let L := max B 1
     have hL : 1 ≤ L := le_max_right ..
-    obtain ⟨C, hC, hCest⟩ := koebeHalfDiskQuotients
-    have hcε : 0 < min 1 (ε / 2) := lt_min zero_lt_one (by positivity)
+    have hsec := affine_normalized_secants (F := F) hr
+      (hF.mono fun _ hn => ⟨hn.1, hn.2.1⟩) (2 * L + 1) (ε / 2) (by linarith) (by positivity)
     filter_upwards [hF, hη, Metric.tendsto_nhds.mp hv (ε / 2) (by positivity),
-      hr.eventually_gt_atTop (max (64 * (L + 1)) (C * (2 * L + 2) * 3 / min 1 (ε / 2))),
-      hstep (closedBall 0 (2 * L)) (isCompact_closedBall ..)] with n hn hη hv hr hs z hz
-    obtain ⟨hr₀, hFu, hx, hℓ, hℓne, hZ, hV⟩ := hn
+      hr.eventually_gt_atTop (64 * (L + 1)), hsec,
+      hstep (closedBall 0 (2 * L)) (isCompact_closedBall ..)] with n hn hη hv hr hsec hs z hz
+    obtain ⟨_, _, hx, hℓ, hℓne, hZ, hV⟩ := hn
     obtain ⟨hη₀, hηa, ha⟩ := hη
     have hzL : ‖z‖ ≤ L := (mem_ball_zero_iff.mp (hB hz)).le.trans (le_max_left ..)
-    have hz₀ : ‖z‖ ≤ r n / 64 := by linarith [(le_max_left _ _).trans_lt hr]
-    obtain ⟨hVb, hVU⟩ := hV z hz₀
+    obtain ⟨hVb, hVU⟩ := hV z (by linarith)
     have hV₂ : ‖V n z‖ ≤ 2 * L := by linarith
     have hVa : ‖V n z + a n‖ ≤ 2 * L + 1 :=
       (norm_add_le _ _).trans (add_le_add hV₂ ha)
-    have hrL : 2 * L + 1 < r n / 2 := by linarith [(le_max_left _ _).trans_lt hr]
     let U := fun w => (F n w - x n) / ℓ n
     have hZY (w : ℂ) (hw : ‖w‖ ≤ 2 * L + 1) :
         Z n w = sphereFinite (x n + ℓ n * U w) := by
       rw [hZ (mem_ball_zero_iff.mpr (by linarith))]
       simp [U, mul_div_cancel₀ _ hℓne]
-    have hdw : C * (‖V n z‖ / r n) + (1 + C * (‖V n z‖ / r n)) *
-        (C * (‖V n z + a n - V n z‖ / r n)) ≤ ε / 2 := by
-      have he : C * (2 * L + 2) / r n < min 1 (ε / 2) / 3 := by
-        apply (div_lt_div_iff₀ hr₀ (by norm_num : (0 : ℝ) < 3)).mpr
-        have ht : C * (2 * L + 2) * 3 / min 1 (ε / 2) < r n :=
-          (le_max_right _ _).trans_lt hr
-        linarith [(div_lt_iff₀ hcε).mp ht]
-      let A := C * (‖V n z‖ / r n)
-      let B := C * (‖V n z + a n - V n z‖ / r n)
-      have hA : A ≤ C * (2 * L + 2) / r n := by
-        dsimp [A]
-        rw [← mul_div_assoc]
-        gcongr
-        linarith
-      have hB : B ≤ C * (2 * L + 2) / r n := by
-        dsimp [B]
-        rw [add_sub_cancel_left, ← mul_div_assoc]
-        gcongr
-        linarith
-      have hq : A ≤ 1 := by linarith [he, min_le_left (1 : ℝ) (ε / 2)]
-      have hB₀ : 0 ≤ B := by dsimp [B]; positivity
-      have hprod := mul_le_mul_of_nonneg_right (show 1 + A ≤ 2 by linarith) hB₀
-      change A + (1 + A) * B ≤ ε / 2
-      linarith [he, min_le_right (1 : ℝ) (ε / 2)]
-    have hsec := (affine_normalized_estimates hCest hr₀ hFu
-      (mem_closedBall_zero_iff.mpr (hVa.trans hrL.le))
-      (mem_closedBall_zero_iff.mpr (by linarith : ‖V n z‖ ≤ r n / 2))).2
     have hsec' : ‖U (V n z + a n) - U (V n z) - a n‖ ≤ η n * (ε / 2) := by
-      rw [add_sub_cancel_left] at hsec hdw
-      have heq : (fun w => (F n w - F n 0) / deriv (F n) 0) = U := by simp [U, hx, hℓ]
-      rw [heq] at hsec
-      have hE := hsec.trans (mul_le_mul_of_nonneg_left hdw (norm_nonneg (a n)))
-      rwa [hηa] at hE
+      have h := hsec.2 (V n z) (V n z + a n) (by linarith) hVa
+      rw [add_sub_cancel_left, hηa, mul_comm (ε / 2)] at h
+      simpa only [U, hx, hℓ] using h
     have he := affine_shift_error hℓne hη₀ (show U (V n z) = z from hVU)
       (hZY _ (by linarith)) (hZY _ hVa) (hs _ (mem_closedBall_zero_iff.mpr hV₂)) hsec'
       (by simpa only [dist_eq_norm] using hv)

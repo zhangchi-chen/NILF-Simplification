@@ -20,10 +20,10 @@ open private chordal_le_norm_sub from MathGenome.Internal.RationalMapsRigidity.Y
 
 noncomputable section
 
-open private euclidean_prefix_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+open private NoBallCollision euclidean_prefix_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
 
 private theorem gap_on_chart
-    (nr : rescaledPrefixNonreturn_type ∨ TermNoidentitySpec.termNoidentity_type)
+    (nr : rescaledPrefixNonreturn_type ∨ NoBallCollision)
     {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u}
     (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     {O S K : Set ℂ} {H : ℂ → ℂ}

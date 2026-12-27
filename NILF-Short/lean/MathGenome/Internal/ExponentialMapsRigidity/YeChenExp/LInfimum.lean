@@ -22,8 +22,48 @@ open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.E
 
 open private relative_width_antitone uniform_source from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 open private marked_entry_excludes_component from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open LEntries Limits Scales CPuzzleDef in
+private theorem first_entry_history
+    {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {x : ℕ → ℂ}
+    (hc : c ≠ 0) (hE : FirstEntrySource c Γ μ E) (hr : IsScale U r)
+    (hα : IsEntryRadius c U r α) (m : ℕ) (hx : ∀ n, x n ∈ E) :
+    let Q n := orbitFirstEntryTime c r α n (x n)
+    ∀ᶠ n in freeFilter U, 1 ≤ Q n ∧ PuzzleAdmissible c Γ (x n) (Q n) m ∧
+      ∀ j, 1 ≤ j → j ≤ Q n → α * r n ≤ ‖lagPoint c (x n) (Q n) j‖ := by
+  intro Q
+  obtain ⟨d, hd, hrecord⟩ := firstEntryRecordBounds hc hE hα 1 zero_lt_one
+  filter_upwards [hr.2.eventually_lt_const hd] with n hn
+  have hq : 1 ≤ Q n := (firstEntryTime hE hr hα n (x n) (hx n)).1
+  refine ⟨hq, ?_, ?_⟩
+  · intro j _
+    change (Exp.f c)^[m + j] ((Exp.f c)^[Q n - j] (x n)) ∉ Γ
+    rw [← Function.iterate_add_apply]
+    exact (hE.2.2.2.2.1 _ (hx n)).2.2.1 _
+  · intro j hj _
+    exact ((hrecord n (hr.1 n) hn (x n) (hx n)).1 (Q n - j) (show Q n - j < Q n by omega)).le
 
-private theorem markedWidthInfimum_of_obstruction
+open private source_liftLebesgueSet from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
+
+open CWidthDef LEntries Limits LMarkedBranches Scales in
+private def EffectiveWidthRows : Prop :=
+  ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
+    MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → IsScale U r →
+    FirstEntrySource c Γ μ E → IsEntryRadius c U r α →
+    IsEntryDistributionLimit c U r α E ν →
+    ∀ (m : ℕ) {w : ℂ} {x : ℕ → ℂ},
+      IsMarkedEntrySequence c U r α E ν w x →
+      let l := freeFilter U
+      let Q n := orbitFirstEntryTime c r α n (x n)
+      let W n i := relativeWidth c Γ (x n) (Q n) m i
+      let I := {i ∈ effectiveTimes c U r | ∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n}
+      (∀ i ∈ I, ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in l, δ < W n (i n)) ∧
+      ∀ ε : ℝ, 0 < ε → ∃ i ∈ effectiveTimes c U r,
+        ∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n ∧ W n (i n) < ε
+
+private theorem width_rows_of_obstruction
     (hcutoff : LCutoffWidth.cutoffWidth_spec)
     (block : ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : Limits.FreeUltrafilter}
       {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
@@ -46,8 +86,8 @@ private theorem markedWidthInfimum_of_obstruction
       ¬ ∃ γ : ℝ, 0 < γ ∧ ∀ i ∈ Scales.effectiveTimes c U r,
         (∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n) →
         ∃ L : EReal, (γ : EReal) ≤ L ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 L)) :
-    LInfimum.markedWidthInfimum_type := by
-  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark l Q W I L
+    EffectiveWidthRows := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark l Q W I
   obtain ⟨hw, hx, hentry⟩ := hmark
   let : l.NeBot := U.1.neBot
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
@@ -56,24 +96,9 @@ private theorem markedWidthInfimum_of_obstruction
   have hterminal : Tendsto (fun n => CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ))
       l (𝓝 w) := by
     exact hentry
-  have hQ : ∀ᶠ n in l, 1 ≤ Q n := Eventually.of_forall fun n =>
-    (firstEntryTime hE hr hα n (x n) (hx n)).1
-  have hbefore : ∀ᶠ n in l, ∀ j < Q n, α * r n < ‖(Exp.f c)^[j] (x n)‖ := by
-    obtain ⟨d, hd, hrecord⟩ := firstEntryRecordBounds hΓ.1 hE hα 1 zero_lt_one
-    filter_upwards [hr.2.eventually_lt_const hd] with n hn
-    exact (hrecord n (hr.1 n) hn (x n) (hx n)).1
-  have hlags : ∀ᶠ n in l, ∀ j, 1 ≤ j → j ≤ Q n →
-      α * r n ≤ ‖CPuzzleDef.lagPoint c (x n) (Q n) j‖ := by
-    filter_upwards [hQ, hbefore] with n hqn hn
-    intro j hj _
-    exact (hn (Q n - j) (by omega)).le
-  have hpiece (n j : ℕ) :
-      CPuzzleDef.PuzzlePieceDefined c Γ j (x n) := (hE.2.2.2.2.1 (x n) (hx n)).2.2.1 j
-  have hadm (n : ℕ) : CPuzzleDef.PuzzleAdmissible c Γ (x n) (Q n) m := by
-    intro j _
-    change (Exp.f c)^[m + j] ((Exp.f c)^[Q n - j] (x n)) ∉ Γ
-    rw [← Function.iterate_add_apply]
-    exact hpiece n _
+  have horbit := first_entry_history hΓ.1 hE hr hα m hx
+  have hQ := horbit.mono fun _ h => h.1
+  have hlags := horbit.mono fun _ h => h.2.2
   have hLeb (n : ℕ) : Field.IsLebesguePoint μ (x n) ∧ ‖μ (x n)‖ = 1 := by
     obtain ⟨hunit, hpoint, _, _⟩ := hE.2.2.2.2.1 (x n) (hx n)
     exact ⟨hpoint, hunit⟩
@@ -90,106 +115,99 @@ private theorem markedWidthInfimum_of_obstruction
         (subset_closure (hx n))
     · simpa only [Metric.mem_closedBall, dist_zero_right] using hb (hx n)
     · intro ε hε
-      obtain ⟨hbdd, hsup⟩ := hE.2.2.2.2.2.1
-      have hev := hbdd.and (hsup.eventually_lt_const hε)
-      obtain ⟨d, hd, hds⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp hev
-      refine ⟨d, hd, fun n s hs hsd => ?_⟩
-      have hmem : Field.meanNormError μ (x n) s ∈
-          (fun z => Field.meanNormError μ z s) '' E := ⟨x n, hx n, rfl⟩
-      obtain ⟨hbounded, hlt⟩ := hds ⟨hs, hsd⟩
-      have hnonneg : 0 ≤ Field.meanNormError μ (x n) s :=
-        div_nonneg (integral_nonneg fun z => norm_nonneg _) (by positivity)
-      rw [abs_of_nonneg hnonneg]
-      exact (le_csSup hbounded hmem).trans_lt hlt
+      obtain ⟨d, hd, hds⟩ := (source_liftLebesgueSet hE).2.2 ε hε
+      exact ⟨d, hd, fun n s hs hsd => hds s ⟨hs, hsd⟩ _ (hx n)⟩
   have hnoCommon := block hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     hQ hw₀ hterminal ⟨α, hαpos, hlags⟩
-  have hQsmall (ε : ℝ) (hε : 0 < ε) : ∀ᶠ n in l, W n (Q n) < ε := by
-    have h : ∀ᶠ n in U.1, ¬ ε ≤ W n (Q n) := by
-      apply Ultrafilter.eventually_not.mpr
-      intro hbound
-      refine hnoCommon ⟨ε, hε, fun i _ hi => ?_⟩
-      let F := U.1.map (fun n => (W n (i n) : EReal))
-      have ht : Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 F.lim) := F.le_nhds_lim
-      refine ⟨F.lim, ge_of_tendsto ht ?_, ht⟩
-      filter_upwards [hbound, hi] with n hn hni
-      exact EReal.coe_le_coe_iff.mpr
-        (hn.trans (relative_width_antitone c Γ (x n) (Q n) m hni.2))
-    exact h.mono fun _ hn => lt_of_not_ge hn
-  have hQlim : Tendsto (fun n => W n (Q n)) l (𝓝 0) :=
-    tendsto_order.2 ⟨fun _ ha => Eventually.of_forall fun n =>
-      ha.trans_le (relativeWidth_nonneg c Γ (x n) (Q n) m (Q n)), hQsmall⟩
-  have hwidthAtCutoff (δ : ℝ) (hδ : 0 < δ) : ∃ ε : ℝ, 0 < ε ∧
-      ∀ᶠ n in l, ∀ j, 1 ≤ j → j ≤ Q n → ENNReal.ofReal (δ * r n) ≤ Exp.b c j →
-        ε ≤ W n j := by
+  constructor
+  · intro i hi
+    obtain ⟨δ, hδ, htime⟩ := hi.1
     obtain ⟨ε, hε, hwidth⟩ := hcutoff hreg hΓ hr hE hα hν w hw m α δ hαpos hδ
     have hnear : ∀ᶠ n in l,
         ‖CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ) - w‖ < ε := by
       simpa only [dist_eq_norm] using hterminal.eventually (Metric.ball_mem_nhds w hε)
-    refine ⟨ε, hε, ?_⟩
-    filter_upwards [hwidth, hnear, hlags] with n hbound hclose hlag
-    intro j hj hjQ ht
-    have hpoint (k : ℕ) (hk : k ≤ j) :=
-      lagPoint_truncate c (x n) hjQ hk
+    refine ⟨ε / 2, half_pos hε, ?_⟩
+    filter_upwards [htime, hi.2, hwidth, hnear, horbit] with n ht hn hbound hclose ho
+    have hpoint (k : ℕ) (hk : k ≤ i n) := lagPoint_truncate c (x n) hn.2 hk
     have hadm' : CPuzzleDef.PuzzleAdmissible c Γ
-        (CPuzzleDef.lagPoint c (x n) (Q n) j) j m := by
+        (CPuzzleDef.lagPoint c (x n) (Q n) (i n)) (i n) m := by
       intro k hk
       rw [hpoint k hk]
-      exact hadm n k (hk.trans hjQ)
-    have hbound' := hbound _ _ hj hadm'
+      exact ho.2.1 k (hk.trans hn.2)
+    have hbound' := hbound _ _ hn.1 hadm'
       (by rwa [hpoint 0 (Nat.zero_le _)])
-      (fun k hk hk' => by rw [hpoint k hk'.le]; exact hlag k hk (hk'.le.trans hjQ)) ht
-    rw [relativeWidth_truncate (m := m) c Γ (x n) hjQ] at hbound'
-    exact hbound'
+      (fun k hk hk' => by rw [hpoint k hk'.le]; exact ho.2.2 k hk (hk'.le.trans hn.2)) ht
+    rw [relativeWidth_truncate (m := m) c Γ (x n) hn.2] at hbound'
+    exact (half_lt_self hε).trans_le hbound'
+  · intro ε hε
+    by_contra hbad
+    refine hnoCommon ⟨ε, hε, fun i hi hq => ?_⟩
+    have hn : ¬ ∀ᶠ n in l, W n (i n) < ε :=
+      fun hs => hbad ⟨i, hi, (hq.and hs).mono fun _ h => ⟨h.1.1, h.1.2, h.2⟩⟩
+    let F := U.1.map (fun n => (W n (i n) : EReal))
+    have ht : Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 F.lim) := F.le_nhds_lim
+    refine ⟨F.lim, ge_of_tendsto ht ?_, ht⟩
+    exact (U.1.eventually_not.mpr hn).mono fun _ h => EReal.coe_le_coe_iff.mpr (le_of_not_gt h)
+
+private theorem infimum_of_width_rows (rows : EffectiveWidthRows) :
+    LInfimum.markedWidthInfimum_type := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark l Q W I L
+  let : l.NeBot := U.1.neBot
+  obtain ⟨lower, upper⟩ := rows hreg hΓ hr hE hα hν m hmark
+  have hQlim : Tendsto (fun n => W n (Q n)) l (𝓝 0) := by
+    refine tendsto_order.2 ⟨fun _ ha => Eventually.of_forall fun n =>
+      ha.trans_le (relativeWidth_nonneg c Γ (x n) (Q n) m (Q n)), ?_⟩
+    intro ε hε
+    obtain ⟨i, _, hi⟩ := upper ε hε
+    exact hi.mono fun n hn =>
+      (relative_width_antitone c Γ (x n) (Q n) m hn.2.1).trans_lt hn.2.2
   have hpositive (i : ℕ → ℕ) (hi : i ∈ I) :
       0 < L i ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 (L i)) := by
-    obtain ⟨δ, hδ, htime⟩ := hi.1
-    obtain ⟨ε, hε, hwidth⟩ := hwidthAtCutoff δ hδ
-    have hlower : ∀ᶠ n in l, (ε : EReal) ≤ (W n (i n) : EReal) := by
-      filter_upwards [htime, hi.2, hwidth] with n ht hn hb
-      exact EReal.coe_le_coe_iff.mpr (hb (i n) hn.1 hn.2 ht)
+    obtain ⟨δ, hd, hb⟩ := lower i hi
     let F := U.1.map (fun n => (W n (i n) : EReal))
-    have hlim : Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 (L i)) :=
+    have ht : Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 (L i)) :=
       tendsto_nhds_limUnder ⟨F.lim, F.le_nhds_lim⟩
-    exact ⟨(EReal.coe_pos.mpr hε).trans_le
-      (le_of_tendsto_of_tendsto tendsto_const_nhds hlim hlower), hlim⟩
+    exact ⟨(EReal.coe_pos.mpr hd).trans_le
+      (ge_of_tendsto ht (hb.mono fun _ h => EReal.coe_le_coe_iff.mpr h.le)), ht⟩
   refine ⟨hQlim, hpositive, ?_, ?_⟩
   · apply le_antisymm _ (le_iInf fun i : I => (hpositive i i.2).1.le)
     by_contra! hpos
-    obtain ⟨γ, hγ, hγinf⟩ := EReal.exists_between_coe_real hpos
-    exact hnoCommon ⟨γ, EReal.coe_pos.mp hγ, fun i hi hle =>
-      ⟨L i, hγinf.le.trans (iInf_le (fun j : I => L j) ⟨i, hi, hle⟩),
-        (hpositive i ⟨hi, hle⟩).2⟩⟩
+    obtain ⟨γ, hγ, hlt⟩ := EReal.exists_between_coe_real hpos
+    obtain ⟨i, hi, hu⟩ := upper γ (EReal.coe_pos.mp hγ)
+    have hI : i ∈ I := ⟨hi, hu.mono fun _ h => ⟨h.1, h.2.1⟩⟩
+    have hle : L i ≤ (γ : EReal) := le_of_tendsto (hpositive i hI).2
+      (hu.mono fun _ h => EReal.coe_le_coe_iff.mpr h.2.2.le)
+    exact hlt.not_ge ((iInf_le (fun j : I => L j) ⟨i, hI⟩).trans hle)
   · intro i hi
-    obtain ⟨δ, hδ, htime⟩ := hi
-    obtain ⟨ε, hε, hwidth⟩ := hwidthAtCutoff δ hδ
-    filter_upwards [htime, hwidth, hQ, hQsmall ε hε] with n ht hb hq hs
-    by_contra! hqi
-    have hbQ : Exp.b c (i n) ≤ Exp.b c (Q n) := by
-      unfold Exp.b
-      exact Finset.le_inf fun j hj =>
-        Finset.inf_le (Finset.Icc_subset_Icc le_rfl hqi hj)
-    exact hs.not_ge (hb (Q n) hq le_rfl (ht.trans hbQ))
+    by_contra hn
+    have hle : ∀ᶠ n in l, Q n ≤ i n :=
+      (U.1.eventually_not.mpr hn).mono fun _ h => le_of_not_gt h
+    have hQI : Q ∈ I := ⟨effectiveTime_of_eventually_le hi hle, Eventually.of_forall fun n =>
+      ⟨(firstEntryTime hE hr hα n (x n) (hmark.2.1 n)).1, le_rfl⟩⟩
+    obtain ⟨δ, hd, hb⟩ := lower Q hQI
+    exact hd.not_ge (ge_of_tendsto hQlim (hb.mono fun _ h => h.le))
 
 theorem markedWidthInfimum_conditional
     (hcriterion : L191.commonInverseRadius_type)
     (hsupport : L231.entrySupport_subset_closedSingularSet_type)
     (hcutoff : LCutoffWidth.cutoffWidth_spec) :
     LInfimum.markedWidthInfimum_type := by
-  refine markedWidthInfimum_of_obstruction hcutoff ?_
+  refine infimum_of_width_rows (width_rows_of_obstruction hcutoff ?_)
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     l Q y W hQ hw₀ hterm haway hbound
   have htest := hcriterion c μ Γ U r x Q m w hreg hΓ hr hLeb
     (Or.inr huniform) hQ hw₀ hterm haway
   exact (htest.1.mpr hbound) ((hsupport hreg hΓ hE hr hα hν).1 hw)
 
-theorem markedWidthInfimum : LInfimum.markedWidthInfimum_type := by
-  refine markedWidthInfimum_of_obstruction cutoffWidth ?_
+private theorem width_rows_at_entry (returns : LWidthReturn.width_return_type) :
+    EffectiveWidthRows := by
+  refine width_rows_of_obstruction cutoffWidth ?_
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     l Q y W hQ hw₀ hterm haway hbound
   have hsource := uniform_source hLeb (Or.inr huniform)
     ⟨0, fun h => hE.2.2.2.1 (h ▸ subset_closure (hx 0))⟩
   obtain ⟨D, s, hs, hD, _, hlim, _, hsep, _⟩ :=
-    width_return c μ Γ U r x Q m w hreg hΓ hr hsource hQ hw₀ hterm haway hbound
+    returns c μ Γ U r x Q m w hreg hΓ hr hsource hQ hw₀ hterm haway hbound
   have hwD : w ∈ LReturns.identityConvergenceSet c U r D :=
     mem_sUnion.mpr ⟨Metric.ball w s, ⟨w, s, hs, rfl, hlim⟩, Metric.mem_ball_self hs⟩
   obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
@@ -197,5 +215,8 @@ theorem markedWidthInfimum : LInfimum.markedWidthInfimum_type := by
   exact marked_entry_excludes_component exclusion_of_rotations
     limiting_automorphisms_parabolic fixed_disk_vanishing_area hΓ hE hr hα hν
     hw hx hterm hdata (mem_connectedComponentIn hwd)
+
+theorem markedWidthInfimum : LInfimum.markedWidthInfimum_type :=
+  infimum_of_width_rows (width_rows_at_entry width_return)
 
 end YeChenExp

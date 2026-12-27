@@ -17,10 +17,8 @@ private theorem energy_subinterval {c x : ℂ} {Γ : Set ℂ} {q m lo hi a b : �
     (ha : lo ≤ a) (hab : a ≤ b) (hb : b ≤ hi) :
     EnergyInterval c Γ x q m a b r := by
   obtain ⟨hΓ, hadm, hlo, _, hhi, hr, hmarks⟩ := h
-  refine ⟨hΓ, hadm, hlo.trans ha, hab, hb.trans hhi, hr, ?_⟩
-  intro t ht
-  obtain ⟨hat, htb⟩ := Finset.mem_Icc.mp ht
-  exact hmarks t (Finset.mem_Icc.mpr ⟨ha.trans hat, htb.trans hb⟩)
+  exact ⟨hΓ, hadm, hlo.trans ha, hab, hb.trans hhi, hr,
+    fun t ht => hmarks t (Finset.Icc_subset_Icc ha hb ht)⟩
 
 open private central_defined_mono from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSpacing
 open private central_radius_positive central_radius_antitone
@@ -31,16 +29,11 @@ private theorem energy_height_sq_le {c x : ℂ} {Γ : Set ℂ} {q m lo hi t : �
     (hd : PuzzlePieceDefined c Γ (m + t) 0) :
     (lagHeight c Γ x q m t).toReal ^ 2 ≤ centralRadius c Γ (m + t) / r := by
   obtain ⟨hΓ, hadm, _, _, hhi, hr, hmarks⟩ := h
-  have hn : 0 < ‖lagPoint c x q t‖ := hr.trans_le (hmarks t ht)
-  have hn' : lagPoint c x q t ≠ 0 := norm_pos_iff.mp hn
-  have hR := central_radius_positive hΓ hd
-  have hu := lagHeight_le_sqrt hΓ hadm ((Finset.mem_Icc.mp ht).2.trans hhi) hn' hd
-  calc
-    _ ≤ (Real.sqrt (centralRadius c Γ (m + t) / ‖lagPoint c x q t‖)) ^ 2 :=
-      pow_le_pow_left₀ ENNReal.toReal_nonneg hu 2
-    _ = centralRadius c Γ (m + t) / ‖lagPoint c x q t‖ :=
-      Real.sq_sqrt (div_nonneg hR.le hn.le)
-    _ ≤ _ := div_le_div_of_nonneg_left hR.le hr (hmarks t ht)
+  have hn := hr.trans_le (hmarks t ht)
+  have hu := lagHeight_le_sqrt hΓ hadm ((Finset.mem_Icc.mp ht).2.trans hhi) (norm_pos_iff.mp hn) hd
+  have hR := (central_radius_positive hΓ hd).le
+  exact ((Real.le_sqrt ENNReal.toReal_nonneg (div_nonneg hR hn.le)).mp hu).trans
+    (div_le_div_of_nonneg_left hR hr (hmarks t ht))
 
 /-- Stop a block just before its scale falls by a factor of Q.
 The uniform bound on each remaining tail absorbs this loss. -/
@@ -159,9 +152,15 @@ private theorem bounded_interval_energy {c x : ℂ} {Γ : Set ℂ} {q m lo hi : 
 
 /-- Bootstrap the energy one mark at a time. An inactive mark contributes
 zero. An active mark supplies the central domain for the whole prefix. -/
-private theorem energy_of_small (small : energy_small_type) : energy_uniform_type := by
+private theorem energy_of_small (small : energy_small_type) (η M : ℝ) (hη : 0 < η) (hM : 1 ≤ M) :
+    ∃ ε A : ℝ, 0 < ε ∧ 0 < A ∧
+      ∀ (c : ℂ) (Γ : Set ℂ) (x : ℂ) (q m lo hi : ℕ) (r : ℝ),
+        EnergyInterval c Γ x q m lo hi r → PuzzlePieceDefined c Γ (m + lo) 0 →
+        ShortIntervalMultiplicityBound c Γ x q m lo hi η M →
+        centralRadius c Γ (m + lo) / r ≤ ε →
+        ∀ β : ℝ, β ≤ 1 / 64 →
+          intervalEnergy c Γ x q m lo hi ≤ A * (centralRadius c Γ (m + lo) / r) ^ β := by
   obtain ⟨j, hj, hsmall⟩ := small
-  intro η M hη hM
   obtain ⟨C, _, hC, _, hlocal⟩ := hsmall 2 η M (by norm_num) hη hM
   let A := C * (2 : ℝ) ^ (1 / 32 : ℝ) / (1 - Real.exp (-j / 64))
   have hA : 0 < A := by
@@ -169,26 +168,21 @@ private theorem energy_of_small (small : energy_small_type) : energy_uniform_typ
     apply div_pos (by positivity)
     exact sub_pos.mpr (Real.exp_lt_one_iff.mpr (by linarith))
   let p : ℝ := 1 / 64
-  let k : ℝ := 1 / (2 * A)
   have hp : 0 < p := by norm_num [p]
-  have hk : 0 < k := by positivity
-  refine ⟨min 1 (k ^ p⁻¹), A, A, lt_min zero_lt_one (Real.rpow_pos_of_pos hk _), hA, hA, ?_⟩
-  intro c Γ x q m lo hi r h hstart hmult hs
+  refine ⟨min 1 (A⁻¹ ^ p⁻¹), A, lt_min zero_lt_one (by positivity), hA, ?_⟩
+  intro c Γ x q m lo hi r h hstart hmult hs β hβ
   let s := centralRadius c Γ (m + lo) / r
-  change s ≤ min 1 (k ^ p⁻¹) at hs
+  change s ≤ min 1 (A⁻¹ ^ p⁻¹) at hs
   have hs1 := hs.trans (min_le_left _ _)
   have hs0 : 0 < s :=
     div_pos (central_radius_positive h.1 hstart) h.2.2.2.2.2.1
-  have hpow : s ^ p ≤ k := calc
-    s ^ p ≤ (k ^ p⁻¹) ^ p := Real.rpow_le_rpow hs0.le (hs.trans (min_le_right _ _)) hp.le
-    _ = k := Real.rpow_inv_rpow hk.le hp.ne'
-  have hK : A * s ^ p < 1 := calc
-    _ ≤ A * k := mul_le_mul_of_nonneg_left hpow hA.le
-    _ = 1 / 2 := by dsimp [k]; field_simp
-    _ < 1 := by norm_num
+  have hK : A * s ^ p ≤ 1 := by
+    rw [mul_comm, ← le_div_iff₀ hA, one_div]
+    simpa only [Real.rpow_inv_rpow (inv_pos.mpr hA).le hp.ne'] using
+      Real.rpow_le_rpow hs0.le (hs.trans (min_le_right _ _)) hp.le
   suffices hstrong : intervalEnergy c Γ x q m lo hi ≤ A * s ^ p by
-    refine ⟨hstrong.trans (mul_le_mul_of_nonneg_left ?_ hA.le), hstrong⟩
-    exact Real.rpow_le_rpow_of_exponent_ge hs0 hs1 (by norm_num [p])
+    exact hstrong.trans (mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow_of_exponent_ge hs0 hs1 hβ) hA.le)
   let w (t : ℕ) := (lagHeight c Γ x q m t).toReal ^ 2
   have hheight {t : ℕ} (ht : lo ≤ t) (ht' : t ≤ hi)
       (hd : PuzzlePieceDefined c Γ (m + t) 0) : w t ≤ 1 :=
@@ -225,8 +219,13 @@ private theorem energy_of_small (small : energy_small_type) : energy_uniform_typ
       exact hprev
 
 /-- The arbitrary-interval energy estimates with constants uniform in the puzzle. -/
-theorem energy_uniform : energy_uniform_type :=
-  energy_of_small energy_small_uniform
+theorem energy_uniform : energy_uniform_type := by
+  intro η M hη hM
+  obtain ⟨ε, A, hε, hA, bound⟩ := energy_of_small energy_small_uniform η M hη hM
+  refine ⟨ε, A, A, hε, hA, hA, ?_⟩
+  intro c Γ x q m lo hi r h hstart hmult hs
+  have H := bound c Γ x q m lo hi r h hstart hmult hs
+  exact ⟨H (1 / 400) (by norm_num), H (1 / 64) le_rfl⟩
 
 /-- The arbitrary-interval energy estimates for a fixed map and puzzle boundary. -/
 theorem energy : energy_type := by

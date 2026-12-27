@@ -846,8 +846,14 @@ theorem criticalFlightTransfer_conditional
   intro d f u h α hp hα hα₀
   exact (positive hp).1 α hα hα₀
 
+open private paired_scale_tests from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrSmall
+open private no_positive_on_ball from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+
 theorem criticalFlightTransfer : TrFlightSpec.criticalFlightTransfer_type :=
-  flightOfCover (Or.inr rescaledFiberPuncture) smallerTerminalScale
+  by
+    obtain ⟨puncture, small⟩ :=
+      paired_scale_tests (no_positive_on_ball termNoidentity)
+    exact flightOfCover (Or.inr puncture) small
 
 end YeChenII
 

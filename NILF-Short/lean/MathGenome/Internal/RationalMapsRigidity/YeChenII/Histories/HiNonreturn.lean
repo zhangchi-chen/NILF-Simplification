@@ -564,14 +564,17 @@ private theorem separation_lower_bound (hh : HasRescaledPatchConvergence h)
 
 open private existsDiagonal from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCylWindows
 
-private theorem no_positive_on_ball
-    (hno : termNoidentity_type) (H : HasRescaledHistory h)
-    (hp : HasRescaledPatchConvergence h) {a : ℂ} {r : ℝ}
-    (hr : 0 < r) (hK : closedBall a r ⊆ h.kernel) (k : RescaledLagSequence h)
-    (hpos : ∀ᶠ n in freeFilter u, 0 < k.val n)
-    (hc : LimitSpec.TendstoLocallyUniformlyOn (freeFilter u) dist
-      (fun n => h.prefixDomain (k.val n) n) (fun n => h.prefix (k.val n) n) (ball a r) h.F) :
-    False := by
+private def NoBallCollision : Prop :=
+  ∀ {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {h : HiRescaledSpec.RescaledHistory f u},
+    HasRescaledHistory h → HasRescaledPatchConvergence h →
+    ∀ {a : ℂ} {r : ℝ}, 0 < r → closedBall a r ⊆ h.kernel →
+    ∀ k : RescaledLagSequence h, (∀ᶠ n in freeFilter u, 0 < k.val n) →
+      LimitSpec.TendstoLocallyUniformlyOn (freeFilter u) dist
+        (fun n => h.prefixDomain (k.val n) n) (fun n => h.prefix (k.val n) n) (ball a r) h.F →
+      False
+
+private theorem no_positive_on_ball (hno : termNoidentity_type) : NoBallCollision := by
+  intro d f u h H hp a r hr hK k hpos hc
   let i : RescaledLagSequence h := ⟨fun _ => 0, Eventually.of_forall fun _ => Nat.zero_le _⟩
   have hV : ball a r ⊆ h.kernel := ball_subset_closedBall.trans hK
   obtain ⟨b, hb, hb'⟩ := regular_points_in_open_patch hp H.2.2.2.2.2.2.2.1
@@ -581,7 +584,7 @@ private theorem no_positive_on_ball
   exact ⟨fun C hC hsub => hf.1 C hC (hsub.trans hV),
     fun C hC hsub => hf.2 C hC (hsub.trans hV)⟩
 
-private theorem euclidean_prefix_gap (hno : termNoidentity_type)
+private theorem euclidean_prefix_gap (hno : NoBallCollision)
     (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     {a : ℂ} {r : ℝ} (hr : 0 < r) (hK : closedBall a r ⊆ h.kernel) :
     ∃ δ > (0 : ℝ), ∀ (j : RescaledLag h) (G : ℂ → ℂ),
@@ -620,7 +623,7 @@ private theorem euclidean_prefix_gap (hno : termNoidentity_type)
     filter_upwards [hiP] with n hni
     simpa only [J, dite_eq_left hni] using Classical.choose_spec hni
   let k : RescaledLagSequence h := ⟨J, hJ.mono fun _ hn' => hn'.2.1⟩
-  refine no_positive_on_ball hno H hp hr hK k (hJ.mono fun _ hn' => hn'.1) ⟨?_, ?_⟩
+  refine hno H hp hr hK k (hJ.mono fun _ hn' => hn'.1) ⟨?_, ?_⟩
   · intro L _ hL
     exact hJ.mono fun _ he => (hL.trans ball_subset_closedBall).trans he.2.2.1
   · intro L _ hL ε hε

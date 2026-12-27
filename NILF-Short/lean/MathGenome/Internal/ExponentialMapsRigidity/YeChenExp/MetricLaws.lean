@@ -36,8 +36,7 @@ private theorem plane_cover_deriv_ne_zero {A B : Set ℂ} {f : ℂ → ℂ}
   have hp : BiholomorphicPair W Z f g :=
     ⟨⟨hW, fun w hw => (plane_cover_holomorphic h).2 w (hWA hw)⟩,
       (Cover.plane_holomorphic_iff Z g).mp hgH, hf, hg, hl, hr⟩
-  intro he
-  simpa [he] using pair_deriv_mul hp hzW
+  exact right_ne_zero_of_mul ((pair_deriv_mul hp hzW).trans_ne one_ne_zero)
 
 private theorem chosen_pointed_cover {U : Set ℂ} {x : ℂ} (h : IsHyperbolicComponent U x) :
     PointedDiskCover planeCharts (connectedComponentIn U x) x (pointedDiskCover U x) := by
@@ -73,39 +72,37 @@ theorem coveringRadius_eq_norm_deriv : coveringRadius_eq_norm_deriv_type := by
 
 theorem hyperbolicDensity_eq_of_pointed_cover : hyperbolicDensity_eq_of_pointed_cover_type := by
   intro U x p hU hp
-  change 2 / Specs.YeChenExp.Geometry.coveringRadius U x = _
-  rw [coveringRadius_eq_norm_deriv hU hp]
+  exact congrArg (fun r : ℝ => 2 / r) (coveringRadius_eq_norm_deriv hU hp)
 
 theorem hyperbolicDensity_pos : hyperbolicDensity_pos_type := by
   intro U x hx
-  obtain ⟨hU, p, hp⟩ := hx
-  rw [hyperbolicDensity_eq_of_pointed_cover hU hp]
+  have hp := chosen_pointed_cover hx
   exact div_pos (by norm_num) (norm_pos_iff.mpr (plane_cover_deriv_ne_zero hp.1 zero_mem_unitDisk))
 
 theorem hyperbolicDensity_pullback_disk : hyperbolicDensity_pullback_disk_type := by
-  intro U p x z hU hp hz hzp
+  intro U p x z _hU hp hz hzp
   have hpz := plane_cover_mapsTo hp hz
-  obtain ⟨_, q, hq⟩ := hzp
+  have hq := chosen_pointed_cover hzp
   rw [← connectedComponentIn_eq hpz] at hq
   have h := disk_covers_deriv_relation hp hq.1 hz hq.2.symm
   have hqn := norm_ne_zero_iff.mpr (plane_cover_deriv_ne_zero hq.1 zero_mem_unitDisk)
-  rw [connectedComponentIn_eq hpz] at hq
-  rw [hyperbolicDensity_eq_of_pointed_cover hU hq, h]
+  change 2 / ‖deriv (pointedDiskCover U (p z)) 0‖ * ‖deriv p z‖ = _
+  rw [h]
   field_simp
 
 theorem hyperbolicDensity_contract : hyperbolicDensity_contract_type := by
   intro U V f x hU hV hf hm
-  obtain ⟨hoU, p, hp⟩ := hU
-  obtain ⟨hoV, q, hq⟩ := hV
+  have hp := chosen_pointed_cover hU
+  have hq := chosen_pointed_cover hV
   have hpm := plane_cover_mapsTo hp.1
   have hph := plane_cover_holomorphic hp.1
   obtain ⟨g, hg, hgm, hg0, he, _⟩ :=
     Cover.pointed_holomorphic_lift Cover.plane_atlas Cover.plane_atlas Cover.plane_atlas
       disk_simplyConnected hq.1
-      ((Cover.plane_holomorphic_iff 𝔻 (f ∘ p)).mpr (holomorphic_comp hf hph hpm))
+      ((Cover.plane_holomorphic_iff 𝔻 (f ∘ pointedDiskCover U x)).mpr (holomorphic_comp hf hph hpm))
       (hm.comp hpm) zero_mem_unitDisk zero_mem_unitDisk (by simp [hp.2, hq.2])
   have hgh := (Cover.plane_holomorphic_iff 𝔻 g).mp hg
-  have hx : x ∈ connectedComponentIn U x := hp.2 ▸ hpm zero_mem_unitDisk
+  have hx : x ∈ connectedComponentIn U x := by simpa only [hp.2] using hpm zero_mem_unitDisk
   have hd := deriv_eq_of_eqOn_open isOpen_unitDisk zero_mem_unitDisk he
   have hqd := (plane_cover_holomorphic hq.1).2 _ (hgm zero_mem_unitDisk)
   rw [deriv_comp 0 hqd (hgh.2 _ zero_mem_unitDisk),
@@ -116,7 +113,8 @@ theorem hyperbolicDensity_contract : hyperbolicDensity_contract_type := by
   have hg_le : ‖deriv g 0‖ ≤ 1 := by simpa [hg0] using hgb
   have hpn := norm_pos_iff.mpr (plane_cover_deriv_ne_zero hp.1 zero_mem_unitDisk)
   have hqn := norm_pos_iff.mpr (plane_cover_deriv_ne_zero hq.1 zero_mem_unitDisk)
-  rw [hyperbolicDensity_eq_of_pointed_cover hoU hp, hyperbolicDensity_eq_of_pointed_cover hoV hq]
+  change 2 / ‖deriv (pointedDiskCover V (f x)) 0‖ * ‖deriv f x‖ ≤
+    2 / ‖deriv (pointedDiskCover U x) 0‖
   apply (le_div_iff₀ hpn).mpr
   rw [mul_assoc, ← hn, ← mul_assoc, div_mul_cancel₀ _ hqn.ne']
   linarith
@@ -170,10 +168,7 @@ theorem coveringRadius_eq_conformalRadius : coveringRadius_eq_conformalRadius_ty
   intro U x hx
   obtain ⟨_, hp, h0, _⟩ := normalized_riemann_pair hx
   have he := coveringRadius_eq_norm_deriv hx.1 ⟨plane_cover_of_pair hp, h0⟩
-  refine ⟨he, ?_⟩
-  change 2 / Specs.YeChenExp.Geometry.coveringRadius U x = _
-  rw [he]
-  rfl
+  exact ⟨he, congrArg (fun r : ℝ => 2 / r) he⟩
 
 /-- A local inverse of a cover centered at the point gives the density in complex coordinates. -/
 private theorem local_density_formula {U : Set ℂ} {x : ℂ} (hU : IsOpen U)
@@ -187,10 +182,7 @@ private theorem local_density_formula {U : Set ℂ} {x : ℂ} (hU : IsOpen U)
   have hq0 : q x = 0 := hp.2 ▸ hl h0W
   have hpair : BiholomorphicPair W Z p q :=
     ⟨⟨hW, fun z hz => (plane_cover_holomorphic hp.1).2 z (hWD hz)⟩, hq, hpW, hqZ, hl, hr⟩
-  have hnonzero : deriv q x ≠ 0 := by
-    have hprod := pair_deriv_mul (pair_symm hpair) hxZ
-    intro he
-    simp [he] at hprod
+  have hnonzero := plane_cover_deriv_ne_zero (plane_cover_of_pair (pair_symm hpair)) hxZ
   refine ⟨q, (show DifferentiableOn ℂ q Z from fun y hy => (hq.2 y hy).differentiableWithinAt).analyticAt (hq.1.mem_nhds hxZ), hq0, hnonzero, ?_⟩
   filter_upwards [hq.1.mem_nhds hxZ] with y hy
   have hyD := hWD (hqZ hy)

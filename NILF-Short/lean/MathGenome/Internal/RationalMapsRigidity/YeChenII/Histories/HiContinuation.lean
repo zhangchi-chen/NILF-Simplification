@@ -223,9 +223,11 @@ private theorem component_frontier {U : Set ℂ} {a w : ℂ}
     he.symm ▸ mem_image_of_mem Subtype.val (isClosed_connectedComponent.closure_subset hw')
   exact hw.2 ((ho.connectedComponentIn).interior_eq.symm ▸ hm)
 
+open private NoBallCollision no_positive_on_ball from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+
 private theorem continue_affine_relation
     (exitNeighborhood : rescaledExitNeighborhood_type)
-    (exitGap : rescaledExitRelationGap_type ∨ TermNoidentitySpec.termNoidentity_type)
+    (exitGap : rescaledExitRelationGap_type ∨ NoBallCollision)
     (radialTest : radialBoundaryTest_type)
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     (hα : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀)
@@ -352,7 +354,7 @@ private theorem affine_maps_component {α : ℝ}
 
 private theorem affine_zero_lag_automorphism
     (exitNeighborhood : rescaledExitNeighborhood_type)
-    (exitGap : rescaledExitRelationGap_type ∨ TermNoidentitySpec.termNoidentity_type)
+    (exitGap : rescaledExitRelationGap_type ∨ NoBallCollision)
     (radialTest : radialBoundaryTest_type)
     (α : ℝ) (hs : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
     (hα : h.terminal = .positiveScale → ‖h.F 0‖ < α ∧ α < h.α₀)
@@ -438,7 +440,7 @@ private theorem affine_zero_lag_automorphism
 private theorem component_relation_gap
     (exitNeighborhood : rescaledExitNeighborhood_type)
     (radialTest : radialBoundaryTest_type)
-    (nonreturn : TermNoidentitySpec.termNoidentity_type) : rescaledComponentRelationGap_type := by
+    (nonreturn : NoBallCollision) : rescaledComponentRelationGap_type := by
   intro d f u h α hs hα C
   have hh := hs.elim And.left And.left
   have hC := component_data hh hα
@@ -457,13 +459,18 @@ theorem rescaledLocalRelation_continuation : rescaledLocalRelation_continuation_
   exact ⟨a, b, ha, hT, continue_affine_relation rescaledExitNeighborhood
     (Or.inl rescaledExitRelationGap) radialBoundaryTest α hs hα hrel hVC hTC hG he a b ha hT⟩
 
-theorem rescaledZeroLagRelation_automorphism : rescaledZeroLagRelation_automorphism_type := by
+private theorem action_without_recurrence (nr : NoBallCollision) :
+    rescaledZeroLagRelation_automorphism_type ∧ rescaledComponentRelationGap_type := by
+  refine ⟨?_, component_relation_gap rescaledExitNeighborhood radialBoundaryTest nr⟩
   intro d f u h α hs hα C V T hrel hVC hTC
   obtain ⟨a, b, ha, hT⟩ := rescaledLocalRelation_affine (hs.elim And.left And.left) hrel
   exact ⟨a, b, ha, hT, affine_zero_lag_automorphism rescaledExitNeighborhood
-    (Or.inr termNoidentity) radialBoundaryTest α hs hα hrel hVC hTC a b ha hT⟩
+    (Or.inr nr) radialBoundaryTest α hs hα hrel hVC hTC a b ha hT⟩
+
+theorem rescaledZeroLagRelation_automorphism : rescaledZeroLagRelation_automorphism_type :=
+  (action_without_recurrence (no_positive_on_ball termNoidentity)).1
 
 theorem rescaledComponentRelationGap : rescaledComponentRelationGap_type :=
-  component_relation_gap rescaledExitNeighborhood radialBoundaryTest termNoidentity
+  (action_without_recurrence (no_positive_on_ball termNoidentity)).2
 
 end YeChenII

@@ -1,3 +1,5 @@
+import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L241
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L234
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 
@@ -14,6 +16,8 @@ open Specs.YeChenExp.Scales Specs.YeChenExp.L232 Specs.YeChenExp.LRecordCommute
 open Specs.YeChenExp.LRecordPair Specs.YeChenExp.L234
 
 namespace YeChenExp
+
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 
 private theorem free_neBot (U : FreeUltrafilter) : NeBot (freeFilter U) :=
   U.1.neBot
@@ -54,17 +58,6 @@ private theorem rescaled_lag_iterate (c x : ℂ) (r : ℝ) (q j i : ℕ)
     CPuzzleDef.lagPoint]
   rw [mul_div_cancel₀ _ hr']
   rw [← Function.iterate_add_apply, show i + (q - j) = q - (j - i) by omega]
-
-private theorem branch_width_mark {c : ℂ} {Γ : Set ℂ} {x : ℂ} {q m j : ℕ}
-    {r e : ℝ} {ρ : ℕ → ℝ} {g : ℕ → ℂ → ℂ}
-    (hr : r ≠ 0) (hj : 1 ≤ j) (hjq : j ≤ q)
-    (hg : IsRelativeBranchHistory c Γ x q m ρ g) :
-    let a := rescaledLagPoint c x r q 0
-    recordInverse r e a g j 0 = (rescaledLagPoint c x r q j - a) / (e : ℂ) := by
-  intro a
-  have ha : a ≠ 0 := div_ne_zero hg.2.1 (Complex.ofReal_ne_zero.mpr hr)
-  simp [recordInverse, LMarkedBranches.rescaledHistoryBranch, show j ≠ 0 by omega, ha,
-    (hg.2.2.2 j hj hjq).2.1, LMarkedBranches.rescaledLagPoint]
 
 /-- Locally uniform convergence in the width chart bounds the increment of the error. -/
 private theorem derivative_error {ι : Type*} {l : Filter ι} {A : ι → ℂ → ℂ} {d : ℝ}
@@ -191,69 +184,39 @@ private theorem rescale_forward {ι : Type*} {l : Filter ι} {B : ι → ℂ →
       _ < ε := by rw [norm_sub_rev v]; linarith [lt_of_lt_of_le hu (min_le_right _ _)]
   simpa [dist_eq_norm, norm_sub_rev, W] using hfinal
 
-/-- A modulus lower bound to first order forces a nonnegative outward component. -/
+open private radial_limit from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L241
+
 private theorem radial_nonneg {ι : Type*} {l : Filter ι} [NeBot l]
     {w v : ℂ} {α : ℝ} {s : ι → ℝ} {u : ι → ℂ}
     (hw : ‖w‖ = α) (hα : 0 < α) (hs : ∀ᶠ k in l, 0 < s k)
     (hs0 : Tendsto s l (𝓝 0)) (hu : Tendsto u l (𝓝 v))
     (hb : ∀ ε > (0 : ℝ), ∀ᶠ k in l, α - ε * s k ≤ ‖w + (s k : ℂ) * u k‖) :
-    0 ≤ w.re * v.re + w.im * v.im := by
-  have ht : Tendsto (fun k => 2 * (w.re * (u k).re + w.im * (u k).im) +
-      s k * ‖u k‖ ^ 2) l (𝓝 (2 * (w.re * v.re + w.im * v.im))) := by
-    have hre := Complex.continuous_re.continuousAt.tendsto.comp hu
-    have him := Complex.continuous_im.continuousAt.tendsto.comp hu
-    simpa only [Function.comp_apply, zero_mul, add_zero] using
-      (tendsto_const_nhds.mul ((tendsto_const_nhds.mul hre).add
-        (tendsto_const_nhds.mul him))).add (hs0.mul (hu.norm.pow 2))
-  have hε (ε : ℝ) (he : 0 < ε) : -2 * α * ε ≤ 2 * (w.re * v.re + w.im * v.im) := by
-    apply ge_of_tendsto ht
-    have hsmall : ∀ᶠ k in l, ε * s k < α := by
-      have hlim : Tendsto (fun k => ε * s k) l (𝓝 0) := by
-        simpa only [mul_zero] using (tendsto_const_nhds (x := ε)).mul hs0
-      exact hlim.eventually_lt_const hα
-    filter_upwards [hb ε he, hs, hsmall] with k hk hsk hsm
-    have hsquare : (α - ε * s k)^2 ≤ ‖w + (s k : ℂ) * u k‖^2 :=
-      pow_le_pow_left₀ (sub_nonneg.mpr hsm.le) hk 2
-    have hnorm : ‖w + (s k : ℂ) * u k‖^2 = α^2 +
-        s k * (2 * (w.re * (u k).re + w.im * (u k).im) + s k * ‖u k‖^2) := by
-      rw [← hw, Complex.sq_norm, Complex.sq_norm, Complex.sq_norm]
-      simp [Complex.normSq_apply, Complex.add_re, Complex.add_im, Complex.mul_re,
-        Complex.mul_im]
-      ring
-    rw [hnorm] at hsquare
-    apply le_of_mul_le_mul_left _ hsk
-    nlinarith only [hsquare, sq_nonneg (ε * s k)]
-  by_contra! h
-  have hh := hε (-(w.re * v.re + w.im * v.im) / (2 * α)) (div_pos (neg_pos.mpr h) (by positivity))
-  have heq : -2 * α * (-(w.re * v.re + w.im * v.im) / (2 * α)) =
-      w.re * v.re + w.im * v.im := by field_simp
-  rw [heq] at hh
-  linarith
+    0 ≤ (v / (w / (α : ℂ))).re := by
+  let η := w / (α : ℂ)
+  have hη : ‖η‖ = 1 := by simp [η, hw, abs_of_pos hα, hα.ne']
+  have hη0 : η ≠ 0 := by intro h; simp [h] at hη
+  have hwη : w = (↑((1 : ℝ) * α) : ℂ) * η := by
+    rw [one_mul, mul_comm]
+    exact (div_mul_cancel₀ w (Complex.ofReal_ne_zero.mpr hα.ne')).symm
+  have hh := radial_limit (ε := 1) (w := fun _ => w) (ξ := fun _ => η)
+    hα (Or.inl rfl) hs0 (hs.mono fun _ h => ⟨h, hη, hwη⟩) (hu.div_const η)
+    (fun δ hδ => by
+      filter_upwards [hb δ hδ] with k hk
+      rwa [mul_assoc, mul_div_cancel₀ _ hη0])
+  simpa only [one_mul] using hh
 
 private theorem oriented_tangent {w v v' : ℂ} {α : ℝ}
     (hα : 0 < α) (hw : ‖w‖ = α) (hv : ‖v‖ = 1) (hv' : ‖v'‖ ≤ 1)
-    (ht : w.re * v.re + w.im * v.im = 0)
-    (ht' : w.re * v'.re + w.im * v'.im = 0) (hsep : 1 ≤ ‖v' - v‖) :
+    (ht : (v / (w / (α : ℂ))).re = 0)
+    (ht' : (v' / (w / (α : ℂ))).re = 0) (hsep : 1 ≤ ‖v' - v‖) :
     ∃ (ξ : ℂ) (β : ℝ), (ξ = w / (α : ℂ) ∨ ξ = -(w / (α : ℂ))) ∧
       ‖ξ‖ = 1 ∧ β ∈ Icc (0 : ℝ) 1 ∧
       v = -(ξ * Complex.I) ∧ v' = ξ * (Complex.I * (β : ℂ)) := by
   let η := w / (α : ℂ)
   have hη : ‖η‖ = 1 := by simp [η, hw, abs_of_pos hα, hα.ne']
   have hη0 : η ≠ 0 := by intro h; simp [h] at hη
-  have hηw : w = (α : ℂ) * η := by
-    dsimp [η]
-    rw [mul_comm, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr hα.ne')]
-  have hrepr (z : ℂ) (hz : w.re * z.re + w.im * z.im = 0) :
+  have hrepr (z : ℂ) (hre : (z / η).re = 0) :
       z = η * ((z / η).im : ℂ) * Complex.I := by
-    rw [hηw] at hz
-    have hre : (z / η).re = 0 := by
-      simp only [Complex.mul_re, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
-        zero_mul, sub_zero, add_zero] at hz
-      rw [Complex.div_re]
-      have hh : z.re * η.re + z.im * η.im = 0 := by
-        apply (mul_eq_zero.mp ?_).resolve_left hα.ne'
-        linear_combination hz
-      rw [← add_div, hh, zero_div]
     have heq : z / η = ((z / η).im : ℂ) * Complex.I := by
       apply Complex.ext <;> simp [hre]
     calc
@@ -294,25 +257,6 @@ private theorem oriented_tangent {w v v' : ℂ} {α : ℝ}
     · simp [hvb, h]
     · rw [hvb']
       ring
-
-private theorem translated_at {ι : Type*} {F : Filter ι} {B : ι → ℂ → ℂ}
-    {v z : ℂ} {Z : ι → ℂ}
-    (hB : TendstoLocallyUniformlyOn B (fun u => u - v) F univ)
-    (hZ : Tendsto Z F (𝓝 z)) :
-    Tendsto (fun k => B k (Z k)) F (𝓝 (z - v)) := by
-  have hb := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_univ).mp hB
-    (closedBall z 1) (subset_univ _) (isCompact_closedBall _ _)
-  have hZ' : ∀ᶠ k in F, Z k ∈ closedBall z 1 :=
-    hZ.eventually (closedBall_mem_nhds _ zero_lt_one)
-  apply Metric.tendsto_nhds.2
-  intro ε hε
-  filter_upwards [hZ', Metric.tendstoUniformlyOn_iff.mp hb (ε / 2) (by positivity),
-    Metric.tendsto_nhds.mp hZ (ε / 2) (by positivity)] with k hk h₁ h₂
-  have h := h₁ (Z k) hk
-  rw [dist_comm] at h
-  have htri := dist_triangle (B k (Z k)) (Z k - v) (z - v)
-  rw [dist_sub_right] at htri
-  linarith
 
 private theorem rotate_translation {ι : Type*} {F : Filter ι} {B : ι → ℂ → ℂ}
     {v ξ : ℂ} (hξ : ‖ξ‖ = 1)
@@ -449,53 +393,37 @@ theorem consecutiveRecordTranslations_conditional
   let W (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) := CWidthDef.relativeWidth c Γ (x k.2) (Q k.2) m (j k)
   let B (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) (z : ℂ) :=
     (Scales.rescaledIterate c r (fun _ => j k) k.2 (w + (s k.1 : ℂ) * z) - w) / (s k.1 : ℂ)
+  have hposT : ∀ᶠ k in F, 0 < W T k := by
+    obtain ⟨_, _, _, _, _, hd, _, _⟩ := hWT
+    exact hd.mono fun _ hk => hk.1
+  have hsmall (j : ℕ × ℕ → ℕ) (hj : ∀ᶠ k in F, j k ≤ T k) :
+      Tendsto (fun k => s k.1 / W j k) F (𝓝 0) := by
+    have hle : ∀ᶠ k in F, W T k ≤ W j k :=
+      hj.mono fun k hk => relative_width_antitone c Γ (x k.2) (Q k.2) m hk
+    refine squeeze_zero' ?_ ?_ he.2.2
+    · exact (hposT.and hle).mono fun k hk =>
+        div_nonneg (hs k.1).1.le (hk.1.le.trans hk.2)
+    · exact (hposT.and hle).mono fun k hk =>
+        div_le_div_of_nonneg_left (hs k.1).1.le hk.1 hk.2
   have hf (j : ℕ × ℕ → ℕ) (z : ℂ) (hwid : WidthReturn c Γ U V r x Q a m j)
       (hj : ∀ᶠ k in F, 1 ≤ j k ∧ j k ≤ Q k.2)
       (hu : Tendsto (u j) F (𝓝 z))
-      (hp : j = p ∨ Tendsto (fun k => s k.1 / W j k) F (𝓝 0)) :
-      TendstoLocallyUniformlyOn (B j) (fun t => t - z) F univ := by
-    obtain ⟨ρ, g, d, hd, hg, hWe, hG, hA⟩ := hwid
-    let G (k : ℕ × ℕ) := recordInverse (r k.2) (W j k) (a k.2) (g k.2) (j k)
-    change CompactConvergesOn F (fun _ => Specs.YeChenExp.Base.disk 0 d)
-      (Specs.YeChenExp.Base.disk 0 d) G id at hG
-    have hg0 : Tendsto (fun k => G k 0) F (𝓝 0) := by
-      have h0d : (0 : ℂ) ∈ Specs.YeChenExp.Base.disk 0 d := mem_ball_self hd
-      exact (hG isCompact_singleton (singleton_subset_iff.2 h0d)).2.tendsto_at (mem_singleton 0)
-    have hpos : ∀ᶠ k in F, 0 < W j k := hWe.mono fun _ hk => hk.1
-    have hsmall : Tendsto (fun k => s k.1 / W j k) F (𝓝 0) := by
-      rcases hp with h | h
-      · subst j
-        have hh : Tendsto (fun k => ‖G k 0‖ / ‖u p k‖) F (𝓝 0) := by
-          have hq := hg0.norm.div hnormp one_ne_zero
-          change Tendsto (fun k => ‖G k 0‖ / ‖u p k‖) F (𝓝 (‖(0 : ℂ)‖ / 1)) at hq
-          simpa only [norm_zero, zero_div] using hq
-        have hgF : ∀ᶠ k in F, IsRelativeBranchHistory c Γ (x k.2) (Q k.2) m (ρ k.2) (g k.2) :=
-          on_rows fun _ => hg
-        have hu0 := hnormp.eventually (eventually_gt_nhds (by norm_num : (0 : ℝ) < 1))
-        apply hh.congr'
-        filter_upwards [hgF, hj, hpos, hu0] with k hkg hkj hkw hku
-        have heq := branch_width_mark (e := W p k) (hr.1 k.2).ne' hkj.1 hkj.2 hkg
-        change G k 0 = (Y k.2 (p k) - Y k.2 0) / (W p k : ℂ) at heq
-        rw [hY0] at heq
-        rw [heq, norm_div, Complex.norm_of_nonneg hkw.le, unorm]
-        have hn : Δ k.2 (p k) ≠ 0 := by
-          rw [unorm] at hku
-          exact (div_pos_iff.mp hku).elim (fun h => h.1.ne')
-            (fun h => ((hs k.1).1.not_gt h.2).elim)
-        field_simp
-        rfl
-      · exact h
+      (hjT : ∀ᶠ k in F, j k ≤ T k) :
+    TendstoLocallyUniformlyOn (B j) (fun t => t - z) F univ := by
+    obtain ⟨_, _, d, hd, _, hWe, _, hA⟩ := hwid
     have hdiff (k : ℕ × ℕ) : Differentiable ℂ (Scales.rescaledIterate c r (fun _ => j k) k.2) := by
       have hexp : Differentiable ℂ (Exp.f c) :=
         (differentiable_const c).mul Complex.differentiable_exp
       exact (((hexp.iterate _).comp ((differentiable_const _).mul differentiable_id))).div_const _
-    refine rescale_forward hd hdiff (hpos.mono fun k hk => ⟨(hs k.1).1, hk⟩)
-      hsmall ho hu (hj.mono fun k hkj => ?_) hA
+    refine rescale_forward hd hdiff (hWe.mono fun k hk => ⟨(hs k.1).1, hk.1⟩)
+      (hsmall j hjT) ho hu (hj.mono fun k hkj => ?_) hA
     rw [← hY0 k.2]
     exact rescaled_lag_iterate c (x k.2) (r k.2) (Q k.2) (j k) (j k)
       (hr.1 k.2).ne' hkj.2 le_rfl |>.trans (by rw [Nat.sub_self])
-  have hBp := hf p v hWp (htimes.mono fun _ h => ⟨h.1, h.2.1.le.trans h.2.2.1⟩) hv (Or.inl rfl)
-  have hBT := hf T v' hWT (htimes.mono fun _ h => ⟨h.1.trans h.2.1.le, h.2.2.1⟩) hv' (Or.inr he.2.2)
+  have hBp := hf p v hWp (htimes.mono fun _ h => ⟨h.1, h.2.1.le.trans h.2.2.1⟩)
+    hv (htimes.mono fun _ h => h.2.1.le)
+  have hBT := hf T v' hWT (htimes.mono fun _ h => ⟨h.1.trans h.2.1.le, h.2.2.1⟩)
+    hv' (Eventually.of_forall fun _ => le_rfl)
   have hpast (j : ℕ × ℕ → ℕ) (z : ℂ) (hh : Tendsto (u j) F (𝓝 z)) :
       Tendsto (fun k => (Y k.2 (j k) - w) / (s k.1 : ℂ)) F (𝓝 z) := by
     rw [← add_zero z]
@@ -508,7 +436,7 @@ theorem consecutiveRecordTranslations_conditional
   have htangent (j : ℕ × ℕ → ℕ) (z : ℂ) (hh : Tendsto (u j) F (𝓝 z))
       (hj : ∀ᶠ k in F, j k ≤ T k)
       (hB : TendstoLocallyUniformlyOn (B j) (fun t => t - z) F univ) :
-      w.re * z.re + w.im * z.im = 0 := by
+      (z / (w / (α : ℂ))).re = 0 := by
     have hpos : ∀ᶠ k in F, 0 < s k.1 := Eventually.of_forall fun k => (hs k.1).1
     have hplus := radial_nonneg hw hα0 hpos hsF (hpast j z hh) (fun ε hε => by
       filter_upwards [hmod ε hε, hj] with k hk hn
@@ -531,12 +459,14 @@ theorem consecutiveRecordTranslations_conditional
         ring
       rw [heq]
       exact (hk _ hn).2)
-    simp only [Complex.neg_re, Complex.neg_im, mul_neg] at hminus
+    simp only [neg_div, Complex.neg_re] at hminus
     linarith
   have ht := htangent p v hv (htimes.mono fun _ h => h.2.1.le) hBp
   have ht' := htangent T v' hv' (Eventually.of_forall fun _ => le_rfl) hBT
   have hshift : Tendsto (u (fun k => T k - p k)) F (𝓝 (v' - v)) := by
-    have htend := translated_at hBp (hpast T v' hv')
+    have htend : Tendsto
+        (fun k => B p k ((Y k.2 (T k) - w) / (s k.1 : ℂ))) F (𝓝 (v' - v)) :=
+      (tendstoLocallyUniformlyOn_univ.mp hBp).tendsto_comp (by fun_prop) (hpast T v' hv')
     rw [← sub_zero (v' - v)]
     apply (htend.sub ho).congr'
     filter_upwards [htimes] with k hk
@@ -554,16 +484,13 @@ theorem consecutiveRecordTranslations_conditional
     congr 1
     ring
   have hsep : 1 ≤ ‖v' - v‖ := by
-    by_contra! h
-    let ε := (1 - ‖v' - v‖) / 2
-    have hε : 0 < ε := by dsimp [ε]; linarith
-    have hh : 1 - ε ≤ ‖v' - v‖ := by
-      apply ge_of_tendsto hshift.norm
-      filter_upwards [hgap ε hε, htimes] with k hg hk
-      rw [unorm (fun k => T k - p k) k, le_div_iff₀ (hs k.1).1]
-      exact hg (T k - p k) (by omega) (by omega)
-    dsimp [ε] at hh
-    linarith
+    apply le_of_tendsto_of_tendsto hnormp hshift.norm
+    apply on_rows
+    intro h
+    filter_upwards [(hrow h).2.2] with n hn
+    rw [unorm p (h,n), unorm (fun k => T k - p k) (h,n)]
+    apply div_le_div_of_nonneg_right _ (hs h).1.le
+    exact (hn.2.2.2.2.1 (T (h,n) - p (h,n)) (by omega) (by omega)).2
   obtain ⟨ξ, β, hξ, hnξ, hβ, hvξ, hv'ξ⟩ :=
     oriented_tangent hα0 hw hvnorm hv'norm ht ht' hsep
   have hξ0 : ξ ≠ 0 := by intro h; simp [h] at hnξ
@@ -571,11 +498,11 @@ theorem consecutiveRecordTranslations_conditional
       (hh : TendstoLocallyUniformlyOn (B j) (fun t => t - z) F univ) :
       TendstoLocallyUniformlyOn
         (fun k t => recordCoordinate (r k.2) (s k.1) w ξ
-          ((Exp.f c)^[j k] (recordChart (r k.2) (s k.1) w ξ t)))
+          ((Exp.f c)^[j k] (L234.recordChart (r k.2) (s k.1) w ξ t)))
         (fun t => t - z / ξ) F univ := by
     convert rotate_translation hnξ hh using 1
     funext k t
-    simp only [B, recordCoordinate, recordChart, Scales.rescaledIterate, div_div, mul_assoc]
+    simp only [B, recordCoordinate, L234.recordChart, Scales.rescaledIterate, div_div, mul_assoc]
   have hvdiv : v / ξ = -Complex.I := by rw [hvξ]; field_simp
   have hv'div : v' / ξ = Complex.I * (β : ℂ) := by rw [hv'ξ]; field_simp
   refine ⟨p, T, s, ξ, β, ?_, fun h => ⟨(hs h).1, (hs h).2.1⟩, hs0, he, hξ, hβ,

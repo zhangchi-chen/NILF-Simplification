@@ -159,97 +159,66 @@ private theorem radial_deriv {f : ℂ → ℂ} {f' u : ℂ} {t : ℝ}
 private theorem radial_norm {u : ℂ} (hu : ‖u‖ = 1) {t : ℝ} (ht : 0 ≤ t) :
     ‖(t : ℂ) * u‖ = t := by rw [norm_mul, hu, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ht]
 
-private theorem radial_preSchwarzian {f : ℂ → ℂ} (hf : NormalizedUnivalent f)
-    {u : ℂ} (hu : ‖u‖ = 1) {t : ℝ} (ht : t ∈ Ico (0 : ℝ) 1) :
-    let z := (t : ℂ) * u
-    let D := (deriv (deriv f) z * u / deriv f z).re
-    (2*t - 4) / (1-t^2) ≤ D ∧ D ≤ (2*t + 4) / (1-t^2) := by
-  dsimp only
-  let z := (t : ℂ) * u
-  have hz : z ∈ U := mem_unit.mpr ((radial_norm hu ht.1).trans_lt ht.2)
-  have hb := koebePreSchwarzian f hf z hz
-  rw [deriv_two, show ‖z‖ = t from radial_norm hu ht.1] at hb
-  have hu' : star u * u = 1 := by
-    change (starRingEnd ℂ) u * u = 1
-    rw [← Complex.normSq_eq_conj_mul_self, Complex.normSq_eq_norm_sq, hu]
-    norm_num
-  have him : (((((1 - t^2 : ℝ) : ℂ) * (deriv (deriv f) z / (2 * deriv f z))
-      - star z) * u).re) = (1-t^2) *
-        (deriv (deriv f) z * u / deriv f z).re / 2 - t := by
-    rw [sub_mul, Complex.sub_re]
-    have he : star z * u = (t : ℂ) := by
-      simp only [z, star_mul, Complex.star_def, Complex.conj_ofReal]
-      rw [mul_comm ((starRingEnd ℂ) u) (t : ℂ), mul_assoc]
-      change (t : ℂ) * (star u * u) = (t : ℂ)
-      rw [hu', mul_one]
-    rw [he]
-    have he' : (((1-t^2 : ℝ) : ℂ) * (deriv (deriv f) z / (2 * deriv f z)) * u) =
-        (((1-t^2 : ℝ) : ℂ) * (deriv (deriv f) z * u / deriv f z)) / 2 := by ring
-    rw [he', show (2 : ℂ) = ((2 : ℝ) : ℂ) by norm_num, div_eq_mul_inv, ← Complex.ofReal_inv,
-      Complex.mul_re, Complex.ofReal_im, mul_zero, sub_zero, Complex.ofReal_re,
-      Complex.re_ofReal_mul, Complex.ofReal_re]
-    ring
-  have hab := Complex.abs_re_le_norm
-    ((((1 - t^2 : ℝ) : ℂ) * (deriv (deriv f) z / (2 * deriv f z)) - star z) * u)
-  rw [him, norm_mul, hu, mul_one] at hab
-  obtain ⟨hlo, hhi⟩ := abs_le.mp (hab.trans hb)
-  have hp : 0 < 1-t^2 := by nlinarith [ht.1, ht.2]
-  exact ⟨(div_le_iff₀ hp).mpr (by linarith), (le_div_iff₀ hp).mpr (by linarith)⟩
-
-private theorem radial_log_control {f : ℂ → ℂ} (hf : NormalizedUnivalent f)
-    {u : ℂ} (hu : ‖u‖ = 1) {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
-    Real.log (1-r) - 3 * Real.log (1+r) ≤ Real.log ‖deriv f ((r : ℂ)*u)‖ ∧
-    Real.log ‖deriv f ((r : ℂ)*u)‖ ≤ Real.log (1+r) - 3 * Real.log (1-r) := by
-  let L := fun t : ℝ => Real.log ‖deriv f ((t : ℂ)*u)‖
-  let D := fun t : ℝ => (deriv (deriv f) ((t : ℂ)*u) * u / deriv f ((t : ℂ)*u)).re
-  have hL : ∀ t ∈ Ico (0 : ℝ) 1, HasDerivAt L (D t) t := by
-    intro t ht
-    have hz : (t : ℂ)*u ∈ U := mem_unit.mpr ((radial_norm hu ht.1).trans_lt ht.2)
-    exact real_deriv_log_norm
-      (radial_deriv ((deriv_holomorphic hf.1.1).2 _ hz).hasDerivAt)
-      (univalent_deriv_ne zero_lt_one hf.1 hz)
-  let A := fun t : ℝ => Real.log (1-t) - 3 * Real.log (1+t)
-  let B := fun t : ℝ => Real.log (1+t) - 3 * Real.log (1-t)
-  have hlogs : ∀ t ∈ Ico (0 : ℝ) 1,
-      HasDerivAt A ((2*t-4)/(1-t^2)) t ∧ HasDerivAt B ((2*t+4)/(1-t^2)) t := by
-    intro t ht
-    have hm : 0 < 1-t := sub_pos.mpr ht.2
-    have hp : 0 < 1+t := by linarith [ht.1]
-    have hg : 0 < 1-t^2 := by nlinarith [ht.1, ht.2]
-    have h₁ := (Real.hasDerivAt_log hm.ne').comp t ((hasDerivAt_id t).const_sub 1)
-    have h₂ := (Real.hasDerivAt_log hp.ne').comp t ((hasDerivAt_id t).const_add 1)
-    constructor
-    · convert h₁.sub (h₂.const_mul 3) using 1
-      · ext x
-        simp only [A, Pi.sub_apply, Function.comp_apply]
-      · field_simp [hm.ne', hp.ne', hg.ne']
-        ring
-    · convert h₂.sub (h₁.const_mul 3) using 1
+private theorem subradius_log_comparison {L D : ℝ → ℝ}
+    (h0 : L 0 = 0)
+    (h : ∀ t ∈ Ico (0 : ℝ) 1, HasDerivAt L (D t) t ∧
+      |(1 - t^2) * D t - 2*t| ≤ 4)
+    {r ρ : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) (hle : r ≤ ρ) (hρ : ρ < 1) :
+    Real.log (1-ρ) - 3 * Real.log (1+ρ) ≤ L r ∧
+    L r ≤ Real.log (1+ρ) - 3 * Real.log (1-ρ) := by
+  let B (s t : ℝ) := (2-s) * Real.log (1+t) - (2+s) * Real.log (1-t) - s * L t
+  have hmono (s : ℝ) (hs : |s| ≤ 1) : 0 ≤ B s r := by
+    have hd (t : ℝ) (ht : t ∈ Ico (0 : ℝ) 1) :
+        HasDerivAt (B s) ((4 - s * ((1-t^2) * D t - 2*t)) / (1-t^2)) t := by
+      have hm : 0 < 1-t := sub_pos.mpr ht.2
+      have hp : 0 < 1+t := by linarith [ht.1]
+      have hg : 0 < 1-t^2 := by nlinarith [ht.1, ht.2]
+      have h₁ := (Real.hasDerivAt_log hm.ne').comp t ((hasDerivAt_id t).const_sub 1)
+      have h₂ := (Real.hasDerivAt_log hp.ne').comp t ((hasDerivAt_id t).const_add 1)
+      convert ((h₂.const_mul (2-s)).sub (h₁.const_mul (2+s))).sub
+        ((h t ht).1.const_mul s) using 1
       · ext x
         simp only [B, Pi.sub_apply, Function.comp_apply]
       · field_simp [hm.ne', hp.ne', hg.ne']
         ring
-  have hm₁ : MonotoneOn (L - A) (Ico (0 : ℝ) 1) := by
-    have hd := fun t ht => (hL t ht).sub (hlogs t ht).1
-    refine monotoneOn_of_deriv_nonneg (convex_Ico ..)
-      (fun t ht => (hd t ht).continuousAt.continuousWithinAt)
-      (fun t ht => (hd t (interior_subset ht)).differentiableAt.differentiableWithinAt) ?_
-    intro t ht
-    rw [(hd t (interior_subset ht)).deriv]
-    exact sub_nonneg.mpr (radial_preSchwarzian hf hu (interior_subset ht)).1
-  have hm₂ : MonotoneOn (B - L) (Ico (0 : ℝ) 1) := by
-    have hd := fun t ht => (hlogs t ht).2.sub (hL t ht)
-    refine monotoneOn_of_deriv_nonneg (convex_Ico ..)
-      (fun t ht => (hd t ht).continuousAt.continuousWithinAt)
-      (fun t ht => (hd t (interior_subset ht)).differentiableAt.differentiableWithinAt) ?_
-    intro t ht
-    rw [(hd t (interior_subset ht)).deriv]
-    exact sub_nonneg.mpr (radial_preSchwarzian hf hu (interior_subset ht)).2
-  have hlo := hm₁ (show (0 : ℝ) ∈ Ico 0 1 by simp) hr hr.1
-  have hhi := hm₂ (show (0 : ℝ) ∈ Ico 0 1 by simp) hr hr.1
-  simp only [Pi.sub_apply, L, A, B, sub_zero, add_zero, Real.log_one, mul_zero,
-    Complex.ofReal_zero, zero_mul, hf.2.2, norm_one] at hlo hhi
-  exact ⟨sub_nonneg.mp hlo, sub_nonneg.mp hhi⟩
+    have hB : MonotoneOn (B s) (Ico (0 : ℝ) 1) := by
+      refine monotoneOn_of_deriv_nonneg (convex_Ico ..)
+        (fun t ht => (hd t ht).continuousAt.continuousWithinAt)
+        (fun t ht => (hd t (interior_subset ht)).differentiableAt.differentiableWithinAt) ?_
+      intro t ht
+      have ht' : t ∈ Ico (0 : ℝ) 1 := interior_subset ht
+      rw [(hd t ht').deriv]
+      refine div_nonneg (sub_nonneg.mpr ?_) (by nlinarith [ht'.1, ht'.2])
+      apply (le_abs_self _).trans
+      rw [abs_mul]
+      exact (mul_le_mul hs (h t ht').2 (abs_nonneg _) zero_le_one).trans_eq (one_mul _)
+    simpa [B, h0] using hB (show (0 : ℝ) ∈ Ico 0 1 by simp) hr hr.1
+  have hlo := hmono (-1) (by norm_num)
+  have hhi := hmono 1 (by norm_num)
+  dsimp only [B] at hlo hhi
+  have hm := Real.log_le_log (sub_pos.mpr hρ) (show 1 - ρ ≤ 1 - r by linarith)
+  have hp := Real.log_le_log (show 0 < 1 + r by linarith [hr.1])
+    (show 1 + r ≤ 1 + ρ by linarith)
+  constructor <;> linarith only [hlo, hhi, hm, hp]
+
+private theorem radial_projection {u a b : ℂ} {t : ℝ} (hu : ‖u‖ = 1)
+    (hb : ‖((1 - t^2 : ℝ) : ℂ) * (a / (2*b)) - starRingEnd ℂ ((t : ℂ)*u)‖ ≤ 2) :
+    |(1 - t^2) * (a*u/b).re - 2*t| ≤ 4 := by
+  let c := ((1 - t^2 : ℝ) : ℂ) * (a / (2*b)) - starRingEnd ℂ ((t : ℂ)*u)
+  have hu' : starRingEnd ℂ u * u = 1 := by
+    rw [← Complex.normSq_eq_conj_mul_self, Complex.normSq_eq_norm_sq, hu]
+    norm_num
+  have he : 2 * (c*u) = ((1-t^2 : ℝ) : ℂ) * (a*u/b) - ((2*t : ℝ) : ℂ) := by
+    dsimp only [c]
+    rw [sub_mul, map_mul, Complex.conj_ofReal, mul_assoc (t : ℂ), hu']
+    push_cast
+    ring
+  have hr := Complex.abs_re_le_norm (2 * (c*u))
+  rw [he, Complex.sub_re, Complex.re_ofReal_mul, Complex.ofReal_re] at hr
+  refine hr.trans ?_
+  rw [← he, norm_mul, norm_mul, hu, mul_one, show ‖(2 : ℂ)‖ = 2 by norm_num]
+  have hc : ‖c‖ ≤ 2 := hb
+  linarith
 
 private theorem radial_representation {z : ℂ} (hz : z ≠ 0) :
     ∃ u : ℂ, ‖u‖ = 1 ∧ (‖z‖ : ℂ) * u = z := by
@@ -258,24 +227,101 @@ private theorem radial_representation {z : ℂ} (hz : z ≠ 0) :
   · rw [norm_div, Complex.norm_of_nonneg (norm_nonneg _), div_self hn]
   · rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hn)]
 
-theorem koebeDerivative : KoebeSpec.koebeDerivative_type := by
-  intro f hf z hz
-  by_cases hz0 : z = 0
-  · subst z
-    simp [hf.2.2]
-  obtain ⟨u, hu, he⟩ := radial_representation hz0
-  have h := radial_log_control hf hu (show ‖z‖ ∈ Ico (0 : ℝ) 1 from ⟨norm_nonneg _, mem_unit.mp hz⟩)
-  rw [he] at h
-  have hp : 0 < 1 - ‖z‖ := sub_pos.mpr (mem_unit.mp hz)
-  have hq : 0 < 1 + ‖z‖ := by positivity
-  have hd := norm_pos_iff.mpr (univalent_deriv_ne zero_lt_one hf.1 hz)
+private theorem normalized_affine {F : ℂ → ℂ} {a : ℂ} {R : ℝ} (hR : 0 < R)
+    (hF : DiskSpec.UnivalentOn (ball a R) F) :
+    let T := fun z : ℂ => a + (R : ℂ) * z
+    let f := fun z => (F (T z) - F a) / ((R : ℂ) * deriv F a)
+    NormalizedUnivalent f ∧ ∀ z ∈ U, deriv f z = deriv F (T z) / deriv F a := by
+  dsimp only
+  let T := fun z : ℂ => a + (R : ℂ) * z
+  let f := fun z => (F (T z) - F a) / ((R : ℂ) * deriv F a)
+  have hRc : (R : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hR.ne'
+  have ha := univalent_deriv_ne hR hF (mem_ball_self hR)
+  have hden := mul_ne_zero hRc ha
+  have hT : MapsTo T U (ball a R) := fun z hz => by
+    rw [mem_ball, dist_eq_norm]
+    simpa [T, norm_mul, abs_of_pos hR] using
+      (mul_lt_mul_of_pos_left (mem_unit.mp hz) hR)
+  have hd : ∀ z ∈ U, HasDerivAt f (deriv F (T z) / deriv F a) z := by
+    intro z hz
+    have hT' : HasDerivAt T (R : ℂ) z := by
+      simpa only [mul_one, T, id_eq] using (((hasDerivAt_id z).const_mul (R : ℂ)).const_add a)
+    have hh := ((((hF.1.2 _ (hT hz)).hasDerivAt.comp z hT').sub_const (F a)).div_const
+      ((R : ℂ) * deriv F a))
+    have he : deriv F (T z) * (R : ℂ) / ((R : ℂ) * deriv F a) =
+        deriv F (T z) / deriv F a := by field_simp
+    rwa [he] at hh
+  change NormalizedUnivalent f ∧ _
+  refine ⟨⟨⟨⟨unit_open, fun z hz => (hd z hz).differentiableAt⟩, ?_⟩, ?_, ?_⟩,
+    fun z hz => (hd z hz).deriv⟩
+  · intro x hx y hy he
+    have hxy := hF.2 (hT hx) (hT hy) (sub_left_injective ((div_left_inj' hden).mp he))
+    exact mul_left_cancel₀ hRc (add_left_cancel hxy)
+  · simp [f, T]
+  · rw [(hd 0 zero_unit).deriv, show T 0 = a by simp [T], div_self ha]
+
+private theorem derivative_bounds_on_subdisk {ρ R : ℝ} {a : ℂ} {F : ℂ → ℂ}
+    (hρ : 0 ≤ ρ) (hρ' : ρ < 1) (hR : 0 < R) (hF : DiskSpec.UnivalentOn (ball a R) F)
+    {z : ℂ} (hz : z ∈ closedBall a (ρ * R)) :
+    ((1-ρ)/(1+ρ)^3) * ‖deriv F a‖ ≤ ‖deriv F z‖ ∧
+    ‖deriv F z‖ ≤ ((1+ρ)/(1-ρ)^3) * ‖deriv F a‖ := by
+  let v := (z-a) / (R : ℂ)
+  have hv : ‖v‖ ≤ ρ := by
+    rw [show ‖v‖ = dist z a / R by rw [dist_eq_norm, norm_div, Complex.norm_of_nonneg hR.le]]
+    exact (div_le_iff₀ hR).mpr (by simpa [mul_comm] using mem_closedBall.mp hz)
+  have hvU : v ∈ U := mem_unit.mpr (hv.trans_lt hρ')
+  let g := fun y : ℂ => (F (a + (R : ℂ) * y) - F a) / ((R : ℂ) * deriv F a)
+  obtain ⟨hg₀, hdf⟩ := normalized_affine hR hF
+  have hg : NormalizedUnivalent g := hg₀
+  have hval : deriv g v = deriv F z / deriv F a := by
+    have h := hdf v hvU
+    change deriv g v = deriv F (a + (R : ℂ) * v) / deriv F a at h
+    rw [show a + (R : ℂ) * v = z by
+      dsimp [v]
+      rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hR.ne')]
+      ring] at h
+    exact h
+  obtain ⟨u, hu, he⟩ : ∃ u : ℂ, ‖u‖ = 1 ∧ (‖v‖ : ℂ) * u = v := by
+    by_cases hv₀ : v = 0
+    · exact ⟨1, norm_one, by simp [hv₀]⟩
+    exact radial_representation hv₀
+  let L := fun t : ℝ => Real.log ‖deriv g ((t : ℂ) * u)‖
+  let D := fun t : ℝ => (deriv (deriv g) ((t : ℂ) * u) * u / deriv g ((t : ℂ) * u)).re
+  have hL : ∀ t ∈ Ico (0 : ℝ) 1, HasDerivAt L (D t) t ∧
+      |(1-t^2)*D t - 2*t| ≤ 4 := by
+    intro t ht
+    have hx : (t : ℂ) * u ∈ U := mem_unit.mpr ((radial_norm hu ht.1).trans_lt ht.2)
+    refine ⟨real_deriv_log_norm
+      (radial_deriv ((deriv_holomorphic hg.1.1).2 _ hx).hasDerivAt)
+      (univalent_deriv_ne zero_lt_one hg.1 hx), ?_⟩
+    have hs := koebePreSchwarzian g hg _ hx
+    rw [deriv_two, radial_norm hu ht.1] at hs
+    exact radial_projection hu hs
+  have h := subradius_log_comparison (by simp [L, hg.2.2] : L 0 = 0) hL
+    (show ‖v‖ ∈ Ico (0 : ℝ) 1 from ⟨norm_nonneg _, mem_unit.mp hvU⟩) hv hρ'
+  dsimp only [L] at h
+  rw [he, hval, norm_div] at h
+  have hp := sub_pos.mpr hρ'
+  have hq : 0 < 1 + ρ := by positivity
+  have hda := norm_pos_iff.mpr (univalent_deriv_ne hR hF (mem_ball_self hR))
+  have hd : 0 < ‖deriv F z‖ / ‖deriv F a‖ := by
+    rw [← norm_div, ← hval]
+    exact norm_pos_iff.mpr (univalent_deriv_ne zero_lt_one hg.1 hvU)
   constructor
-  · apply (Real.log_le_log_iff (by positivity) hd).mp
+  · apply (le_div_iff₀ hda).mp
+    apply (Real.log_le_log_iff (by positivity) hd).mp
     rw [Real.log_div hp.ne' (pow_ne_zero _ hq.ne'), Real.log_pow]
     simpa using h.1
-  · apply (Real.log_le_log_iff hd (by positivity)).mp
+  · apply (div_le_iff₀ hda).mp
+    apply (Real.log_le_log_iff hd (by positivity)).mp
     rw [Real.log_div hq.ne' (pow_ne_zero _ hp.ne'), Real.log_pow]
     simpa using h.2
+
+theorem koebeDerivative : KoebeSpec.koebeDerivative_type := by
+  intro f hf z hz
+  simpa only [hf.2.2, norm_one, mul_one] using
+    (derivative_bounds_on_subdisk (a := 0) (R := 1) (F := f) (z := z)
+      (norm_nonneg z) (mem_unit.mp hz) zero_lt_one hf.1 (by simp))
 
 private theorem growth_primitive {t : ℝ} (h : 1 - t ≠ 0) :
     HasDerivAt (fun s : ℝ => s / (1-s)^2) ((1+t)/(1-t)^3) t := by
@@ -440,72 +486,6 @@ private theorem koebe_growth_lower {f : ℂ → ℂ} (hf : NormalizedUnivalent f
 
 theorem koebeGrowth : KoebeSpec.koebeGrowth_type :=
   fun _ hf _ hz => ⟨koebe_growth_lower hf hz, koebe_growth_upper hf hz⟩
-
-private theorem normalized_affine {F : ℂ → ℂ} {a : ℂ} {R : ℝ} (hR : 0 < R)
-    (hF : DiskSpec.UnivalentOn (ball a R) F) :
-    let T := fun z : ℂ => a + (R : ℂ) * z
-    let f := fun z => (F (T z) - F a) / ((R : ℂ) * deriv F a)
-    NormalizedUnivalent f ∧ ∀ z ∈ U, deriv f z = deriv F (T z) / deriv F a := by
-  dsimp only
-  let T := fun z : ℂ => a + (R : ℂ) * z
-  let f := fun z => (F (T z) - F a) / ((R : ℂ) * deriv F a)
-  have hRc : (R : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hR.ne'
-  have ha := univalent_deriv_ne hR hF (mem_ball_self hR)
-  have hden := mul_ne_zero hRc ha
-  have hT : MapsTo T U (ball a R) := fun z hz => by
-    rw [mem_ball, dist_eq_norm]
-    simpa [T, norm_mul, abs_of_pos hR] using
-      (mul_lt_mul_of_pos_left (mem_unit.mp hz) hR)
-  have hd : ∀ z ∈ U, HasDerivAt f (deriv F (T z) / deriv F a) z := by
-    intro z hz
-    have hT' : HasDerivAt T (R : ℂ) z := by
-      simpa only [mul_one, T, id_eq] using (((hasDerivAt_id z).const_mul (R : ℂ)).const_add a)
-    have hh := ((((hF.1.2 _ (hT hz)).hasDerivAt.comp z hT').sub_const (F a)).div_const
-      ((R : ℂ) * deriv F a))
-    have he : deriv F (T z) * (R : ℂ) / ((R : ℂ) * deriv F a) =
-        deriv F (T z) / deriv F a := by field_simp
-    rwa [he] at hh
-  change NormalizedUnivalent f ∧ _
-  refine ⟨⟨⟨⟨unit_open, fun z hz => (hd z hz).differentiableAt⟩, ?_⟩, ?_, ?_⟩,
-    fun z hz => (hd z hz).deriv⟩
-  · intro x hx y hy he
-    have hxy := hF.2 (hT hx) (hT hy) (sub_left_injective ((div_left_inj' hden).mp he))
-    exact mul_left_cancel₀ hRc (add_left_cancel hxy)
-  · simp [f, T]
-  · rw [(hd 0 zero_unit).deriv, show T 0 = a by simp [T], div_self ha]
-
-private theorem derivative_bounds_on_subdisk {ρ R : ℝ} {a : ℂ} {F : ℂ → ℂ}
-    (hρ : 0 ≤ ρ) (hρ' : ρ < 1) (hR : 0 < R) (hF : DiskSpec.UnivalentOn (ball a R) F)
-    {z : ℂ} (hz : z ∈ closedBall a (ρ * R)) :
-    ((1-ρ)/(1+ρ)^3) * ‖deriv F a‖ ≤ ‖deriv F z‖ ∧
-    ‖deriv F z‖ ≤ ((1+ρ)/(1-ρ)^3) * ‖deriv F a‖ := by
-  let v := (z-a) / (R : ℂ)
-  have hv : ‖v‖ ≤ ρ := by
-    rw [show ‖v‖ = dist z a / R by rw [dist_eq_norm, norm_div, Complex.norm_of_nonneg hR.le]]
-    exact (div_le_iff₀ hR).mpr (by simpa [mul_comm] using mem_closedBall.mp hz)
-  have hvU : v ∈ U := mem_unit.mpr (hv.trans_lt hρ')
-  obtain ⟨hf, hdf⟩ := normalized_affine hR hF
-  have h := koebeDerivative _ hf v hvU
-  have he : a + (R : ℂ) * v = z := by
-    dsimp [v]
-    rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hR.ne')]
-    ring
-  rw [hdf v hvU] at h
-  dsimp only at h
-  rw [he, show ‖deriv F z / deriv F a‖ = ‖deriv F z‖ / ‖deriv F a‖ from norm_div ..] at h
-  have hda := norm_pos_iff.mpr (univalent_deriv_ne hR hF (mem_ball_self hR))
-  have hp : 0 < 1-ρ := sub_pos.mpr hρ'
-  have hpl : 0 < 1 - ‖v‖ := sub_pos.mpr (mem_unit.mp hvU)
-  constructor
-  · apply (le_div_iff₀ hda).mp
-    have hnum : 1 - ρ ≤ 1 - ‖v‖ := by linarith
-    have hden : 1 + ‖v‖ ≤ 1 + ρ := by linarith
-    exact (div_le_div₀ hpl.le hnum (pow_pos (by positivity : 0 < 1 + ‖v‖) 3)
-      (pow_le_pow_left₀ (by positivity) hden 3)).trans h.1
-  · apply (div_le_iff₀ hda).mp
-    have hnum : 1 + ‖v‖ ≤ 1 + ρ := by linarith
-    exact h.2.trans (div_le_div₀ (by positivity) hnum (pow_pos hp 3)
-      (pow_le_pow_left₀ hp.le (sub_le_sub_left hv 1) 3))
 
 private theorem subdisk_subset {ρ R : ℝ} {a : ℂ} (hρ' : ρ < 1) (hR : 0 < R) :
     closedBall a (ρ * R) ⊆ ball a R :=

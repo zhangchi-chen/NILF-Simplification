@@ -183,20 +183,27 @@ private theorem affine_eval_continuous : Continuous (fun q : (ℝ × ℂ) × ℂ
   unfold affineMap
   fun_prop
 
-private theorem affine_group_discrete {C : Set ℂ} {F : ℂ → ℂ}
+private theorem affine_pair_isolation {C : Set ℂ} {F : ℂ → ℂ}
     (hf : Holomorphic (M := .plane) (N := .plane) C F)
-    (hn : ComponentwiseNonconstant C F) (hne : C.Nonempty) :
-    IsDiscrete (affineFiberGroup_value C F) := by
-  obtain ⟨x, hx⟩ := hne
+    (hn : ComponentwiseNonconstant C F) (p : ℝ × ℂ)
+    (hne : (C ∩ affineMap p ⁻¹' C).Nonempty) :
+    ∃ U, IsOpen U ∧ p ∈ U ∧ ∀ q ∈ U, q ∈ affineFiberGroup_value C F → q = p := by
   have ho : IsOpen C := hf.1
-  obtain ⟨y, hy, hyx⟩ := exists_other_mem_open ho hx
-  apply isDiscrete_iff_forall_mem_exists_isOpen.mpr
-  intro p hp
-  have isolate (w : ℂ) (hw : w ∈ C) :
+  have hc : Continuous (affineMap p) := by unfold affineMap; fun_prop
+  obtain ⟨x, hx⟩ := hne
+  obtain ⟨y, hy, hyx⟩ := exists_other_mem_open (ho.inter (ho.preimage hc)) hx
+  have isolate (w : ℂ) (hw : w ∈ C ∩ affineMap p ⁻¹' C) :
       ∃ V : Set ℂ, IsOpen V ∧ affineMap p w ∈ V ∧
         ∀ z ∈ V, z ∈ C → F z = F w → z = affineMap p w := by
+    by_cases hval : F (affineMap p w) = F w
+    swap
+    · have hfc : ContinuousOn F C := fun z hz => (hf.2 z hz).continuousAt.continuousWithinAt
+      refine ⟨C ∩ F ⁻¹' ({F w} : Set ℂ)ᶜ,
+        hfc.isOpen_inter_preimage ho isClosed_singleton.isOpen_compl, ⟨hw.2, hval⟩, ?_⟩
+      intro z hz _ he
+      exact ((show F z ≠ F w from hz.2) he).elim
     let S := {z ∈ C | F z = F w}
-    have hm : affineMap p w ∈ S := ⟨affine_group_maps hp hw, (hp.2.2 hw).symm⟩
+    have hm : affineMap p w ∈ S := ⟨hw.2, hval⟩
     obtain ⟨V, hV, he⟩ := isDiscrete_iff_forall_mem_exists_isOpen.mp
       (Germs.discrete_fibers (M := .plane) (N := .plane) (F w) hf hn).1 _ hm
     have hv : affineMap p w ∈ V :=
@@ -209,19 +216,16 @@ private theorem affine_group_discrete {C : Set ℂ} {F : ℂ → ℂ}
   have hU : IsOpen U := (hV.preimage (affine_eval_continuous.comp
     (continuous_id.prodMk continuous_const))).inter (hW.preimage
       (affine_eval_continuous.comp (continuous_id.prodMk continuous_const)))
-  refine ⟨U, hU, Subset.antisymm ?_ ?_⟩
-  · rintro q ⟨⟨hqV, hqW⟩, hq⟩
-    have ex := hisoV _ hqV (affine_group_maps hq hx) (hq.2.2 hx).symm
-    have ey := hisoW _ hqW (affine_group_maps hq hy) (hq.2.2 hy).symm
-    change (q.1 : ℂ) * x + q.2 = (p.1 : ℂ) * x + p.2 at ex
-    change (q.1 : ℂ) * y + q.2 = (p.1 : ℂ) * y + p.2 at ey
-    have hmul : ((q.1 : ℂ) - (p.1 : ℂ)) * (y - x) = 0 := by linear_combination ey - ex
-    have e : (q.1 : ℂ) = (p.1 : ℂ) :=
-      sub_eq_zero.mp ((mul_eq_zero.mp hmul).resolve_right (sub_ne_zero.mpr hyx))
-    exact mem_singleton_iff.mpr (Prod.ext (Complex.ofReal_injective e) (by simpa [e] using ex))
-  · rintro q hq
-    rw [mem_singleton_iff.mp hq]
-    exact ⟨⟨hpV, hpW⟩, hp⟩
+  refine ⟨U, hU, ⟨hpV, hpW⟩, ?_⟩
+  rintro q ⟨hqV, hqW⟩ hq
+  have ex := hisoV _ hqV (affine_group_maps hq hx.1) (hq.2.2 hx.1).symm
+  have ey := hisoW _ hqW (affine_group_maps hq hy.1) (hq.2.2 hy.1).symm
+  change (q.1 : ℂ) * x + q.2 = (p.1 : ℂ) * x + p.2 at ex
+  change (q.1 : ℂ) * y + q.2 = (p.1 : ℂ) * y + p.2 at ey
+  have hmul : ((q.1 : ℂ) - (p.1 : ℂ)) * (y - x) = 0 := by linear_combination ey - ex
+  have e : (q.1 : ℂ) = (p.1 : ℂ) :=
+    sub_eq_zero.mp ((mul_eq_zero.mp hmul).resolve_right (sub_ne_zero.mpr hyx))
+  exact Prod.ext (Complex.ofReal_injective e) (by simpa [e] using ex)
 
 private theorem affine_group_radius {C : Set ℂ} {F : ℂ → ℂ}
     (hH : IsPlaneHyperbolic C) {p : ℝ × ℂ} (hp : p ∈ affineFiberGroup_value C F)
@@ -252,48 +256,9 @@ private theorem affine_group_radius {C : Set ℂ} {F : ℂ → ℂ}
     simpa [mul_comm] using hh)
   exact ⟨hr, (eq_div_iff hr.ne').mpr he⟩
 
-private theorem affine_group_limit {C : Set ℂ} {F : ℂ → ℂ}
-    (ho : IsOpen C) (hf : ContinuousOn F C)
-    {p : ℕ → ℝ × ℂ} {q : ℝ × ℂ} (hq : q.1 ≠ 0)
-    (hp : ∀ n, p n ∈ affineFiberGroup_value C F) (ht : Tendsto p atTop (𝓝 q)) :
-    q ∈ affineFiberGroup_value C F := by
-  have hi : Tendsto (fun n => affineInv (p n)) atTop (𝓝 (affineInv q)) := by
-    have h₁ := continuous_fst.continuousAt.tendsto.comp ht
-    have h₂ := continuous_snd.continuousAt.tendsto.comp ht
-    have hi₁ := h₁.inv₀ hq
-    have hc : ((q.1 : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hq
-    have hi₂ := ((Complex.continuous_ofReal.continuousAt.tendsto.comp h₁).inv₀ hc).neg.mul h₂
-    exact hi₁.prodMk_nhds hi₂
-  have eval {s : ℕ → ℝ × ℂ} {r : ℝ × ℂ} (hs : Tendsto s atTop (𝓝 r)) (z : ℂ) :
-      Tendsto (fun n => affineMap (s n) z) atTop (𝓝 (affineMap r z)) :=
-    affine_eval_continuous.continuousAt.tendsto.comp (hs.prodMk_nhds tendsto_const_nhds)
-  have hm : MapsTo (affineMap q) C C := by
-    intro z hz
-    have hv := (eval hi (affineMap q z)).eventually_mem
-      (ho.mem_nhds (show affineMap (affineInv q) (affineMap q z) ∈ C from
-        (affine_inverse_apply hq z).1.symm ▸ hz))
-    obtain ⟨n, hn⟩ := hv.exists
-    have hh := affine_group_maps (hp n) hn
-    rwa [(affine_inverse_apply (hp n).1 _).2] at hh
-  have hmi : MapsTo (affineMap (affineInv q)) C C := by
-    intro z hz
-    have hv := (eval ht (affineMap (affineInv q) z)).eventually_mem
-      (ho.mem_nhds (show affineMap q (affineMap (affineInv q) z) ∈ C from
-        (affine_inverse_apply hq z).2.symm ▸ hz))
-    obtain ⟨n, hn⟩ := hv.exists
-    have hh := affine_group_maps (affine_group_inv (hp n)) hn
-    rwa [(affine_inverse_apply (hp n).1 _).1] at hh
-  refine ⟨hq, Subset.antisymm (image_subset_iff.mpr hm) ?_, ?_⟩
-  · intro z hz
-    exact ⟨_, hmi hz, (affine_inverse_apply hq z).2⟩
-  · intro z hz
-    have hfz := (hf.continuousAt (ho.mem_nhds (hm hz))).tendsto.comp (eval ht z)
-    have he : (fun n => F (affineMap (p n) z)) =ᶠ[atTop] (fun _ : ℕ => F z) :=
-      Eventually.of_forall fun n => ((hp n).2.2 hz).symm
-    exact (tendsto_nhds_unique hfz (tendsto_const_nhds.congr' he.symm)).symm
-
 private theorem affine_group_proper {C : Set ℂ} {F : ℂ → ℂ}
-    (hH : IsPlaneHyperbolic C) (hf : ContinuousOn F C)
+    (hH : IsPlaneHyperbolic C) (hf : Holomorphic (M := .plane) (N := .plane) C F)
+    (hn : ComponentwiseNonconstant C F)
     (hd : IsDiscrete (affineFiberGroup_value C F))
     {K : Set ℂ} (hK : IsCompact K) (hKC : K ⊆ C) :
     {p ∈ affineFiberGroup_value C F | ∃ z ∈ K, affineMap p z ∈ K}.Finite := by
@@ -309,14 +274,11 @@ private theorem affine_group_proper {C : Set ℂ} {F : ℂ → ℂ}
   have hpos (z : ℂ) (hz : z ∈ K) : 0 < R z := by
     obtain ⟨g, hg⟩ := hH.2 z (hKC hz)
     exact (pointedDiskCover_radius (M := .plane) hg).2
-  have hb {p : ℝ × ℂ} (hp : p ∈ S) :
-      R x / R y ≤ |p.1| ∧ |p.1| ≤ R y / R x := by
+  have hb {p : ℝ × ℂ} (hp : p ∈ S) : |p.1| ≤ R y / R x := by
     obtain ⟨z, hz, hpz⟩ := hp.2
     rw [(affine_group_radius hH hp.1 (hKC hz)).2]
-    exact ⟨(div_le_div_of_nonneg_left (hpos x hx).le (hpos z hz) (hmax hz)).trans
-        (div_le_div_of_nonneg_right (hmin hpz) (hpos z hz).le),
-      (div_le_div_of_nonneg_right (hmax hpz) (hpos z hz).le).trans
-        (div_le_div_of_nonneg_left (hpos y hy).le (hpos x hx) (hmin hz))⟩
+    exact (div_le_div_of_nonneg_right (hmax hpz) (hpos z hz).le).trans
+      (div_le_div_of_nonneg_left (hpos y hy).le (hpos x hx) (hmin hz))
   have hb' : Bornology.IsBounded S := by
     obtain ⟨M, hM⟩ := hK.isBounded.exists_norm_le
     let A := R y / R x
@@ -331,25 +293,27 @@ private theorem affine_group_proper {C : Set ℂ} {F : ℂ → ℂ}
       _ ≤ M + A * M := by
         rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
         gcongr
-        exacts [hM _ hpz, (hb hp).2, hM _ hz]
+        exacts [hM _ hpz, (hb hp), hM _ hz]
     change max ‖p.1‖ ‖p.2‖ ≤ _
     rw [Real.norm_eq_abs]
-    exact max_le_max (hb hp).2 hp₂
+    exact max_le_max (hb hp) hp₂
   have hclosed : IsClosed S := by
     apply IsSeqClosed.isClosed
     intro p q hp ht
-    have habs : Tendsto (fun n => |(p n).1|) atTop (𝓝 |q.1|) :=
-      (continuous_abs.comp continuous_fst).continuousAt.tendsto.comp ht
-    have hq : q.1 ≠ 0 := abs_pos.mp ((div_pos (hpos x hx) (hpos y hy)).trans_le
-      (ge_of_tendsto' habs fun n => (hb (hp n)).1))
-    have hqΓ := affine_group_limit hH.1 hf hq (fun n => (hp n).1) ht
     choose z hz hzp using fun n => (hp n).2
     obtain ⟨w, hw, k, hk, hzw⟩ := hK.isSeqCompact hz
     have ht' := ht.comp hk.tendsto_atTop
     have hlim : Tendsto (fun n => affineMap (p (k n)) (z (k n))) atTop
         (𝓝 (affineMap q w)) :=
       affine_eval_continuous.continuousAt.tendsto.comp (ht'.prodMk_nhds hzw)
-    exact ⟨hqΓ, w, hw, hK.isClosed.mem_of_tendsto hlim (Eventually.of_forall fun n => hzp (k n))⟩
+    have hw' : affineMap q w ∈ K :=
+      hK.isClosed.mem_of_tendsto hlim (Eventually.of_forall fun n => hzp (k n))
+    obtain ⟨V, hV, hqV, hu⟩ :=
+      affine_pair_isolation hf hn q ⟨w, hKC hw, hKC hw'⟩
+    obtain ⟨n, hnV⟩ := (ht.eventually_mem (hV.mem_nhds hqV)).exists
+    have hnS := hp n
+    rw [hu _ hnV (hp n).1] at hnS
+    exact hnS
   exact (isCompact_iff_isClosed_bounded.mpr ⟨hclosed, hb'⟩).finite (hd.mono fun _ h => h.1)
 
 private theorem action_nonconstant {C : Set ℂ} (hh : HasRescaledHistory h)
@@ -373,11 +337,21 @@ theorem rescaledFiberGroup_geometry : rescaledFiberGroup_geometry_type := by
   have hf : Holomorphic (M := .plane) (N := .plane) C h.F :=
     ⟨ho, fun z hz => hh.2.2.2.2.2.2.1.1.2 z (hsub hz)⟩
   have hH := (action_hyperbolic α hs ha).1
-  have hd := affine_group_discrete hf (action_nonconstant hh hsub ho hc) hc.nonempty
+  have hn := action_nonconstant hh hsub ho hc
+  have hd : IsDiscrete Γ := by
+    apply isDiscrete_iff_forall_mem_exists_isOpen.mpr
+    intro p hp
+    obtain ⟨x, hx⟩ := hc.nonempty
+    obtain ⟨V, hV, hpV, hu⟩ :=
+      affine_pair_isolation hf hn p ⟨x, hx, affine_group_maps hp hx⟩
+    refine ⟨V, hV, Subset.antisymm ?_ ?_⟩
+    · exact fun q hq => mem_singleton_iff.mpr (hu q hq.1 hq.2)
+    · rintro q hq
+      rw [mem_singleton_iff.mp hq]
+      exact ⟨hpV, hp⟩
   refine ⟨fun _ _ => affine_group_reality hh hsub ho hc.nonempty, ?_, ?_,
     fun p hp => affine_group_inv hp, hd, fun p hp z hz => affine_group_radius hH hp hz,
-    fun _ hK hKC => affine_group_proper hH
-      (fun z hz => (hf.2 z hz).continuousAt.continuousWithinAt) hd hK hKC⟩
+    fun _ hK hKC => affine_group_proper hH hf hn hd hK hKC⟩
   · exact ⟨one_ne_zero, by simp, by simp [EqOn]⟩
   · intro p hp q hq
     have he : (fun z : ℂ => (((p.1 * q.1 : ℝ)) : ℂ) * z + ((p.1 : ℂ) * q.2 + p.2)) =

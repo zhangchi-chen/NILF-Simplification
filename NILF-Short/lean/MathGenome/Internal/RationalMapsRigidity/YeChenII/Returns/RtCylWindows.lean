@@ -54,6 +54,7 @@ private theorem normalizedDisplacement_differentiable
       (T.d r t))).differentiableWithinAt
 
 private theorem velocityBound {r : CylinderReturn} {T : CylinderTrajectory} (K b : ℝ)
+    {e : ℝ} (he : K * b ≤ e)
     (hD : ∀ w : ℂ, r.displacement w ≠ 0 →
       ‖r.displacement w‖ ≤ b * r.radius w → ‖deriv r.displacement w‖ ≤ b →
       ∀ u ∈ closedBall (0 : ℂ) 100,
@@ -62,11 +63,14 @@ private theorem velocityBound {r : CylinderReturn} {T : CylinderTrajectory} (K b
         ‖deriv (normalizedDisplacement r w) u‖ ≤ K * b)
     (hw : ∀ t ∈ T.time.withEnds, T.d r t ≠ 0 ∧
         ‖T.d r t‖ ≤ b * r.radius (T.w t) ∧ ‖deriv r.displacement (T.w t)‖ ≤ b) :
-    NormalizedCylinderVelocity r T (K * b) := by
+    NormalizedCylinderVelocity r T e := by
   intro t ht
   obtain ⟨hd, hr, hder⟩ := hw t ht
   have hh := hD (T.w t) hd hr hder
-  exact ⟨hd, normalizedDisplacement_differentiable (fun u hu => (hh u hu).1), hh⟩
+  refine ⟨hd, normalizedDisplacement_differentiable (fun u hu => (hh u hu).1), ?_⟩
+  intro u hu
+  obtain ⟨hf, hv, hd'⟩ := hh u hu
+  exact ⟨hf, hv.trans he, hd'.trans he⟩
 
 private theorem existsCutoff : ∃ χ, InterpolationCutoff χ := by
   refine ⟨fun x : ℝ => Real.smoothTransition (2 * x - 1 / 2), ?_, ?_, ?_, ?_⟩
@@ -153,18 +157,23 @@ private theorem weakTestsAtHeight {r : CylinderReturn} {C : CylinderData} {α : 
   exact (weakTests h he ht).2.2
 
 
+private structure GraphStage (r : CylinderReturn) (T : CylinderTrajectory)
+    (α τ E : ℝ) (C : CylinderData) : Prop where
+  trajectory : C.trajectory = T
+  tolerance : C.τ = τ
+  stopped : StoppedWindowBounds r C α
+  slope : ∀ y ∈ C.heights.withEnds, |derivWithin C.x₀ C.heights.withEnds y| ≤ E
+  speed : ∀ t ∈ T.time.withEnds, |derivWithin C.heightAtTime T.time.withEnds t - 1| ≤ E
+  windows : FixedCylinderWindows r C E
+  endpoints : ∀ s : CylinderEnd, (C.heights.infinite s ↔ T.time.infinite s) ∧
+    ∀ e : ℝ, T.time.endpoint s = (e : EReal) →
+      C.heights.endpoint s = (C.heightAtTime e : EReal)
+
 private theorem windowGraph (E : ℝ) (hE : 0 < E) :
     ∃ e > (0 : ℝ), ∀ (r : CylinderReturn) (T : CylinderTrajectory) (α τ : ℝ),
       StoppedCylinderCurve r α τ T → CylinderStopEndpoints r α τ T →
       NormalizedCylinderVelocity r T e →
-      ∃ C : CylinderData,
-        C.trajectory = T ∧ C.τ = τ ∧ CylinderGraph r C ∧ FixedCylinderWindows r C E ∧
-        (∀ y ∈ C.heights.withEnds, |derivWithin C.x₀ C.heights.withEnds y| ≤ E) ∧
-        (∀ t ∈ T.time.withEnds,
-          |derivWithin C.heightAtTime T.time.withEnds t - 1| ≤ E) ∧
-        ∀ s : CylinderEnd, (C.heights.infinite s ↔ T.time.infinite s) ∧
-          ∀ e : ℝ, T.time.endpoint s = (e : EReal) →
-            C.heights.endpoint s = (C.heightAtTime e : EReal) := by
+      ∃ C : CylinderData, ∀ γ : ℝ, α ≤ γ → E ≤ γ → GraphStage r T γ τ E C := by
   obtain ⟨χ, hχ⟩ := existsCutoff
   obtain ⟨K₀, hK₀, d₁, hd₁, hf⟩ := complexCylinderFlow
   let K := max K₀ 1
@@ -201,7 +210,21 @@ private theorem windowGraph (E : ℝ) (hE : 0 < E) :
   have h₃ : L * (K * e) ≤ d₃ := by nlinarith [hd₃.1]
   obtain ⟨μ, β, H, C, _, _, _, _, _, _, _, hCT, hCτ, hCG, hH, hEnds, hX, _, _, _, hW⟩ :=
     hg r T J (L * (K * e)) τ (mul_nonneg hL.le heK.le) h₃ (interpolationInput hT hEnd hΨ hJ)
-  exact ⟨C, hCT, hCτ, hCG, hW, hX, fun t ht => (hH t ht).2.2, hEnds⟩
+  have hτ : 0 < τ := by
+    obtain ⟨_, _, _, _, _, a, ha, htest⟩ := hT.2.1 0 hT.1.1
+    have ha₀ := (norm_nonneg _).trans (htest 0 (mem_closedBall_self (by norm_num))).2
+    exact pos_of_mul_pos_left (ha₀.trans_lt ha) (norm_nonneg _)
+  refine ⟨C, fun γ hαγ hEγ => ⟨hCT, hCτ, ?_, hX, fun t ht => (hH t ht).2.2, hW, hEnds⟩⟩
+  have hW' : FixedCylinderWindows r C γ :=
+    ⟨hW.1, fun y hy u hu => (hW.2.1 y hy u hu).trans hEγ,
+      fun y hy u hu => (hW.2.2.1 y hy u hu).trans hEγ, hW.2.2.2⟩
+  refine ⟨by rw [hCτ]; exact hτ, hCG, hW', fun y hy => ?_⟩
+  obtain ⟨hr, hd, hl⟩ := weakTestsAtHeight hCG (by simpa [hCT, hCτ] using hT)
+    (by simpa [hCT, hCτ] using hEnd) hy
+  have hr' : 0 ≤ r.radius (C.center y) :=
+    iterateUnivalenceRadius_nonneg r.affineMap.map r.h r.affineMap.degree_ge_two
+      r.affineMap.infinity_critical (Nat.succ_le_of_lt (lt_trans r.times.1 r.times.2)) (C.center y)
+  exact ⟨hr.trans (mul_le_mul_of_nonneg_right hαγ hr'), hd.trans hαγ, hl⟩
 
 
 private theorem slowLongReturn {ι : Type} (l : Filter ι) (index : ι → ℕ)
@@ -566,35 +589,6 @@ private theorem finiteCap {C : CylinderData} {m : ℝ} {s : CylinderEnd} {e : �
     rwa [show line (x - (⌊a⌋ : ℝ)) = line x by
       simpa using hp.sub_zsmul_eq (x := x) ⌊a⌋] at hh
 
-private structure GraphStage (r : CylinderReturn) (T : CylinderTrajectory)
-    (α τ E : ℝ) (C : CylinderData) : Prop where
-  trajectory : C.trajectory = T
-  tolerance : C.τ = τ
-  stopped : StoppedWindowBounds r C α
-  slope : ∀ y ∈ C.heights.withEnds, |derivWithin C.x₀ C.heights.withEnds y| ≤ E
-  speed : ∀ t ∈ T.time.withEnds, |derivWithin C.heightAtTime T.time.withEnds t - 1| ≤ E
-  windows : FixedCylinderWindows r C E
-  endpoints : ∀ s : CylinderEnd, (C.heights.infinite s ↔ T.time.infinite s) ∧
-    ∀ e : ℝ, T.time.endpoint s = (e : EReal) →
-      C.heights.endpoint s = (C.heightAtTime e : EReal)
-
-private theorem graphAtError {ι : Type} {l : Filter ι}
-    {r : ι → CylinderReturn} {T : ι → CylinderTrajectory} {τ : ι → ℝ}
-    {α E : ℝ} (hE : 0 < E) (hEα : E ≤ α) (hτ : ∀ i, 0 < τ i)
-    (hT : ∀ᶠ i in l, StoppedCylinderCurve (r i) α (τ i) (T i) ∧
-      CylinderStopEndpoints (r i) α (τ i) (T i))
-    (hV : ∀ e > (0 : ℝ), ∀ᶠ i in l, NormalizedCylinderVelocity (r i) (T i) e) :
-    ∀ᶠ i in l, ∃ C, GraphStage (r i) (T i) α (τ i) E C := by
-  obtain ⟨e, he, hw⟩ := windowGraph E hE
-  filter_upwards [hT, hV e he] with i hi hVi
-  obtain ⟨C, hCT, hCτ, hCG, hW, hX, hH, hEnds⟩ :=
-    hw _ _ _ _ hi.1 hi.2 hVi
-  have hweak (y : ℝ) (hy : y ∈ C.heights.withEnds) := weakTestsAtHeight hCG (by simpa [hCT, hCτ] using hi.1)
-    (by simpa [hCT, hCτ] using hi.2) hy
-  have hW' : FixedCylinderWindows (r i) C α :=
-    ⟨hW.1, fun y hy u hu => (hW.2.1 y hy u hu).trans hEα,
-      fun y hy u hu => (hW.2.2.1 y hy u hu).trans hEα, hW.2.2.2⟩
-  exact ⟨C, hCT, hCτ, ⟨by rw [hCτ]; exact hτ i, hCG, hW', hweak⟩, hX, hH, hW, hEnds⟩
 
 private theorem selectEventually {ι β : Type} [Nonempty β] {l : Filter ι} {P : ι → β → Prop}
     (h : ∀ᶠ i in l, ∃ b, P i b) :
@@ -621,7 +615,7 @@ private theorem graphVelocity {ι : Type} {l : Filter ι}
     simpa [mul_comm] using hh
   filter_upwards [hG, hi.1 _ hb, hi.2 _ hb] with i hg hratio hder
   obtain ⟨hCT, hgraph⟩ := hg
-  have hv := velocityBound (r := r i) (T := (C i).trajectory) K b
+  have hv := velocityBound (r := r i) (T := (C i).trajectory) K b hb₂
     (hd (r i) b · hb hb₁) (by
       intro t ht
       obtain ⟨hy, hyw⟩ := (graphCenters hgraph).2 t ht
@@ -632,30 +626,7 @@ private theorem graphVelocity {ι : Type} {l : Filter ι}
       rw [hyw] at hb' hd' hn
       exact ⟨hn, ((div_lt_iff₀ hb'.1).mp hb'.2).le, hd'.le⟩)
   rw [hCT] at hv
-  intro t ht
-  obtain ⟨hn, hf, h⟩ := hv t ht
-  exact ⟨hn, hf, fun u hu =>
-    ⟨(h u hu).1, (h u hu).2.1.trans hb₂, (h u hu).2.2.trans hb₂⟩⟩
-
-private theorem firstVelocity {ι : Type} {l : Filter ι}
-    {r : ι → CylinderReturn} {T : ι → CylinderTrajectory} {τ : ι → ℝ}
-    {α K b₀ e : ℝ} (hα : 0 < α) (hα₀ : α < b₀) (hKe : K * α ≤ e)
-    (hd : ∀ (r : CylinderReturn) (b : ℝ) (w : ℂ), 0 < b → b < b₀ →
-      r.displacement w ≠ 0 → ‖r.displacement w‖ ≤ b * r.radius w →
-      ‖deriv r.displacement w‖ ≤ b →
-      ∀ u ∈ closedBall (0 : ℂ) 100,
-        r.iterate r.k (w + r.displacement w * u) ∈ finiteChart.source ∧
-        ‖normalizedDisplacement r w u - 1‖ ≤ K * b ∧
-        ‖deriv (normalizedDisplacement r w) u‖ ≤ K * b)
-    (hT : ∀ᶠ i in l, StoppedCylinderCurve (r i) α (τ i) (T i) ∧
-      CylinderStopEndpoints (r i) α (τ i) (T i)) :
-    ∀ᶠ i in l, NormalizedCylinderVelocity (r i) (T i) e := by
-  filter_upwards [hT] with i hi
-  have hf := velocityBound (r := r i) (T := T i) K α (hd (r i) α · hα hα₀)
-    (fun t ht => let w := weakTests hi.1 hi.2 ht; ⟨w.2.1, w.2.2.1, w.2.2.2.1⟩)
-  intro t ht
-  obtain ⟨hn, hd, hv⟩ := hf t ht
-  exact ⟨hn, hd, fun u hu => ⟨(hv u hu).1, (hv u hu).2.1.trans hKe, (hv u hu).2.2.trans hKe⟩⟩
+  exact hv
 
 private theorem boundedWindowValues {ι : Type} {l : Filter ι}
     {r : ι → CylinderReturn} {T : ι → CylinderTrajectory} {C : ι → CylinderData}
@@ -895,20 +866,15 @@ private theorem construct {ι : Type} (l : Filter ι) (index : ι → ℕ)
     simpa [mul_comm] using (le_div_iff₀ hK).mp h
   obtain ⟨T, hT, htrack⟩ := htrack l r τ hInput.1 hslow α hα hα₁
   obtain ⟨C₀, h₀⟩ := selectEventually (P := fun i C =>
-      C.trajectory = T i ∧ C.τ = τ i ∧ StoppedWindowBounds (r i) C β) (by
-    filter_upwards [hT, firstVelocity hα hα₂ hα₃ hd hT] with i ht hvel
-    obtain ⟨C, hCT, hCτ, hg, hw, _, _, _⟩ := hwin _ _ _ _ ht.1 ht.2 hvel
-    refine ⟨C, hCT, hCτ, by rw [hCτ]; exact (hτ i).1, hg, hw, fun y hy => ?_⟩
-    obtain ⟨hr, hd, hl⟩ := weakTestsAtHeight hg (by simpa [hCT, hCτ] using ht.1)
-      (by simpa [hCT, hCτ] using ht.2) hy
-    have hr' : 0 ≤ (r i).radius (C.center y) := by
-      by_contra! hh
-      exact (not_lt_of_ge ((norm_nonneg _).trans hr)) (mul_neg_of_pos_of_neg hα hh)
-    exact ⟨hr.trans (mul_le_mul_of_nonneg_right hαβ hr'), hd.trans hαβ, hl⟩)
-  -- Improvements in the moving charts depend only on the physical centers.
-  -- They therefore give velocity bounds on the same stopped time interval.
-  have hv' := graphVelocity (h₀.mono fun i h => ⟨h.1, h.2.2.2.1⟩)
-    (himp C₀ (hslow.1.congr' (h₀.mono fun _ h => h.2.1.symm)) (h₀.mono fun _ h => h.2.2)).2.2.2
+      GraphStage (r i) (T i) β (τ i) β C) (by
+    filter_upwards [hT] with i ht
+    have hvel := velocityBound (r := r i) (T := T i) K α hα₃ (hd (r i) α · hα hα₂)
+      (fun t ht' => let w := weakTests ht.1 ht.2 ht'; ⟨w.2.1, w.2.2.1, w.2.2.2.1⟩)
+    obtain ⟨C, hC⟩ := hwin _ _ _ _ ht.1 ht.2 hvel
+    exact ⟨C, hC β hαβ le_rfl⟩)
+  have hv' := graphVelocity (h₀.mono fun _ h => ⟨h.trajectory, h.stopped.2.1⟩)
+    (himp C₀ (hslow.1.congr' (h₀.mono fun _ h => h.tolerance.symm))
+      (h₀.mono fun _ h => h.stopped)).2.2.2
   let E (n : ℕ) := min (min α (1 / 4)) (1 / ((n : ℝ) + 1))
   have hE (n) : 0 < E n ∧ E n ≤ α ∧ E n ≤ 1 / 4 :=
     ⟨lt_min (lt_min hα (by norm_num)) (by positivity),
@@ -920,19 +886,17 @@ private theorem construct {ι : Type} (l : Filter ι) (index : ι → ℕ)
       (tendsto_const_nhds.min tendsto_one_div_add_atTop_nhds_zero_nat :
         Tendsto (fun n : ℕ => min (min α (1 / 4)) (1 / ((n : ℝ) + 1))) atTop
           (𝓝 (min (min α (1 / 4)) 0)))
-  have hmake (n : ℕ) := graphAtError (hE n).1 (hE n).2.1 (fun i => (hτ i).1) hT hv'
-  obtain ⟨j, hj, hg⟩ := existsDiagonal hi hmake
-  obtain ⟨C₁, h₁⟩ := selectEventually hg
-  have h₁β : ∀ᶠ i in l, StoppedWindowBounds (r i) (C₁ i) β := by
-    filter_upwards [h₁] with i h
-    obtain ⟨hp, hg, hW, hs⟩ := h.stopped
-    refine ⟨hp, hg, ⟨hW.1, fun y hy u hu => (hW.2.1 y hy u hu).trans hαβ,
-      fun y hy u hu => (hW.2.2.1 y hy u hu).trans hαβ, hW.2.2.2⟩, fun y hy => ?_⟩
-    obtain ⟨hr, hd, hl⟩ := hs y hy
-    have hr' : 0 ≤ (r i).radius ((C₁ i).center y) := by
-      by_contra! hh
-      exact (not_lt_of_ge ((norm_nonneg _).trans hr)) (mul_neg_of_pos_of_neg hα hh)
-    exact ⟨hr.trans (mul_le_mul_of_nonneg_right hαβ hr'), hd.trans hαβ, hl⟩
+  choose d hd' hw using fun n => windowGraph (E n) (hE n).1
+  obtain ⟨j, hj, hvel⟩ := existsDiagonal hi
+    (P := fun i n => NormalizedCylinderVelocity (r i) (T i) (d n))
+    (fun n => hv' (d n) (hd' n))
+  obtain ⟨C₁, hboth⟩ := selectEventually (P := fun i C =>
+      ∀ γ : ℝ, α ≤ γ → GraphStage (r i) (T i) γ (τ i) (E (j i)) C) (by
+    filter_upwards [hT, hvel] with i ht hv
+    obtain ⟨C, hC⟩ := hw (j i) _ _ _ _ ht.1 ht.2 hv
+    exact ⟨C, fun γ hγ => hC γ hγ ((hE (j i)).2.1.trans hγ)⟩)
+  have h₁ := hboth.mono fun _ h => h α le_rfl
+  have h₁β := hboth.mono fun _ h => (h β hαβ).stopped
   have hτlim : Tendsto (fun i => (C₁ i).τ) l (𝓝 0) :=
     hslow.1.congr' (h₁.mono fun _ h => h.tolerance.symm)
   obtain ⟨⟨δ, hδ, hmargin⟩, hF, hG, hImp⟩ := himp C₁ hτlim h₁β

@@ -440,9 +440,15 @@ theorem historyEntryWitness_conditional :
   intro d f u h α hp hα hα₀
   exact (positive hp).1 α hα hα₀
 
+open private paired_scale_tests from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrSmall
+open private no_positive_on_ball from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+
 /-- Corollary 15.1. The final width is comparable to the target scale and
 there is a strong inverse witness at the actual history length. -/
 theorem historyEntryWitness : TrEntrySpec.historyEntryWitness_type :=
-  HistoryEntry.conditionalEntry (Or.inr rescaledFiberPuncture) smallerTerminalScale
+  by
+    obtain ⟨puncture, small⟩ :=
+      paired_scale_tests (no_positive_on_ball termNoidentity)
+    exact HistoryEntry.conditionalEntry (Or.inr puncture) small
 
 end YeChenII

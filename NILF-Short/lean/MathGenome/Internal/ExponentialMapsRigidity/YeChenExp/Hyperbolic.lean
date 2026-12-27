@@ -1,5 +1,6 @@
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.Hyperbolic
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MetricLaws
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExpLaws
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.ContDiff
 import Mathlib.Analysis.Complex.CoveringMap
 import Mathlib.Topology.Instances.ENNReal.Lemmas
@@ -432,6 +433,35 @@ private theorem leftHalfPlane_hyperbolic (h : ℝ) {z : ℂ} (hz : z.re < h) :
   obtain ⟨_, hp, h0, _⟩ := normalized_riemann_pair hr
   exact ⟨ho, _, plane_cover_of_pair hp, h0⟩
 
+private theorem preimage_density {U V : Set ℂ} {p : ℂ → ℂ} {z : ℂ}
+    (hp : PlaneHolomorphicCover univ U p) (hV : IsOpen V) (hVU : V ⊆ U)
+    (hz : p z ∈ V) (hh : IsHyperbolicComponent (p ⁻¹' V) z) :
+    hyperbolicDensity V (p z) * ‖deriv p z‖ = hyperbolicDensity (p ⁻¹' V) z := by
+  let B := connectedComponentIn V (p z)
+  have hB : IsOpen B := hV.connectedComponentIn
+  have hcB : IsConnected B := isConnected_connectedComponentIn_iff.mpr hz
+  have hsub : B ⊆ V := connectedComponentIn_subset V _
+  have hx : z ∈ p ⁻¹' V := hz
+  have he : connectedComponentIn (p ⁻¹' B) z = connectedComponentIn (p ⁻¹' V) z := by
+    refine Subset.antisymm (connectedComponentIn_mono z (preimage_mono hsub)) ?_
+    refine isPreconnected_connectedComponentIn.subset_connectedComponentIn
+      (mem_connectedComponentIn hx) ?_
+    have hc : ContinuousOn p (p ⁻¹' V) := fun y _ =>
+      ((plane_cover_holomorphic hp).2 y (mem_univ y)).continuousAt.continuousWithinAt
+    intro y hy
+    exact connectedComponentIn_mono (p z) (image_preimage_subset p V)
+      (hc.image_connectedComponentIn_subset hx (mem_image_of_mem p hy))
+  have hcov := Cover.holomorphic_cover_component Cover.plane_atlas Cover.plane_atlas
+    hp hB hcB (hsub.trans hVU) (mem_univ z) (mem_connectedComponentIn hz)
+  rw [univ_inter, he] at hcov
+  exact hyperbolicDensity_pullback_cover hV hh hcov
+
+private theorem full_exp_cover :
+    PlaneHolomorphicCover univ ({0}ᶜ : Set ℂ) Complex.exp := by
+  have he : YeChenExp.f 1 = Complex.exp := funext fun z => one_mul (Complex.exp z)
+  rw [← he]
+  exact (f_universal_cover one_ne_zero).1
+
 theorem hyperbolicDensity_puncturedDisk : hyperbolicDensity_puncturedDisk_type := by
   intro R z hz hzR
   let V : Set ℂ := {w | 0 < ‖w‖ ∧ ‖w‖ < R}
@@ -439,52 +469,23 @@ theorem hyperbolicDensity_puncturedDisk : hyperbolicDensity_puncturedDisk_type :
   have hR : 0 < R := hz.trans hzR
   have hoV : IsOpen V := (isOpen_lt continuous_const continuous_norm).inter
     (isOpen_lt continuous_norm continuous_const)
-  have hoH : IsOpen H := isOpen_lt Complex.continuous_re continuous_const
   have he : Complex.exp ⁻¹' V = H := by
     ext w
     change (0 < ‖w.exp‖ ∧ ‖w.exp‖ < R) ↔ w.re < Real.log R
     rw [Complex.norm_exp, ← Real.exp_log hR, Real.exp_lt_exp]
     simp [Real.exp_pos]
-  have hh (w : ℂ) (hw : w ∈ V) : w.log ∈ H := by
-    change w.log.re < Real.log R
+  have hzH : z.log ∈ H := by
+    change z.log.re < Real.log R
     rw [Complex.log_re]
-    exact Real.strictMonoOn_log hw.1 hR hw.2
-  have hzH := hh z ⟨hz, hzR⟩
-  have hm : MapsTo Complex.exp H V := by
-    rw [← he]
-    exact fun _ hw => hw
-  have hsurj : Function.Surjective (hm.restrict Complex.exp H V) := by
-    intro w
-    exact ⟨⟨w.val.log, hh _ w.property⟩,
-      Subtype.ext (Complex.exp_log (norm_pos_iff.mp w.property.1))⟩
-  have htop : IsCoveringMap (hm.restrict Complex.exp H V) := by
-    subst H
-    let M : IsCoveringMapOn Complex.exp V :=
-      Complex.isCoveringMapOn_exp.mono (fun w hw => by simpa using norm_pos_iff.mp hw.1)
-    obtain he' := M.isCoveringMap_restrictPreimage
-    revert hm hsurj hoH hzH hh
-    rw [← he]
-    intros
-    exact he'
-  have hp : PlaneHolomorphicCover H V Complex.exp :=
-    Cover.plane_cover_of_noncritical hoV
-      ⟨⟨hoH, fun w _ => Complex.differentiable_exp w⟩,
-        fun w _ => by rw [Complex.deriv_exp]; exact Complex.exp_ne_zero w⟩ hm hsurj htop
-  have hHc : IsConnected H := (convex_halfSpace_lt Complex.reLm.isLinear _).isConnected
-    ⟨z.log, hzH⟩
-  have hVc : IsConnected V := by
-    have himage : Complex.exp '' H = V :=
-      subset_antisymm (image_subset_iff.mpr hm) fun w hw => by
-        obtain ⟨u, hu⟩ := hsurj ⟨w, hw⟩
-        exact ⟨u.val, u.property, congrArg Subtype.val hu⟩
-    exact himage ▸ hHc.image _ Complex.continuous_exp.continuousOn
+    exact Real.strictMonoOn_log hz hR hzR
   have hzexp : z.log.exp = z := Complex.exp_log (norm_pos_iff.mp hz)
-  have hpc : PlaneHolomorphicCover (connectedComponentIn H z.log)
-      (connectedComponentIn V z.log.exp) Complex.exp := by
-    rw [hHc.2.connectedComponentIn hzH, hVc.2.connectedComponentIn (hm hzH)]
-    exact hp
-  have hd := hyperbolicDensity_pullback_cover hoV (leftHalfPlane_hyperbolic _ hzH) hpc
-  rw [Complex.deriv_exp, hzexp] at hd
+  have hsub : V ⊆ ({0}ᶜ : Set ℂ) := fun _ hw => norm_pos_iff.mp hw.1
+  have heV : z.log.exp ∈ V := by rw [hzexp]; exact ⟨hz, hzR⟩
+  have hh : IsHyperbolicComponent (Complex.exp ⁻¹' V) z.log := by
+    rw [he]
+    exact leftHalfPlane_hyperbolic _ hzH
+  have hd := preimage_density full_exp_cover hoV hsub heV hh
+  rw [Complex.deriv_exp, hzexp, he] at hd
   have hHρ := (hyperbolicDensity_halfPlane (Real.log R)).1 z.log hzH
   have hl : Real.log R - z.log.re = Real.log (R / ‖z‖) := by
     rw [Complex.log_re, Real.log_div hR.ne' hz.ne']

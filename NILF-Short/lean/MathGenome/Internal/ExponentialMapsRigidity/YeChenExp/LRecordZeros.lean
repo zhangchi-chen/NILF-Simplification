@@ -129,57 +129,22 @@ private theorem compact_norm_lower {K : Set ℂ} {f : ℂ → ℂ} (hK : IsCompa
   obtain ⟨x, hx, hmin⟩ := hK.exists_isMinOn h hf.norm
   exact ⟨‖f x‖, norm_pos_iff.mpr (hne x hx), fun z hz => hmin hz⟩
 
-private def cancelledQuotient (f B : ℂ → ℂ) (z : ℂ) : ℂ :=
-  if f z = 0 then deriv B z / deriv f z else B z / f z
-
-private theorem differentiableAt_cancelledQuotient {f B : ℂ → ℂ} {z : ℂ}
-    (hf : AnalyticAt ℂ f z) (hB : AnalyticAt ℂ B z)
-    (hzero : f z = 0 → B z = 0 ∧ deriv f z ≠ 0) :
-    DifferentiableAt ℂ (cancelledQuotient f B) z := by
-  by_cases hz : f z = 0
-  · obtain ⟨hBz, hfz⟩ := hzero hz
-    -- The divided differences are differentiable near the common zero.
-    have hlocal : ∃ W : Set ℂ, IsOpen W ∧ z ∈ W ∧
-        DifferentiableOn ℂ f W ∧ DifferentiableOn ℂ B W := by
-      obtain ⟨W, hW, hzW, hdiff⟩ := _root_.eventually_nhds_iff.mp
-        (hf.eventually_analyticAt.and hB.eventually_analyticAt)
-      exact ⟨W, hzW, hdiff, fun w hw => (hW w hw).1.differentiableAt.differentiableWithinAt,
-        fun w hw => (hW w hw).2.differentiableAt.differentiableWithinAt⟩
-    obtain ⟨W, hW, hzW, hfW, hBW⟩ := hlocal
-    have hWn := hW.mem_nhds hzW
-    have hf' := ((Complex.differentiableOn_dslope hWn).2 hfW).differentiableAt hWn
-    have hB' := ((Complex.differentiableOn_dslope hWn).2 hBW).differentiableAt hWn
-    have hfn : ∀ᶠ w in 𝓝 z, dslope f z w ≠ 0 :=
-      hf'.continuousAt.eventually_ne (by simpa [dslope_same] using hfz)
-    refine (hB'.div hf' (by simpa [dslope_same] using hfz)).congr_of_eventuallyEq ?_
-    filter_upwards [hfn] with w hw
-    by_cases he : w = z
-    · subst w
-      simp [cancelledQuotient, hz, dslope_same]
-    · have hwf : f w ≠ 0 := by
-        intro H
-        exact hw (by simp [dslope_of_ne f he, slope, hz, H])
-      change cancelledQuotient f B w = dslope B z w / dslope f z w
-      simp only [cancelledQuotient, ite_eq_right hwf, dslope_of_ne _ he, slope, hz, hBz,
-        vsub_eq_sub, sub_zero, smul_eq_mul]
-      field_simp [sub_ne_zero.mpr he, hwf]
-  · refine (hB.differentiableAt.div hf.differentiableAt hz).congr_of_eventuallyEq ?_
-    filter_upwards [hf.continuousAt.eventually_ne hz] with w hw
-    simp [cancelledQuotient, hw]
-
-private theorem recordZeroControl_on_disk {F : Filter (ℕ × ℕ)} [F.NeBot]
+private theorem identity_on_disk {F : Filter (ℕ × ℕ)} [F.NeBot]
     {s R : ℝ} {G A : (ℕ × ℕ) → ℂ → ℂ} {g : ℂ → ℂ}
+    {v : ℕ × ℕ → ℂ}
     (hs : 0 < s) (hsR : s ≤ R)
     (hg : D12Complex.HolomorphicOn (ball 0 R) g) (hg0 : g 0 = 0)
-    (hne : ¬ EqOn g id (ball 0 R))
     (hG : CompactConvergesOn F (fun _ => ball 0 R) (ball 0 R) G g)
     (hA : CompactConvergesOn F (fun _ => ball 0 s) (ball 0 s) A id)
     (hAh : ∀ p, Differentiable ℂ (A p))
     (hGh : ∀ᶠ p in F, D12Complex.HolomorphicOn (ball 0 R) (G p))
     (hcomm : ∀ᶠ p in F, EqOn (A p ∘ G p) (G p ∘ A p) (ball 0 s))
-    (hsimple : ∀ᶠ p in F, ∀ z ∈ ball 0 R, G p z = z → deriv (G p) z ≠ 1) :
-    RecordZeroControl F s G A g := by
+    (hsimple : ∀ᶠ p in F, ∀ z ∈ ball 0 R, G p z = z → deriv (G p) z ≠ 1)
+    (hv : Tendsto v F (𝓝 0))
+    (hmark : ∀ᶠ p in F, ‖G p 0‖ < ‖v p‖ ∧ A p (v p) = 0) :
+    EqOn g id (ball 0 R) := by
   classical
+  by_contra hne
   let f : ℂ → ℂ := fun z => g z - z
   let fG (p : ℕ × ℕ) (z : ℂ) := G p z - z
   let B (p : ℕ × ℕ) (z : ℂ) := A p z - z
@@ -188,22 +153,11 @@ private theorem recordZeroControl_on_disk {F : Filter (ℕ × ℕ)} [F.NeBot]
   have hfa : AnalyticOnNhd ℂ f (ball 0 R) :=
     (show DifferentiableOn ℂ f (ball 0 R) from fun z hz =>
       ((hg.2 z hz).sub differentiableAt_id).differentiableWithinAt).analyticOnNhd isOpen_ball
-  have hnotop : analyticOrderAt f 0 ≠ ⊤ := by
-    intro H
-    apply hne
-    have hEq := hfa.eqOn_of_preconnected_of_eventuallyEq
-      (analyticOnNhd_const (v := (0 : ℂ))) isPreconnected_ball h0R (analyticOrderAt_eq_top.mp H)
-    exact fun z hz => sub_eq_zero.mp (hEq hz)
-  have hnz : analyticOrderAt f 0 ≠ 0 :=
-    (hfa 0 h0R).analyticOrderAt_ne_zero.mpr (sub_eq_zero.mpr hg0)
-  let N : ℕ := analyticOrderNatAt f 0
-  have hN : 0 < N := by
-    by_contra! H
-    have he : N = 0 := Nat.eq_zero_of_le_zero H
-    exact hnz (by rw [← Nat.cast_analyticOrderNatAt hnotop, show analyticOrderNatAt f 0 = 0 from he]; rfl)
   have hnear : ∀ᶠ z : ℂ in 𝓝[≠] 0, g z ≠ z := by
     rcases (hfa 0 h0R).eventually_eq_or_eventually_ne (analyticAt_const (v := (0 : ℂ))) with H | H
-    · exact (hnotop (analyticOrderAt_eq_top.mpr H)).elim
+    · have hEq := hfa.eqOn_of_preconnected_of_eventuallyEq
+        (analyticOnNhd_const (v := (0 : ℂ))) isPreconnected_ball h0R H
+      exact (hne (fun z hz => sub_eq_zero.mp (hEq hz))).elim
     · exact H.mono fun z hz => sub_ne_zero.mp hz
   obtain ⟨δ, hδ, hisol⟩ := Metric.mem_nhds_iff.mp (eventually_nhdsWithin_iff.mp hnear)
   let t := min δ s / 2
@@ -219,200 +173,244 @@ private theorem recordZeroControl_on_disk {F : Filter (ℕ × ℕ)} [F.NeBot]
     exact (hisol (closedBall_subset_ball htδ hz) (by simpa using hn)) H
   have hfc : ContinuousOn f (closedBall 0 t) :=
     fun z hz => ((hg.2 z (hctR hz)).sub differentiableAt_id).continuousAt.continuousWithinAt
-  obtain ⟨b, hb, hbnd⟩ := compact_norm_lower (isCompact_sphere (0 : ℂ) t)
-    (hfc.mono sphere_subset_closedBall) (fun z hz => by
-      intro hz0
-      have := (hist z (sphere_subset_closedBall hz)).mp (sub_eq_zero.mp hz0)
+  let K := closedBall (0 : ℂ) t \ ball 0 (t / 2)
+  have hK : IsCompact K := (isCompact_closedBall _ _).diff isOpen_ball
+  obtain ⟨b, hb, hbnd⟩ := compact_norm_lower hK (hfc.mono sdiff_subset)
+    (fun z hz he => hz.2 (by
+      have hez := (hist z hz.1).mp (sub_eq_zero.mp he)
       subst z
-      exact ht.ne' ((dist_self (0 : ℂ)).symm.trans (mem_sphere.mp hz)).symm)
-  have hUG := (hG (isCompact_closedBall (0 : ℂ) t) hctR).2
-  have hUA := (hA (isCompact_closedBall (0 : ℂ) t) hctS).2
-  have hGh' : ∀ᶠ p in F, D12Complex.HolomorphicOn (ball 0 R) (fG p) :=
-    hGh.mono fun p hp => ⟨isOpen_ball, fun z hz => (hp.2 z hz).sub differentiableAt_id⟩
-  have hdiff : ∀ᶠ p in F, ∀ z ∈ sphere 0 t, ‖fG p z - f z‖ < b / 2 := by
-    filter_upwards [uniform_norm_sub hUG (half_pos hb)] with p hp z hz
-    simpa [fG, f, sub_sub_sub_cancel_right] using hp z (sphere_subset_closedBall hz)
-  have hbound : ∀ᶠ p in F, ∀ z ∈ sphere 0 t, b / 2 ≤ ‖fG p z‖ := by
-    filter_upwards [hdiff] with p hp z hz
-    have htri : ‖f z‖ ≤ ‖f z - fG p z‖ + ‖fG p z‖ := by
-      simpa only [sub_zero] using norm_sub_le_norm_sub_add_norm_sub (f z) (fG p z) 0
-    have htri' : ‖f z‖ ≤ ‖fG p z - f z‖ + ‖fG p z‖ :=
-      (norm_sub_rev (fG p z) (f z)).symm ▸ htri
-    linarith [hp z hz, hbnd z hz]
-  let IsZeros (p : ℕ × ℕ) (Z : Finset ℂ) : Prop :=
-    Z.card = N ∧ ∀ z, z ∈ Z ↔ z ∈ ball 0 t ∧ G p z = z
-  have hex : ∀ᶠ p in F, ∃ Z, IsZeros p Z := by
-    filter_upwards [hdiff, hGh', hGh, hsimple] with p hp hph hpG hps
+      exact mem_ball_self (half_pos ht)))
+  have hsph : sphere (0 : ℂ) t ⊆ K := by
+    intro z hz
+    refine ⟨sphere_subset_closedBall hz, fun h => ?_⟩
+    linarith only [mem_sphere.mp hz, mem_ball.mp h, ht]
+  let N := analyticOrderNatAt f 0
+  have count (P : ℂ → ℂ) (hP : D12Complex.HolomorphicOn (ball 0 R) P)
+      (hbd : ∀ z ∈ sphere 0 t, ‖P z - f z‖ < b) :
+      0 < N ∧ ∃ Z : Finset ℂ, (∀ z, z ∈ Z ↔ z ∈ ball 0 t ∧ P z = 0) ∧
+        (∀ z ∈ Z, 0 < analyticOrderNatAt P z) ∧
+        (∑ z ∈ Z, analyticOrderNatAt P z) = N := by
     have hfh : D12Complex.HolomorphicOn (ball 0 R) f :=
       ⟨isOpen_ball, fun z hz => (hg.2 z hz).sub differentiableAt_id⟩
-    obtain ⟨_, S, T, hS, hT, hsum⟩ :=
-      D12Complex.Rouche.circle (ball 0 R) 0 t f (fG p) ht hfh hph hctR
-        (fun z hz => (hp z hz).trans_le ((half_le_self hb.le).trans (hbnd z hz)))
+    obtain ⟨hord, S, Z, hS, hZ, hsum⟩ :=
+      D12Complex.Rouche.circle (ball 0 R) 0 t f P ht hfh hP hctR
+        (fun z hz => (hbd z hz).trans_le (hbnd z (hsph hz)))
     have hS' : S = {0} := by
       ext z
       rw [hS, Finset.mem_singleton]
       exact ⟨fun ⟨hz, he⟩ => (hist z (ball_subset_closedBall hz)).mp (sub_eq_zero.mp he),
         fun hz => hz.symm ▸ ⟨mem_ball_self ht, sub_eq_zero.mpr hg0⟩⟩
-    have hT' (z : ℂ) : z ∈ T ↔ z ∈ ball 0 t ∧ G p z = z := by
-      simp only [hT, fG, sub_eq_zero]
-    have horder (z : ℂ) (hz : z ∈ T) : analyticOrderNatAt (fG p) z = 1 := by
-      obtain ⟨hz', he⟩ := (hT' z).mp hz
-      have hzR := hctR (ball_subset_closedBall hz')
-      have hd : AnalyticAt ℂ (fG p) z := (show DifferentiableOn ℂ (fG p) (ball 0 R) from
-        fun w hw => (hph.2 w hw).differentiableWithinAt).analyticOnNhd isOpen_ball z hzR
-      have hGdiff := hpG.2 z hzR
-      have hder : deriv (fG p) z ≠ 0 := by
-        rw [show deriv (fG p) z = deriv (G p) z - 1 from
-          (hGdiff.hasDerivAt.sub (hasDerivAt_id z)).deriv]
-        exact sub_ne_zero.mpr (hps z hzR he)
-      have ho := hd.analyticOrderAt_eq_one_of_zero_deriv_ne_zero
-        (sub_eq_zero.mpr he) hder
-      simp [analyticOrderNatAt, ho]
-    refine ⟨T, ?_, hT'⟩
-    rw [hS', Finset.sum_singleton, Finset.sum_congr rfl horder, Finset.sum_const, smul_eq_mul,
-      mul_one] at hsum
-    exact hsum.symm
-  let Z (p : ℕ × ℕ) : Finset ℂ := if h : ∃ Z, IsZeros p Z then h.choose else ∅
-  have hZ : ∀ᶠ p in F, IsZeros p (Z p) :=
-    hex.mono fun p hp => by simp only [Z, dite_eq_left hp]; exact hp.choose_spec
-  have hshrink (ε : ℝ) (hε : 0 < ε) : ∀ᶠ p in F, ∀ z ∈ Z p, ‖z‖ < ε := by
-    let K := closedBall (0 : ℂ) t \ ball 0 ε
-    have hK : IsCompact K := isCompact_closedBall _ _ |>.diff isOpen_ball
-    obtain ⟨b', hb', hbnd'⟩ := compact_norm_lower hK (hfc.mono sdiff_subset)
-      (fun z hz he => hz.2 (by
-        have hez := (hist z hz.1).mp (sub_eq_zero.mp he)
-        subst z
-        exact mem_ball_self hε))
-    filter_upwards [hZ, uniform_norm_sub hUG hb'] with p hp hpu z hz
-    obtain ⟨hzt, hfix⟩ := (hp.2 z).mp hz
-    by_contra! hge
-    have hzK : z ∈ K := ⟨ball_subset_closedBall hzt, by simpa [mem_ball_zero_iff] using hge⟩
-    have H := hpu z hzK.1
-    have He : G p z - g z = -f z := by rw [hfix]; simp [f]
-    rw [He, norm_neg] at H
-    exact (not_lt_of_ge (hbnd' z hzK)) H
+    rw [hS', Finset.sum_singleton] at hsum
+    refine ⟨?_, Z, hZ, ?_, hsum.symm⟩
+    · exact (D12Complex.LocalZeroFactorization.finiteOrder_zero_iff
+        f 0 N (hord 0 (mem_ball_self ht)).1).mp (sub_eq_zero.mpr hg0)
+    · intro z hz
+      obtain ⟨hin, he⟩ := (hZ z).mp hz
+      exact (D12Complex.LocalZeroFactorization.finiteOrder_zero_iff
+        P z (analyticOrderNatAt P z) (hord z hin).2).mp he
+  have hUG := (hG (isCompact_closedBall (0 : ℂ) t) hctR).2
+  have hUA := (hA (isCompact_closedBall (0 : ℂ) t) hctS).2
   have hAloc : TendstoLocallyUniformlyOn A id F (ball (0 : ℂ) s) :=
     (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).2
       (fun K hKs hK => (hA hK hKs).2)
   have hAd := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).1
     (hAloc.deriv (Eventually.of_forall fun p => (hAh p).differentiableOn) isOpen_ball)
     (closedBall 0 t) hctS (isCompact_closedBall 0 t)
-  have hfixes : ∀ᶠ p in F, ∀ z ∈ Z p, A p z = z := by
-    let ε : ℝ := 1 / (N : ℝ)
-    have hε : 0 < ε := by dsimp [ε]; positivity
-    filter_upwards [hZ, hcomm, hshrink (t / 2) (half_pos ht),
-      uniform_norm_sub hUA (half_pos ht), uniform_norm_sub hAd hε] with p hp hpc hpz hpa hpd
-    apply smallDisplacement_fixes_finset hp.1 hN
-    · intro z hz
-      obtain ⟨hz', hfz⟩ := (hp.2 z).mp hz
-      apply (hp.2 (A p z)).mpr
-      refine ⟨?_, ?_⟩
-      · have Hd := hpa z (ball_subset_closedBall hz')
-        have Hz := hpz z hz
-        rw [mem_ball_zero_iff]
-        simpa only [sub_add_cancel] using
-          (norm_add_le (A p z - z) z).trans_lt (by simpa using add_lt_add Hd Hz)
-      · simpa only [Function.comp_apply, hfz] using (hpc (hctS (ball_subset_closedBall hz'))).symm
-    · intro x hx y hy
-      have hxd := ball_subset_closedBall ((hp.2 x).mp hx).1
-      have hyd := ball_subset_closedBall ((hp.2 y).mp hy).1
-      exact (convex_closedBall (0 : ℂ) t).norm_image_sub_le_of_norm_deriv_le
-        (f := B p) (fun w _ => (hAh p w).sub differentiableAt_id)
-        (fun w hw => by
-          have H := hpd w hw
-          rw [show deriv (B p) w = deriv (A p) w - 1 from
-            ((hAh p w).hasDerivAt.sub (hasDerivAt_id w)).deriv]
-          simpa only [Function.comp_apply, deriv_id'] using H.le) hxd hyd
-  let H (p : ℕ × ℕ) := cancelledQuotient (fG p) (B p)
-  have hH : ∀ᶠ p in F, (∀ z ∈ Z p, deriv (G p) z ≠ 1 ∧ A p z = z) ∧
-      (∀ z ∈ closedBall (0 : ℂ) t, DifferentiableAt ℂ (H p) z) ∧
-      (∀ z ∈ closedBall (0 : ℂ) t, H p z * fG p z = B p z) := by
-    filter_upwards [hZ, hsimple, hfixes, hbound, hGh, hGh'] with p hp hps hpf hpb hph hph'
-    have hroot (z : ℂ) (hz : z ∈ closedBall 0 t) (he : fG p z = 0) : z ∈ Z p := by
-      apply (hp.2 z).mpr
-      refine ⟨?_, sub_eq_zero.mp he⟩
-      rw [mem_ball, ← not_le]
-      intro hn
-      have hzs : z ∈ sphere (0 : ℂ) t := mem_sphere.mpr (le_antisymm (mem_closedBall.mp hz) hn)
-      have := hpb z hzs
-      rw [he, norm_zero] at this
-      linarith
-    have hvan (z : ℂ) (hz : z ∈ closedBall 0 t) (he : fG p z = 0) : B p z = 0 :=
-      sub_eq_zero.mpr (hpf z (hroot z hz he))
-    refine ⟨fun z hz => ⟨hps z (hctR (ball_subset_closedBall ((hp.2 z).mp hz).1))
-      ((hp.2 z).mp hz).2, hpf z hz⟩, ?_, ?_⟩
-    · intro z hz
-      apply differentiableAt_cancelledQuotient
-        ((show DifferentiableOn ℂ (fG p) (ball 0 R) from
-          fun w hw => (hph'.2 w hw).differentiableWithinAt).analyticOnNhd isOpen_ball z (hctR hz))
-        ((show Differentiable ℂ (B p) from (hAh p).sub differentiable_id).analyticAt z)
-      intro he
-      refine ⟨hvan z hz he, ?_⟩
+  let ε : ℝ := 1 / ((N : ℝ) + 2)
+  have hε : 0 < ε := by unfold ε; positivity
+  have hεa : ε ≤ 1 / 2 :=
+    one_div_le_one_div_of_le (by norm_num) (le_add_of_nonneg_left (Nat.cast_nonneg N))
+  suffices bad : ∀ᶠ _p in F, False from bad.exists.choose_spec
+  filter_upwards [hGh, hsimple, hcomm, hmark, hv.eventually (closedBall_mem_nhds _ ht),
+    uniform_norm_sub hUG (half_pos hb),
+    uniform_norm_sub hUA (show 0 < min (t / 2) (b / 4) by positivity),
+    uniform_norm_sub hAd hε] with p hpG hps hpc hm hpv huG huA hpd
+  have hph : D12Complex.HolomorphicOn (ball 0 R) (fG p) :=
+    ⟨isOpen_ball, fun z hz => (hpG.2 z hz).sub differentiableAt_id⟩
+  have herr (z : ℂ) (hz : z ∈ closedBall 0 t) : ‖fG p z - f z‖ < b / 2 := by
+    simpa only [fG, f, sub_sub_sub_cancel_right] using huG z hz
+  obtain ⟨hN, T, hT, _, hsum⟩ := count (fG p) hph
+    (fun z hz => (herr z (sphere_subset_closedBall hz)).trans (half_lt_self hb))
+  have hT' (z : ℂ) : z ∈ T ↔ z ∈ ball 0 t ∧ G p z = z := by
+    simp only [hT, fG, sub_eq_zero]
+  have horder (z : ℂ) (hz : z ∈ T) : analyticOrderNatAt (fG p) z = 1 := by
+    obtain ⟨hz', he⟩ := (hT' z).mp hz
+    have hzR := hctR (ball_subset_closedBall hz')
+    have hd : AnalyticAt ℂ (fG p) z := (show DifferentiableOn ℂ (fG p) (ball 0 R) from
+      fun w hw => (hph.2 w hw).differentiableWithinAt).analyticOnNhd isOpen_ball z hzR
+    have hGdiff := hpG.2 z hzR
+    have hder : deriv (fG p) z ≠ 0 := by
       rw [show deriv (fG p) z = deriv (G p) z - 1 from
-        ((hph.2 z (hctR hz)).hasDerivAt.sub (hasDerivAt_id z)).deriv]
-      exact sub_ne_zero.mpr (hps z (hctR hz) (sub_eq_zero.mp he))
+        (hGdiff.hasDerivAt.sub (hasDerivAt_id z)).deriv]
+      exact sub_ne_zero.mpr (hps z hzR he)
+    have ho := hd.analyticOrderAt_eq_one_of_zero_deriv_ne_zero
+      (sub_eq_zero.mpr he) hder
+    simp [analyticOrderNatAt, ho]
+  rw [Finset.sum_congr rfl horder, Finset.sum_const, smul_eq_mul, mul_one] at hsum
+  have hcard : T.card = N := hsum
+  have hinc (x : ℂ) (hx : x ∈ closedBall 0 t) (y : ℂ) (hy : y ∈ closedBall 0 t) :
+      ‖(A p y - y) - (A p x - x)‖ ≤ ε * ‖y - x‖ := by
+    exact (convex_closedBall (0 : ℂ) t).norm_image_sub_le_of_norm_deriv_le
+      (f := B p) (fun w _ => (hAh p w).sub differentiableAt_id)
+      (fun w hw => by
+        have H := hpd w hw
+        rw [show deriv (B p) w = deriv (A p) w - 1 from
+          ((hAh p w).hasDerivAt.sub (hasDerivAt_id w)).deriv]
+        simpa only [Function.comp_apply, deriv_id'] using H.le) hx hy
+  have hfix : ∀ z ∈ T, A p z = z := by
+    apply smallDisplacement_fixes_finset hcard hN
     · intro z hz
-      by_cases he : fG p z = 0
-      · simp [he, hvan z hz he]
-      · simp [H, cancelledQuotient, he]
-  refine ⟨t, N, Z, H, ht, hts, hN, rfl, hist, ?_, hshrink, ?_⟩
-  · filter_upwards [hZ, hH] with p hp hh
-    exact ⟨hp.1, hp.2, hh.1, ⟨isOpen_ball, fun z hz => hh.2.1 z (ball_subset_closedBall hz)⟩,
-      fun z hz => (hh.2.1 z hz).continuousAt.continuousWithinAt, hh.2.2⟩
-  · apply Metric.tendstoUniformlyOn_iff.mpr
-    intro ε hε
-    filter_upwards [hH, hbound, uniform_norm_sub hUA (show 0 < ε / 2 * (b / 2) by positivity)]
-      with p hh hb' hpa z hz
-    have hboundary : ∀ w ∈ frontier (ball (0 : ℂ) t), ‖H p w‖ ≤ ε / 2 := by
-      rw [frontier_ball _ ht.ne']
-      intro w hw
-      have hwc := sphere_subset_closedBall hw
-      have hprod := congrArg norm (hh.2.2 w hwc)
-      rw [norm_mul] at hprod
-      have hle := hb' w hw
-      have Hlt : ‖H p w‖ * ‖fG p w‖ < ε / 2 * (b / 2) := by
-        rw [hprod]
-        exact hpa w hwc
-      nlinarith [mul_le_mul_of_nonneg_left hle (norm_nonneg (H p w))]
-    have hcont : DiffContOnCl ℂ (H p) (ball (0 : ℂ) t) :=
-      ⟨fun w hw => (hh.2.1 w (ball_subset_closedBall hw)).differentiableWithinAt,
-        fun w hw => (hh.2.1 w (closure_ball_subset_closedBall hw)).continuousAt.continuousWithinAt⟩
-    have Hz := Complex.norm_le_of_forall_mem_frontier_norm_le isBounded_ball hcont hboundary
-      (by rwa [closure_ball _ ht.ne'])
-    simpa only [dist_zero_left] using Hz.trans_lt (half_lt_self hε)
+      obtain ⟨hin, he⟩ := (hT' z).mp hz
+      have hz' := ball_subset_closedBall hin
+      have hsmall : z ∈ ball 0 (t / 2) := by
+        by_contra hn
+        have hu := herr z hz'
+        rw [((hT z).mp hz).2, zero_sub, norm_neg] at hu
+        exact (not_lt_of_ge (hbnd z ⟨hz', hn⟩)) (hu.trans (half_lt_self hb))
+      apply (hT' (A p z)).mpr
+      refine ⟨?_, ?_⟩
+      · have hdisp : ‖A p z - z‖ < t / 2 := (huA z hz').trans_le (min_le_left _ _)
+        rw [mem_ball_zero_iff]
+        simpa only [sub_add_cancel, add_halves] using
+          (norm_add_le (A p z - z) z).trans_lt (add_lt_add hdisp (mem_ball_zero_iff.mp hsmall))
+      · simpa only [Function.comp_apply, he] using (hpc (hctS hz')).symm
+    · intro x hx y hy
+      have hεb : ε ≤ 1 / (N : ℝ) :=
+        one_div_le_one_div_of_le (Nat.cast_pos.mpr hN) (le_add_of_nonneg_right (by norm_num))
+      exact (hinc x (ball_subset_closedBall ((hT x).mp hx).1) y
+        (ball_subset_closedBall ((hT y).mp hy).1)).trans
+          (mul_le_mul_of_nonneg_right hεb (norm_nonneg _))
+  have hbase := hinc 0 (mem_closedBall_self ht.le) _ hpv
+  rw [hm.2, zero_sub, sub_zero, sub_zero] at hbase
+  have htri := norm_le_insert' (-(v p)) (A p 0)
+  rw [norm_neg] at htri
+  have hratio : ‖G p 0‖ < 2 * ‖A p 0‖ := by
+    linarith only [hm.1, hbase, htri, mul_le_mul_of_nonneg_right hεa (norm_nonneg (v p))]
+  have hpos : 0 < ‖A p 0‖ := by linarith only [hratio, norm_nonneg (G p 0)]
+  let c := G p 0 / A p 0
+  have hc : ‖c‖ < 2 := by
+    change ‖G p 0 / A p 0‖ < 2
+    rw [norm_div]
+    exact (div_lt_iff₀ hpos).mpr hratio
+  let P := fun z => fG p z - c * B p z
+  have hP : D12Complex.HolomorphicOn (ball 0 R) P :=
+    ⟨isOpen_ball, fun z hz => (hph.2 z hz).sub (((hAh p z).sub differentiableAt_id).const_mul c)⟩
+  have hpert (z : ℂ) (hz : z ∈ sphere 0 t) : ‖P z - f z‖ < b := by
+    have hzc := sphere_subset_closedBall hz
+    have hsmall : ‖B p z‖ < b / 4 := (huA z hzc).trans_le (min_le_right _ _)
+    dsimp only [P]
+    rw [sub_right_comm (fG p z) (c * B p z) (f z)]
+    apply (norm_sub_le _ _).trans_lt
+    rw [norm_mul]
+    linarith only [herr z hzc, hsmall, mul_le_mul_of_nonneg_right hc.le (norm_nonneg (B p z))]
+  obtain ⟨_, W, hW, hord, hcount⟩ := count P hP hpert
+  have hsub : T ⊆ W := by
+    intro z hz
+    obtain ⟨hin, he⟩ := (hT z).mp hz
+    exact (hW z).mpr ⟨hin, by simp only [P, he, B, hfix z hz, sub_self, mul_zero]⟩
+  have h0 : (0 : ℂ) ∈ W := by
+    apply (hW 0).mpr
+    refine ⟨mem_ball_self ht, ?_⟩
+    simp only [P, fG, B, sub_zero, c, div_mul_cancel₀ _ (norm_pos_iff.mp hpos), sub_self]
+  have hlt : T.card < W.card := Finset.card_lt_card
+    ⟨hsub, fun h => (norm_pos_iff.mp hpos) (hfix 0 (h h0))⟩
+  have hle : W.card ≤ ∑ z ∈ W, analyticOrderNatAt P z := by
+    calc
+      _ = ∑ _z ∈ W, (1 : ℕ) := by simp
+      _ ≤ _ := Finset.sum_le_sum fun z hz => hord z hz
+  exact hlt.not_ge (hle.trans_eq (hcount.trans hcard.symm))
 
+open Base LMarkedBranches Scales
 
-/-- The fixed-point and quotient step, conditional on exact closest-return commutation. -/
-theorem closestReturnZeroControl_conditional
-    (commutes : closestReturnCommutes_type) : closestReturnZeroControl_type := by
-  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx V l u
-  dsimp only
-  intro hl hdisp hu
-  obtain ⟨ρ, h, d, R, s, M, g, hs, hsR, hM, hh, hgood, hzero, hg, hG, hD, hA, hcomm⟩ :=
-    commutes hreg hΓ hr hE hα hν m hx V l u hl hdisp hu
-  refine ⟨ρ, h, d, R, s, M, g, hs, hsR, hM, hh, hgood, hzero, hg, hG, hD, hA, hcomm, ?_⟩
-  intro hne
-  have : (freeFilter U).NeBot := U.1.neBot
-  have : (freeFilter V).NeBot := V.1.neBot
-  have : (jointFilter (freeFilter V) (freeFilter U)).NeBot := by
-    refine ⟨fun he => ?_⟩
-    have hfalse : ∀ᶠ (_ : ℕ × ℕ) in jointFilter (freeFilter V) (freeFilter U), False := by
-      simp [he]
-    exact (eventually_curry_iff.mp hfalse).exists.choose_spec.exists.choose_spec
-  have hg0 : g 0 = 0 := by
-    have hzR : (0 : ℂ) ∈ Base.disk 0 R := mem_ball_self (hs.trans_le hsR)
-    exact tendsto_nhds_unique
-      (((hG isCompact_singleton (singleton_subset_iff.mpr hzR)).2).tendsto_at (mem_singleton 0))
-      hzero
-  apply recordZeroControl_on_disk hs hsR hg hg0 hne hG hA
-  · intro p z
-    apply differentiableAt_recordForward
-  · exact hgood.mono fun p hp => hp.2.2.2.1.1
-  · exact hcomm.mono fun p hp z hz => (hp.2.1 hz).trans (hp.2.2 hz).symm
+private theorem identity_of_marked_exchange
+    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U V : FreeUltrafilter}
+    {r : ℕ → ℝ} {x a : ℕ → ℂ} {Q : ℕ → ℕ} {m : ℕ}
+    {ρ : ℕ → ℕ → ℝ} {h : ℕ → ℕ → ℂ → ℂ}
+    {l d : ℕ × ℕ → ℕ} {e : ℕ × ℕ → ℝ} {R s M : ℝ} {g : ℂ → ℂ}
+    (hreg : Specs.YeChenExp.MRegime.MRegime c μ) (hr : IsScale U r)
+    (h0 : ∀ n, rescaledLagPoint c (x n) (r n) (Q n) 0 = a n)
+    (hs : 0 < s) (hsR : s ≤ R)
+    (hh : ∀ᶠ n in freeFilter U, IsRelativeBranchHistory c Γ (x n) (Q n) m (ρ n) (h n)) :
+    let F := jointFilter (freeFilter V) (freeFilter U)
+    let Y n := rescaledLagPoint c (x n) (r n) (Q n)
+    let G (p : ℕ × ℕ) := recordInverse (r p.2) (e p) (a p.2) (h p.2)
+    let A (p : ℕ × ℕ) := recordForward c (r p.2) (e p) (a p.2)
+    (∀ j, (fun n => l (j,n)) ∈ effectiveTimes c U r ∧
+      ∀ᶠ n in freeFilter U, 1 ≤ l (j,n) ∧ l (j,n) ≤ Q n ∧
+        ∀ i, 1 ≤ i → i < l (j,n) →
+          ‖Y n (l (j,n))-a n‖ < ‖Y n i-a n‖) →
+    (∀ᶠ p in F, 0 < e p ∧ 1 ≤ d p ∧ d p < l p ∧
+      UnivalentOn (disk 0 R) (G p (l p)) ∧ ‖deriv (G p (l p)) 0‖ ≤ M ∧
+      EqOn (A p (l p) ∘ G p (l p)) id (disk 0 R)) →
+    Tendsto (fun p => G p (l p) 0) F (𝓝 0) →
+    D12Complex.HolomorphicOn (disk 0 R) g →
+    CompactConvergesOn F (fun _ => disk 0 R) (disk 0 R) (fun p => G p (l p)) g →
+    CompactConvergesOn F (fun _ => disk 0 s) (disk 0 s) (fun p => G p (d p)) id →
+    CompactConvergesOn F (fun _ => disk 0 s) (disk 0 s) (fun p => A p (d p)) id →
+    (∀ᶠ p in F, EqOn (A p (d p) ∘ G p (l p)) (G p (l p) ∘ A p (d p)) (disk 0 s)) →
+    EqOn g id (disk 0 R) := by
+  intro F Y G A hl hgood hzero hg hG hD hA hcomm
+  have : NeBot F := (jointUltrafilter V.1 U.1).neBot
+  have hg0 : g 0 = 0 := tendsto_nhds_unique
+    ((hG isCompact_singleton (singleton_subset_iff.mpr (mem_ball_self (hs.trans_le hsR)))).2.tendsto_at
+      (mem_singleton 0)) hzero
+  have hv : Tendsto (fun p => G p (d p) 0) F (𝓝 0) :=
+    (hD isCompact_singleton (singleton_subset_iff.mpr (mem_ball_self hs))).2.tendsto_at
+      (mem_singleton 0)
+  have hdiff (p : ℕ × ℕ) : Differentiable ℂ (A p (d p)) :=
+    fun z => differentiableAt_recordForward c (r p.2) (e p) (a p.2) (d p) z
+  refine identity_on_disk (v := fun p => G p (d p) 0) hs hsR hg hg0 hG hA hdiff
+    (hgood.mono fun _ hp => hp.2.2.2.1.1) hcomm ?_ hv ?_
   · filter_upwards [hgood] with p hp z hz hzfix
     exact recordFixed_simple (hr.1 p.2).ne' hp.1.ne'
       (Nat.zero_lt_of_lt hp.2.2.1) hreg.1.2.2.1 hz
       (hp.2.2.2.1.1.2 z hz) hp.2.2.2.2.2 hzfix
+  have hhist : ∀ᶠ p in F, IsRelativeBranchHistory c Γ (x p.2) (Q p.2) m (ρ p.2) (h p.2) :=
+    eventually_curry_iff.mpr (Eventually.of_forall fun _ => hh)
+  have hrow : ∀ᶠ p in F, 1 ≤ l p ∧ l p ≤ Q p.2 ∧
+      ∀ i, 1 ≤ i → i < l p → ‖Y p.2 (l p)-a p.2‖ < ‖Y p.2 i-a p.2‖ :=
+    eventually_curry_iff.mpr (Eventually.of_forall fun j => (hl j).2)
+  filter_upwards [hhist, hrow, hgood] with p hp hlp hd
+  have hm (j : ℕ) (hj : j ≤ Q p.2) :
+      G p j 0 = (Y p.2 j-a p.2)/(e p : ℂ) := by
+    have hf := rescaledHistoryBranch_mark c Γ (x p.2) (Q p.2) m (ρ p.2) (h p.2)
+      (r p.2) j (hr.1 p.2).ne' hp hj
+    rw [h0 p.2] at hf
+    dsimp only [G, recordInverse]
+    rw [mul_zero, add_zero]
+    exact congrArg (fun z => (z - a p.2) / (e p : ℂ)) hf
+  have hdq := hd.2.2.1.le.trans hlp.2.1
+  have hslt : ‖G p (l p) 0‖ < ‖G p (d p) 0‖ := by
+    rw [hm _ hlp.2.1, hm _ hdq, norm_div, norm_div, Complex.norm_real,
+      Real.norm_eq_abs, abs_of_pos hd.1]
+    exact div_lt_div_of_pos_right (hlp.2.2 _ hd.2.1 hd.2.2.1) hd.1
+  have hret : A p (d p) (G p (d p) 0) = 0 := by
+    have hfc : Scales.rescaledIterate c (fun _ => r p.2) (fun _ => d p) 0 (Y p.2 (d p)) = a p.2 := by
+      rw [← h0 p.2]
+      change (Exp.f c)^[d p] ((r p.2 : ℂ) *
+        ((Exp.f c)^[Q p.2 - d p] (x p.2) / (r p.2 : ℂ))) / (r p.2 : ℂ) =
+          (Exp.f c)^[Q p.2 - 0] (x p.2) / (r p.2 : ℂ)
+      rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr (hr.1 p.2).ne'),
+        ← Function.iterate_add_apply, Nat.add_sub_of_le hdq, Nat.sub_zero]
+    rw [hm _ hdq]
+    dsimp only [A, recordForward]
+    rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hd.1.ne'),
+      show a p.2 + (Y p.2 (d p)-a p.2) = Y p.2 (d p) by abel, hfc, sub_self, zero_div]
+  exact ⟨hslt, hret⟩
+
+/-- The two zero counts, conditional on exact closest-return commutation. -/
+theorem closestReturnZeroControl_conditional
+    (commutes : closestReturnCommutes_type) : closestReturnZeroControl_type := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx V l u F Q a Δ e hl hdisp hu
+  obtain ⟨ρ, h, d, R, s, M, g, hs, hsR, hM, hh, hgood, hzero, hg, hG, hD, hA, hcomm⟩ :=
+    commutes hreg hΓ hr hE hα hν m hx V l u hl hdisp hu
+  refine ⟨ρ, h, d, R, s, M, g, hs, hsR, hM, hh, hgood, hzero, hg, hG, hD, hA, hcomm, ?_⟩
+  intro hne
+  exact (hne (identity_of_marked_exchange (V := V) (a := a) (Q := Q) (e := e)
+    (l := l) (d := d) (M := M) (x := x) (g := g) hreg hr
+    (fun n => rescaledLagPoint_firstEntry c r α n (x n))
+    hs hsR hh hl hgood hzero hg hG hD hA
+    (hcomm.mono fun _ hp z hz => (hp.2.1 hz).trans (hp.2.2 hz).symm))).elim
 
 end YeChenExp
 

@@ -54,6 +54,8 @@ private theorem total_punctured_area_ne_top {Z : Finset ℂ} (hZ : 2 ≤ Z.card)
   rw [← punctured_restrict Z, puncturedPlane_area Z hZ]
   exact ENNReal.ofReal_ne_top
 
+open private preimage_density from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Hyperbolic
+
 private theorem density_except_preimage {c : ℂ} (hc : c ≠ 0) (Z : Finset ℂ)
     (hZ : 2 ≤ Z.card) (hmap : MapsTo (f c) (↑Z) (↑Z)) :
     ∀ᵐ z ∂planeArea, hyperbolicDensity (↑Z : Set ℂ)ᶜ z ≤
@@ -63,19 +65,12 @@ private theorem density_except_preimage {c : ℂ} (hc : c ≠ 0) (Z : Finset ℂ
   let V : Set ℂ := (↑W)ᶜ
   let S := (f c) ⁻¹' V
   have hZW : Z ⊆ W := Finset.subset_insert _ _
-  have hW : 2 ≤ W.card := hZ.trans (Finset.card_le_card hZW)
   have hoV := open_punctured W
   have hoS : IsOpen S := hoV.preimage (continuous_iff_continuousAt.mpr fun z => (hasDerivAt_f c z).continuousAt)
-  have hVS : V ⊆ ({0} : Set ℂ)ᶜ := by
-    intro z hz he
-    have hz' : z ∉ W := hz
-    exact hz' (by simp [W, mem_singleton_iff.mp he])
+  have hVS : V ⊆ ({0} : Set ℂ)ᶜ :=
+    compl_subset_compl.mpr (singleton_subset_iff.mpr (by simp [W]))
   have hsub : S ⊆ (↑Z : Set ℂ)ᶜ :=
     fun z hz hzZ => hz (hZW (hmap hzZ))
-  have hconn : IsConnected V :=
-    (W.finite_toSet.countable).isConnected_compl_of_one_lt_rank (by
-      rw [Complex.rank_real_complex]
-      norm_num)
   have hnull : planeArea ((f c) ⁻¹' (↑W : Set ℂ)) = 0 := by
     simpa only [iterate_one] using
       (iterate_preimage_countable hc 1 W.finite_toSet.countable).measure_zero (μ := planeArea)
@@ -88,11 +83,8 @@ private theorem density_except_preimage {c : ℂ} (hc : c ≠ 0) (Z : Finset ℂ
   obtain ⟨u, hu, v, hv, huv⟩ := Finset.one_lt_card.mp hZ
   have hsHyp := hyperbolicComponent_of_two_omissions hoS huv
     (fun huS => hsub huS hu) (fun hvS => hsub hvS hv) hz
-  have hcover := Cover.holomorphic_cover_component Cover.plane_atlas Cover.plane_atlas
-    (f_universal_cover hc).1 hoV hconn hVS (mem_univ z) hz
-  rw [univ_inter] at hcover
-  have hpull := hyperbolicDensity_pullback_cover hoV hsHyp
-    (by rwa [hconn.2.connectedComponentIn hz])
+  have hpull := preimage_density (f_universal_cover hc).1 hoV hVS
+    (show f c z ∈ V from hz) hsHyp
   exact (hyperbolicDensity_mono hsub hsHyp (hyperbolic_punctured hZ (hsub hz))).trans hpull.ge
 
 theorem puncture_density_comparison : puncture_density_comparison_type := by
@@ -135,7 +127,7 @@ private theorem measurable_image_exp {c : ℂ} (hc : c ≠ 0) {Y : Set ℂ}
 
 theorem puncture_area_defect_bound : puncture_area_defect_bound_type := by
   classical
-  intro c hc Z hZ hz hmap Y hY hYmap hYinj
+  intro c hc Z hZ _hz hmap Y hY hYmap hYinj
   let U : Set ℂ := (↑Z)ᶜ
   let W : Finset ℂ := insert 0 Z
   let V : Set ℂ := (↑W)ᶜ
@@ -166,13 +158,21 @@ theorem puncture_area_defect_bound : puncture_area_defect_bound_type := by
       (hyperbolicDensity_mono hVU (hyperbolic_punctured hW h) (hyperbolic_punctured hZ (hVU h))) 2)
   have hsplit := lintegral_inter_add_sdiff a Y hF (μ := planeArea)
   rw [inter_eq_right.mpr hsub] at hsplit
-  have harea := puncturedPlane_area_insert Z 0 hZ hz
-  change (∫⁻ z in (↑W : Set ℂ)ᶜ, b z ∂planeArea) =
-    (∫⁻ z in (↑Z : Set ℂ)ᶜ, a z ∂planeArea) + _ at harea
-  rw [punctured_restrict W, punctured_restrict Z] at harea
   have h := add_le_add hfirst hsecond
-  rw [← hsplit, add_right_comm, lintegral_add_compl a hF, lintegral_add_compl b hF, harea] at h
-  exact (ENNReal.add_le_add_iff_left (total_punctured_area_ne_top hZ)).mp h
+  rw [← hsplit, add_right_comm, lintegral_add_compl a hF, lintegral_add_compl b hF] at h
+  have hZ' := puncturedPlane_area Z hZ
+  have hW' := puncturedPlane_area W hW
+  rw [punctured_restrict Z] at hZ'
+  rw [punctured_restrict W] at hW'
+  dsimp only [a, b, U, V] at h
+  rw [hZ', hW'] at h
+  have hcard : (W.card : ℝ) ≤ (Z.card : ℝ) + 1 := by
+    exact_mod_cast (show W.card ≤ Z.card + 1 from Finset.card_insert_le _ _)
+  have hinc : 2 * Real.pi * ((W.card : ℝ) - 1) ≤
+      2 * Real.pi * ((Z.card : ℝ) - 1) + 2 * Real.pi := by
+    linarith [mul_le_mul_of_nonneg_left hcard Real.two_pi_pos.le]
+  exact (ENNReal.add_le_add_iff_left ENNReal.ofReal_ne_top).mp
+    (h.trans ((ENNReal.ofReal_le_ofReal hinc).trans ENNReal.ofReal_add_le))
 
 theorem dense_punctures_density_tendsto : dense_punctures_density_tendsto_type := by
   intro Z hZ _ hd z hz

@@ -12,7 +12,7 @@ import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGerm
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusCompare
 open Filter Function Set D12Complex
-open scoped Topology ENNReal
+open scoped Topology ENNReal BigOperators
 
 namespace YeChenExp
 
@@ -100,18 +100,34 @@ private def HasSourceFixedLimits : Prop :=
         (fun _ => disk ζ η) (disk ζ η) (Specs.YeChenExp.Scales.rescaledIterate c r T) G ∧
       G ζ = ζ
 
-private theorem source_limits_of_shift_pair
-    (pairs : Specs.YeChenExp.MShiftPair.vanishing_width_shift_pair_type)
+open private middle_shift_geometry from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MShiftPair
+
+private theorem source_limits_of_middle_energy
+    (proximity : Specs.YeChenExp.MShiftProximity.vanishing_width_shift_proximity_type)
+    (radii : Specs.YeChenExp.MShiftRadii.shifted_radius_estimate_type)
     (charts : Specs.YeChenExp.MSmallCharts.small_relative_charts_type) :
     HasSourceFixedLimits := by
   intro c μ Γ U r j ζ hist
-  obtain ⟨ε, w, C, _, hw, _, a, b, T, l, h, s, e, hthird, _, _, hst, hdist, hrad⟩ :=
-    pairs c μ Γ U r 0 (fun _ => 0) j ζ hist
+  classical
+  obtain ⟨_, w, _, _, _, hw, _, _, a, b, T, l, h, _, hthird, _, hg⟩ :=
+    proximity c μ Γ U r 0 (fun _ => 0) j ζ hist
+  let u := fun n i => (lagHeight c Γ 0 (j n) 0 i).toReal ^ 2
+  let Good := fun n i => l n + T n ≤ i ∧ i ≤ h n ∧ 0 < u n i
+  let s := fun n => Classical.epsilon (Good n)
+  have hs : ∀ᶠ n in freeFilter U, Good n (s n) := by
+    filter_upwards [hthird.2.2.1.eventually_ge_atTop 1] with n hn
+    change 1 ≤ ∑ i ∈ Finset.Icc (l n + T n) (h n - T n), u n i at hn
+    obtain ⟨i, hi, hp⟩ := (Finset.sum_pos_iff_of_nonneg
+      (fun i _ => show 0 ≤ u n i from sq_nonneg _)).mp (zero_lt_one.trans_le hn)
+    obtain ⟨hi₁, hi₂⟩ := Finset.mem_Icc.mp hi
+    exact Classical.epsilon_spec (show ∃ i, Good n i from
+      ⟨i, hi₁, hi₂.trans (Nat.sub_le _ _), hp⟩)
+  obtain ⟨hact, hdist, hrad⟩ := middle_shift_geometry radii hist hthird hg s hs
   have hcharts :=
     uniform_relative_charts_of_small_charts charts c μ Γ U r 0 (fun _ => 0) j ζ hist.1
   obtain ⟨ρ, J, hρ, hT, ha, hb, hbr, _, hbound⟩ :=
     inverse_of_close_shift s hist hcharts hw hthird
-      (hst.mono fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.1⟩) hdist
+      ((hs.and hact).mono fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) hdist
   obtain ⟨η, G, hη, _, hconv, hfix⟩ :=
     germ_of_bounded_inverse U (Specs.YeChenExp.Scales.rescaledIterate c r T) J _ _ ζ ρ
       hρ ha hb (hbound hrad) hbr
@@ -195,5 +211,5 @@ end YeChenExp
 
 theorem _root_.«YeChenExp».«small_derivative_boundary_countable» : _root_.«Specs».«YeChenExp».«MSmallDerivative».«small_derivative_boundary_countable_type» :=
   YeChenExp.count_from_local_limits YeChenExp.radius_compare
-    (YeChenExp.source_limits_of_shift_pair YeChenExp.vanishing_width_shift_pair
-      YeChenExp.small_relative_charts)
+    (YeChenExp.source_limits_of_middle_energy YeChenExp.vanishing_width_shift_proximity
+      YeChenExp.shifted_radius_estimate YeChenExp.small_relative_charts)

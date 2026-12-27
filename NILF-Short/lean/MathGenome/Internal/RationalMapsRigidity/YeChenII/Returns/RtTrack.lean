@@ -218,26 +218,6 @@ private theorem fieldOn_c1 {U : Set ℂ} {v : ℂ → ℂ} {hU : IsOpen U}
     (hv : ContDiffOn ℝ 1 v U) : C1 (fieldOn U v hU hv) :=
   hv.congr fun _ hz => fieldOn_eval hz
 
-private theorem velocitySmooth (r : CylinderReturn) (U : Set ℂ) (hU : IsOpen U)
-    (hr : ∀ w ∈ U, 0 < r.radius w) :
-    ContDiffOn ℝ 1 (fun w => Complex.I * r.displacement w) U := by
-  have h : DifferentiableOn ℂ (fun w => Complex.I * r.displacement w) U := fun w hw =>
-    ((analyticDisplacement r w (hr w hw)).differentiableAt.const_mul _).differentiableWithinAt
-  exact (h.contDiffOn hU).restrict_scalars ℝ
-
-private def stopField (r : CylinderReturn) (α τ : ℝ) (hα : 0 < α) (ha : α < 1/200) : Field :=
-  fieldOn {w | CylinderStopTests r α τ w} (fun w => Complex.I * r.displacement w)
-    (stopOpen r α τ hα ha) (velocitySmooth r _ (stopOpen r α τ hα ha) fun _ hw =>
-      pos_of_mul_pos_right ((norm_nonneg _).trans_lt hw.2.2.1) hα.le)
-
-private theorem stopField_c1 (r : CylinderReturn) (α τ : ℝ)
-    (hα : 0 < α) (ha : α < 1/200) : C1 (stopField r α τ hα ha) :=
-  fieldOn_c1 _
-
-private theorem stopField_eval (r : CylinderReturn) (α τ : ℝ)
-    (hα : 0 < α) (ha : α < 1/200) {z : ℂ} (hz : CylinderStopTests r α τ z) :
-    velocity (stopField r α τ hα ha) z = Complex.I * r.displacement z :=
-  fieldOn_eval (U := {w | CylinderStopTests r α τ w}) hz
 
 private theorem trajectoryOfDeriv (X : Field) (I : OpenTimeInterval) (u : ℝ → ℂ)
     (hdom : MapsTo u I.carrier X.domain)
@@ -467,147 +447,6 @@ private theorem saturatedOnBoundary (r : CylinderReturn) (α τ : ℝ)
     · exact Or.inr (Or.inl heq)
   · exact Or.inl heq
 
-private def Dominates (r : CylinderReturn) (α τ : ℝ) (T : CylinderTrajectory) : Prop :=
-  ∀ (J : OpenTimeInterval) (v : ℝ → ℂ), 0 ∈ J.carrier → v 0 = r.p →
-    (∀ t ∈ J.carrier, CylinderStopTests r α τ (v t)) →
-    (∀ t ∈ J.carrier, HasDerivAt v (Complex.I * r.displacement (v t)) t) →
-    J.carrier ⊆ T.time.interior ∧ EqOn T.w v J.carrier
-
-private theorem maximalStop (r : CylinderReturn) (α τ : ℝ)
-    (hα : 0 < α) (ha : α < 1/200) (hp : CylinderStopTests r α τ r.p) :
-    ∃ T : CylinderTrajectory, StoppedCylinderCurve r α τ T ∧
-      CylinderStopEndpoints r α τ T ∧ Dominates r α τ T := by
-  classical
-  let X := stopField r α τ hα ha
-  have hX : C1 X := stopField_c1 _ _ _ _ _
-  let J := timeInterval X r.p
-  let w := fun t => flow X t r.p
-  obtain ⟨hsol, h0, hw0, hmax⟩ := YeChenII.FlowExist.maximalTrajectory X hX r.p hp
-  obtain ⟨a, b, ha0, hb0, hJ⟩ :=
-    D13Unified.Ch04.MaximalSolution.open_interval_endpoints J 0 h0
-  let I : CylinderInterval := ⟨a,b⟩
-  have hI : J.carrier = I.interior := hJ
-  let W := fun t => if t ∈ J.carrier then w t else limUnder (𝓝[J.carrier] t) w
-  let T : CylinderTrajectory := ⟨I,W⟩
-  have hW : EqOn W w J.carrier := fun t ht => ite_eq_left ht
-  have hstop (t : ℝ) (ht : t ∈ J.carrier) : CylinderStopTests r α τ (w t) :=
-    hsol.2.1 t ht
-  have hder (t : ℝ) (ht : t ∈ J.carrier) :
-      HasDerivAt w (Complex.I * r.displacement (w t)) t := by
-    have h := hsol.2.2 t ht
-    change HasDerivAt w (velocity (stopField r α τ hα ha) (w t)) t at h
-    rw [stopField_eval r α τ hα ha (hstop t ht)] at h
-    exact h
-  have hWT (t : ℝ) (ht : t ∈ T.time.interior) :
-      HasDerivAt T.w (Complex.I * T.d r t) t := by
-    have ht' : t ∈ J.carrier := hI ▸ ht
-    rw [CylinderTrajectory.d, show T.w t = w t from hW ht']
-    have hnear : ∀ᶠ s in 𝓝 t, s ∈ J.carrier := J.isOpen.mem_nhds ht'
-    exact (hder t ht').congr_of_eventuallyEq (hnear.mono fun s hs => hW hs)
-  have hST (t : ℝ) (ht : t ∈ T.time.interior) : CylinderStopTests r α τ (T.w t) := by
-    rw [show T.w t = w t from hW (hI ▸ ht)]
-    exact hstop t (hI ▸ ht)
-  have hdom : Dominates r α τ T := by
-    intro L v hL0 hv0 hLv hv
-    have hvTr : Trajectory X L v := trajectoryOfDeriv X L v hLv (fun t ht => by
-      change HasDerivAt v (velocity (stopField r α τ hα ha) (v t)) t
-      rw [stopField_eval r α τ hα ha (hLv t ht)]
-      exact hv t ht)
-    obtain ⟨hsub, heq⟩ := hmax L v hvTr hL0 hv0
-    exact ⟨hI ▸ hsub, fun t ht => (hW (hsub ht)).trans (heq ht)⟩
-  refine ⟨T, ⟨⟨hI ▸ h0, (hW h0).trans hw0, fun t ht => ⟨(hST t ht).1, hWT t ht⟩⟩,
-    hST, ?_⟩, ?_, hdom⟩
-  · intro U hU hUs _ _
-    have hopen : IsOpen U.time.interior :=
-      (isOpen_lt continuous_const continuous_coe_real_ereal).inter
-        (isOpen_lt continuous_coe_real_ereal continuous_const)
-    have hord : OrdConnected U.time.interior := by
-      constructor
-      intro x hx y hy t ht
-      exact ⟨hx.1.trans_le (EReal.coe_le_coe_iff.mpr ht.1),
-        (EReal.coe_le_coe_iff.mpr ht.2).trans_lt hy.2⟩
-    let JU : OpenTimeInterval := ⟨⟨U.time.interior, ⟨0,hU.1⟩, hord⟩, hopen⟩
-    exact (hdom JU U.w hU.1 hU.2.1 hUs (fun t ht => (hU.2.2 t ht).2)).1
-  · intro s e he
-    have heJ : e ∉ J.carrier := by
-      rw [hJ]
-      cases s
-      · change a = (e : EReal) at he
-        simp [he]
-      · change b = (e : EReal) at he
-        simp [he]
-    have hcl : e ∈ closure J.carrier := by
-      cases s
-      · change a = (e : EReal) at he
-        apply lowerEndClosure (b := b) _ h0
-        simpa only [he, EReal.coe_lt_coe_iff] using hJ
-      · change b = (e : EReal) at he
-        apply upperEndClosure (a := a) _ h0
-        simpa only [he, EReal.coe_lt_coe_iff] using hJ
-    let _ : NeBot (𝓝[J.carrier] e) := mem_closure_iff_nhdsWithin_neBot.mp hcl
-    obtain ⟨z, hz, hd, hr, hrat, hd', hlong⟩ :=
-      stopLimit r α τ hα ha J w h0 hstop hder e
-    have hTe : T.w e = z := (ite_eq_right heJ).trans hz.limUnder_eq
-    have hlim : Tendsto T.w (𝓝[T.time.interior] e) (𝓝 z) := by
-      rw [← hI]
-      have hnear : ∀ᶠ t in 𝓝[J.carrier] e, t ∈ J.carrier := self_mem_nhdsWithin
-      exact hz.congr' (hnear.mono fun t ht => (hW ht).symm)
-    have hn : ¬ CylinderStopTests r α τ z := by
-      intro hzstop
-      have hzX : z ∈ X.domain := hzstop
-      obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp X.isOpen_domain z hzX
-      let K := closedBall z (δ/2)
-      have hK : K ⊆ X.domain := (closedBall_subset_ball (by linarith)).trans hball
-      have hevent : ∀ᶠ t in 𝓝[J.carrier] e, w t ∈ K :=
-        hz (mem_of_superset (ball_mem_nhds _ (by positivity : 0 < δ/2))
-          ball_subset_closedBall)
-      obtain ⟨η, hη, hmaps⟩ := Metric.mem_nhdsWithin_iff.mp hevent
-      cases s
-      · change a = (e : EReal) at he
-        have hJe : J.carrier = {t : ℝ | e < t ∧ (t : EReal) < b} := by
-          simpa only [he, EReal.coe_lt_coe_iff] using hJ
-        have htail : ∃ c > e, MapsTo w (J.carrier ∩ Iic c) K := by
-          refine ⟨e+η/2, by linarith, fun t ht => hmaps ?_⟩
-          have hh := ht.1
-          rw [hJe] at hh
-          have ht' : e < t := hh.1
-          have ht'' : t ≤ e + η/2 := ht.2
-          exact ⟨by rw [mem_ball, Real.dist_eq, abs_of_pos (sub_pos.mpr ht')]
-                    linarith, ht.1⟩
-        obtain ⟨ε, hε, L, v, hL, hv, hev⟩ := YeChenII.FlowExist.leftContinuation
-          X hX J w e b hsol hJe K (isCompact_closedBall _ _) hK htail
-        have hsub : J.carrier ⊆ L.carrier := by
-          rw [hJe, hL]
-          exact fun t ht => ⟨by linarith [ht.1], ht.2⟩
-        have hen : e ∈ L.carrier := by
-          rw [hL]
-          exact ⟨by linarith, he ▸ ha0.trans hb0⟩
-        exact heJ ((hmax L v hv (hsub h0) ((hev h0).trans hw0)).1 hen)
-      · change b = (e : EReal) at he
-        have hJe : J.carrier = {t : ℝ | a < (t : EReal) ∧ t < e} := by
-          simpa only [he, EReal.coe_lt_coe_iff] using hJ
-        have htail : ∃ c < e, MapsTo w (J.carrier ∩ Ici c) K := by
-          refine ⟨e-η/2, by linarith, fun t ht => hmaps ?_⟩
-          have hh := ht.1
-          rw [hJe] at hh
-          have ht' : t < e := hh.2
-          have ht'' : e - η/2 ≤ t := ht.2
-          exact ⟨by rw [mem_ball, Real.dist_eq, abs_of_neg (sub_neg.mpr ht')]
-                    linarith, ht.1⟩
-        obtain ⟨ε, hε, L, v, hL, hv, hev⟩ := YeChenII.FlowExist.rightContinuation
-          X hX J w a e hsol hJe K (isCompact_closedBall _ _) hK htail
-        have hsub : J.carrier ⊆ L.carrier := by
-          rw [hJe, hL]
-          exact fun t ht => ⟨ht.1, by linarith [ht.2]⟩
-        have hen : e ∈ L.carrier := by
-          rw [hL]
-          exact ⟨he ▸ ha0.trans hb0, by linarith⟩
-        exact heJ ((hmax L v hv (hsub h0) ((hev h0).trans hw0)).1 hen)
-    dsimp only
-    rw [CylinderTrajectory.d, hTe]
-    exact ⟨hlim, (prefixOnRadius r z hr r.k r.times.2.le).1 (mem_ball_self hr),
-      hd, hr, hrat, (analyticDisplacement r z hr).differentiableAt, hd', hlong,
-      saturatedOnBoundary r α τ hα ha z hd hr hrat hd' hlong hn⟩
 
 open RtTwoSpec (returnStep normalizedReturn normalizedReturnDomain)
 open private iterate_holomorphic finite_iterate_holomorphic radius_eq_sSup
@@ -853,26 +692,200 @@ private theorem eventualStops {ι : Type*} (l : Filter ι) (r : ι → CylinderR
       exact h
 
 
-private def zoomField (r : CylinderReturn) (α τ : ℝ) (ha : 0 < α) (ha' : α < 1/200) : Field := by
+private def ZoomVelocity (r : CylinderReturn) (α τ : ℝ) (X : Field) : Prop :=
+  C1 X ∧ (∀ u, u ∈ X.domain ↔ CylinderStopTests r α τ (zoom r u)) ∧
+    ∀ u, CylinderStopTests r α τ (zoom r u) →
+      velocity X u = Complex.I * r.displacement (zoom r u) / initialScale r
+
+private def ZoomTrace (r : CylinderReturn) (X : Field) (T : CylinderTrajectory) : Prop :=
+  (timeInterval X 0).carrier = T.time.interior ∧
+    EqOn T.w (fun t => zoom r (flow X t 0)) (timeInterval X 0).carrier
+
+private theorem existsZoomVelocity (r : CylinderReturn) (α τ : ℝ)
+    (ha : 0 < α) (ha' : α < 1/200) : ∃ X, ZoomVelocity r α τ X := by
   let U := {w | CylinderStopTests r α τ w}
   let V := zoom r ⁻¹' U
-  have hU := stopOpen r α τ ha ha'
+  have hU : IsOpen U := stopOpen r α τ ha ha'
   have hz : ContDiff ℝ 1 (zoom r) := by unfold zoom; fun_prop
+  have hd : DifferentiableOn ℂ (fun w => Complex.I * r.displacement w) U := by
+    intro w hw
+    change CylinderStopTests r α τ w at hw
+    exact (hw.2.2.2.1.const_mul _).differentiableWithinAt
   have hv : ContDiffOn ℝ 1 (fun u =>
       (Complex.I * r.displacement (zoom r u)) / initialScale r) V :=
-    ((velocitySmooth r U hU (fun z hz =>
-      pos_of_mul_pos_right ((norm_nonneg _).trans_lt hz.2.2.1) ha.le)).comp
+    (((hd.contDiffOn hU).restrict_scalars ℝ).comp
       hz.contDiffOn (mapsTo_preimage _ _)).div_const _
-  exact fieldOn V _ (hU.preimage hz.continuous) hv
+  have hV : IsOpen V := hU.preimage hz.continuous
+  exact ⟨fieldOn V _ hV hv, fieldOn_c1 hv, fun _ => Iff.rfl,
+    fun u hu => fieldOn_eval (U := V) (hU := hV) (hv := hv) (z := u) hu⟩
 
-private theorem zoomField_c1 (r : CylinderReturn) (α τ : ℝ) (ha : 0 < α) (ha' : α < 1/200) :
-    C1 (zoomField r α τ ha ha') := fieldOn_c1 _
-
-private theorem zoomField_eval (r : CylinderReturn) (α τ : ℝ) (ha : 0 < α) (ha' : α < 1/200)
-    {u : ℂ} (hu : CylinderStopTests r α τ (zoom r u)) :
-    velocity (zoomField r α τ ha ha') u =
-      Complex.I * r.displacement (zoom r u) / initialScale r :=
-  fieldOn_eval (U := zoom r ⁻¹' {w | CylinderStopTests r α τ w}) hu
+private theorem maximalStop (r : CylinderReturn) (α τ : ℝ)
+    (hα : 0 < α) (ha : α < 1/200) (hp : CylinderStopTests r α τ r.p)
+    (X : Field) (hfield : ZoomVelocity r α τ X) :
+    ∃ T : CylinderTrajectory, StoppedCylinderCurve r α τ T ∧
+      CylinderStopEndpoints r α τ T ∧ ZoomTrace r X T := by
+  classical
+  obtain ⟨hX, hdom, heval⟩ := hfield
+  have hscale : initialScale r ≠ 0 := by
+    rw [scale_eq_displacement r hp.1]
+    exact hp.2.1
+  let back (z : ℂ) := (z - r.p) / initialScale r
+  have hback (u : ℂ) : back (zoom r u) = u := by
+    dsimp [back, zoom]
+    rw [add_sub_cancel_left, mul_comm (initialScale r), mul_div_cancel_right₀ _ hscale]
+  have hzoom (z : ℂ) : zoom r (back z) = z := by
+    dsimp [back, zoom]
+    rw [mul_div_cancel₀ _ hscale]
+    ring
+  have hX0 : (0 : ℂ) ∈ X.domain := (hdom 0).mpr (by simpa [zoom] using hp)
+  let J := timeInterval X 0
+  let y := fun t => flow X t 0
+  let w := fun t => zoom r (y t)
+  obtain ⟨hsol, h0, hy0, hmax⟩ := YeChenII.FlowExist.maximalTrajectory X hX 0 hX0
+  have hw0 : w 0 = r.p := by
+    change zoom r (flow X 0 0) = r.p
+    rw [show flow X 0 0 = 0 from hy0]
+    simp [zoom]
+  obtain ⟨a, b, ha0, hb0, hJ⟩ :=
+    D13Unified.Ch04.MaximalSolution.open_interval_endpoints J 0 h0
+  let I : CylinderInterval := ⟨a,b⟩
+  have hI : J.carrier = I.interior := hJ
+  let W := fun t => if t ∈ J.carrier then w t else limUnder (𝓝[J.carrier] t) w
+  let T : CylinderTrajectory := ⟨I,W⟩
+  have hW : EqOn W w J.carrier := fun t ht => ite_eq_left ht
+  have hstop (t : ℝ) (ht : t ∈ J.carrier) : CylinderStopTests r α τ (w t) :=
+    (hdom (y t)).mp (hsol.2.1 t ht)
+  have hder (t : ℝ) (ht : t ∈ J.carrier) :
+      HasDerivAt w (Complex.I * r.displacement (w t)) t := by
+    have h := hsol.2.2 t ht
+    change HasDerivAt y (velocity X (y t)) t at h
+    rw [heval (y t) (hstop t ht)] at h
+    have h' := (h.const_mul (initialScale r)).const_add r.p
+    have he : initialScale r * (Complex.I * r.displacement (zoom r (y t)) / initialScale r) =
+        Complex.I * r.displacement (w t) := by
+      exact (mul_comm _ _).trans (div_mul_cancel₀ _ hscale)
+    rw [he] at h'
+    exact h'
+  have hWT (t : ℝ) (ht : t ∈ T.time.interior) :
+      HasDerivAt T.w (Complex.I * T.d r t) t := by
+    have ht' : t ∈ J.carrier := hI ▸ ht
+    rw [CylinderTrajectory.d, show T.w t = w t from hW ht']
+    have hnear : ∀ᶠ s in 𝓝 t, s ∈ J.carrier := J.isOpen.mem_nhds ht'
+    exact (hder t ht').congr_of_eventuallyEq (hnear.mono fun s hs => hW hs)
+  have hST (t : ℝ) (ht : t ∈ T.time.interior) : CylinderStopTests r α τ (T.w t) := by
+    rw [show T.w t = w t from hW (hI ▸ ht)]
+    exact hstop t (hI ▸ ht)
+  refine ⟨T, ⟨⟨hI ▸ h0, (hW h0).trans hw0, fun t ht => ⟨(hST t ht).1, hWT t ht⟩⟩,
+    hST, ?_⟩, ?_, hI, hW⟩
+  · intro U hU hUs _ _
+    have hopen : IsOpen U.time.interior :=
+      (isOpen_lt continuous_const continuous_coe_real_ereal).inter
+        (isOpen_lt continuous_coe_real_ereal continuous_const)
+    have hord : OrdConnected U.time.interior := by
+      constructor
+      intro x hx y hy t ht
+      exact ⟨hx.1.trans_le (EReal.coe_le_coe_iff.mpr ht.1),
+        (EReal.coe_le_coe_iff.mpr ht.2).trans_lt hy.2⟩
+    let JU : OpenTimeInterval := ⟨⟨U.time.interior, ⟨0,hU.1⟩, hord⟩, hopen⟩
+    have hv : Trajectory X JU (back ∘ U.w) := by
+      apply trajectoryOfDeriv
+      · intro t ht
+        apply (hdom (back (U.w t))).mpr
+        rw [hzoom]
+        exact hUs t ht
+      · intro t ht
+        have hm : CylinderStopTests r α τ (zoom r (back (U.w t))) := by
+          rw [hzoom]
+          exact hUs t ht
+        change HasDerivAt (back ∘ U.w) (velocity X (back (U.w t))) t
+        rw [heval _ hm, hzoom]
+        exact (((hU.2.2 t ht).2.sub_const r.p).div_const (initialScale r))
+    have hv0 : (back ∘ U.w) 0 = 0 := by simp [back, hU.2.1]
+    exact hI ▸ (hmax JU _ hv hU.1 hv0).1
+  · intro s e he
+    have heJ : e ∉ J.carrier := by
+      rw [hJ]
+      cases s
+      · change a = (e : EReal) at he
+        simp [he]
+      · change b = (e : EReal) at he
+        simp [he]
+    have hcl : e ∈ closure J.carrier := by
+      cases s
+      · change a = (e : EReal) at he
+        apply lowerEndClosure (b := b) _ h0
+        simpa only [he, EReal.coe_lt_coe_iff] using hJ
+      · change b = (e : EReal) at he
+        apply upperEndClosure (a := a) _ h0
+        simpa only [he, EReal.coe_lt_coe_iff] using hJ
+    let _ : NeBot (𝓝[J.carrier] e) := mem_closure_iff_nhdsWithin_neBot.mp hcl
+    obtain ⟨z, hz, hd, hr, hrat, hd', hlong⟩ :=
+      stopLimit r α τ hα ha J w h0 hstop hder e
+    have hTe : T.w e = z := (ite_eq_right heJ).trans hz.limUnder_eq
+    have hlim : Tendsto T.w (𝓝[T.time.interior] e) (𝓝 z) := by
+      rw [← hI]
+      have hnear : ∀ᶠ t in 𝓝[J.carrier] e, t ∈ J.carrier := self_mem_nhdsWithin
+      exact hz.congr' (hnear.mono fun t ht => (hW ht).symm)
+    have hn : ¬ CylinderStopTests r α τ z := by
+      intro hzstop
+      have hzX : back z ∈ X.domain := (hdom (back z)).mpr (by rwa [hzoom])
+      have hyz : Tendsto y (𝓝[J.carrier] e) (𝓝 (back z)) := by
+        have hc : Continuous back := by unfold back; fun_prop
+        have hh := (hc.tendsto z).comp hz
+        simpa only [Function.comp_def, w, hback] using hh
+      obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp X.isOpen_domain (back z) hzX
+      let K := closedBall (back z) (δ/2)
+      have hK : K ⊆ X.domain := (closedBall_subset_ball (by linarith)).trans hball
+      have hevent : ∀ᶠ t in 𝓝[J.carrier] e, y t ∈ K :=
+        hyz (mem_of_superset (ball_mem_nhds _ (by positivity : 0 < δ/2))
+          ball_subset_closedBall)
+      obtain ⟨η, hη, hmaps⟩ := Metric.mem_nhdsWithin_iff.mp hevent
+      cases s
+      · change a = (e : EReal) at he
+        have hJe : J.carrier = {t : ℝ | e < t ∧ (t : EReal) < b} := by
+          simpa only [he, EReal.coe_lt_coe_iff] using hJ
+        have htail : ∃ c > e, MapsTo y (J.carrier ∩ Iic c) K := by
+          refine ⟨e+η/2, by linarith, fun t ht => hmaps ?_⟩
+          have hh := ht.1
+          rw [hJe] at hh
+          have ht' : e < t := hh.1
+          have ht'' : t ≤ e + η/2 := ht.2
+          exact ⟨by rw [mem_ball, Real.dist_eq, abs_of_pos (sub_pos.mpr ht')]
+                    linarith, ht.1⟩
+        obtain ⟨ε, hε, L, v, hL, hv, hev⟩ := YeChenII.FlowExist.leftContinuation
+          X hX J y e b hsol hJe K (isCompact_closedBall _ _) hK htail
+        have hsub : J.carrier ⊆ L.carrier := by
+          rw [hJe, hL]
+          exact fun t ht => ⟨by linarith [ht.1], ht.2⟩
+        have hen : e ∈ L.carrier := by
+          rw [hL]
+          exact ⟨by linarith, he ▸ ha0.trans hb0⟩
+        exact heJ ((hmax L v hv (hsub h0) ((hev h0).trans hy0)).1 hen)
+      · change b = (e : EReal) at he
+        have hJe : J.carrier = {t : ℝ | a < (t : EReal) ∧ t < e} := by
+          simpa only [he, EReal.coe_lt_coe_iff] using hJ
+        have htail : ∃ c < e, MapsTo y (J.carrier ∩ Ici c) K := by
+          refine ⟨e-η/2, by linarith, fun t ht => hmaps ?_⟩
+          have hh := ht.1
+          rw [hJe] at hh
+          have ht' : t < e := hh.2
+          have ht'' : e - η/2 ≤ t := ht.2
+          exact ⟨by rw [mem_ball, Real.dist_eq, abs_of_neg (sub_neg.mpr ht')]
+                    linarith, ht.1⟩
+        obtain ⟨ε, hε, L, v, hL, hv, hev⟩ := YeChenII.FlowExist.rightContinuation
+          X hX J y a e hsol hJe K (isCompact_closedBall _ _) hK htail
+        have hsub : J.carrier ⊆ L.carrier := by
+          rw [hJe, hL]
+          exact fun t ht => ⟨ht.1, by linarith [ht.2]⟩
+        have hen : e ∈ L.carrier := by
+          rw [hL]
+          exact ⟨he ▸ ha0.trans hb0, by linarith⟩
+        exact heJ ((hmax L v hv (hsub h0) ((hev h0).trans hy0)).1 hen)
+    dsimp only
+    rw [CylinderTrajectory.d, hTe]
+    exact ⟨hlim, (prefixOnRadius r z hr r.k r.times.2.le).1 (mem_ball_self hr),
+      hd, hr, hrat, (analyticDisplacement r z hr).differentiableAt, hd', hlong,
+      saturatedOnBoundary r α τ hα ha z hd hr hrat hd' hlong hn⟩
 
 private def referenceField : Field :=
   fieldOn univ (fun _ => Complex.I) isOpen_univ contDiffOn_const
@@ -902,8 +915,9 @@ private theorem referenceFlow :
 
 private theorem trackingOnCompact {ι : Type*} (l : Filter ι) (r : ι → CylinderReturn)
     (τ : ι → ℝ) (hin : TwoReturnInput l r) (hs : SlowLongReturn l r τ)
-    (α : ℝ) (ha : 0 < α) (ha' : α < 1/200) (T : ι → CylinderTrajectory)
-    (hT : ∀ᶠ i in l, Dominates (r i) α (τ i) (T i))
+    (α : ℝ) (ha : 0 < α) (F : ι → Field)
+    (hF : ∀ i, ZoomVelocity (r i) α (τ i) (F i)) (T : ι → CylinderTrajectory)
+    (hT : ∀ᶠ i in l, ZoomTrace (r i) (F i) (T i))
     (B ε : ℝ) (hB : 0 < B) (hε : 0 < ε) :
     ∀ᶠ i in l, Icc (-B) B ⊆ (T i).time.interior ∧
       ∀ t ∈ Icc (-B) B,
@@ -941,49 +955,27 @@ private theorem trackingOnCompact {ι : Type*} (l : Filter ι) (r : ι → Cylin
     rw [mem_closedBall, dist_zero_right]
     linarith [htime _ hq.1, hq.2]
   filter_upwards [eventualStops l r τ hin hs α ha (B+ρ) δ (by positivity) hδ, hT]
-    with i ⟨hd, hd0, hst⟩ hdom
+    with i ⟨hd, hd0, hst⟩ htrace
   let s := r i
-  let Y := zoomField s α (τ i) ha ha'
-  have hYs : C1 Y := zoomField_c1 _ _ _ _ _
-  have hY0 : (0 : ℂ) ∈ Y.domain := (hst 0 (mem_closedBall_self (by positivity))).1
+  let Y := F i
+  obtain ⟨hYs, hdom, heval⟩ := hF i
   have hY : closedTube (fun t => flow X t 0) (-B) B ρ ⊆ (dynamics Y).domain :=
-    fun q hq => (hst q.2 (htube q hq)).1
+    fun q hq => (hdom q.2).mpr (hst q.2 (htube q hq)).1
   have herr (q : ℝ × ℂ) (hq : q ∈ closedTube (fun t => flow X t 0) (-B) B ρ) :
       ‖velocity Y q.2 - velocity X q.2‖ ≤ δ := by
     obtain ⟨hstop, hclose⟩ := hst q.2 (htube q hq)
-    change ‖velocity (zoomField s α (τ i) ha ha') q.2 - velocity referenceField q.2‖ ≤ δ
-    rw [zoomField_eval s α (τ i) ha ha' hstop, referenceField_eval, mul_div_assoc,
+    change ‖velocity (F i) q.2 - velocity referenceField q.2‖ ≤ δ
+    rw [heval q.2 hstop, referenceField_eval, mul_div_assoc,
       ← mul_sub_one, norm_mul, Complex.norm_I, one_mul]
     exact hclose.le
   have hsmall : Real.exp (L * (B - -B)) * (‖(0 : ℂ) - 0‖ + (B - -B)*δ) < ρ / 2 := by
     simp only [sub_self, norm_zero, zero_add]
     exact hδsmall.trans_le ((min_le_left _ _).trans (by linarith))
   obtain ⟨hsub, _, hclose⟩ := hstability Y hYs hY δ hδ.le herr 0 hsmall
-  let J := timeInterval Y 0
   let y := fun t => flow Y t 0
-  obtain ⟨hy, hy0, hyval, _⟩ := YeChenII.FlowExist.maximalTrajectory Y hYs 0 hY0
-  let v := zoom s ∘ y
-  have hv0 : v 0 = s.p := by
-    change zoom s (flow Y 0 0) = s.p
-    rw [show flow Y 0 0 = 0 from hyval]
-    simp [zoom]
-  have hvStop (t : ℝ) (ht : t ∈ J.carrier) : CylinderStopTests s α (τ i) (v t) :=
-    hy.2.1 t ht
-  have hvDer (t : ℝ) (ht : t ∈ J.carrier) :
-      HasDerivAt v (Complex.I * s.displacement (v t)) t := by
-    have h := hy.2.2 t ht
-    change HasDerivAt y (velocity (zoomField s α (τ i) ha ha') (y t)) t at h
-    rw [zoomField_eval s α (τ i) ha ha' (hvStop t ht)] at h
-    have h' := (h.const_mul (initialScale s)).const_add s.p
-    convert h' using 1
-    · rfl
-    · rw [mul_comm (initialScale s), div_mul_cancel₀ _ hd]
-      rfl
-  obtain ⟨hTI, hTeq⟩ := hdom J v hy0 hv0 hvStop hvDer
-  refine ⟨hsub.trans hTI, ?_⟩
+  refine ⟨by rw [← htrace.1]; exact hsub, ?_⟩
   intro t ht
-  have htJ := hsub ht
-  have hte := hTeq htJ
+  have hte : (T i).w t = zoom s (y t) := htrace.2 (hsub ht)
   have happrox : ‖y t - referencePath t‖ < m := by
     have hh := (hclose t ht).1
     simp only [href, sub_self, norm_zero, zero_add] at hh
@@ -997,7 +989,7 @@ private theorem trackingOnCompact {ι : Type*} (l : Filter ι) (r : ι → Cylin
       change ‖y t - flow X t 0‖ ≤ ρ
       rw [href]
       exact happrox.le.trans (le_trans (min_le_left _ _) (by linarith))⟩
-  have hnormed : (v t - s.p) / initialScale s = y t := by
+  have hnormed : (zoom s (y t) - s.p) / initialScale s = y t := by
     change (s.p + initialScale s * y t - s.p) / initialScale s = y t
     rw [add_sub_cancel_left, mul_comm (initialScale s), mul_div_cancel_right₀ _ hd]
   constructor
@@ -1011,19 +1003,20 @@ theorem stoppedTrack : StoppedTrack := by
   classical
   refine ⟨1/200, by norm_num, ?_⟩
   intro ι l r τ hin hs α ha ha'
+  choose F hF using fun i => existsZoomVelocity (r i) α (τ i) ha ha'
   have hinit : ∀ᶠ i in l, CylinderStopTests (r i) α (τ i) (r i).p :=
     (eventualStops l r τ hin hs α ha 0 1 le_rfl zero_lt_one).mono fun i hi => by
       simpa only [zoom, mul_zero, add_zero] using (hi.2.2 0 (mem_closedBall_self le_rfl)).1
   have chooseT (i : ι) (hi : CylinderStopTests (r i) α (τ i) (r i).p) :
       ∃ T : CylinderTrajectory, StoppedCylinderCurve (r i) α (τ i) T ∧
-        CylinderStopEndpoints (r i) α (τ i) T ∧ Dominates (r i) α (τ i) T :=
-    maximalStop (r i) α (τ i) ha ha' hi
+        CylinderStopEndpoints (r i) α (τ i) T ∧ ZoomTrace (r i) (F i) T :=
+    maximalStop (r i) α (τ i) ha ha' hi (F i) (hF i)
   let T := fun i => if h : CylinderStopTests (r i) α (τ i) (r i).p then
     (chooseT i h).choose else ⟨⟨⊥, ⊤⟩, fun _ => (r i).p⟩
   have hT : ∀ᶠ i in l, StoppedCylinderCurve (r i) α (τ i) (T i) ∧
-      CylinderStopEndpoints (r i) α (τ i) (T i) ∧ Dominates (r i) α (τ i) (T i) :=
+      CylinderStopEndpoints (r i) α (τ i) (T i) ∧ ZoomTrace (r i) (F i) (T i) :=
     hinit.mono fun i hi => by simpa only [T, dite_eq_left hi] using (chooseT i hi).choose_spec
-  have hconv := trackingOnCompact l r τ hin hs α ha ha' T (hT.mono fun _ h => h.2.2)
+  have hconv := trackingOnCompact l r τ hin hs α ha F hF T (hT.mono fun _ h => h.2.2)
   exact ⟨T, hT.mono (fun _ h => ⟨h.1,h.2.1⟩),
     fun B hB => (hconv B 1 hB zero_lt_one).mono (fun _ h => h.1),
     fun B hB ε hε => (hconv B ε hB hε).mono (fun _ h => h.2)⟩

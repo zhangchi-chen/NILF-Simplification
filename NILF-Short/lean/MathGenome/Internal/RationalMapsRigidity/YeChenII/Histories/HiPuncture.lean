@@ -53,137 +53,110 @@ private theorem constant_log_difference {X : Type*} [TopologicalSpace X]
     ⟨0, ⟨0, by simp⟩⟩
   exact ⟨n, hn⟩
 
-private def affinePerm (a : ℝ) (b : ℂ) (ha : a ≠ 0) : Equiv.Perm ℂ :=
-  (Equiv.mulLeft₀ (a : ℂ) (Complex.ofReal_ne_zero.mpr ha)).trans (Equiv.addRight b)
+open private YeChenII.slope halfTurn_sq halfTurn_formula chartFlow chartFlow_continuous
+  chartFlow_zero chartFlow_add from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiDiscreteAffine
+open private signed_chart orbit_probe from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
+open private pair_inverse pair_left pair_right
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.ClCentralizer
 
-private theorem affinePerm_apply (a : ℝ) (b : ℂ) (ha : a ≠ 0) (z : ℂ) :
-    affinePerm a b ha z = (a : ℂ) * z + b := rfl
-
-private theorem affine_coeff_unique {a a' : ℝ} {b b' : ℂ}
-    (h : ∀ z : ℂ, (a : ℂ) * z + b = (a' : ℂ) * z + b') :
-    a = a' ∧ b = b' := by
-  have h0 : b = b' := by simpa using h 0
-  have h1 := h 1
-  simp only [h0, mul_one, add_left_inj, Complex.ofReal_inj] at h1
-  exact ⟨h1, h0⟩
-
-private theorem affine_identity_isolated {Γ : Set (ℝ × ℂ)}
-    (hi : (1, 0) ∈ Γ) (hd : IsDiscrete Γ) :
-    ∃ ε : ℝ, 0 < ε ∧ ∀ a b, (a, b) ∈ Γ → |a - 1| + ‖b‖ < ε → a = 1 ∧ b = 0 := by
-  have he : ∀ᶠ p in 𝓝[Γ] ((1, 0) : ℝ × ℂ), p = (1, 0) := by
-    rw [hd.nhdsWithin _ hi]
-    simp
-  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhdsWithin_iff.mp he
-  refine ⟨ε, hε, fun a b hp hnear => Prod.mk.inj (hball ⟨?_, hp⟩)⟩
-  rw [Metric.mem_ball, Prod.dist_eq, Real.dist_eq, dist_zero_right]
-  exact max_lt ((le_add_of_nonneg_right (norm_nonneg b)).trans_lt hnear)
-    ((le_add_of_nonneg_left (abs_nonneg (a - 1))).trans_lt hnear)
-
-private def fiberPermGroup (C : Set ℂ) (F : ℂ → ℂ)
-    (hid : (1, 0) ∈ HiActionSpec.affineFiberGroup_value C F)
-    (hmul : ∀ p ∈ HiActionSpec.affineFiberGroup_value C F, ∀ q ∈ HiActionSpec.affineFiberGroup_value C F,
-      (p.1 * q.1, (p.1 : ℂ) * q.2 + p.2) ∈ HiActionSpec.affineFiberGroup_value C F)
-    (hinv : ∀ p ∈ HiActionSpec.affineFiberGroup_value C F,
-      (p.1⁻¹, -(p.1 : ℂ)⁻¹ * p.2) ∈ HiActionSpec.affineFiberGroup_value C F) :
-    AffinePermGroup where
-  carrier := {g | ∃ p ∈ HiActionSpec.affineFiberGroup_value C F,
-    ∀ z, g z = (p.1 : ℂ) * z + p.2}
-  one_mem' := ⟨(1, 0), hid, by intro z; simp⟩
-  mul_mem' := by
-    rintro g k ⟨p, hp, hgp⟩ ⟨q, hq, hkq⟩
-    refine ⟨_, hmul p hp q hq, fun z => ?_⟩
-    change g (k z) = _
-    simp only [hgp, hkq, Complex.ofReal_mul]
-    ring
-  inv_mem' := by
-    rintro g ⟨p, hp, hgp⟩
-    refine ⟨_, hinv p hp, fun z => ?_⟩
-    apply g.injective
-    have hn : (p.1 : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hp.1
-    change g (g.symm z) = _
-    rw [Equiv.apply_symm_apply, hgp]
-    push_cast
-    field_simp
-    ring
-
-private theorem fiberPermGroup_discrete {C : Set ℂ} {F : ℂ → ℂ}
-    {hid hmul hinv} (hd : IsDiscrete (HiActionSpec.affineFiberGroup_value C F)) :
-    IsDiscreteRealAffineGroupOn C (fiberPermGroup C F hid hmul hinv) := by
-  constructor
-  · rintro g ⟨p, hp, hgp⟩ z hz
-    rw [hgp]
-    exact hp.2.1 ▸ mem_image_of_mem (fun z => (p.1 : ℂ) * z + p.2) hz
-  · rintro g ⟨p, hp, hgp⟩
-    exact ⟨p.1, p.2, hp.1, hgp⟩
-  · obtain ⟨ε, hε, hnear⟩ := affine_identity_isolated hid hd
-    refine ⟨ε, hε, ?_⟩
-    rintro g ⟨p, hp, hgp⟩ a b hab h
-    obtain ⟨ha, hb⟩ := affine_coeff_unique (fun z => (hab z).symm.trans (hgp z))
-    have hp' : (a, b) ∈ HiActionSpec.affineFiberGroup_value C F := by simpa [ha, hb] using hp
-    obtain ⟨rfl, rfl⟩ := hnear a b hp' h
-    ext z
-    simpa using hab z
-
-private theorem halfTurn_sq {C : Set ℂ} {s : Equiv.Perm ℂ} (hs : IsInteriorHalfTurn C s) :
-    s * s = 1 := by
-  obtain ⟨p, _, h⟩ := hs
-  ext z
-  change s (s z) = z
-  rw [h, h]
-  ring
+private lemma no_period_of_drift {L : ℝ → ℝ} (hL : Continuous L)
+    {a b c : ℝ} (hc : c ≠ 0)
+    (ha : ∀ y, L (y + a) = L y + c) (hb : ∀ y, L (y + b) = L y) : b = 0 := by
+  by_contra hn
+  let B (x : ℝ) := L (x * b)
+  have per : Function.Periodic B 1 := by
+    intro x
+    simp only [B, add_mul, one_mul, hb]
+  have hB : Continuous B := hL.comp (continuous_id.mul continuous_const)
+  obtain ⟨m, _, hmax⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := 1)).exists_isMaxOn
+    ⟨0, le_rfl, zero_le_one⟩ hB.continuousOn
+  have le (x : ℝ) : L x ≤ L (m * b) := by
+    obtain ⟨n, hn', _⟩ := existsUnique_add_zsmul_mem_Ioc (show (0 : ℝ) < 1 from zero_lt_one)
+      (x / b) 0
+    have hx : x / b + n • (1 : ℝ) ∈ Icc (0 : ℝ) 1 :=
+      ⟨hn'.1.le, by simpa using hn'.2⟩
+    have hx' : B (x / b) ≤ B m := by
+      rw [← per.zsmul n (x / b)]
+      exact hmax hx
+    simpa [B, hn] using hx'
+  have h₁ := le (m * b + a)
+  have h₂ := ha (m * b - a)
+  rw [sub_add_cancel] at h₂
+  exact hc (by linarith [ha (m * b), le (m * b - a)])
 
 private theorem nonzero_character_injective {C : Set ℂ} {Γ : AffinePermGroup}
-    (hC : IsDomain C) (hsc : IsSimplyConnected C) (hproper : C ≠ univ)
+    {ψ φ : ℂ → ℂ} (hψ : BiholomorphicPair unitDisk C ψ φ)
     (hΓ : IsDiscreteRealAffineGroupOn C Γ)
-    (χ : Γ →* Multiplicative ℤ) (hne : ∃ g, χ g ≠ 1) :
+    (χ : Γ →* Multiplicative ℤ) (hne : ∃ g, χ g ≠ 1)
+    {Φ : ℂ → ℂ} (hΦ : HolomorphicOn C Φ)
+    (hlog : ∀ g : Γ, ∀ z ∈ C, Φ (g.val z) - Φ z = ((χ g).toAdd : ℂ) * period) :
     Function.Injective χ := by
-  obtain ⟨g₀, hg₀⟩ := hne
-  have half (s : Γ) (hs : IsInteriorHalfTurn C s.val) : χ s = 1 := by
-    have he : s * s = 1 := Subtype.ext (halfTurn_sq hs)
-    have h := congrArg (fun g => (χ g).toAdd) he
-    simp only [map_mul, map_one, toAdd_mul, toAdd_one] at h
-    exact Multiplicative.toAdd.injective (by change (χ s).toAdd = 0; omega)
-  rcases discrete_real_affine_classification C Γ hC hsc hproper hΓ with hc | hc | hc | hc
-  · have he : g₀ = 1 := Subtype.ext (by simpa [hc] using g₀.property)
-    exact (hg₀ (he ▸ map_one χ)).elim
-  · obtain ⟨s, hs, he⟩ := hc
-    let S : Γ := ⟨s, by rw [he]; exact Subgroup.mem_zpowers s⟩
-    obtain ⟨n, hn⟩ := Subgroup.mem_zpowers_iff.mp (show g₀.val ∈ Subgroup.zpowers s by rw [← he]; exact g₀.property)
-    have hg : g₀ = S ^ n := Subtype.ext hn.symm
-    exact (hg₀ (by rw [hg, map_zpow, half S hs, one_zpow])).elim
-  · obtain ⟨t, ht, hi, _⟩ := hc
-    let T : Γ := ⟨t, by rw [ht]; exact Subgroup.mem_zpowers t⟩
-    have powers (g : Γ) : ∃ n : ℤ, g = T ^ n := by
-      obtain ⟨n, hn⟩ := Subgroup.mem_zpowers_iff.mp (show g.val ∈ Subgroup.zpowers t by rw [← ht]; exact g.property)
-      exact ⟨n, Subtype.ext hn.symm⟩
-    have hT : (χ T).toAdd ≠ 0 := by
-      intro h
-      obtain ⟨n, hn⟩ := powers g₀
-      exact hg₀ (by rw [hn, map_zpow,
-        Multiplicative.toAdd.injective (show (χ T).toAdd = (1 : Multiplicative ℤ).toAdd from h),
-        one_zpow])
-    apply (injective_iff_map_eq_one χ).mpr
-    intro g hg
-    obtain ⟨n, rfl⟩ := powers g
-    have hn : n * (χ T).toAdd = 0 := by
-      simpa [map_zpow, toAdd_zpow, zsmul_eq_mul] using
-        congrArg Multiplicative.toAdd hg
-    rw [(mul_eq_zero.mp hn).resolve_right hT, zpow_zero]
-  · obtain ⟨t, ht, s, hs, hs', hrel, _, hall, _, _⟩ := hc
-    let T : Γ := ⟨t, ht⟩
-    let S : Γ := ⟨s, hs⟩
-    have hsχ := half S hs'
-    have hrel' : S * T * S = T⁻¹ := Subtype.ext hrel
-    have h := congrArg (fun g => (χ g).toAdd) hrel'
-    simp only [map_mul, map_inv, hsχ, toAdd_mul, toAdd_one, toAdd_inv, zero_add, add_zero] at h
-    have htχ : χ T = 1 := Multiplicative.toAdd.injective
-      (by change (χ T).toAdd = 0; omega)
-    apply (hg₀ _).elim
-    rcases hall g₀ g₀.property with ⟨n, hn⟩ | ⟨n, hn⟩
-    · have he : g₀ = T ^ n := Subtype.ext hn
-      simp [he, htχ]
-    · have he : g₀ = T ^ n * S := Subtype.ext hn
-      simp [he, htχ, hsχ]
+  obtain ⟨t, ht⟩ := hne
+  have hn : (χ t).toAdd ≠ 0 := fun he => ht (Multiplicative.toAdd.injective
+    (show (χ t).toAdd = (1 : Multiplicative ℤ).toAdd from he))
+  have hs : YeChenII.slope t.val ≠ -1 := by
+    intro he
+    have hsq : t * t = 1 := Subtype.ext (halfTurn_sq (halfTurn_formula hΓ t.property he))
+    have eq := congrArg (fun g => (χ g).toAdd) hsq
+    simp only [map_mul, map_one, toAdd_mul, toAdd_one] at eq
+    omega
+  have hf : ¬ ∃ z ∈ C, t.val z = z := by
+    rintro ⟨z, hz, he⟩
+    have eq := hlog t z hz
+    rw [he, sub_self] at eq
+    exact mul_ne_zero (show ((χ t).toAdd : ℂ) ≠ 0 by exact_mod_cast hn) period_ne_zero eq.symm
+  obtain ⟨A, Ai, hA, d, law⟩ := signed_chart hψ hΓ t.property hs hf
+  have step (g : Γ) : g.val * t.val = t.val * g.val ∧
+      ∃ s : ℝ, ∀ z ∈ C, A (g.val z) = chartFlow d s (A z) := by
+    rcases law g.val g.property with hc | hr
+    · exact hc
+    have eq : t * g * t = g := Subtype.ext hr.1
+    have hx := congrArg (fun q => (χ q).toAdd) eq
+    simp only [map_mul, toAdd_mul] at hx
+    omega
+  let Y (x : ℝ) := chartFlow d x Complex.I
+  have hY (x : ℝ) : Y x ∈ D12Complex.upperHalfPlane := by
+    change chartFlow d x Complex.I ∈ D12Complex.upperHalfPlane
+    cases d <;> simp [chartFlow, D12Complex.upperHalfPlane, Complex.mul_im]
+    rw [← Complex.ofReal_exp, Complex.ofReal_re]
+    exact Real.exp_pos x
+  let L (x : ℝ) := (Φ (Ai (Y x))).im
+  have hL : Continuous L := by
+    apply continuous_iff_continuousAt.mpr
+    intro x
+    have h₁ : ContinuousAt (Ai ∘ Y) x :=
+      (hA.2.1.2 _ (hY x)).continuousAt.comp (x := x) (f := Y)
+        (chartFlow_continuous d Complex.I).continuousAt
+    have h₂ : ContinuousAt (Φ ∘ (Ai ∘ Y)) x :=
+      (hΦ.2 _ (pair_inverse hA (hY x))).continuousAt.comp (x := x) (f := Ai ∘ Y) h₁
+    exact Complex.continuous_im.continuousAt.comp (x := x) (f := Φ ∘ (Ai ∘ Y)) h₂
+  have drift (g : Γ) {s : ℝ} (he : ∀ z ∈ C, A (g.val z) = chartFlow d s (A z))
+      (x : ℝ) : L (x + s) = L x + ((χ g).toAdd : ℝ) * period.im := by
+    have hmem := pair_inverse hA (hY x)
+    have eq : A (g.val (Ai (Y x))) = Y (x + s) := by
+      rw [he _ hmem, pair_right hA (hY x), add_comm x s]
+      exact (chartFlow_add d s x Complex.I).symm
+    have hi := congrArg Complex.im (hlog g _ hmem)
+    have hh : (Φ (g.val (Ai (Y x)))).im - (Φ (Ai (Y x))).im =
+        ((χ g).toAdd : ℝ) * period.im := by simpa [Complex.mul_im] using hi
+    unfold L
+    rw [← eq, pair_left hA (hΓ.preserves _ g.property hmem)]
+    linarith
+  obtain ⟨_, a, ha⟩ := step t
+  have hc : ((χ t).toAdd : ℝ) * period.im ≠ 0 :=
+    mul_ne_zero (by exact_mod_cast hn) (by simp [period, Complex.mul_im, Real.pi_ne_zero])
+  apply (injective_iff_map_eq_one χ).mpr
+  intro g hg
+  obtain ⟨comm, b, hb⟩ := step g
+  have hz : b = 0 := no_period_of_drift hL hc (drift t ha) (b := b)
+    (fun x => by simpa [hg] using drift g hb x)
+  let p := ψ 0
+  have hp : p ∈ C := hψ.2.2.1 (show (0 : ℂ) ∈ unitDisk from Metric.mem_ball_self zero_lt_one)
+  have hneq : t.val p ≠ p := fun e => hf ⟨p, hp, e⟩
+  have hfix : g.val p = p := by
+    apply hA.2.2.2.2.1.injOn (hΓ.preserves _ g.property hp) hp
+    rw [hb p hp, hz, chartFlow_zero]
+  exact Subtype.ext ((orbit_probe hΓ t.property hneq).self_of_nhds _ g.property comm hfix)
 
 
 open private RadialUnitValues radial_disk_dense radial_disk_automorphism
@@ -268,7 +241,7 @@ private theorem coordinatePair :
   exact h
 
 private theorem lift_injective {C : Set ℂ} {F Φ : ℂ → ℂ} {Γ : AffinePermGroup}
-    (hC : IsDomain C) (hsc : IsSimplyConnected C) (hproper : C ≠ univ)
+    (hC : IsDomain C) {ψ φ : ℂ → ℂ} (hψ : BiholomorphicPair unitDisk C ψ φ)
     (hΓ : IsDiscreteRealAffineGroupOn C Γ)
     (hpres : ∀ g ∈ Γ, ∀ z ∈ C, F (g z) = F z)
     (htrans : ∀ z ∈ C, ∀ w ∈ C, F z = F w → ∃ g ∈ Γ, g z = w)
@@ -303,35 +276,27 @@ private theorem lift_injective {C : Set ℂ} {F Φ : ℂ → ℂ} {Γ : AffinePe
           ← hn g (h.val z₀) (hΓ.preserves _ h.property hz₀)]
         change Φ (g.val (h.val z₀)) - Φ z₀ = _
         ring }
-  -- An open dense image meets each of its integer-period translates.
-  have honto : Function.Surjective χ := by
-    intro k
-    let c := (k.toAdd : ℂ) * period
-    have hre : c.re = 0 := by simp [c, period, Complex.mul_re, Complex.mul_im]
-    have hd₀ : Φ z₀ + c ∈ halfPlane := by
-      change 0 < (Φ z₀ + c).re
-      rw [Complex.add_re, hre, add_zero]
-      exact hm hz₀
-    have hU : IsOpen ((fun z : ℂ => z + c) '' (Φ '' C)) :=
-      (Homeomorph.addRight c).isOpenMap _ ho
+  have hχne : ∃ g, χ g ≠ 1 := by
+    have hd₀ : Φ z₀ + period ∈ halfPlane := by
+      change 0 < (Φ z₀ + period).re
+      have hz : 0 < (Φ z₀).re := hm hz₀
+      simpa [period, Complex.mul_re, Complex.mul_im] using hz
+    have hU : IsOpen ((fun z : ℂ => z + period) '' (Φ '' C)) :=
+      (Homeomorph.addRight period).isOpenMap _ ho
     obtain ⟨_, ⟨v, ⟨z, hz, rfl⟩, rfl⟩, ⟨w, hw, hzw⟩⟩ :=
       mem_closure_iff_nhds.mp (hd hd₀) _ (hU.mem_nhds ⟨Φ z₀, mem_image_of_mem _ hz₀, rfl⟩)
     have hexp : Complex.exp (Φ z) = Complex.exp (Φ w) := by
       apply exp_eq_exp_iff_shift.mpr
-      exact ⟨-k.toAdd, by rw [hzw]; push_cast; dsimp [c]; ring⟩
+      exact ⟨(-1 : ℤ), by rw [hzw]; push_cast; ring⟩
     obtain ⟨g, hg, hgw⟩ := htrans z hz w hw ((hfiber z hz w hw).mp hexp)
-    refine ⟨⟨g, hg⟩, ?_⟩
-    apply Multiplicative.toAdd.injective
-    apply cast_inj
-    change (n ⟨g, hg⟩ : ℂ) * period = c
-    rw [← hn ⟨g, hg⟩ z hz]
-    change Φ (g z) - Φ z = _
-    rw [hgw, hzw]
-    dsimp [c]
-    ring
-  have hinj := nonzero_character_injective hC hsc hproper hΓ χ (by
-    obtain ⟨g, hg⟩ := honto (Multiplicative.ofAdd 1)
-    exact ⟨g, by rw [hg]; decide⟩)
+    refine ⟨⟨g, hg⟩, fun hk => period_ne_zero ?_⟩
+    have hn0 : n (⟨g, hg⟩ : Γ) = 0 := congrArg Multiplicative.toAdd hk
+    have he := hn ⟨g, hg⟩ z hz
+    change Φ (g z) - Φ z = _ at he
+    rw [hgw, hzw, hn0] at he
+    simpa using he
+  have hinj := nonzero_character_injective hψ hΓ χ hχne
+    (Φ := Φ) hΦ (fun g z hz => hn g z hz)
   intro z hz w hw he
   obtain ⟨g, hg, hgw⟩ := htrans z hz w hw ((hfiber z hz w hw).mp (congrArg Complex.exp he))
   have hχ : χ ⟨g, hg⟩ = 1 := by
@@ -347,7 +312,7 @@ private theorem lift_injective {C : Set ℂ} {F Φ : ℂ → ℂ} {Γ : AffinePe
   exact heval.symm.trans hgw
 
 private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
-    (hα : 0 < α) (hC : IsDomain C) (hsc : IsSimplyConnected C) (hproper : C ≠ univ)
+    (hα : 0 < α) (hC : IsDomain C) (hsc : IsSimplyConnected C)
     (hF : HolomorphicOn C F) (hm : MapsTo F C (disk 0 α))
     {Γ : AffinePermGroup} (hΓ : IsDiscreteRealAffineGroupOn C Γ)
     (hpres : ∀ g ∈ Γ, ∀ z ∈ C, F (g z) = F z)
@@ -438,7 +403,7 @@ private theorem puncture {C : Set ℂ} {F : ℂ → ℂ} {α : ℝ}
       Complex.exp (Φ z) = Complex.exp (Φ w) ↔ F z = F w := by
     simp only [Φ, Complex.exp_neg, inv_inj, hLog z hz, hLog w hw, Function.comp_apply]
     exact ⟨hM_inj (hm hz) (hm hw), congrArg M⟩
-  have hΦi := lift_injective hC hsc hproper hΓ hpres htrans hΦ hΦm hoΦ hdΦ hfiber
+  have hΦi := lift_injective hC hψ hΓ hpres htrans hΦ hΦm hoΦ hdΦ hfiber
   have hQi : InjOn Q unitDisk := coordinatePair.2.2.2.2.1.injOn.comp
     (hΦi.comp hψ.2.2.2.2.1.injOn hψ.2.2.1) (hΦm.comp hψ.2.2.1)
   obtain ⟨Qi, hQi'⟩ := radial_disk_automorphism Q ⟨hQ, hQi⟩ hQm hQb
@@ -463,7 +428,8 @@ open Set DiskSpec HiDiscreteAffineSpec HiPuncture HiRescaledSpec
 
 open private FiberOrbits action_full_fiber orbits_of_fibers action_hyperbolic
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
-open private sectors_of_orbits domain_of_pair from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
+open private sectors_of_orbits domain_of_pair affinePerm coefficientGroup
+  coefficientGroup_discrete from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
 open private inner_from_sectors from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiInner
 
 private theorem puncture_of_orbits :
@@ -488,14 +454,16 @@ private theorem puncture_of_orbits :
   obtain ⟨ψ, φ, hψ', _⟩ :=
     (action_hyperbolic (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)).2 0 hz
   rw [hce] at hψ'
-  obtain ⟨hC, hsc, hproper⟩ := domain_of_pair hψ'
+  obtain ⟨hC, hsc, _⟩ := domain_of_pair hψ'
   have hgeom := geometry (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)
   have hfib := fibers (h := h) α (Or.inl hp) (fun _ => ⟨h₀, hα⟩)
   dsimp only at hgeom hfib
   rw [hce] at hgeom hfib
   obtain ⟨_, hid, hmul, hinv, hd, _, _⟩ := hgeom
-  let Γ := fiberPermGroup C h.F hid hmul hinv
-  have hΓ : IsDiscreteRealAffineGroupOn C Γ := fiberPermGroup_discrete hd
+  let Γ := coefficientGroup (HiActionSpec.affineFiberGroup_value C h.F) hid hmul hinv
+  have hΓ : IsDiscreteRealAffineGroupOn C Γ :=
+    coefficientGroup_discrete (U := C) (F := h.F)
+      (Γ := HiActionSpec.affineFiberGroup_value C h.F) rfl hid hmul hinv hd
   have hpres : ∀ g ∈ Γ, ∀ z ∈ C, h.F (g z) = h.F z := by
     rintro g ⟨p, hp, he⟩ z hz
     rw [he]
@@ -503,8 +471,8 @@ private theorem puncture_of_orbits :
   have htrans : ∀ z ∈ C, ∀ w ∈ C, h.F z = h.F w → ∃ g ∈ Γ, g z = w := by
     intro z hz w hw he
     obtain ⟨p, hp, hzw⟩ := hfib z hz w hw he
-    exact ⟨affinePerm p.1 p.2 hp.1, ⟨p, hp, affinePerm_apply _ _ _⟩, hzw⟩
-  exact puncture ((norm_nonneg _).trans_lt h₀) hC hsc hproper
+    exact ⟨affinePerm p.1 p.2 hp.1, ⟨p, hp, fun _ => rfl⟩, hzw⟩
+  exact puncture ((norm_nonneg _).trans_lt h₀) hC hsc
     ⟨hC.2.1, fun z hz => hF.2 z (hCsub hz).1⟩ hm hΓ hpres htrans hψ'
     (inner (h := h) α hp h₀ hα ψ φ hψ').2.2 ha ha'
 

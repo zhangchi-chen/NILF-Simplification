@@ -201,34 +201,16 @@ private theorem taylorCoeff_deriv (f : ℂ → ℂ) (n : ℕ) :
   simp only [taylorCoeff, iteratedDeriv_succ', Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]
   field_simp
 
-/-- Integrating a finite partial sum for the derivative gives a lower bound
-for the area of the image disk. -/
-private theorem weightedTaylorSum_le {f : ℂ → ℂ}
-    (hf : DiskSpec.UnivalentOn DiskSpec.unitDisk f)
-    (hm : MapsTo f DiskSpec.unitDisk DiskSpec.unitDisk)
-    (R : ℝ) (hR : 0 < R) (h1 : R < 1) (S : Finset ℕ) :
-    ∑ n ∈ S, ((n : ℝ) + 1) * ‖taylorCoeff f (n + 1)‖ ^ 2 * R ^ (2 * (n + 1)) ≤ 1 := by
-  have hdiff : DifferentiableOn ℂ f (ball 0 1) :=
-    fun z hz => (hf.1.2 z hz).differentiableWithinAt
+private theorem weightedTaylorSum_energy {f : ℂ → ℂ}
+    (hdiff : DifferentiableOn ℂ f (ball 0 1))
+    (R : ℝ) (hR : 0 < R) (h1 : R < 1) (S : Finset ℕ) {K : ℝ}
+    (harea : (∫ z in ball (0 : ℂ) R, ‖deriv f z‖ ^ 2) ≤ π * K) :
+    ∑ n ∈ S, ((n : ℝ) + 1) * ‖taylorCoeff f (n + 1)‖ ^ 2 * R ^ (2 * (n + 1)) ≤ K := by
   have hderiv := hdiff.deriv (isOpen_ball : IsOpen (ball (0 : ℂ) 1))
-  have hsub : ball (0 : ℂ) R ⊆ DiskSpec.unitDisk := ball_subset_ball h1.le
-  have hvol : volume (f '' ball 0 R) ≤ ENNReal.ofReal π := by
-    calc
-      _ ≤ volume (ball (0 : ℂ) 1) := measure_mono ((hm.mono_left hsub).image_subset)
-      _ = _ := by rw [Complex.volume_ball, ENNReal.ofReal_one, one_pow, one_mul,
-        ← NNReal.coe_real_pi, ENNReal.ofReal_coe_nnreal]
   let g (z : ℂ) := ‖deriv f z‖ ^ 2
   have hg : ContinuousOn g (closedBall 0 R) :=
     ((hderiv.continuousOn.norm).pow 2).mono (closedBall_subset_ball h1)
-  have hint := (hg.integrableOn_compact (μ := volume) (isCompact_closedBall (0 : ℂ) R)).mono_set
-    ball_subset_closedBall
-  have harea : (∫ z in ball (0 : ℂ) R, g z) ≤ π := by
-    rw [D12Complex.ConformalArea.area DiskSpec.unitDisk (ball 0 R) f
-      hf.1 hf.2 isOpen_ball.measurableSet.nullMeasurableSet hsub] at hvol
-    rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun z => sq_nonneg ‖deriv f z‖)
-      hint.aestronglyMeasurable]
-    exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hvol).trans_eq
-      (ENNReal.toReal_ofReal Real.pi_nonneg)
+  change (∫ z in ball (0 : ℂ) R, g z) ≤ π * K at harea
   rw [polarDiskIntegral hR hg] at harea
   let P (n : ℕ) (r : ℝ) := (2 * π * ‖taylorCoeff (deriv f) n‖ ^ 2) * r ^ (2 * n + 1)
   have hinner : ContinuousOn (fun r => (2 * π) * (r * Real.circleAverage g 0 r)) (Icc 0 R) := by
@@ -237,7 +219,7 @@ private theorem weightedTaylorSum_le {f : ℂ → ℂ}
     intro z hz
     rw [mem_closedBall, dist_zero_right]
     simpa using hz.2
-  have hle : (∫ r in (0 : ℝ)..R, ∑ n ∈ S, P n r) ≤ π := by
+  have hle : (∫ r in (0 : ℝ)..R, ∑ n ∈ S, P n r) ≤ π * K := by
     apply le_trans (intervalIntegral.integral_mono_on hR.le
       (Continuous.intervalIntegrable (by dsimp [P]; fun_prop) _ _)
       (hinner.intervalIntegrable_of_Icc hR.le) ?_) harea
@@ -270,9 +252,40 @@ private theorem weightedTaylorSum_le {f : ℂ → ℂ}
       field_simp
       ring_nf
     simp_rw [hP, ← Finset.mul_sum] at hle
-    exact (mul_le_mul_iff_right₀ Real.pi_pos).mp (by simpa using hle)
+    exact (mul_le_mul_iff_right₀ Real.pi_pos).mp hle
   · intro n _
     exact Continuous.intervalIntegrable (by dsimp [P]; fun_prop) _ _
+
+/-- Integrating a finite partial sum for the derivative gives a lower bound
+for the area of the image disk. -/
+private theorem weightedTaylorSum_le {f : ℂ → ℂ}
+    (hf : DiskSpec.UnivalentOn DiskSpec.unitDisk f)
+    (hm : MapsTo f DiskSpec.unitDisk DiskSpec.unitDisk)
+    (R : ℝ) (hR : 0 < R) (h1 : R < 1) (S : Finset ℕ) :
+    ∑ n ∈ S, ((n : ℝ) + 1) * ‖taylorCoeff f (n + 1)‖ ^ 2 * R ^ (2 * (n + 1)) ≤ 1 := by
+  have hdiff : DifferentiableOn ℂ f (ball 0 1) :=
+    fun z hz => (hf.1.2 z hz).differentiableWithinAt
+  have hderiv := hdiff.deriv (isOpen_ball : IsOpen (ball (0 : ℂ) 1))
+  have hsub : ball (0 : ℂ) R ⊆ DiskSpec.unitDisk := ball_subset_ball h1.le
+  have hvol : volume (f '' ball 0 R) ≤ ENNReal.ofReal π := by
+    calc
+      _ ≤ volume (ball (0 : ℂ) 1) := measure_mono ((hm.mono_left hsub).image_subset)
+      _ = _ := by rw [Complex.volume_ball, ENNReal.ofReal_one, one_pow, one_mul,
+        ← NNReal.coe_real_pi, ENNReal.ofReal_coe_nnreal]
+  let g (z : ℂ) := ‖deriv f z‖ ^ 2
+  have hg : ContinuousOn g (closedBall 0 R) :=
+    ((hderiv.continuousOn.norm).pow 2).mono (closedBall_subset_ball h1)
+  have hint := (hg.integrableOn_compact (μ := volume) (isCompact_closedBall (0 : ℂ) R)).mono_set
+    ball_subset_closedBall
+  have harea : (∫ z in ball (0 : ℂ) R, g z) ≤ π := by
+    rw [D12Complex.ConformalArea.area DiskSpec.unitDisk (ball 0 R) f
+      hf.1 hf.2 isOpen_ball.measurableSet.nullMeasurableSet hsub] at hvol
+    rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun z => sq_nonneg ‖deriv f z‖)
+      hint.aestronglyMeasurable]
+    exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hvol).trans_eq
+      (ENNReal.toReal_ofReal Real.pi_nonneg)
+  exact weightedTaylorSum_energy hdiff R hR h1 S (K := 1)
+    (by simpa only [mul_one] using harea)
 
 
 theorem innerRotation : InnerRotationSpec.innerRotation_type := by

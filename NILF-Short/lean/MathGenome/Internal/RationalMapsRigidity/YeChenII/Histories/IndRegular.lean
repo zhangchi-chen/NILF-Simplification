@@ -44,6 +44,7 @@ open private active_finite active_subset_julia max_radius_tendsto from MathGenom
 open private active_profile point_witness exists_uniform_positive_lower_bound from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveScales
 open private angular_patches from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiActiveReturn
 open private firstEntrySetup_of_twoLevels firstEntryGood_of_noBad from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.IndAll
+open private mark_has_patches from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Active
 
 private theorem no_angular_of_constant {l : Filter ℕ} [l.NeBot] {F : ℕ → ℂ → ℂ}
     {w c : ℂ}
@@ -107,8 +108,11 @@ private theorem regular_of_small (transfer : TrFlightSpec.criticalFlightTransfer
   intro d hd f μ hμ hnz
   by_contra hnoreg
   obtain ⟨x, hxJ, hunit, hmark, havoid⟩ := existsJuliaLebesgueMark hd f μ hμ hnz
-  obtain ⟨⟨p, hp⟩, δ, hδ, _, hinactive⟩ :=
-    activeCriticalOrbit f hd μ hμ hnz hnoreg x hxJ havoid .finite (μ x) hmark hunit
+  have hdisj : Disjoint (DynSpec.forwardOrbit f x) (Crit univ f.val) := by
+    refine Set.disjoint_left.mpr ?_
+    rintro _ ⟨n, rfl⟩ hc
+    exact (havoid n).1 hc
+  obtain ⟨_, hforw, hKJ, δ, hδ, hfar, hinactive⟩ := orbitAvoid hd f x hxJ hdisj
   obtain ⟨H, hH⟩ := exists_twoLevelSystem f hd x
   obtain ⟨σ, hσ⟩ := exists_twoLevelSeparation f x H hH
   obtain ⟨hpos, hanti, ⟨B, hB, hbound⟩, _⟩ := maxLevelRadius_properties f x H hH
@@ -118,12 +122,22 @@ private theorem regular_of_small (transfer : TrFlightSpec.criticalFlightTransfer
   have profile (c : S) (hc : c ∈ activeCriticalSet f x) :=
     active_profile (p := c) hμ hmark hunit (small hd f μ x H hμ hnz hnoreg hxJ hmark hunit havoid hH c hc)
   have hscales (c : S) (hc : c ∈ activeCriticalSet f x) := (profile c hc).1
-  have hAJ := active_subset_julia hd f x hxJ (fun j => (havoid j).1)
+  have hAJ : activeCriticalSet f x ⊆ DynSpec.juliaSet f := fun _ hc => hKJ hc.1
+  obtain ⟨z, hz, hpch, hback⟩ :
+      ∃ z ∈ DynSpec.juliaSet f, IndAccessSpec.HasPatchesAtEveryScale μ z ∧
+        ∀ j c, c ∈ Crit univ f.val → sDist (iter f j z) c < δ →
+          ∃ p ∈ activeCriticalSet f x, z = f.val p := by
+    by_cases ha : (activeCriticalSet f x).Nonempty
+    · obtain ⟨p, hp⟩ := ha
+      exact ⟨f.val p, hKJ (hforw hp.1), angular_patches (profile p hp).2,
+        fun _ _ _ _ => ⟨p, hp, rfl⟩⟩
+    · refine ⟨x, hxJ, mark_has_patches hμ.2 hmark hunit, ?_⟩
+      intro j c hc hlt
+      exact ((hfar j c ⟨hc, fun hv => ha ⟨c, hv⟩⟩).not_gt hlt).elim
+  have hclose := inductionAccess f hd μ hμ hnz hnoreg z hz hpch
+  obtain ⟨j₀, c₀, hc₀, hlt₀⟩ := hclose δ hδ
+  obtain ⟨p, hp, rfl⟩ := hback j₀ c₀ hc₀ hlt₀
   have hpJ := hAJ hp
-  have hvJ : f.val p ∈ DynSpec.juliaSet f := by
-    change p ∈ f.val ⁻¹' DynSpec.juliaSet f
-    rwa [juliaSet_preimage f]
-  have hclose := inductionAccess f hd μ hμ hnz hnoreg _ hvJ (angular_patches (profile p hp).2)
   let β := min (a / 2) (ath / 2)
   let α := 3 * a / 4
   have hβ : 0 < β := lt_min (by positivity) (by positivity)

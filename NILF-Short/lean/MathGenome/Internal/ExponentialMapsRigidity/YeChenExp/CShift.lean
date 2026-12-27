@@ -19,8 +19,17 @@ open Specs.YeChenExp.CShift Specs.YeChenExp.CEnergy
 open Specs.YeChenExp.CInverse Specs.YeChenExp.CEnergyDef
 
 open private mem_activeIntervalLags from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CCount
+open private lagPiece_mapsTo_iterate from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CStep
 
-private theorem shiftMultiplicity (energy : energy_type)
+variable (decay : ∀ (c : ℂ) (Γ : Set ℂ) (η M : ℝ), 0 < η → 1 ≤ M →
+  ∃ ε C : ℝ, 0 < ε ∧ ∀ (x : ℂ) (q m lo hi : ℕ) (r : ℝ),
+    EnergyInterval c Γ x q m lo hi r → PuzzlePieceDefined c Γ (m + lo) 0 →
+    ShortIntervalMultiplicityBound c Γ x q m lo hi η M →
+    centralRadius c Γ (m + lo) / r ≤ ε →
+    intervalEnergy c Γ x q m lo hi ≤ C * (centralRadius c Γ (m + lo) / r) ^ (1 / 64 : ℝ))
+
+include decay in
+private theorem shiftMultiplicity
     (l : Filter ℕ) (c : ℂ) (Γ : Set ℂ) (x : ℕ → ℂ) (q m a b : ℕ → ℕ)
     (rStar : ℕ → ℝ) (c₃ : ℝ) (hc₃ : 0 < c₃)
     (hinterval : ∀ᶠ n in l, EnergyInterval c Γ (x n) (q n) (m n) (a n) (b n) (rStar n) ∧
@@ -30,34 +39,20 @@ private theorem shiftMultiplicity (energy : energy_type)
     ∀ η : ℝ, 0 < η → Tendsto (fun n =>
       shortIntervalMultiplicity η 0 (activeIntervalLags c Γ (x n) (q n) (m n) (a n) (b n))
         (lagPoint c (x n) (q n)) (lagRadius c Γ (x n) (q n) (m n))) l atTop := by
-  let E := fun n => intervalEnergy c Γ (x n) (q n) (m n) (a n) (b n)
-  let s := fun n => centralRadius c Γ (m n + a n) / rStar n
-  have hpos : ∀ᶠ n in l, c₃ ≤ E n := hinterval.mono fun _ hn => hn.2.2
-  apply shortIntervalMultiplicity_tendsto_of_energy l (fun _ => 0) _ _ _ E
-    (hpos.mono fun _ hn => hc₃.le.trans hn) ⟨c₃, hc₃, hpos⟩
-  intro η hη N
-  let K : ℝ := max 1 (N : ℝ)
-  obtain ⟨ε, C, C', hε, hC, hC', henergy⟩ := energy c Γ η K hη (le_max_left _ _)
-  let T := {n | shortIntervalMultiplicity η 0
-      (activeIntervalLags c Γ (x n) (q n) (m n) (a n) (b n))
-        (lagPoint c (x n) (q n)) (lagRadius c Γ (x n) (q n) (m n)) ≤ N}
-  change Tendsto E (l ⊓ 𝓟 T) (𝓝 0)
-  have hbound : ∀ᶠ n in l ⊓ 𝓟 T, E n ≤ C * s n ^ (1 / 400 : ℝ) := by
-    rw [eventually_inf_principal]
-    filter_upwards [hinterval, hr.eventually (gt_mem_nhds hε)] with n hn hs hT
-    have hM : (shortIntervalMultiplicity η 0
-        (activeIntervalLags c Γ (x n) (q n) (m n) (a n) (b n))
-          (lagPoint c (x n) (q n)) (lagRadius c Γ (x n) (q n) (m n)) : ℝ) ≤ K :=
-      (Nat.cast_le.mpr hT).trans (le_max_right _ _)
-    have hm := (shortIntervalMultiplicityBound_iff hn.1.2.2.1
-      (zero_le_one.trans (le_max_left 1 (N : ℝ)))).mpr hM
-    exact (henergy (x n) (q n) (m n) (a n) (b n) (rStar n) hn.1 hn.2.1 hm hs.le).1
-  have hpow := (Real.continuousAt_rpow_const 0 (1 / 400 : ℝ) (Or.inr (by norm_num))).tendsto
-  have hlim : Tendsto (fun n => C * s n ^ (1 / 400 : ℝ)) (l ⊓ 𝓟 T) (𝓝 0) := by
-    simpa only [s, Function.comp_def, Real.zero_rpow (by norm_num : (1 / 400 : ℝ) ≠ 0), mul_zero] using
-      tendsto_const_nhds.mul (hpow.comp (hr.mono_left inf_le_left))
-  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
-    ((hpos.filter_mono inf_le_left).mono fun _ hn => hc₃.le.trans hn) hbound
+  intro η hη
+  refine tendsto_atTop.2 fun N => ?_
+  have hK : 1 ≤ (N : ℝ) + 1 := le_add_of_nonneg_left (Nat.cast_nonneg N)
+  obtain ⟨ε, C, hε, hbound⟩ := decay c Γ η _ hη hK
+  have hp := (Real.continuousAt_rpow_const 0 (1 / 64 : ℝ) (Or.inr (by norm_num))).tendsto
+  have hlim := (hp.comp hr).const_mul C
+  simp only [Function.comp_def, Real.zero_rpow (by norm_num : (1 / 64 : ℝ) ≠ 0), mul_zero] at hlim
+  filter_upwards [hinterval, hr.eventually (gt_mem_nhds hε),
+    hlim.eventually (gt_mem_nhds hc₃)] with n hn hs ht
+  apply le_of_not_gt
+  intro hN
+  refine (not_lt_of_ge (hn.2.2.trans (hbound _ _ _ _ _ _ hn.1 hn.2.1 ?_ hs.le))) ht
+  apply (shortIntervalMultiplicityBound_iff hn.1.2.2.1 (zero_le_one.trans hK)).mpr
+  exact (Nat.cast_le.mpr hN.le).trans (le_add_of_nonneg_right zero_le_one)
 
 private def shiftChart (relative : Bool) (y : ℂ) (hy : relative = true → y ≠ 0) :
     ℂ ≃ᵃ[ℂ] ℂ := by
@@ -83,12 +78,11 @@ private theorem shiftChart_symm (relative : Bool) (y : ℂ) (hy : relative = tru
     ((shiftChart relative y hy).symm : ℂ → ℂ) =
       if relative then relativeTerminalInv y else additiveTerminalInv y := by
   funext z
-  have h := congrFun (shiftChart_apply relative y hy) ((shiftChart relative y hy).symm z)
-  rw [AffineEquiv.apply_symm_apply] at h
+  apply (shiftChart relative y hy).injective
+  rw [AffineEquiv.apply_symm_apply]
   cases relative
-  · exact ((additiveTerminal_inverse y).1 _).symm.trans (congrArg (additiveTerminalInv y) h.symm)
-  · exact ((relativeTerminal_inverse y (hy rfl)).1 _).symm.trans
-      (congrArg (relativeTerminalInv y) h.symm)
+  · exact ((additiveTerminal_inverse y).2 z).symm
+  · exact ((relativeTerminal_inverse y (hy rfl)).2 z).symm
 
 private theorem restrictLagInverse {c : ℂ} {U : Set ℂ} {j : ℕ} {y : ℂ}
     {τ h : ℂ → ℂ} {r s : ℝ} (hs : 0 < s) (hsr : s ≤ r)
@@ -105,18 +99,8 @@ private theorem lagZeroInverse {c x : ℂ} {Γ : Set ℂ} {q m : ℕ} {r : ℝ}
   have hd : Differentiable ℂ τ :=
     (AffineEquiv.toContinuousAffineEquiv τ).toContinuousAffineMap.differentiable
   refine ⟨H.1, hτ, ⟨⟨isOpen_ball, fun z _ => hd z⟩, τ.injective.injOn⟩, ?_, ?_⟩
-  · intro z hz
-    have he : f c (h z) = τ z := by
-      have H' := H.2.2.2.2 hz
-      simpa only [comp_apply, iterate_one, f, Specs.YeChenExp.Exp.f] using H'
-    rw [← he]
-    have hm := puzzlePiece_mapsTo (n := m) (k := 1) (hadm 1 hq) (H.2.2.2.1 hz)
-    have hmark : f c (lagPoint c x q 1) = lagPoint c x q 0 := by
-      change f c ((f c)^[q - 1] x) = (f c)^[q - 0] x
-      rw [← iterate_succ_apply' (f := f c) (q - 1) x,
-        show (q - 1).succ = q - 0 by omega]
-    change f c (h z) ∈ puzzlePiece c Γ m (lagPoint c x q 0)
-    simpa only [iterate_one, hmark] using hm
+  · exact ((lagPiece_mapsTo_iterate (i := 0) (j := 1) hadm zero_le_one hq).comp
+      H.2.2.2.1).congr H.2.2.2.2
   · intro z _
     rfl
 
@@ -357,7 +341,8 @@ private theorem shiftPeriod {c x : ℂ} {Γ : Set ℂ} {q m I D : ℕ}
     (fun k hk => hp k (by omega))).2.2
   exact ⟨hD, by omega, by rwa [show m + I + D - D = m + (I + D - D) by omega]⟩
 
-theorem shortShift_conditional (energy : energy_type) : shortShift_type := by
+include decay in
+private theorem shortShift_of_bound : shortShift_type := by
   intro relative M c₁ c₂ c₃ C₀ hM hc₁ hc₂ hc₃ hC₀
   obtain ⟨κ, A, B, hκ, hA, hB, histories⟩ := shiftHistories relative M c₁ c₂ C₀ hM hc₁ hc₂ hC₀
   let d := κ * (1 / 8 : ℝ)
@@ -397,7 +382,7 @@ theorem shortShift_conditional (energy : energy_type) : shortShift_type := by
     have hj' := mem_activeIntervalLags.mp hj
     exact ⟨hn.1.2.2.1.trans hj'.1.1, hj'.1.2,
       lagRadius_pos hn.1.1 hn.1.2.1 (hj'.1.2.trans hn.1.2.2.2.2.1)⟩
-  have hmult := shiftMultiplicity energy l c Γ x q m a b rStar c₃ hc₃
+  have hmult := shiftMultiplicity decay l c Γ x q m a b rStar c₃ hc₃
     (hdata.mono fun _ hn => ⟨hn.1, hn.2.1, hn.2.2.2.2.2.2⟩) hrad
   have hmarks : ∀ᶠ n in l, ∀ j ∈ S n, historyMark (h n) j = y n j := by
     filter_upwards [hp] with n hn j hj
@@ -473,7 +458,19 @@ theorem shortShift_conditional (energy : energy_type) : shortShift_type := by
     simp only [Specs.YeChenExp.CWidthDef.affineForwardIterate, comp_apply, hn.1, hn.2.1]
     rfl
 
-end YeChenExp
+theorem shortShift_conditional (energy : energy_type) : shortShift_type := by
+  apply shortShift_of_bound
+  intro c Γ η M hη hM
+  obtain ⟨ε, _, C, hε, _, _, h⟩ := energy c Γ η M hη hM
+  exact ⟨ε, C, hε, fun x q m a b r hi hd hm hs => (h x q m a b r hi hd hm hs).2⟩
 
-theorem _root_.«YeChenExp».«shortShift» : _root_.«Specs».«YeChenExp».«CShift».«shortShift_type» :=
-  @_root_.«YeChenExp».«shortShift_conditional» (@_root_.«YeChenExp».«energy»)
+open private energy_of_small from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CEnergy
+
+theorem _root_.«YeChenExp».«shortShift» : _root_.«Specs».«YeChenExp».«CShift».«shortShift_type» := by
+  apply shortShift_of_bound
+  intro c Γ η M hη hM
+  obtain ⟨ε, C, hε, _, h⟩ :=
+    energy_of_small YeChenExp.energy_small_uniform η M hη hM
+  exact ⟨ε, C, hε, fun x q m a b r hi hd hm hs => h c Γ x q m a b r hi hd hm hs (1 / 64) le_rfl⟩
+
+end YeChenExp

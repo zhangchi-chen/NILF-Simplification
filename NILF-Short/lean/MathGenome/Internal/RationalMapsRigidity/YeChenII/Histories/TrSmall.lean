@@ -13,6 +13,7 @@ import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Topology.Instances.EReal.Lemmas
 
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Fiber
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPuncture
 open Filter Set MeasureTheory
 open scoped Topology
 
@@ -120,7 +121,10 @@ open private circle_mem from MathGenome.Internal.RationalMapsRigidity.YeChenII.H
 
 open private restrict_relation_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
 open private sectors_of_orbits from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
-open private action_full_fiber action_hyperbolic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
+open private FiberOrbits action_full_fiber action_hyperbolic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
+open private puncture_of_orbits from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPuncture
+open private NoBallCollision from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
+open private action_without_recurrence from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
 
 private theorem small_radial_obstruction
     (sectorBoundary : FiberSpec.fiberSectorBoundary_type)
@@ -167,21 +171,30 @@ private theorem small_radial_obstruction
     smallerTerminalScale_of_sector sectorBoundary hs hψ hξ hr hr' hδ hδ' hF hv
   exact ⟨ha, D, by rw [hC]; exact D.subset_kernel, hD⟩
 
-theorem smallerTerminalScale_conditional
-    (sectorBoundary : FiberSpec.fiberSectorBoundary_type) :
+private theorem small_from_sectors
+    (boundary : FiberSpec.fiberSectorBoundary_type)
+    (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type)
+    (gap : HiContinuationSpec.rescaledComponentRelationGap_type) :
     TrSmallSpec.smallerTerminalScale_type := by
   intro d f u h hs
-  obtain ⟨ha, D, hsub, hn⟩ :=
-    small_radial_obstruction sectorBoundary rescaledFiberGroup_boundarySectors hs
-  exact hn (restrict_relation_gap (h := h) hsub (rescaledComponentRelationGap (h := h) 0 (Or.inr hs) ha))
+  obtain ⟨ha, D, hsub, hn⟩ := small_radial_obstruction boundary sectors hs
+  exact hn (restrict_relation_gap (h := h) hsub (gap (h := h) 0 (Or.inr hs) ha))
 
+theorem smallerTerminalScale_conditional
+    (sectorBoundary : FiberSpec.fiberSectorBoundary_type) :
+    TrSmallSpec.smallerTerminalScale_type :=
+  small_from_sectors sectorBoundary rescaledFiberGroup_boundarySectors rescaledComponentRelationGap
+
+private theorem paired_scale_tests (nr : NoBallCollision) :
+    HiPunctureSpec.rescaledFiberPuncture_type ∧ TrSmallSpec.smallerTerminalScale_type := by
+  obtain ⟨aut, gap⟩ := action_without_recurrence nr
+  have fib : FiberOrbits := action_full_fiber aut
+  exact ⟨puncture_of_orbits fib rescaledFiberGroup_geometry (Or.inr gap),
+    small_from_sectors fiberSectorBoundary (sectors_of_orbits rescaledFiberGroup_geometry fib) gap⟩
 
 theorem _root_.«YeChenII».«smallerTerminalScale» : _root_.«YeChenII».«TrSmallSpec».«smallerTerminalScale_type» :=
-  by
-    intro d f u h hs
-    obtain ⟨ha, D, hsub, hn⟩ := small_radial_obstruction fiberSectorBoundary
-      (sectors_of_orbits rescaledFiberGroup_geometry
-        (action_full_fiber rescaledZeroLagRelation_automorphism)) hs
-    exact hn (restrict_relation_gap (h := h) hsub (rescaledComponentRelationGap (h := h) 0 (Or.inr hs) ha))
+  small_from_sectors fiberSectorBoundary
+    (sectors_of_orbits rescaledFiberGroup_geometry
+      (action_full_fiber rescaledZeroLagRelation_automorphism)) rescaledComponentRelationGap
 
 end YeChenII

@@ -75,7 +75,8 @@ private theorem normalized_recenter {f : ℂ → ℂ} (hf : UnivalentOn unitDisk
     let k : ℂ := 1 - star a * a
     let g := fun w => (f (DiskPhiInv a w) - f a) / (k * deriv f a)
     NormalizedUnivalent g ∧
-      deriv (deriv g) 0 / 2 = k * (deriv (deriv f) a / (2 * deriv f a)) - star a := by
+      deriv (deriv g) 0 / 2 = (1 - (‖a‖ : ℂ)^2) * deriv (deriv f) a / (2 * deriv f a) -
+        starRingEnd ℂ a := by
   dsimp only
   let k : ℂ := 1 - star a * a
   have hkreal : k = ((1 - ‖a‖ ^ 2 : ℝ) : ℂ) := by
@@ -115,21 +116,18 @@ private theorem normalized_recenter {f : ℂ → ℂ} (hf : UnivalentOn unitDisk
       filter_upwards [unit_open.mem_nhds zero_unit] with w hw
       exact (hdg w hw).deriv.symm
     rw [(hd.congr_of_eventuallyEq he.symm).deriv, hzero, hp0.deriv]
-    change _ / (k * deriv f a) / 2 =
-      k * (deriv (deriv f) a / (2 * deriv f a)) - star a
+    push_cast at hkreal
+    rw [← hkreal]
+    change _ / (k * deriv f a) / 2 = k * deriv (deriv f) a / (2 * deriv f a) - star a
     field_simp
+    dsimp only [k]
     ring
 
 theorem koebe_preSchwarzian : Specs.YeChenExp.Koebe.koebe_preSchwarzian_type := by
   intro f hf z hz
   obtain ⟨hg, hcoeff⟩ := normalized_recenter hf hz
-  have hb := second_coefficient_bound _ hg.1 hg.2.1 hg.2.2
-  rw [hcoeff] at hb
-  have hk : (1 - (‖z‖ : ℂ)^2) = 1 - star z * z := by
-    rw [← Complex.ofReal_pow, Complex.sq_norm, Complex.normSq_eq_conj_mul_self]
-    rfl
-  rw [hk, mul_div_assoc]
-  exact hb
+  rw [← hcoeff]
+  exact second_coefficient_bound _ hg.1 hg.2.1 hg.2.2
 
 private theorem real_deriv_norm {q : ℝ → ℂ} {v : ℂ} {t : ℝ}
     (hq : HasDerivAt q v t) (hne : q t ≠ 0) :
@@ -146,15 +144,12 @@ private theorem real_deriv_norm {q : ℝ → ℂ} {v : ℂ} {t : ℝ}
 private theorem real_deriv_log_norm {q : ℝ → ℂ} {v : ℂ} {t : ℝ}
     (hq : HasDerivAt q v t) (hne : q t ≠ 0) :
     HasDerivAt (fun x => Real.log ‖q x‖) (v / q t).re t := by
-  have hp := norm_pos_iff.mpr hne
-  have h := (Real.hasDerivAt_log hp.ne').comp t (real_deriv_norm hq hne)
-  convert h using 1
-  · rfl
-  · rw [Complex.div_re, Complex.normSq_eq_norm_sq]
-    change _ = ‖q t‖⁻¹ * ((v * (starRingEnd ℂ) (q t)).re / ‖q t‖)
-    rw [Complex.mul_re, Complex.conj_re, Complex.conj_im]
-    field_simp
+  have he : (v / q t).re = (v * starRingEnd ℂ (q t)).re / ‖q t‖ / ‖q t‖ := by
+    rw [Complex.div_re, Complex.normSq_eq_norm_sq, Complex.mul_re, Complex.conj_re,
+      Complex.conj_im, div_div]
     ring
+  rw [he]
+  exact (real_deriv_norm hq hne).log (norm_ne_zero_iff.mpr hne)
 
 private theorem radial_deriv {f : ℂ → ℂ} {f' u : ℂ} {t : ℝ}
     (hf : HasDerivAt f f' ((t : ℂ) * u)) :
@@ -204,9 +199,17 @@ private theorem symmetric_log_comparison {L D : ℝ → ℝ}
   dsimp only [B] at hlo hhi
   constructor <;> linarith
 
-private theorem radial_projection {u a b : ℂ} {t : ℝ} (hu : ‖u‖ = 1)
-    (hb : ‖(1 - (t : ℂ)^2) * a / (2*b) - starRingEnd ℂ ((t : ℂ)*u)‖ ≤ 2) :
-    |(1 - t^2) * (a*u/b).re - 2*t| ≤ 4 := by
+private theorem radial_projection {f : ℂ → ℂ} (hf : UnivalentOn unitDisk f)
+    {u : ℂ} {t : ℝ} (hu : ‖u‖ = 1) (hx : (t : ℂ) * u ∈ unitDisk) :
+    ∃ g : ℂ → ℂ, NormalizedUnivalent g ∧
+      |(1 - t^2) * (deriv (deriv f) ((t : ℂ)*u) * u / deriv f ((t : ℂ)*u)).re - 2*t|
+        ≤ 2 * ‖deriv (deriv g) 0 / 2‖ := by
+  obtain ⟨hg, hcoeff⟩ := normalized_recenter hf hx
+  refine ⟨_, hg, ?_⟩
+  rw [hcoeff, norm_mul, hu, mul_one, Complex.norm_real, Real.norm_eq_abs,
+    ← Complex.ofReal_pow, sq_abs, Complex.ofReal_pow]
+  let a := deriv (deriv f) ((t : ℂ) * u)
+  let b := deriv f ((t : ℂ) * u)
   let c := (1 - (t : ℂ)^2) * a / (2*b) - starRingEnd ℂ ((t : ℂ)*u)
   have hu' : starRingEnd ℂ u * u = 1 := by
     rw [← Complex.normSq_eq_conj_mul_self, Complex.normSq_eq_norm_sq, hu]
@@ -218,10 +221,8 @@ private theorem radial_projection {u a b : ℂ} {t : ℝ} (hu : ‖u‖ = 1)
     ring
   have hr := Complex.abs_re_le_norm (2 * (c*u))
   rw [he, Complex.sub_re, Complex.re_ofReal_mul, Complex.ofReal_re] at hr
-  refine hr.trans ?_
-  rw [← he, norm_mul, norm_mul, hu, mul_one, show ‖(2 : ℂ)‖ = 2 by norm_num]
-  have hc : ‖c‖ ≤ 2 := hb
-  linarith
+  rw [← he, norm_mul, norm_mul, hu, mul_one, show ‖(2 : ℂ)‖ = 2 by norm_num] at hr
+  exact hr
 
 private theorem radial_representation {z : ℂ} (hz : z ≠ 0) :
     ∃ u : ℂ, ‖u‖ = 1 ∧ (‖z‖ : ℂ) * u = z := by
@@ -247,9 +248,8 @@ private theorem normalized_distortion (f : ℂ → ℂ) (hf : NormalizedUnivalen
     refine ⟨real_deriv_log_norm
       (radial_deriv ((deriv_holomorphic hf.1.1).2 _ hx).hasDerivAt)
       (univalent_deriv_ne zero_lt_one hf.1 hx), ?_⟩
-    have hs := koebe_preSchwarzian f hf.1 _ hx
-    rw [radial_norm hu ht.1] at hs
-    exact radial_projection hu hs
+    obtain ⟨g, hg, hd⟩ := radial_projection hf.1 hu hx
+    exact hd.trans (by linarith [second_coefficient_bound g hg.1 hg.2.1 hg.2.2])
   have h := symmetric_log_comparison (by simp [L, hf.2.2] : L 0 = 0) hL
     (show ‖z‖ ∈ Ico (0 : ℝ) 1 from ⟨norm_nonneg _, mem_unit.mp hz⟩)
   dsimp only [L] at h

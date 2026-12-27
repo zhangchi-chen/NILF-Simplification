@@ -24,77 +24,46 @@ private theorem density_contract_on {U V : Set ℂ} {f : ℂ → ℂ} {z : ℂ}
   apply connectedComponentIn_mono (f z) (mapsTo_iff_image_subset.mp hm)
   exact hc.image_connectedComponentIn_subset hz (mem_image_of_mem _ hw)
 
-private theorem complex_rank_gt_one : 1 < Module.rank ℝ ℂ :=
-  Complex.rank_real_complex ▸ Nat.one_lt_ofNat
-
-private theorem twicePunctured_density_lower :
-    ∃ c : ℝ, 0 < c ∧ ∀ z ∈ ({0, 1} : Set ℂ)ᶜ,
-      c / (‖z‖ * (1 + |Real.log ‖z‖|)) ≤ hyperbolicDensity ({0, 1} : Set ℂ)ᶜ z := by
+open private preimage_density full_exp_cover
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Hyperbolic
+private theorem twicePunctured_log_chart :
+    ∃ W : Set ℂ, IsOpen W ∧
+      (∀ n : ℤ, (0 : ℂ) + (0 + 2 * π * (n : ℝ) : ℝ) * Complex.I ∉ W) ∧
+      ∀ z ∈ ({0, 1} : Set ℂ)ᶜ, z.log ∈ W ∧
+        hyperbolicDensity ({0, 1} : Set ℂ)ᶜ z * ‖z‖ = hyperbolicDensity W z.log := by
   let V : Set ℂ := ({0, 1} : Set ℂ)ᶜ
   let W : Set ℂ := Complex.exp ⁻¹' V
   have hoV : IsOpen V := ((finite_singleton (1 : ℂ)).insert 0).isClosed.isOpen_compl
   have hoW : IsOpen W := Complex.continuous_exp.isOpen_preimage V hoV
-  let a : ℤ → ℂ := fun n => (n : ℂ) * (2 * π * Complex.I)
-  have hW : W = (range a)ᶜ := by
-    ext w
-    have he : Complex.exp w = 1 ↔ w ∈ range a := by
-      simpa [a, mem_range, eq_comm] using
-        (Complex.exp_eq_one_iff (x := w))
-    change Complex.exp w ∈ V ↔ w ∈ (range a)ᶜ
-    simp [V, Complex.exp_ne_zero, he]
-  have hcW : IsConnected W := hW ▸
-    (countable_range a).isConnected_compl_of_one_lt_rank complex_rank_gt_one
-  have hcV : IsConnected V :=
-    ((finite_singleton (1 : ℂ)).insert 0).countable.isConnected_compl_of_one_lt_rank
-      complex_rank_gt_one
-  have hm : MapsTo Complex.exp W V := fun _ hw => hw
-  have hsurj : Function.Surjective (hm.restrict Complex.exp W V) := by
-    intro w
-    have h0 : w.val ≠ 0 := fun h => by simpa [V, h] using w.property
-    have he := Complex.exp_log h0
-    exact ⟨⟨w.val.log, by change w.val.log.exp ∈ V; rw [he]; exact w.property⟩,
-      Subtype.ext he⟩
-  have htop : IsCoveringMap (hm.restrict Complex.exp W V) := by
-    have M : IsCoveringMapOn Complex.exp V :=
-      Complex.isCoveringMapOn_exp.mono (fun w hw => by
-        simpa [V, and_comm] using (show w ≠ 0 from fun h => by simp [V, h] at hw))
-    exact M.isCoveringMap_restrictPreimage
-  have hp : PlaneHolomorphicCover W V Complex.exp :=
-    Cover.plane_cover_of_noncritical hoV
-      ⟨⟨hoW, fun w _ => Complex.differentiable_exp w⟩,
-        fun w _ => by rw [Complex.deriv_exp]; exact Complex.exp_ne_zero w⟩ hm hsurj htop
-  have harray (n : ℤ) : (0 : ℂ) + (0 + 2 * π * (n : ℝ) : ℝ) * Complex.I ∉ W := by
-    rw [hW]
-    refine notMem_compl_iff.mpr ⟨n, ?_⟩
-    push_cast [a]
-    ring
-  obtain ⟨c, hc, hbound⟩ := hyperbolicDensity_vertical_array
-  refine ⟨c, hc, ?_⟩
+  have hsub : V ⊆ ({0}ᶜ : Set ℂ) := by
+    intro y hy h
+    exact hy (mem_insert_iff.mpr (Or.inl (mem_singleton_iff.mp h)))
+  let a := fun n : ℤ => (0 : ℂ) + (0 + 2 * π * (n : ℝ) : ℝ) * Complex.I
+  have harray (n : ℤ) : a n ∉ W := by
+    have e : Complex.exp (a n) = 1 := by
+      refine Complex.exp_eq_one_iff.mpr ⟨n, ?_⟩
+      dsimp only [a]
+      push_cast
+      ring
+    change Complex.exp (a n) ∉ V
+    simp [e, V]
+  refine ⟨W, hoW, harray, ?_⟩
   intro z hz
   have h0 : z ≠ 0 := fun h => by simp [h] at hz
   have he := Complex.exp_log h0
   have hw : z.log ∈ W := by change z.log.exp ∈ V; rw [he]; exact hz
-  have hne : a 0 ≠ a 1 := by simp [a, Real.pi_ne_zero]
-  have hh : IsHyperbolicComponent W z.log :=
-    hyperbolicComponent_of_two_omissions hoW hne
-      (by rw [hW]; exact notMem_compl_iff.mpr (mem_range_self _))
-      (by rw [hW]; exact notMem_compl_iff.mpr (mem_range_self _)) hw
-  have hpc : PlaneHolomorphicCover (connectedComponentIn W z.log)
-      (connectedComponentIn V z.log.exp) Complex.exp := by
-    rw [hcW.2.connectedComponentIn hw, hcV.2.connectedComponentIn (hm hw)]
-    exact hp
-  have hd := hyperbolicDensity_pullback_cover hoV hh hpc
+  have hh := hyperbolicComponent_of_two_omissions hoW
+    (show a 0 ≠ a 1 by simp [a, Real.pi_ne_zero]) (harray 0) (harray 1) hw
+  have hd := preimage_density full_exp_cover hoV hsub
+    (show z.log.exp ∈ V from hw) hh
   rw [Complex.deriv_exp, he] at hd
-  have hl := hbound hoW harray z.log hw
-  rw [sub_zero, Complex.log_re, ← hd] at hl
-  change _ ≤ hyperbolicDensity V z
-  rw [mul_comm ‖z‖, ← div_div]
-  exact (div_le_iff₀ (norm_pos_iff.mpr h0)).mpr hl
+  exact ⟨hw, hd⟩
 
 theorem hyperbolicDensity_finite_cusp : hyperbolicDensity_finite_cusp_type := by
   intro U p q ho hpq hp hq hpuncture
   obtain ⟨R, hR, hsub⟩ := hpuncture
-  obtain ⟨c, hc, hlower⟩ := twicePunctured_density_lower
+  obtain ⟨W, hoW, harray, hchart⟩ := twicePunctured_log_chart
+  obtain ⟨c, hc, hρ⟩ := hyperbolicDensity_vertical_array
   let D := ‖q - p‖
   have hD : 0 < D := norm_pos_iff.mpr (sub_ne_zero.mpr hpq.symm)
   let L := 1 + |Real.log D| + 2 * |Real.log R|
@@ -138,22 +107,25 @@ theorem hyperbolicDensity_finite_cusp : hyperbolicDensity_finite_cusp_type := by
     rw [(hf z).deriv, norm_div, norm_one, ← div_eq_mul_one_div] at hcontract
     change hyperbolicDensity V (f z) / D ≤ hyperbolicDensity U z at hcontract
     have hnorm : ‖f z‖ = r / D := norm_div _ _
-    have hest := div_le_div_of_nonneg_right (hlower (f z) (hm hzU)) hD.le
-    rw [hnorm, Real.log_div hr.ne' hD.ne', div_div] at hest
+    obtain ⟨hw, he⟩ := hchart (f z) (hm hzU)
+    change hyperbolicDensity V (f z) * ‖f z‖ = hyperbolicDensity W (f z).log at he
+    have hest := hρ hoW harray (f z).log hw
+    rw [sub_zero, Complex.log_re] at hest
+    change _ ≤ hyperbolicDensity W (f z).log at hest
+    rw [← he, hnorm, Real.log_div hr.ne' hD.ne',
+      show hyperbolicDensity V (f z) * (r / D) = hyperbolicDensity V (f z) / D * r by ring] at hest
     have habs : 1 + |Real.log r - Real.log D| ≤ 2 * (-Real.log r) := by
       have ht := abs_sub_le (Real.log r) 0 (Real.log D)
       rw [sub_zero, zero_sub, abs_neg, abs_of_neg (neg_pos.mp hlogr)] at ht
       dsimp [L] at hlog
       linarith [abs_nonneg (Real.log R)]
-    have hden : (r / D * (1 + |Real.log r - Real.log D|)) * D =
-        r * (1 + |Real.log r - Real.log D|) := by field_simp
-    rw [hden] at hest
-    have hmpos : 0 < r * (1 + |Real.log r - Real.log D|) :=
-      mul_pos hr (by linarith [abs_nonneg (Real.log r - Real.log D)])
+    have hd := (div_le_iff₀ hr).mpr (hest.trans (mul_le_mul_of_nonneg_right hcontract hr.le))
     change c / 2 / (r * Real.log (1 / r)) ≤ _
     rw [hlogrepr, div_div]
-    exact (div_le_div_of_nonneg_left hc.le hmpos (by nlinarith)).trans
-      (hest.trans hcontract)
+    rw [div_div] at hd
+    have hden : 0 < (1 + |Real.log r - Real.log D|) * r := by positivity
+    refine (div_le_div_of_nonneg_left hc.le hden ?_).trans hd
+    linarith [mul_le_mul_of_nonneg_right habs hr.le]
   · let V : Set ℂ := {w | 0 < ‖w‖ ∧ ‖w‖ < R}
     let f : ℂ → ℂ := fun w => w + p
     have hoV : IsOpen V := (isOpen_lt continuous_const continuous_norm).inter
