@@ -69,7 +69,7 @@ private theorem finite_image_radius {V : Set ℂ} (hV : IsHyperbolic (sphereFini
   change coveringRadius (sphereFinite '' V) (sphereFinite z) / sphericalDensity z =
     planeCoveringRadius V z at h
   have hd : 0 < sphericalDensity z := by
-    unfold DiskSpec.sphericalDensity
+    unfold sphericalDensity DiskSpec.sphericalDensity
     positivity
   exact (div_eq_iff hd.ne').mp h |>.trans (mul_comm _ _)
 
@@ -142,7 +142,8 @@ theorem planeRadius_bounds : planeRadius_bounds_type := by
       apply hthick
       apply Metric.ball_subset_thickening hz a
       rw [Metric.mem_ball, dist_eq_norm]
-      have hw' : ‖w‖ < 1 := by simpa [unitDisk, disk, Metric.mem_ball, dist_zero_right] using hw
+      have hw' : ‖w‖ < 1 := by
+        simpa only [Metric.mem_ball, dist_zero_right] using (show w ∈ Metric.ball (0 : ℂ) 1 from hw)
       rw [show g w - z = (a : ℂ) * w by simp [g], norm_mul, Complex.norm_real,
         Real.norm_eq_abs, abs_of_pos ha]
       simpa only [mul_one] using mul_lt_mul_of_pos_left hw' ha
@@ -236,7 +237,7 @@ theorem expansionRate : expansionRate_type := by
       dsimp [r]
       rw [hUrad z hz, hVrad z (hsub hz), mul_left_comm Λ]
       exact mul_le_mul_of_nonneg_left (hgain z hz)
-        (by unfold DiskSpec.sphericalDensity; positivity)
+        (by unfold sphericalDensity DiskSpec.sphericalDensity; positivity)
     have hn : 0 ≤ sphereSphericalDeriv f.val (sphereFinite z) :=
       derivativeNorm_nonneg (M := .sphere) (N := .sphere) _ _
     rw [← hcover, mul_left_comm Λ]
@@ -251,11 +252,11 @@ theorem expansionRate : expansionRate_type := by
     have hzR : ‖z‖ < R := by
       simpa [Metric.mem_ball, dist_zero_right] using hball (hsub hz)
     have hdlo : m ≤ sphericalDensity z := by
-      unfold m DiskSpec.sphericalDensity
+      unfold m sphericalDensity DiskSpec.sphericalDensity
       apply inv_anti₀ (by positivity)
       gcongr
     have hdhi : sphericalDensity z ≤ 1 := by
-      unfold DiskSpec.sphericalDensity
+      unfold sphericalDensity DiskSpec.sphericalDensity
       exact inv_le_one_of_one_le₀ (by nlinarith [sq_nonneg ‖z‖] : 1 ≤ 1 + ‖z‖ ^ 2)
     dsimp [r]
     rw [hVrad z (hsub hz)]
