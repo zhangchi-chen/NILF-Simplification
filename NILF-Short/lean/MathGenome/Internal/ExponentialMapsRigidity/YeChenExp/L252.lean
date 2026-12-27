@@ -27,28 +27,18 @@ open private controlled_on_compact from MathGenome.Internal.ExponentialMapsRigid
 
 /-- Extend the two-point disk estimate along the fixed stretch interval. -/
 private theorem intervalDistortion {R : Set ℂ} {N : ℝ}
-    (hR : IsOpen R) (hIR : (fun v : ℝ => (v : ℂ)) '' Icc 1 N ⊆ R) :
+    (hd : D12Complex.IsDomain R) (h₁ : (1 : ℂ) ∈ R)
+    (hIR : (fun v : ℝ => (v : ℂ)) '' Icc 1 N ⊆ R) :
     ∃ C : ℝ, 1 ≤ C ∧ ∀ B : ℂ → ℂ, Specs.YeChenExp.Base.UnivalentOn R B →
       ∀ v ∈ Icc (1 : ℝ) N, ∀ t ∈ Icc (1 : ℝ) N,
         ‖B (t : ℂ) - B (v : ℂ)‖ ≤ C * ‖deriv B (v : ℂ)‖ := by
   let K := (fun v : ℝ => (v : ℂ)) '' Icc 1 N
-  by_cases hK : K.Nonempty
-  swap
-  · exact ⟨1, le_rfl, fun _ _ v hv _ _ => (hK ⟨(v : ℂ), v, hv, rfl⟩).elim⟩
-  obtain ⟨x, hx⟩ := hK
-  let V := connectedComponentIn R x
-  have hxV : x ∈ V := mem_connectedComponentIn (hIR hx)
-  have hd : D12Complex.IsDomain V :=
-    ⟨⟨x, hxV⟩, hR.connectedComponentIn, isPreconnected_connectedComponentIn⟩
-  have hconn : IsPreconnected K :=
-    isPreconnected_Icc.image _ Complex.continuous_ofReal.continuousOn
-  have hKV : K ⊆ V := hconn.subset_connectedComponentIn hx hIR
+  let x : ℂ := 1
   let F := {B : ℂ → ℂ | Specs.YeChenExp.Base.UnivalentOn R B}
-  obtain ⟨c, C, hc, hC, hb⟩ := controlled_on_compact (⊤ : Filter F) (fun _ => R) V
-    Subtype.val (fun _ => x) x hd hxV tendsto_const_nhds
-    (Eventually.of_forall fun B => B.2)
-    (fun _ _ hu => Eventually.of_forall fun _ => hu.trans (connectedComponentIn_subset R x))
-    K (isCompact_Icc.image Complex.continuous_ofReal) hKV
+  obtain ⟨c, C, hc, hC, hb⟩ := controlled_on_compact (⊤ : Filter F) (fun _ => R) R
+    Subtype.val (fun _ => x) x hd h₁ tendsto_const_nhds
+    (Eventually.of_forall fun B => B.2) (fun _ _ hu => Eventually.of_forall fun _ => hu)
+    K (isCompact_Icc.image Complex.continuous_ofReal) hIR
   refine ⟨max 1 (2*C/c), le_max_left _ _, ?_⟩
   intro B hB v hv t ht
   have H := eventually_top.mp hb (⟨B, hB⟩ : F)
@@ -94,66 +84,12 @@ private theorem chart_image_outside {Γ : Set ℂ} {Ξ : ℂ → ℂ} {D : ℝ}
   exact hout ⟨havoid h₀, hc ▸ h.2⟩
 
 
-open private recordIterate_change_direction from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L242
-open private direction_eq accuracy_tendsto from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingCharts
+open private competition_radial_bounds from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCompetingDerivative
+open private accuracy_tendsto from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMovingCharts
 open private height_cells from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSeams
 open private annulusTime_lt from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSlices
 
-/-- On a fixed chart ball the full return can decrease the norm by at most two. -/
-private theorem competition_return_bound
-    {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ} {α : ℝ} {E : Set ℂ}
-    {ν : MeasureTheory.ProbabilityMeasure ℂ} {Γ : Set ℂ} {m : ℕ}
-    {A : ℕ → ℕ} (V : FreeUltrafilter)
-    (F : ∀ h, CompetitionFamily c U r α E ν (A h) Γ m)
-    (hA : Tendsto A (freeFilter V) atTop) (D : ℝ) :
-    ∀ᶠ j in jointFilter (freeFilter V) (freeFilter U), ∀ u : Fin (F j.1).M,
-      ∀ Z : ℂ, ‖Z‖ ≤ D →
-        ‖recordChartIterate c (r j.2) ((F j.1).s u) ((F j.1).w u)
-            ((F j.1).w u / (α : ℂ)) ((F j.1).T u j.2) Z‖ ≥ ‖Z‖ - 2 := by
-  have hrow : ∀ᶠ j in jointFilter (freeFilter V) (freeFilter U),
-      ∀ u : Fin (F j.1).M, ∀ Z : ℂ, ‖Z‖ ≤ (A j.1 : ℝ) →
-        ‖recordChartIterate c (r j.2) ((F j.1).s u) ((F j.1).w u) ((F j.1).ξ u)
-            ((F j.1).T u j.2) Z - (Z - Complex.I * (((F j.1).β u : ℝ) : ℂ))‖ ≤
-          1 / (A j.1 : ℝ) := by
-    apply eventually_curry_iff.mpr
-    exact Eventually.of_forall fun h => eventually_all.mpr fun u =>
-      (((F h).row u).2.2.2.2.2.2.2.2.2.2).mono fun n hn Z hz =>
-        (hn.2.2.2.2.2.2.2 Z hz).2.1
-  filter_upwards [hrow, (accuracy_tendsto (U := U) hA).eventually_ge_atTop D] with j hj hjD u Z hZ
-  let e := Specs.YeChenExp.LMovingCharts.competitionOrientation (F j.1) u
-  have he : e = (1 : ℂ) ∨ e = (-1 : ℂ) := by
-    unfold e Specs.YeChenExp.LMovingCharts.competitionOrientation
-    split <;> simp
-  have ha : (1 : ℝ) ≤ (A j.1 : ℝ) := by exact_mod_cast ((F j.1).row u).1
-  have hβ := ((F j.1).row u).2.2.2.2.2.2.2.1
-  have hβnorm : ‖Complex.I * (((F j.1).β u : ℝ) : ℂ)‖ ≤ 1 := by
-    rw [norm_mul, Complex.norm_I, one_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hβ.1]
-    exact hβ.2
-  have he' : ∃ ε : ℝ, (ε = 1 ∨ ε = -1) ∧ (ε : ℂ) = e := by
-    rcases he with h | h
-    · exact ⟨1, Or.inl rfl, by simp [h]⟩
-    · exact ⟨-1, Or.inr rfl, by simp [h]⟩
-  obtain ⟨ε, hε, hεe⟩ := he'
-  have henorm : ‖(ε : ℂ)‖ = 1 := by rcases hε with rfl | rfl <;> simp
-  have hdir : (F j.1).ξ u = (ε : ℂ) * ((F j.1).w u / (α : ℂ)) := by
-    rw [hεe]
-    exact direction_eq (F j.1) u
-  have hZZ : ‖(ε : ℂ) * Z‖ ≤ (A j.1 : ℝ) := by
-    rw [norm_mul, henorm, one_mul]
-    exact hZ.trans hjD
-  have hh := hj u ((ε : ℂ) * Z) hZZ
-  rw [recordIterate_change_direction hε hdir, norm_mul, henorm, one_mul]
-  have htemp := norm_sub_le_norm_sub_add_norm_sub ((ε : ℂ) * Z)
-    ((ε : ℂ) * Z - Complex.I * (((F j.1).β u : ℝ) : ℂ)) (0 : ℂ)
-  have htrans := norm_sub_le_norm_sub_add_norm_sub
-    ((ε : ℂ) * Z - Complex.I * (((F j.1).β u : ℝ) : ℂ))
-    (recordChartIterate c (r j.2) ((F j.1).s u) ((F j.1).w u) ((F j.1).ξ u)
-      ((F j.1).T u j.2) ((ε : ℂ) * Z)) (0 : ℂ)
-  simp only [sub_zero, sub_sub_cancel] at htemp
-  rw [norm_mul, henorm, one_mul] at htemp
-  simp only [sub_zero] at htrans
-  rw [norm_sub_rev] at hh
-  linarith [div_le_one (show 0 < (A j.1 : ℝ) by linarith) |>.2 ha]
 
 private theorem exponential_iterate_open {c : ℂ} (hc : c ≠ 0) (n : ℕ) :
     IsOpenMap ((Specs.YeChenExp.Exp.f c)^[n]) := by
@@ -218,11 +154,7 @@ private theorem section_separation
   obtain ⟨v, hv⟩ := hz
   have hβ := ((F j.1).row (i j)).2.2.2.2.2.2.2.1
   have hab : 0 < a j (i j) ∧ a j (i j) ≤ 2 ∧ 0 < b j (i j) ∧ b j (i j) ≤ 2 := by
-    let lengths : ℝ × ℝ :=
-      if (F j.1).ξ (i j) = (F j.1).w (i j) / (α : ℂ)
-      then (1, 1 + (F j.1).β (i j)) else (1 + (F j.1).β (i j), 1)
-    change 0 < lengths.1 ∧ lengths.1 ≤ 2 ∧ 0 < lengths.2 ∧ lengths.2 ≤ 2
-    dsimp only [lengths]
+    dsimp [a, b, competitionLengths, Specs.YeChenExp.LCompetition.competitionLengths]
     split <;> dsimp <;>
       exact ⟨by linarith [hβ.1], by linarith [hβ.2], by linarith [hβ.1], by linarith [hβ.2]⟩
   obtain ⟨_, hslices⟩ := height_cells hpq.1 hpq.2 hab.1 hab.2.2.1
@@ -270,7 +202,7 @@ theorem competitionCrossingDepth_conditional (crossing : competitionCrossingDeri
     competitionCrossingDepth_type := by
   intro c Γ E μ U r α ν A b₀ V hreg hΓ hr hsource hentry hdist hA F δ W N R J
     hN hR hdom hIR g f S Φ D label T p q a b chart hgeom hcoordinate hdepth hJ
-  obtain ⟨C, hC, hdistort⟩ := intervalDistortion hR.1 hIR
+  obtain ⟨C, hC, hdistort⟩ := intervalDistortion hdom hR.2.1 hIR
   obtain ⟨K, hK, hcross⟩ :=
     crossing V hreg hΓ hr hsource hentry hdist hA F δ W N R J hN hR hdom hIR
       ((hgeom (-3) 3 le_rfl le_rfl).mono fun j hj i => (hj i).1)
@@ -288,7 +220,8 @@ theorem competitionCrossingDepth_conditional (crossing : competitionCrossingDeri
   refine ⟨X + 2, by linarith, ?_⟩
   filter_upwards [hcross 1 zero_lt_one, hgeom (-3) X le_rfl hX,
     hdepth X (by linarith) 1 zero_lt_one, hsep,
-    competition_return_bound V F hA Bnd, hJ] with j hjcross hjgeom hjdepth hjsep hjreturn hjJ
+    competition_radial_bounds V F, (accuracy_tendsto (U := U) hA).eventually_ge_atTop Bnd,
+    hJ] with j hjcross hjgeom hjdepth hjsep hjreturn hjD hjJ
   intro x hx i hi l u htime hxout hxin
   obtain ⟨v, t, Z, hv, hZ, _, hboundary, hstart, hslice, _, _, hB, _, hBval, hBderiv⟩ :=
     hjcross x hx i hi l u htime hxout hxin
@@ -336,7 +269,8 @@ theorem competitionCrossingDepth_conditional (crossing : competitionCrossingDeri
     apply path_stays_in_chart (P := P) hcontG hcontΞ hopenΞ hv
       (by rw [Metric.mem_ball, dist_zero_right]; linarith) hstart
     intro v' hv' z hz heq
-    have hnorm := hjreturn u z (by simpa using hz)
+    have hz' : ‖z‖ ≤ Bnd := by simpa using hz
+    have hnorm := (abs_le.mp ((hjreturn u).2.2 z (hz'.trans hjD))).1
     have hdiff : ‖B (v' : ℂ) - w‖ ≤ (6 + C*K) * s := by
       have h₁ := hdistort B hB v hv v' hv'
       have h₂ := mul_le_mul_of_nonneg_left hBderiv (zero_le_one.trans hC)
@@ -344,6 +278,7 @@ theorem competitionCrossingDepth_conditional (crossing : competitionCrossingDeri
         _ ≤ ‖B (v' : ℂ) - B (v : ℂ)‖ + ‖B (v : ℂ) - w‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
         _ ≤ C * (K * s) + 6 * s := add_le_add (h₁.trans h₂) hBval
         _ = _ := by ring
+    change -2 ≤ ‖recordChartIterate c (r j.2) s w ξ (T j u) z‖ - ‖z‖ at hnorm
     rw [hΞ, ← heq, hG, norm_div, norm_mul, hξ, mul_one, Complex.norm_real,
       Real.norm_eq_abs, abs_of_pos hs] at hnorm
     have hmax : ‖B (v' : ℂ) - w‖ / s ≤ 6 + C*K := (div_le_iff₀ hs).mpr hdiff

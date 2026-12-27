@@ -1,7 +1,7 @@
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtCylZeros
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.UniRadius
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Koebe
-import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BasePeriodic
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEndSign
 import Mathlib.Analysis.Complex.Liouville
 import Mathlib.Algebra.Ring.Periodic
 import Batteries.Tactic.OpenPrivate
@@ -15,7 +15,8 @@ namespace YeChenII
 
 open RtCylZerosSpec RtCylDataSpec RtTwoSpec
 open private finite_iterate_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.UniRadius
-open private cycle_period_at exact_period_unique from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.LocalAttract
+open private AboveCycleThreshold eventually_above_threshold from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEndSign
 
 private theorem finiteChart_apply (z : ℂ) : finiteChart (sphereFinite z) = z := rfl
 
@@ -392,56 +393,10 @@ private theorem zero_representative {C : CylinderData}
     (deriv C.lift v * 1) z at hh
   simpa only [mul_one] using hh.deriv.symm.trans ev.deriv_eq
 
-private theorem exactPeriod_of_minimal {d : ℕ} {f : Rat d} {x : S} {h : ℕ}
-    (hp : minimalPeriod f.val x = h) (hh : 0 < h) : HasExactPeriod f x h := by
-  subst h
-  refine ⟨hh, isPeriodicPt_minimalPeriod _ _, fun a ha hlt hfix => ?_⟩
-  exact (not_le_of_gt hlt) ((show IsPeriodicPt f.val a x from hfix).minimalPeriod_le ha)
-
-private theorem exists_bad_period_bound (f : AffineReturnMap) :
-    ∃ B : ℕ, ∀ (z : ℂ) (h : ℕ), B < h →
-      minimalPeriod f.map.val (sphereFinite z) = h →
-      returnMultiplier f.map (sphereFinite z) h ≠ 1 ∧
-      1 ≤ ‖returnMultiplier f.map (sphereFinite z) h‖ := by
-  let bad : Set (Cycle f.map) := {C | IsAttractingCycle C ∨ IsParabolicCycle C}
-  let p : Cycle f.map → ℕ := fun C => C.property.choose_spec.choose
-  have hfin : bad.Finite := attractingOrParabolicCycles_finite f.map f.degree_ge_two
-  obtain ⟨B, hB⟩ := (hfin.image p).bddAbove
-  refine ⟨B, ?_⟩
-  intro z h hlt hp
-  have hex := exactPeriod_of_minimal hp (by omega)
-  let C := cycleOf f.map (sphereFinite z) ⟨h, hex⟩
-  have hzC : sphereFinite z ∈ C.val := ⟨0, rfl⟩
-  have hm : returnMultiplier f.map (sphereFinite z) h = cycleMultiplier C :=
-    multiplier_cycle C hzC hex
-  have ha : C.property.choose ∈ C.val :=
-    (congrArg (fun s : Set S => C.property.choose ∈ s)
-      C.property.choose_spec.choose_spec.2).mpr ⟨0, rfl⟩
-  have hcp : HasExactPeriod f.map (sphereFinite z) (p C) :=
-    cycle_period_at ha hzC C.property.choose_spec.choose_spec.1
-  have hperiod : p C = h := exact_period_unique hcp hex
-  have hn : C ∉ bad := by
-    intro hb
-    have hh := hB (mem_image_of_mem p hb)
-    rw [hperiod] at hh
-    exact (not_le_of_gt hlt) hh
-  constructor
-  · intro h1
-    apply hn
-    right
-    exact ⟨1, by decide, by rw [pow_one, ← hm, h1]⟩
-  · by_contra! hatt
-    apply hn
-    left
-    simpa only [IsAttractingCycle, ← hm] using hatt
-
 private theorem cylinder_zeros_of_period_bound {ι : Type*} {l : Filter ι}
     {r : ι → CylinderReturn} {C : ι → CylinderData}
     (h : CylinderPartOne l r C)
-    (hbound : ∀ᶠ i in l, ∀ z : ℂ,
-      minimalPeriod (r i).affineMap.map.val (sphereFinite z) = (r i).h →
-      returnMultiplier (r i).affineMap.map (sphereFinite z) (r i).h ≠ 1 ∧
-      1 ≤ ‖returnMultiplier (r i).affineMap.map (sphereFinite z) (r i).h‖) :
+    (hbound : ∀ᶠ i in l, AboveCycleThreshold (r i).affineMap (r i).h) :
     ∀ᶠ i in l, CylinderZeros (r i) (C i) := by
   filter_upwards [cylinderZeroExactPeriod l r C h, hbound, h.1,
     h.2.2.2.2.2.2.1 (1 / 2) (by norm_num),
@@ -458,34 +413,36 @@ private theorem cylinder_zeros_of_period_bound {ι : Type*} {l : Filter ι}
   have hvper := hper v hv hvΔ hlo hhi
   have hμ := lift_multiplier hwin hlift heq hval hder (hD _ (interior_withEnds hv))
     hv hvΔ (graph_coordinate hlo hhi)
-  obtain ⟨hne, habs⟩ := hmult ((C i).W v) hvper
-  rw [← hμ, hjder] at hne habs
+  have hfix : RatdefsSpec.ratIterate (r i).affineMap.map (r i).h
+      (sphereFinite ((C i).W v)) = sphereFinite ((C i).W v) := by
+    rw [← hvper]
+    exact isPeriodicPt_minimalPeriod _ _
+  obtain ⟨hatt, htan⟩ := hmult _ hfix
+  have habs : 1 ≤ ‖deriv (C i).lift v‖ := by
+    rw [hμ]
+    exact le_of_not_gt fun h => (hatt h).2.ne hvper
+  have hne : deriv (C i).lift v ≠ 1 := by
+    rw [hμ]
+    intro h
+    obtain ⟨t, ht, hT⟩ := htan h
+    have hle : minimalPeriod (r i).affineMap.map.val (sphereFinite ((C i).W v)) ≤ t :=
+      IsPeriodicPt.minimalPeriod_le hT.1 hT.2.1
+    exact ht.not_ge (hvper ▸ hle)
+  rw [hjder] at hne habs
   exact ⟨hne, habs, j, hjlo, hjhi, hvper⟩
 
 theorem cylinderZerosFixed : cylinderZerosFixed_type := by
   intro f u r C hf hh hone
-  obtain ⟨B, hB⟩ := exists_bad_period_bound f
   apply cylinder_zeros_of_period_bound hone
-  have hlarge := tendsto_atTop.mp hh (B + 1)
-  filter_upwards [hlarge] with n hn
-  have hh' : B < (r n).h := hn
-  intro z hp
-  revert hp
-  rw [hf n]
-  exact hB z _ hh'
+  filter_upwards [hh.eventually (eventually_above_threshold f)] with n hn
+  simpa only [hf n] using hn
 
 theorem cylinderZerosSuccessive : cylinderZerosSuccessive_type := by
   intro f outer inner r C hf hh hone
   apply cylinder_zeros_of_period_bound hone
   apply eventually_curry_iff.mpr
   filter_upwards [hh.2] with l hl
-  obtain ⟨B, hB⟩ := exists_bad_period_bound (f l)
-  have hlarge := tendsto_atTop.mp hl (B + 1)
-  filter_upwards [hlarge] with n hn
-  have hh' : B < (r (l, n)).h := hn
-  intro z hp
-  revert hp
-  rw [hf l n]
-  exact hB z _ hh'
+  filter_upwards [hl.eventually (eventually_above_threshold (f l))] with n hn
+  simpa only [hf l n] using hn
 
 end YeChenII

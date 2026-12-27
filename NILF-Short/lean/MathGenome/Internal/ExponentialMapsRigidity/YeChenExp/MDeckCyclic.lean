@@ -317,6 +317,8 @@ private theorem cyclic_deck {G : ℂ → ℂ} {V : Set ℂ}
   rintro rfl
   exact hnt (hS.symm.trans Subgroup.zpowers_one_eq_bot)
 
+open private chordal_finite_le_dist from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Normal
+
 theorem source_deck_cyclic_conditional :
     MImageField.source_image_field_type → source_deck_cyclic_type := by
   intro hsource c μ Γ U r m H w hmatch
@@ -326,23 +328,10 @@ theorem source_deck_cyclic_conditional :
     hmatch.1.2.2.2.1.mono fun _ hn => hn.1
   have hGlimSphere :
       MImages.IsSourceImageLimit c U r H (fun _ => 0) (D12Complex.sphereFinite ∘ G) := by
-    refine ⟨hq.mono (fun _ hn => hn.le), ?_⟩
-    intro K hK hKD ε hε
-    have hUniform :=
-      (tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact hK).mp
-        (hGlim.mono hKD)
-    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hUniform ε hε] with n hn z hz
-    have sqrt_ge_one (v : ℂ) : 1 ≤ Real.sqrt (1 + ‖v‖ ^ 2) := by
-      calc
-        1 = Real.sqrt 1 := Real.sqrt_one.symm
-        _ ≤ Real.sqrt (1 + ‖v‖ ^ 2) :=
-          Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg _))
-    change D12Complex.Chordal.chordal (D12Complex.sphereFinite (G z))
-      (D12Complex.sphereFinite (MImages.sourceImage c r H n 0 z)) < ε
-    rw [D12Complex.Chordal.chordal_finite]
-    exact (div_le_self (norm_nonneg _) (one_le_mul_of_one_le_of_one_le
-      (sqrt_ge_one (G z)) (sqrt_ge_one (MImages.sourceImage c r H n 0 z)))).trans_lt
-      (by simpa only [dist_eq_norm] using hn z hz)
+    refine ⟨hq.mono (fun _ hn => hn.le), fun K hK hKD ε hε => ?_⟩
+    have hu := (tendstoLocallyUniformlyOn_iff_forall_isCompact disk_open).mp hGlim K hKD hK
+    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hu ε hε] with n hn z hz
+    exact (chordal_finite_le_dist (G z) (MImages.sourceImage c r H n 0 z)).trans_lt (hn z hz)
   have hnc : ∃ z ∈ 𝔻₀, ∃ v ∈ 𝔻₀, G z ≠ G v := by
     obtain ⟨W, Z, g, hW, hoW, hWD, _, _, _, hinv, _, _⟩ := hG.2.2.2 0 zero_disk
     obtain ⟨v, hv, hvne⟩ := open_exists_ne hoW hW

@@ -69,101 +69,102 @@ private theorem priorOrbitMin_le (c x : ℂ) {j q : ℕ} (hj : j < q) :
   rw [dite_eq_left (Nat.zero_le j |>.trans_lt hj)]
   exact Finset.min'_le _ _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj))
 
+private theorem record_gap_upper (commonRadius : commonInverseRadius_type)
+    {c x : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
+    (hreg : MRegime.MRegime c μ) (hΓ : CPuzzleDef.PuzzleBoundary c Γ)
+    (hLeb : Field.IsLebesguePoint μ x) (hunit : ‖μ x‖ = 1)
+    (havoid : ∀ j : ℕ, (Exp.f c)^[j] x ∉ Γ)
+    (hacc : MapClusterPt (0 : ℂ) atTop (fun j : ℕ => (Exp.f c)^[j] x)) :
+    ∀ b : ℝ, 0 < b → ∀ᶠ q in (atTop ⊓ 𝓟 (orbitStrictRecords c x)),
+      Real.log (priorOrbitMin c x q / ‖(Exp.f c)^[q] x‖) < b := by
+  let gap (q : ℕ) := Real.log (priorOrbitMin c x q / ‖(Exp.f c)^[q] x‖)
+  have hc := hreg.1.1
+  intro b hb
+  by_contra h
+  have hbad : ∃ᶠ q in (atTop : Filter ℕ), q ∈ orbitStrictRecords c x ∧ b ≤ gap q := by
+    apply Frequently.of_inf_principal
+    simpa only [Filter.Frequently, not_le] using h
+  choose q hqn hq using hbad.forall_exists_of_atTop
+  let r (n : ℕ) := ‖(Exp.f c)^[q n] x‖
+  have hr (n : ℕ) : 0 < r n := norm_pos_iff.mpr (iterate_ne_zero hc (hq n).1.1 x)
+  have hr0 : Tendsto r atTop (𝓝 0) := by
+    apply tendsto_order.mpr
+    refine ⟨fun a ha => Eventually.of_forall fun n => ha.trans (hr n), ?_⟩
+    intro ε hε
+    obtain ⟨j, hj⟩ := (hacc.frequently (Metric.ball_mem_nhds 0 hε)).exists
+    have hj' : ‖(Exp.f c)^[j] x‖ < ε := mem_ball_zero_iff.mp hj
+    filter_upwards [eventually_ge_atTop (j + 1)] with n hn
+    exact ((hq n).1.2 j (lt_of_lt_of_le hn (hqn n))).trans hj'
+  have hgap (n i : ℕ) (hi : 1 ≤ i) (hiq : i ≤ q n) :
+      Real.exp b * r n ≤ ‖lagPoint c x (q n) i‖ := by
+    have hmin := priorOrbitMin_le c x (Nat.sub_lt (hq n).1.1 hi)
+    have hminPos : 0 < priorOrbitMin c x (q n) := by
+      obtain ⟨j, hjlt, hj⟩ := priorOrbitMin_attained c x (hq n).1.1
+      rw [← hj]
+      exact (hr n).trans ((hq n).1.2 j hjlt)
+    have hlog : b ≤ Real.log (priorOrbitMin c x (q n) / r n) := (hq n).2
+    exact ((le_div_iff₀ (hr n)).1 ((Real.le_log_iff_exp_le (div_pos hminPos (hr n))).1 hlog)).trans hmin
+  obtain ⟨U⟩ := freeUltrafilter_nonempty
+  let l := Specs.YeChenExp.Limits.freeFilter U
+  have hscale : IsScale U r := ⟨hr, hr0.mono_left U.2⟩
+  let z (n : ℕ) := lagPoint c x (q n) 0 / (r n : ℂ)
+  have hz (n : ℕ) : ‖z n‖ = 1 := by
+    change ‖(Exp.f c)^[q n] x / (r n : ℂ)‖ = 1
+    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr n)]
+    exact div_self (hr n).ne'
+  obtain ⟨w, hw, hwlim⟩ := (isCompact_sphere (0 : ℂ) 1).ultrafilter_le_nhds' (U.1.map z)
+    (by
+      rw [Ultrafilter.mem_map]
+      exact Eventually.of_forall fun n => by
+        rw [mem_sphere, dist_zero_right, hz])
+  have hwNorm : ‖w‖ = 1 := by simpa only [mem_sphere, dist_zero_right] using hw
+  have hw0 : w ≠ 0 := by intro he; simp [he] at hwNorm
+  obtain ⟨_, a, ε, _, ha, hε, hbranches⟩ := disjoint_relative_inverse_branches b hb
+  obtain ⟨εp, hεp, hbranches⟩ :=
+    hbranches ⟨c, hc⟩ (not_hyperbolic_of_all_repelling hreg.1.2.2.1)
+  have hadm (n : ℕ) : PuzzleAdmissible c Γ x (q n) 0 := by
+    intro i hi
+    change (Exp.f c)^[0 + i] ((Exp.f c)^[q n - i] x) ∉ Γ
+    rw [Nat.zero_add, ← iterate_add_apply]
+    exact havoid _
+  have hboundary : 0 ∉ puzzleBoundaryAt c Γ 0 := hΓ.2.2.2.2.1
+  have hwidth : ∀ᶠ n in l, a ≤ relativeWidth c Γ x (q n) 0 (q n) := by
+    filter_upwards [hscale.2.eventually (gt_mem_nhds (lt_min hε (hεp Γ 0)))] with n hn
+    obtain ⟨_, _, _, hwidth⟩ :=
+      hbranches x (q n) (hr n) (hn.trans_le (min_le_left _ _)) (hgap n)
+    exact (hwidth Γ 0 hΓ hboundary (hadm n)
+      (hn.trans_le (min_le_right _ _))
+      (q n) (hq n).1.1 le_rfl).2
+  have hcriterion := commonRadius c μ Γ U r (fun _ => x) q 0 w hreg hΓ hscale
+    (fun _ => ⟨hLeb, hunit⟩) (Or.inl ⟨x, fun _ => rfl⟩)
+    (Eventually.of_forall fun n => (hq n).1.1) hw0
+    (show Tendsto z l (𝓝 w) from hwlim)
+    ⟨Real.exp b, Real.exp_pos _, Eventually.of_forall hgap⟩
+  obtain ⟨D, _, _, hD, hDlim, _, _, _⟩ :=
+    hcriterion.2.2 (hcriterion.2.1 ⟨a, ha, hwidth⟩)
+  have hDlower : ∀ᶠ n in l, Real.exp b ≤ ‖lagPoint c x (q n) (D n) / (r n : ℂ)‖ := by
+    filter_upwards [hD] with n hn
+    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr n)]
+    exact (le_div_iff₀ (hr n)).mpr (hgap n (D n) hn.1 hn.2)
+  let : NeBot l := U.1.neBot
+  have hle := ge_of_tendsto hDlim.norm hDlower
+  rw [hwNorm] at hle
+  exact (not_le_of_gt (Real.one_lt_exp_iff.mpr hb)) hle
+
 /-- Theorem 19.2 conditional on the common inverse radius criterion. -/
 theorem successiveMinimaLogRatio_conditional
     (commonRadius : commonInverseRadius_type) : successiveMinimaLogRatio_type := by
-  intro c μ Γ x hreg hΓ _ hx hLeb hμ havoid hacc
-  let gap (q : ℕ) := Real.log (priorOrbitMin c x q / ‖(Exp.f c)^[q] x‖)
-  change Tendsto gap (atTop ⊓ 𝓟 (orbitStrictRecords c x)) (𝓝 0)
-  have hc := hreg.1.1
-  have hpos (q : ℕ) : 0 < ‖(Exp.f c)^[q] x‖ := by
-    apply norm_pos_iff.mpr
-    cases q with
-    | zero => simpa using hx
-    | succ q =>
-      rw [iterate_succ_apply']
-      exact mul_ne_zero hc (Complex.exp_ne_zero _)
-  apply tendsto_order.mpr
-  constructor
-  · intro a ha
-    apply eventually_inf_principal.mpr
-    exact Eventually.of_forall fun q hq => ha.trans_le <| by
-      obtain ⟨j, hj, hmin⟩ := priorOrbitMin_attained c x hq.1
-      have hlt := hq.2 j hj
-      rw [hmin] at hlt
-      exact Real.log_nonneg ((le_div_iff₀ (hpos q)).2 (by simpa using hlt.le))
-  · intro b hb
-    by_contra h
-    have hbad : ∃ᶠ q in (atTop : Filter ℕ), q ∈ orbitStrictRecords c x ∧ b ≤ gap q := by
-      apply Frequently.of_inf_principal
-      simpa only [Filter.Frequently, not_le] using h
-    choose q hqn hq using hbad.forall_exists_of_atTop
-    let r (n : ℕ) := ‖(Exp.f c)^[q n] x‖
-    have hr (n : ℕ) : 0 < r n := hpos (q n)
-    have hr0 : Tendsto r atTop (𝓝 0) := by
-      apply tendsto_order.mpr
-      refine ⟨fun a ha => Eventually.of_forall fun n => ha.trans (hr n), ?_⟩
-      intro ε hε
-      obtain ⟨j, hj⟩ := (hacc.frequently (Metric.ball_mem_nhds 0 hε)).exists
-      have hj' : ‖(Exp.f c)^[j] x‖ < ε := mem_ball_zero_iff.mp hj
-      filter_upwards [eventually_ge_atTop (j + 1)] with n hn
-      exact ((hq n).1.2 j (lt_of_lt_of_le hn (hqn n))).trans hj'
-    have hgap (n i : ℕ) (hi : 1 ≤ i) (hiq : i ≤ q n) :
-        Real.exp b * r n ≤ ‖lagPoint c x (q n) i‖ := by
-      have hmin := priorOrbitMin_le c x (Nat.sub_lt (hq n).1.1 hi)
-      have hminPos : 0 < priorOrbitMin c x (q n) := by
-        obtain ⟨j, _, hj⟩ := priorOrbitMin_attained c x (hq n).1.1
-        rw [← hj]
-        exact hpos j
-      have hlog : b ≤ Real.log (priorOrbitMin c x (q n) / r n) := (hq n).2
-      exact ((le_div_iff₀ (hr n)).1 ((Real.le_log_iff_exp_le (div_pos hminPos (hr n))).1 hlog)).trans hmin
-    obtain ⟨U⟩ := freeUltrafilter_nonempty
-    let l := Specs.YeChenExp.Limits.freeFilter U
-    have hscale : IsScale U r := ⟨hr, hr0.mono_left U.2⟩
-    let z (n : ℕ) := lagPoint c x (q n) 0 / (r n : ℂ)
-    have hz (n : ℕ) : ‖z n‖ = 1 := by
-      change ‖(Exp.f c)^[q n] x / (r n : ℂ)‖ = 1
-      rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr n)]
-      exact div_self (hr n).ne'
-    obtain ⟨w, hw, hwlim⟩ := (isCompact_sphere (0 : ℂ) 1).ultrafilter_le_nhds' (U.1.map z)
-      (by
-        rw [Ultrafilter.mem_map]
-        exact Eventually.of_forall fun n => by
-          rw [mem_sphere, dist_zero_right, hz])
-    have hwNorm : ‖w‖ = 1 := by simpa only [mem_sphere, dist_zero_right] using hw
-    have hw0 : w ≠ 0 := by intro he; simp [he] at hwNorm
-    have hunit := norm_one_at_nonzero_lebesgue_point hreg.1.2.2.2.1 hLeb hμ
-    obtain ⟨_, a, ε, _, ha, hε, hbranches⟩ := disjoint_relative_inverse_branches b hb
-    obtain ⟨εp, hεp, hbranches⟩ :=
-      hbranches ⟨c, hc⟩ (not_hyperbolic_of_all_repelling hreg.1.2.2.1)
-    have hadm (n : ℕ) : PuzzleAdmissible c Γ x (q n) 0 := by
-      intro i hi
-      change (Exp.f c)^[0 + i] ((Exp.f c)^[q n - i] x) ∉ Γ
-      rw [Nat.zero_add, ← iterate_add_apply]
-      exact havoid _
-    have hboundary : 0 ∉ puzzleBoundaryAt c Γ 0 := hΓ.2.2.2.2.1
-    have hwidth : ∀ᶠ n in l, a ≤ relativeWidth c Γ x (q n) 0 (q n) := by
-      filter_upwards [hscale.2.eventually (gt_mem_nhds (lt_min hε (hεp Γ 0)))] with n hn
-      obtain ⟨_, _, _, hwidth⟩ :=
-        hbranches x (q n) (hr n) (hn.trans_le (min_le_left _ _)) (hgap n)
-      exact (hwidth Γ 0 hΓ hboundary (hadm n)
-        (hn.trans_le (min_le_right _ _))
-        (q n) (hq n).1.1 le_rfl).2
-    have hcriterion := commonRadius c μ Γ U r (fun _ => x) q 0 w hreg hΓ hscale
-      (fun _ => ⟨hLeb, hunit⟩) (Or.inl ⟨x, fun _ => rfl⟩)
-      (Eventually.of_forall fun n => (hq n).1.1) hw0
-      (show Tendsto z l (𝓝 w) from hwlim)
-      ⟨Real.exp b, Real.exp_pos _, Eventually.of_forall hgap⟩
-    obtain ⟨D, _, _, hD, hDlim, _, _, _⟩ :=
-      hcriterion.2.2 (hcriterion.2.1 ⟨a, ha, hwidth⟩)
-    have hDlower : ∀ᶠ n in l, Real.exp b ≤ ‖lagPoint c x (q n) (D n) / (r n : ℂ)‖ := by
-      filter_upwards [hD] with n hn
-      rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (hr n)]
-      exact (le_div_iff₀ (hr n)).mpr (hgap n (D n) hn.1 hn.2)
-    let : NeBot l := U.1.neBot
-    have hle := ge_of_tendsto hDlim.norm hDlower
-    rw [hwNorm] at hle
-    exact (not_le_of_gt (Real.one_lt_exp_iff.mpr hb)) hle
+  intro c μ Γ x hreg hΓ _ _ hLeb hμ havoid hacc
+  have hu := norm_one_at_nonzero_lebesgue_point hreg.1.2.2.2.1 hLeb hμ
+  refine tendsto_order.mpr ⟨?_, record_gap_upper commonRadius hreg hΓ hLeb hu havoid hacc⟩
+  intro a ha
+  apply eventually_inf_principal.mpr
+  refine Eventually.of_forall fun q hq => ha.trans_le ?_
+  obtain ⟨j, hj, hmin⟩ := priorOrbitMin_attained c x hq.1
+  have hr : 0 < ‖(Exp.f c)^[q] x‖ := norm_pos_iff.mpr (iterate_ne_zero hreg.1.1 hq.1 x)
+  have hjq := hq.2 j hj
+  rw [hmin] at hjq
+  exact Real.log_nonneg ((le_div_iff₀ hr).2 (by rw [one_mul]; exact hjq.le))
 
 end YeChenExp
 

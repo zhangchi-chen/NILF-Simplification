@@ -17,7 +17,8 @@ namespace YeChenII
 open D12Complex (SphereCoordinate sphereCoordinate)
 open GermSpec (Holomorphic degree)
 open MeasureLaplacianSpec (HasSpherePositiveLaplacianOn IsCountingPullback)
-open private continuous_chartTest from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
+open private continuous_chartTest greenCharge_exists_and_converges from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
 open private green_nonnegative green_at_continuum omitted_by_continuum
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
 open private coordinateLaplacian_eq_zero_off_support from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.MeasureLaplacian
@@ -30,7 +31,7 @@ private theorem boundary_measure_laplacian {W : Set S} {c : S}
       HasSpherePositiveLaplacianOn ({c}ᶜ) (sphereGreen W c) ν := by
   let ν := greenHarmonicMeasure W c 0
   obtain ⟨hprob, _, hcharge⟩ :=
-    (greenHarmonicMeasure_limit W c 0 hW le_rfl).1
+    (greenCharge_exists_and_converges (M := 0) hW le_rfl).1
   have : IsProbabilityMeasure ν := hprob
   refine ⟨ν, hprob, isClosed_singleton.isOpen_compl, fun K _ _ => measure_lt_top ν K, ?_⟩
   intro d ψ hψ hk hs

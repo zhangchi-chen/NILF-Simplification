@@ -447,11 +447,7 @@ theorem source_deck_of_image_field
       ext T
       change (∀ z : 𝕌, G' (T.val z : ℂ) = G' z) ↔ (∀ z : 𝕌, G (T.val z : ℂ) = G z)
       have heq := hG.unique hG'
-      constructor <;> intro hT z
-      · rw [heq (T.val z).property, heq z.property]
-        exact hT z
-      · rw [← heq (T.val z).property, ← heq z.property]
-        exact hT z
+      exact forall_congr' fun z => by rw [heq (T.val z).property, heq z.property]
     rw [hcomponent] at hcover
     exact no_parabolic_terminal_cover hunb hacc hcover (hdeck.trans hD) hpar
   · exact Or.inr ⟨D, hD, hint, hhyp⟩

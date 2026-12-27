@@ -42,6 +42,50 @@ private def EffectiveWidthRows : Prop :=
       ∀ ε : ℝ, 0 < ε → ∃ i ∈ effectiveTimes c U r,
         ∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n ∧ W n (i n) < ε
 
+open CWidthDef LEntries Limits LMarkedBranches Scales in
+private theorem lower_at_marked_lag
+    (input : LInfimum.markedWidthInfimum_type ∨ LCutoffWidth.cutoffWidth_spec) :
+  ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
+    MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → IsScale U r →
+    FirstEntrySource c Γ μ E → IsEntryRadius c U r α →
+    IsEntryDistributionLimit c U r α E ν →
+    ∀ (m : ℕ) {w : ℂ} {x : ℕ → ℂ},
+      IsMarkedEntrySequence c U r α E ν w x →
+      let l := freeFilter U
+      let Q n := orbitFirstEntryTime c r α n (x n)
+      let W n i := relativeWidth c Γ (x n) (Q n) m i
+      let I := {i ∈ effectiveTimes c U r | ∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ Q n}
+      ∀ i ∈ I, ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in l, δ < W n (i n) := by
+  intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hmark l Q W I i hi
+  rcases input with full | hcutoff
+  · obtain ⟨hpos, ht⟩ := (full hreg hΓ hr hE hα hν m hmark).2.1 i hi
+    obtain ⟨δ, hδ, hδu⟩ := EReal.exists_between_coe_real hpos
+    exact ⟨δ, EReal.coe_pos.mp hδ,
+      (ht.eventually (eventually_gt_nhds hδu)).mono fun _ h => EReal.coe_lt_coe_iff.mp h⟩
+  have hαpos : 0 < α := zero_lt_one.trans hα.1.1
+  obtain ⟨_, _, horbit⟩ := first_entry_estimates hΓ.1 hE hr hα m hmark.2.1
+  have hterminal : Tendsto (fun n => CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ))
+      l (𝓝 w) := hmark.2.2
+  obtain ⟨δ, hδ, htime⟩ := hi.1
+  obtain ⟨ε, hε, hwidth⟩ := hcutoff hreg hΓ hr hE hα hν w hmark.1 m α δ hαpos hδ
+  have hnear : ∀ᶠ n in l,
+      ‖CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ) - w‖ < ε := by
+    simpa only [dist_eq_norm] using hterminal.eventually (Metric.ball_mem_nhds w hε)
+  refine ⟨ε / 2, half_pos hε, ?_⟩
+  filter_upwards [htime, hi.2, hwidth, hnear, horbit] with n ht hn hbound hclose ho
+  have hpoint (k : ℕ) (hk : k ≤ i n) := lagPoint_truncate c (x n) hn.2 hk
+  have hadm' : CPuzzleDef.PuzzleAdmissible c Γ
+      (CPuzzleDef.lagPoint c (x n) (Q n) (i n)) (i n) m := by
+    intro k hk
+    rw [hpoint k hk]
+    exact ho.2.1 k (hk.trans hn.2)
+  have hbound' := hbound _ _ hn.1 hadm'
+    (by rwa [hpoint 0 (Nat.zero_le _)])
+    (fun k hk hk' => by rw [hpoint k hk'.le]; exact ho.2.2 k hk (hk'.le.trans hn.2)) ht
+  rw [relativeWidth_truncate (m := m) c Γ (x n) hn.2] at hbound'
+  exact (half_lt_self hε).trans_le hbound'
+
 private theorem width_rows_of_obstruction
     (hcutoff : LCutoffWidth.cutoffWidth_spec)
     (block : ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : Limits.FreeUltrafilter}
@@ -81,25 +125,8 @@ private theorem width_rows_of_obstruction
   have hnoCommon := block hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     hQ hw₀ hterminal ⟨α, hαpos, hlags⟩
   constructor
-  · intro i hi
-    obtain ⟨δ, hδ, htime⟩ := hi.1
-    obtain ⟨ε, hε, hwidth⟩ := hcutoff hreg hΓ hr hE hα hν w hw m α δ hαpos hδ
-    have hnear : ∀ᶠ n in l,
-        ‖CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ) - w‖ < ε := by
-      simpa only [dist_eq_norm] using hterminal.eventually (Metric.ball_mem_nhds w hε)
-    refine ⟨ε / 2, half_pos hε, ?_⟩
-    filter_upwards [htime, hi.2, hwidth, hnear, horbit] with n ht hn hbound hclose ho
-    have hpoint (k : ℕ) (hk : k ≤ i n) := lagPoint_truncate c (x n) hn.2 hk
-    have hadm' : CPuzzleDef.PuzzleAdmissible c Γ
-        (CPuzzleDef.lagPoint c (x n) (Q n) (i n)) (i n) m := by
-      intro k hk
-      rw [hpoint k hk]
-      exact ho.2.1 k (hk.trans hn.2)
-    have hbound' := hbound _ _ hn.1 hadm'
-      (by rwa [hpoint 0 (Nat.zero_le _)])
-      (fun k hk hk' => by rw [hpoint k hk'.le]; exact ho.2.2 k hk (hk'.le.trans hn.2)) ht
-    rw [relativeWidth_truncate (m := m) c Γ (x n) hn.2] at hbound'
-    exact (half_lt_self hε).trans_le hbound'
+  · exact lower_at_marked_lag (.inr hcutoff) hreg hΓ hr hE hα hν m
+      (w := w) (x := x) ⟨hw, hx, hentry⟩
   · intro ε hε
     by_contra hbad
     refine hnoCommon ⟨ε, hε, fun i hi hq => ?_⟩

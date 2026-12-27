@@ -4,6 +4,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.OpStraight
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseGood
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
 import Batteries.Tactic.OpenPrivate
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 
 open Set Filter MeasureTheory Function
 open scoped Topology ENNReal
@@ -215,59 +216,26 @@ private theorem similarity_normalizes {d : ℕ} {f : Rat d} {j : ℕ}
   rw [heq, norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hs]
   exact div_le_div_of_nonneg_right hn hs.le
 
+open private repeat_with_margin from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
+
 /-- Iterating eight times uses only starts in the larger square. -/
 private theorem repeat_eight {d : ℕ} {f : Rat d} {j : ℕ} {U : Set ℂ} {P : ℂ → S}
     {v : ℂ} {ε : ℝ} (_he : 0 ≤ ε) (he₁ : ε ≤ 1) (hv : 16 * ‖v‖ ≤ 1)
     (h : ChartPowerNearTranslation f j U P (closedCoordinateSquare 8) v (ε * ‖v‖)) :
     ChartPowerNearTranslation f (8 * j) U P (square 7) (8 * v) (ε * (8 * ‖v‖)) := by
-  have h78 := square_subset_closed (by norm_num : (7 : ℝ) ≤ 8)
-  refine ⟨h78.trans h.1, fun z hz => ?_⟩
-  have iter : ∀ k : ℕ, k ≤ 8 → ∃ w ∈ U, ratItr f (k * j) (P z) = P w ∧
-      ‖w - z - (k : ℂ) * v‖ ≤ (k : ℝ) * ε * ‖v‖ ∧
-      ‖w - z‖ ≤ (k : ℝ) * (2 * ‖v‖) := by
-    intro k
-    induction k with
-    | zero =>
-      intro _
-      exact ⟨z, h.1 (h78 hz), by simp [RatdefsSpec.ratIterate], by simp, by simp⟩
-    | succ k ih =>
-      intro hk
-      obtain ⟨w, hw, heq, herr, hdist⟩ := ih (by omega)
-      have hkR : (k : ℝ) ≤ 8 := by exact_mod_cast (show k ≤ 8 by omega)
-      have hdist₁ : ‖w - z‖ ≤ 1 := hdist.trans (by
-        calc
-          (k : ℝ) * (2 * ‖v‖) ≤ 8 * (2 * ‖v‖) :=
-            mul_le_mul_of_nonneg_right hkR (by positivity)
-          _ ≤ 1 := by linarith)
-      have hw8 : w ∈ closedCoordinateSquare 8 := by
-        have hmem := rectangle_margin hz (w := w) (t := -1) (by simpa using hdist₁)
-        apply square_subset_closed (r := 8) le_rfl
-        change |w.re| < 7 - (-1) ∧ |w.im| < 7 - (-1) at hmem
-        change |w.re| < 8 - 0 ∧ |w.im| < 8 - 0
-        norm_num at hmem ⊢
-        exact hmem
-      obtain ⟨u, hu, huEq, huErr⟩ := h.2 w hw8
-      have hincr : ‖u - w‖ ≤ 2 * ‖v‖ := by
-        have hn := norm_add_le (u - w - v) v
-        rw [sub_add_cancel] at hn
-        have ht := mul_le_mul_of_nonneg_right he₁ (norm_nonneg v)
-        linarith
-      refine ⟨u, hu, ?_, ?_, ?_⟩
-      · rw [Nat.succ_mul]
-        change ((f.val)^[k * j + j]) (P z) = P u
-        rw [add_comm, Function.iterate_add_apply]
-        exact (congrArg (ratItr f j) heq).trans huEq
-      · rw [Nat.cast_succ, Nat.cast_succ]
-        have hsplit : u - z - ((k : ℂ) + 1) * v =
-            (u - w - v) + (w - z - (k : ℂ) * v) := by ring
-        rw [hsplit]
-        exact (norm_add_le _ _).trans (by linarith [mul_nonneg _he (norm_nonneg v)])
-      · rw [Nat.cast_succ]
-        have hsplit : u - z = (u - w) + (w - z) := by ring
-        rw [hsplit]
-        exact (norm_add_le _ _).trans (by linarith)
-  obtain ⟨w, hw, heq, herr, _⟩ := iter 8 le_rfl
-  exact ⟨w, hw, heq, by push_cast at herr; simpa [mul_assoc, mul_comm, mul_left_comm] using herr⟩
+  have hg := repeat_with_margin (K := square 7) h (show 0 ≤ 2 * ‖v‖ by positivity)
+    (by linarith [mul_le_mul_of_nonneg_right he₁ (norm_nonneg v)]) 8 (by
+      intro z hz w hw
+      have hdist₁ : ‖w - z‖ ≤ 1 := hw.trans (by norm_num; linarith)
+      have hmem := rectangle_margin hz (w := w) (t := -1) (by simpa using hdist₁)
+      apply square_subset_closed (r := 8) le_rfl
+      change |w.re| < 7 - (-1) ∧ |w.im| < 7 - (-1) at hmem
+      change |w.re| < 8 - 0 ∧ |w.im| < 8 - 0
+      norm_num at hmem ⊢
+      exact hmem)
+  rw [show ((8 : ℕ) : ℂ) = 8 by norm_num, show ((8 : ℕ) : ℝ) = 8 by norm_num,
+    show (8 : ℝ) * (ε * ‖v‖) = ε * (8 * ‖v‖) by ring] at hg
+  exact hg
 
 private theorem exact_coordinate {d : ℕ} {f : Rat d} {j : ℕ} {U : Set ℂ}
     {P : ℂ → S} {V : Set ℂ} (hV : IsOpen V)

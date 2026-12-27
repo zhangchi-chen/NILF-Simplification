@@ -61,11 +61,12 @@ private theorem sourceRadius_pos {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (data : LevelHistorySequence f u) (n : ℕ) :
     0 < sourceRadius (data.history n) := by
   let h := data.history n
-  obtain ⟨_, _, hU⟩ := thicknessData data.uniform_thickness
-  have hd := hU _ (level_mem_family data n h.length)
-  obtain ⟨_, b, _, hb, hh⟩ := data.uniform_thickness.2
-  exact pos_of_mul_pos_right ((boundary_pos hd.1.1 hd.2.1 h.source_mem_level).trans_le
-    ((hh _ (level_mem_family data n h.length)).2 _ h.source_mem_level).2) hb.le
+  obtain ⟨⟨_, _, ht⟩, _, b, _, hb, hh⟩ := data.uniform_thickness
+  have hmem := level_mem_family data n h.length
+  obtain ⟨a, ha, _⟩ := ht _ hmem
+  have H := hh _ hmem
+  exact pos_of_mul_pos_right ((boundary_pos H.1 ⟨a, ha⟩ h.source_mem_level).trans_le
+    (H.2 _ h.source_mem_level).2) hb.le
 
 private theorem sourceRadius_tendsto {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
     (data : LevelHistorySequence f u) :
@@ -78,8 +79,7 @@ private theorem sourceRadius_tendsto {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
       sourceRadius, sourceLevel, RatdefsSpec.ratIterate] using hn (Fin.last (data.history n).length)
   simpa [Real.dist_eq, abs_of_pos (sourceRadius_pos data n)] using he
 
-/-- A single sequence along which to apply the ordinary pointed-limit theorem.
-The full-filter compact containment is proved separately. -/
+/-- Only the geometry of the limit complement is needed on the chosen sequence. -/
 private theorem sourceKernel_geometry
     {d : ℕ} {f : Rat d} {u : FreeUltrafilter} {data : LevelHistorySequence f u}
     {c : ℕ → SphereCoordinate} {p : ℕ → UnitPhase} {E : Set S}
@@ -125,8 +125,9 @@ private theorem sourceKernel_geometry
     ⟨hfamily, fun k => ⟨(data.history (τ k)).source_mem_level, h.1 (τ k),
       sourceRadius_pos data (τ k)⟩, hs, 1, 1, one_pos, one_pos,
       Eventually.of_forall fun _ => by simp [U, x, s, sourceRadius]⟩
-  have hlimit := pointedLimits (U ∘ τ) (x ∘ τ) (s ∘ τ) (c ∘ τ) (p ∘ τ) E hsc h.2.1 hG
-  exact ⟨hlimit.1, hlimit.2.1, hlimit.2.2.1⟩
+  obtain ⟨⟨r, hr, hfree⟩, _, _, hD, hH⟩ :=
+    scaledComplements_limit_geometry (U ∘ τ) (x ∘ τ) (s ∘ τ) (c ∘ τ) (p ∘ τ) E hsc h.2.1 hG
+  exact ⟨hfree 0 (Metric.mem_ball_self hr), hD, hH⟩
 
 private theorem compact_lifts {B K : Set ℂ} (hB : IsDomain B) (hH : IsPlaneHyperbolic B)
     (h0 : (0 : ℂ) ∈ B) (hK : IsCompact K) (hKB : K ⊆ B) :

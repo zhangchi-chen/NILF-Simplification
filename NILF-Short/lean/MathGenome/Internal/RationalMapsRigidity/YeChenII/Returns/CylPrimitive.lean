@@ -39,32 +39,45 @@ private theorem eventually_cylinder_end_limits {ι : Type} {l : Filter ι}
       (fun y hy => (hxi y hy).le) hlift hequations
   exact ⟨hfinite, fun s hs => (hlimits s hs).2⟩
 
+private theorem complete_window {ι : Type} {l : Filter ι}
+    {r : ι → CylinderReturn} {C : ι → CylinderData} {θ : ι → ℝ} {α : ℝ}
+    {mStar : ℝ → ℝ} (hone : CylinderPartOne l r C)
+    (himproved : ImprovedCylinderBounds l r C)
+    (hstop : ∀ᶠ i in l, StoppedWindowBounds (r i) (C i) α ∧
+      CylinderCaps (C i) (mStar (C i).τ))
+    (hscale : LimitSpec.ScaleIsLittleO l θ (fun i => mStar (C i).τ))
+    (hzeros : ∀ᶠ i in l, CylinderZeros (r i) (C i)) :
+    ∃ e : ι → CylinderEnd → ℂ,
+      CylinderPartTwo l r θ mStar (fun i => { C i with endPoint := e i }) := by
+  classical
+  have hlimits := eventually_cylinder_end_limits hone himproved (hstop.mono fun _ h => h.1)
+  let IsEndLimit (i : ι) (s : CylinderEnd) (p : ℂ) : Prop :=
+    Tendsto (C i).center ((C i).heights.atInfiniteEnd s) (𝓝 p) ∧
+      (r i).iterate (r i).h p = sphereFinite p ∧ (r i).iterate (r i).k p = sphereFinite p
+  let endPoint (i : ι) (s : CylinderEnd) : ℂ :=
+    if h : ∃ p, IsEndLimit i s p then Classical.choose h else 0
+  refine ⟨endPoint, ?_, hscale⟩
+  filter_upwards [hlimits, hstop, hzeros] with i hli hsi hzi
+  refine ⟨hli.1, hsi.2, ?_, hzi⟩
+  intro s hs
+  have hex : ∃ p, IsEndLimit i s p := hli.2 s hs
+  change IsEndLimit i s (endPoint i s)
+  dsimp only [endPoint]
+  rw [dite_eq_left hex]
+  exact Classical.choose_spec hex
+
 private theorem primitiveCylinder_of_windows {ι : Type} {l : Filter ι}
     {r : ι → CylinderReturn} {θ : ι → ℝ}
     (hwindows : WindowConstruction l r θ)
     (hzeros : ∀ C : ι → CylinderData, CylinderPartOne l r C →
       ∀ᶠ i in l, CylinderZeros (r i) (C i)) :
     PrimitiveCylinder l r θ := by
-  classical
   obtain ⟨α, hα, mStar, C, hone, himproved, hstopped, hscale⟩ := hwindows
-  have hlimits := eventually_cylinder_end_limits hone himproved
-    (hstopped.mono fun _ hi => hi.2.2.1)
-  let IsEndLimit (i : ι) (s : CylinderEnd) (p : ℂ) : Prop :=
-    Tendsto (C i).center ((C i).heights.atInfiniteEnd s) (𝓝 p) ∧
-      (r i).iterate (r i).h p = sphereFinite p ∧ (r i).iterate (r i).k p = sphereFinite p
-  let endPoint (i : ι) (s : CylinderEnd) : ℂ :=
-    if h : ∃ p, IsEndLimit i s p then Classical.choose h else 0
-  let D (i : ι) : CylinderData := { C i with endPoint := endPoint i }
-  refine ⟨mStar, D, ⟨hone, ?_, hscale⟩, himproved, α, hα, ?_⟩
-  · filter_upwards [hlimits, hstopped, hzeros C hone] with i hli hsi hzi
-    refine ⟨hli.1, hsi.2.2.2, ?_, hzi⟩
-    intro s hs
-    have hex : ∃ p, IsEndLimit i s p := hli.2 s hs
-    change IsEndLimit i s (endPoint i s)
-    dsimp only [endPoint]
-    rw [dite_eq_left hex]
-    exact Classical.choose_spec hex
-  · exact hstopped.mono fun _ hi => ⟨hi.1, hi.2.1, hi.2.2.1⟩
+  obtain ⟨e, htwo⟩ := complete_window (α := α) (mStar := mStar) hone himproved
+    (hstopped.mono fun _ h => h.2.2) hscale (hzeros C hone)
+  refine ⟨mStar, fun i => { C i with endPoint := e i }, ⟨hone, htwo⟩,
+    himproved, α, hα, ?_⟩
+  exact hstopped.mono fun _ hi => ⟨hi.1, hi.2.1, hi.2.2.1⟩
 
 theorem cylPrimitiveFixed_conditional (windows : rtCylWindowsFixed_type) :
     cylPrimitiveFixed_type := by

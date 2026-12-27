@@ -14,7 +14,7 @@ open scoped Topology
 open DiskSpec (S disk)
 open RtOppDataSpec RtExtendShortSpec
 
-open private rect_antitone rect_move rect_open rect_convex iterate_add_apply
+open private zero_in_trim rect_antitone rect_move rect_open rect_convex iterate_add_apply
   coord_return_holomorphic opposite_chart_univalent rat_prefix_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEarliest
 open private univalent_deriv_ne from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Koebe
 
@@ -378,8 +378,9 @@ theorem extend_short_opposite_returns : extend_short_opposite_returns_type := by
   let E := C * a ^ 2 / r
   let F (l : ℕ) : ℂ → S := RatdefsSpec.ratIterate f l ∘ P
   let D (l : ℕ) (z : ℂ) := LimitSpec.chartInverse U P (F l z) - z
-  rcases hA with ⟨ha, haa, hab, _, hsign, _, _, hCchart, _, hzm, hzp,
-    hem, hep, hbudget, hT, _⟩
+  have hzero : (0 : ℂ) ∈ V :=
+    zero_in_trim hI hA (hδ.trans ((min_le_right _ _).trans (min_le_left _ _)))
+  rcases hA with ⟨ha, haa, hab, _, hsign, _, _, hCchart, _, _, _, _, _, _, hT, _⟩
   have hr : 0 < r := Real.sqrt_pos.mpr ha
   have hr2 : r ^ 2 = a := Real.sq_sqrt ha.le
   have haρ : a ≤ ρ ^ 2 := haa.trans ((hδ.trans (min_le_right _ _)).trans (min_le_right _ _))
@@ -558,32 +559,6 @@ theorem extend_short_opposite_returns : extend_short_opposite_returns_type := by
     exact ⟨periodMean a (D l) z, ⟨fun w hw => ⟨hRU (hW0 (hVw hw)), (hh w hw).1⟩,
       fun w hw _ => (hh w hw).2.2.2, fun w hw => (hh w hw).2.1,
       fun w hw _ => (hh w hw).2.2.1.symm⟩, hm⟩
-  have hzero : (0 : ℂ) ∈ V := by
-    have hzclose (z : ℂ) (hz : z ∈ R 0) : ‖A.change z - z‖ ≤ 1 / 10 := by
-      have hneg' : -(8 * A.b + 5 * r) ≤ 0 := by linarith
-      have h := (le_max_left _ _).trans (hbudget z (rect_antitone A hneg' hz))
-      linarith [hδ.trans ((min_le_right _ _).trans (min_le_left _ _))]
-    rcases hI with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hcm, hcp, _⟩
-    have hm : ‖I.cMinus - -Complex.I‖ < 1 / 100 := by
-      rw [← dist_eq_norm]
-      change dist I.cMinus (-Complex.I) < _
-      exact hcm.1
-    have hp' : ‖I.cPlus - Complex.I‖ < 1 / 100 := by
-      rw [← dist_eq_norm]
-      change dist I.cPlus Complex.I < _
-      exact hcp.1
-    have hm' := (Complex.abs_im_le_norm _).trans hm.le
-    have hp'' := (Complex.abs_im_le_norm _).trans hp'.le
-    have h₁ := (Complex.abs_im_le_norm _).trans (hzclose _ hzm)
-    have h₂ := (Complex.abs_im_le_norm _).trans (hzclose _ hzp)
-    rw [hem] at h₁
-    rw [hep] at h₂
-    simp only [Complex.sub_im, Complex.neg_im, Complex.I_im] at hm' hp'' h₁ h₂
-    change |(0 : ℝ)| < 3 / 2 + 24*r - 4*r ∧
-      A.zMinus.im - 20*r + 4*r < 0 ∧ 0 < A.zPlus.im + 20*r - 4*r
-    rw [abs_zero]
-    exact ⟨by linarith, by linarith [(abs_le.mp hm').2, (abs_le.mp h₁).1],
-      by linarith [(abs_le.mp hp'').1, (abs_le.mp h₂).2]⟩
   refine ⟨?_, ?_, ?_⟩
   · rintro l _ hl ⟨⟨z, hzret⟩, hz, hD⟩
     obtain ⟨m, hm, hb⟩ := hprop l hl (2 * γ * a) le_rfl z hz hzret.2 hD

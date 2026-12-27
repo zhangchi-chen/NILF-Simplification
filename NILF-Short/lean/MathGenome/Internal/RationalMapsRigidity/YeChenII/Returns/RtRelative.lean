@@ -506,7 +506,7 @@ end RelativeReturnProof
 
 open RelativeReturnProof
 
-open private mark_bounds a₀_small from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
+open private a₀_tendsto mark_bounds a₀_small from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtGoodZoom
 
 set_option maxHeartbeats 1000000 in
 theorem relative_opposite_returns : relative_opposite_returns_type := by
@@ -514,9 +514,7 @@ theorem relative_opposite_returns : relative_opposite_returns_type := by
   intro d hd f μ ν I A s b₁ hI hA a r U P R hS
   obtain ⟨C, δ, hC, hδ, hext⟩ := extend_short_opposite_returns
   have ha : ∀ᶠ n in atTop, 0 < a n := hA.mono fun _ hn => hn.1
-  have hsmall : Tendsto (fun n => (I n).a₀) atTop (𝓝 0) := by
-    apply squeeze_zero' (hI.2.2.1.mono fun _ hn => hn.2.1.le) ?_ hI.2.2.2.1
-    exact hI.2.2.1.mono fun _ hn => by linarith [hn.2.1, hn.2.2.1]
+  have hsmall := a₀_tendsto hI
   have ha₀ : Tendsto a atTop (𝓝 0) :=
     squeeze_zero' (ha.mono fun _ hn => hn.le) (hA.mono fun _ hn => hn.2.1) hsmall
   obtain ⟨hr₀, _⟩ := sqrt_scale ha ha₀
@@ -536,21 +534,14 @@ theorem relative_opposite_returns : relative_opposite_returns_type := by
       hext hd f μ ν (I n) (A n) (s n) (b₁ n) hi hj hn hs.1 hs.2.1 hs.2.2.1 hs.2.2.2
     refine ⟨q, p, m, hp, hm, hmag, hsep, ?_⟩
     simpa only [P, R, r, a, Function.comp_def, RatdefsSpec.ratIterate, iterate_zero, id_eq] using ho 0 hq
-  let result (n : ℕ) : ℕ × ℕ × ℂ :=
-    if h : ∃ x : ℕ × ℕ × ℂ, Outcome n x.1 x.2.1 x.2.2 then h.choose else (1, 1, 0)
-  let q n := (result n).1
-  let p n := (result n).2.1
-  let m n := (result n).2.2
-  have hout : ∀ᶠ n in atTop, Outcome n (q n) (p n) (m n) := by
-    filter_upwards [hex] with n hn
-    have hh : ∃ x : ℕ × ℕ × ℂ, Outcome n x.1 x.2.1 x.2.2 := by
-      obtain ⟨j, k, v, he⟩ := hn
-      exact ⟨⟨j, k, v⟩, he⟩
-    simpa only [q, p, m, result, dite_eq_left hh] using hh.choose_spec
-  have hp (n : ℕ) : 1 ≤ p n := by
-    by_cases h : ∃ x : ℕ × ℕ × ℂ, Outcome n x.1 x.2.1 x.2.2
-    · simpa only [p, result, dite_eq_left h] using (Nat.succ_le_of_lt h.choose_spec.1.1.1)
-    · simp only [p, result, dite_eq_right h, le_refl]
+  have pick : ∀ n, ∃ q p m, 1 ≤ p ∧ ((∃ j k v, Outcome n j k v) → Outcome n q p m) := by
+    intro n
+    by_cases h : ∃ j k v, Outcome n j k v
+    · obtain ⟨j, k, v, hv⟩ := h
+      exact ⟨j, k, v, Nat.succ_le_of_lt hv.1.1.1, fun _ => hv⟩
+    · exact ⟨1, 1, 0, le_rfl, fun h' => (h h').elim⟩
+  choose q p m hp hok using pick
+  have hout : ∀ᶠ n in atTop, Outcome n (q n) (p n) (m n) := hex.mono fun n hn => hok n hn
   let D := fun n z => chartInverse (U n) (P n) (ratIterate f (p n) (P n z)) - z
   have hcenters (upper : Bool) : ∃ u : ℕ → ℂ,
       ∀ᶠ n in atTop, IsRelativeHeight (I n) (A n) upper (u n) := by

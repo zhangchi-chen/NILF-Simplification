@@ -1,11 +1,8 @@
 import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecordPair
-import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSeparated
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LSmallReturns
-import Mathlib.Topology.Instances.EReal.Lemmas
 
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L233
-import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparated
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
 noncomputable section
 
@@ -16,7 +13,8 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 open Base CPuzzleDef CWidthDef LEntries LMarkedBranches Limits Scales
-open LRecordPair LSeparated
+open LRecordPair
+open private width_and_distance from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L233
 
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 
@@ -123,9 +121,9 @@ private theorem threshold_tendsto : Tendsto threshold atTop (𝓝 0) := by
     (eventually_ge_atTop (1 : ℕ)).mono fun h hh => by simp [max_eq_right hh]
 
 private theorem consecutiveReturnRecords_conditional
-    (separated : LSeparated.effectiveReturnDistancesSeparated_type)
+    (control : LThreshold.closestReturnThreshold_type)
     (small : LSmallReturns.smallReturns_type)
-    (width : L233.closestReturnWidth_type) :
+    (commutes : LRecordCommute.closestReturnCommutes_type) :
     LRecordPair.consecutiveReturnRecords_type := by
   classical
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx V
@@ -135,24 +133,12 @@ private theorem consecutiveReturnRecords_conditional
   let F := jointFilter (freeFilter V) (freeFilter U)
   let : NeBot (freeFilter U) := inferInstanceAs (NeBot U.1.toFilter)
   let : NeBot (freeFilter V) := inferInstanceAs (NeBot V.1.toFilter)
-  have ha₀ (n : ℕ) : rescaledLagPoint c (x n) (r n) (Q n) 0 = a n := by
-    exact rescaledLagPoint_firstEntry c r α n (x n)
-  have hdist (n j : ℕ) :
-      ‖rescaledLagPoint c (x n) (r n) (Q n) j -
-        rescaledLagPoint c (x n) (r n) (Q n) 0‖ = Δ n j := by
-    rw [ha₀]
   have hsmall (ε : ℝ) (hε : 0 < ε) :
       ∃ J ∈ effectiveTimes c U r, ∀ᶠ n in freeFilter U,
         1 ≤ J n ∧ J n ≤ Q n ∧ Δ n (J n) < ε := by
-    let η (h : ℕ) : ℝ := ((h : ℝ) + 1)⁻¹
-    have hηpos (h : ℕ) : 0 < η h := by dsimp [η]; positivity
-    have hηanti : Antitone η := by
-      intro i j hij
-      exact inv_anti₀ (by positivity : 0 < (i : ℝ) + 1) (by exact_mod_cast Nat.succ_le_succ hij)
-    have hηlim : Tendsto η atTop (𝓝 0) := tendsto_inv_atTop_zero.comp
-      (tendsto_atTop_add_const_right atTop 1 tendsto_natCast_atTop_atTop)
-    obtain ⟨i, D, γ, d, hd, hD, hγ, hconv, _, _⟩ :=
-      small hreg hΓ hr hE hα hν m hx V η hηpos hηanti hηlim
+    obtain ⟨η, hanti, hηpos, hηlim⟩ := exists_seq_strictAnti_tendsto (0 : ℝ)
+    obtain ⟨_, D, γ, d, hd, hD, hγ, hconv, _, _⟩ :=
+      small hreg hΓ hr hE hα hν m hx V η hηpos hanti.antitone hηlim
     have h0 : (0 : ℂ) ∈ disk 0 d := Metric.mem_ball_self hd
     have hcenter := (hconv.tendsto_at h0).eventually (Metric.ball_mem_nhds _ zero_lt_one)
     have hηF : ∀ᶠ k in F, η k.1 < ε :=
@@ -170,21 +156,6 @@ private theorem consecutiveReturnRecords_conditional
     obtain ⟨h, hh⟩ := (eventually_curry_iff.mp hbound).exists
     exact ⟨D h, (hD h).2.1, ((hD h).2.2.and hh).mono fun n ⟨hn, hb⟩ =>
       ⟨hn.1, hn.2.1.trans hn.2.2.1, hb⟩⟩
-  have hseparated (J : ℕ → ℕ) (hJ : J ∈ effectiveTimes c U r)
-      (hJpos : ∀ᶠ n in freeFilter U, 1 ≤ J n) :
-      ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, ∀ j, 1 ≤ j → j ≤ J n → δ < Δ n j := by
-    let d n := minimumReturnDistance c (x n) (r n) (Q n) (J n)
-    obtain ⟨hpos, hlim⟩ := separated hreg hΓ hr hE hα hν m hx J hJ hJpos
-    obtain ⟨δ, hδ, hlt⟩ := EReal.exists_between_coe_real hpos
-    refine ⟨δ, EReal.coe_lt_coe_iff.mp hδ, ?_⟩
-    have hlow : ∀ᶠ n in freeFilter U, δ < d n := by
-      have he := hlim.eventually (lt_mem_nhds hlt)
-      exact he.mono fun n hn => EReal.coe_lt_coe_iff.mp hn
-    filter_upwards [hlow, hJpos] with n hdn hjn j hj hjJ
-    apply hdn.trans_le
-    rw [← hdist n j]
-    simp only [d, minimumReturnDistance, dite_eq_left hjn]
-    exact Finset.inf'_le _ (Finset.mem_Icc.mpr ⟨hj, hjJ⟩)
   have hraw (h : ℕ) :
       ∃ (p T : ℕ → ℕ), p ∈ effectiveTimes c U r ∧ T ∈ effectiveTimes c U r ∧
         ∀ᶠ n in freeFilter U, 1 ≤ p n ∧ p n < T n ∧ T n ≤ Q n ∧
@@ -213,28 +184,54 @@ private theorem consecutiveReturnRecords_conditional
     exact (hpair.and hJgood).mono fun _ ⟨hn, hj⟩ =>
       ⟨hn.1, hn.2.1, hn.2.2.1.trans hj.2.1, hn.2.2.2⟩
   choose p₀ T₀ hrecords using hraw
-  -- Any fixed positive effective time precedes the threshold hit once the threshold is small.
-  have hbefore (J : ℕ → ℕ) {δ v : ℝ} {l : ℕ → ℕ} (hv : v ≤ δ)
-      (hbound : ∀ᶠ n in freeFilter U, ∀ j, 1 ≤ j → j ≤ J n → δ < Δ n j)
-      (hl : ∀ᶠ n in freeFilter U, 1 ≤ l n ∧ Δ n (l n) ≤ v) :
-      ∀ᶠ n in freeFilter U, J n < l n := by
-    filter_upwards [hbound, hl] with n hb ht
-    exact lt_of_not_ge fun h => (hb (l n) ht.1 h).not_ge (ht.2.trans hv)
-  obtain ⟨J, hJ, hJgood⟩ := hsmall 1 zero_lt_one
-  obtain ⟨δ, hδ, hδgood⟩ := hseparated J hJ (hJgood.mono fun _ h => h.1)
-  obtain ⟨H₀, hH₀⟩ := eventually_atTop.mp (threshold_tendsto.eventually (gt_mem_nhds hδ))
+  let pAt (H : ℕ) (k : ℕ × ℕ) := p₀ (max H k.1) k.2
+  let tAt (H : ℕ) (k : ℕ × ℕ) := T₀ (max H k.1) k.2
+  let vAt (H : ℕ) (k : ℕ × ℕ) := Δ k.2 (pAt H k)
+  have hbound (H : ℕ) : ∀ᶠ k in F, 0 < vAt H k ∧ Δ k.2 (tAt H k) ≤ vAt H k ∧
+      ∀ j, 1 ≤ j → j < tAt H k → vAt H k ≤ Δ k.2 j := by
+    apply eventually_curry_iff.mpr
+    exact Eventually.of_forall fun h => (hrecords (max H h)).2.2.mono fun n hn => by
+      have hmin := hn.2.2.2.2.1 (pAt H (h, n)) hn.1 hn.2.1
+      exact ⟨(threshold_pos _).trans hmin.1, hn.2.2.2.1.trans hmin.1.le,
+        fun j hj hjT => (hn.2.2.2.2.1 j hj hjT).2⟩
+  have htlim (H : ℕ) : Tendsto (fun k : ℕ × ℕ => Δ k.2 (tAt H k)) F (𝓝 0) := by
+    have hlim : Tendsto (fun h => threshold (max H h)) atTop (𝓝 0) :=
+      threshold_tendsto.congr' ((eventually_ge_atTop H).mono fun _ hh => by simp only [max_eq_right hh])
+    have hh : Tendsto (fun k : ℕ × ℕ => threshold (max H k.1)) F (𝓝 0) :=
+      (hlim.mono_left V.2).comp (tendsto_fst.mono_left curry_le_prod)
+    exact squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _)
+      (eventually_curry_iff.mpr (Eventually.of_forall fun h =>
+        (hrecords (max H h)).2.2.mono fun _ hn => hn.2.2.2.1)) hh
+  have profile (H : ℕ) := width_and_distance commutes control
+    hreg hΓ hr hE hα hν m hx V (tAt H) (vAt H)
+    (fun h => ⟨(hrecords (max H h)).2.1, (hrecords (max H h)).2.2.mono fun _ hn =>
+      ⟨hn.1.trans hn.2.1.le, hn.2.2.1, fun j hj hjT =>
+        hn.2.2.2.1.trans_lt (hn.2.2.2.2.1 j hj hjT).1⟩⟩)
+    (htlim H) (hbound H)
+  have all_small (ε : ℝ) (hε : 0 < ε) :
+      ∀ᶠ h in atTop, ∀ᶠ n in freeFilter U, Δ n (p₀ h n) < ε := by
+    obtain ⟨k, hk⟩ := (eventually_curry_iff.mp ((profile 0).1.eventually_lt_const hε)).exists
+    have hk₀ : ∀ᶠ n in freeFilter U, Δ n (p₀ k n) < ε := by
+      simpa only [vAt, pAt, Nat.zero_max] using hk
+    filter_upwards [eventually_ge_atTop k] with h hkh
+    have hanti : threshold h ≤ threshold k := by
+      unfold threshold
+      exact inv_anti₀ (by exact_mod_cast lt_of_lt_of_le Nat.zero_lt_one (le_max_left 1 k))
+          (by exact_mod_cast max_le_max (le_refl (1 : ℕ)) hkh)
+    filter_upwards [hk₀, (hrecords k).2.2, (hrecords h).2.2] with n hn hk' hh'
+    have ht : T₀ k n ≤ T₀ h n := le_of_not_gt fun hlt =>
+      (hk'.2.2.2.2.1 _ (hh'.1.trans hh'.2.1.le) hlt).1.not_ge (hh'.2.2.2.1.trans hanti)
+    exact (hh'.2.2.2.2.1 _ hk'.1 (hk'.2.1.trans_le ht)).2.trans_lt hn
+  obtain ⟨H₀, hH₀⟩ := eventually_atTop.mp (all_small 1 zero_lt_one)
   let H := max 1 H₀
-  let p (k : ℕ × ℕ) := p₀ (max H k.1) k.2
-  let T (k : ℕ × ℕ) := T₀ (max H k.1) k.2
-  let u (k : ℕ × ℕ) := Δ k.2 (p k)
+  let p := pAt H
+  let T := tAt H
+  let u := vAt H
   let e (k : ℕ × ℕ) := relativeWidth c Γ (x k.2) (Q k.2) m (T k)
   let s (h : ℕ) := limUnder (freeFilter U) (fun n => u (h, n))
   have hrow (h : ℕ) := hrecords (max H h)
   have hrowBound (h : ℕ) : ∀ᶠ n in freeFilter U, u (h, n) ≤ 1 := by
-    have hJlt := hbefore J (hH₀ _ ((le_max_right 1 H₀).trans (le_max_left H h))).le hδgood
-      ((hrow h).2.2.mono fun _ hn => ⟨hn.1.trans hn.2.1.le, hn.2.2.2.1⟩)
-    filter_upwards [(hrow h).2.2, hJlt, hJgood] with n hn hlt hj
-    exact ((hn.2.2.2.2.1 (J n) hj.1 hlt).2.trans hj.2.2.le)
+    exact (hH₀ _ ((le_max_right 1 H₀).trans (le_max_left H h))).mono fun _ hn => hn.le
   have hscale (h : ℕ) : 0 < s h ∧
       Tendsto (fun n => u (h, n)) (freeFilter U) (𝓝 (s h)) ∧
       Tendsto (fun n => u (h, n) / s h) (freeFilter U) (𝓝 1) := by
@@ -250,53 +247,25 @@ private theorem consecutiveReturnRecords_conditional
     have hpos := (threshold_pos _).trans_le hd.1
     rw [hs]
     exact ⟨hpos, hlim, by simpa [hpos.ne'] using hlim.div_const d⟩
-  have hthreshold : Tendsto (fun h => threshold (max H h)) atTop (𝓝 0) :=
-    threshold_tendsto.congr' ((eventually_ge_atTop H).mono fun _ hh => by simp only [max_eq_right hh])
   have hs : Tendsto s atTop (𝓝 0) := by
     rw [Metric.tendsto_nhds]
     intro ε hε
-    obtain ⟨K, hK, hKgood⟩ := hsmall (ε / 2) (by positivity)
-    obtain ⟨κ, hκ, hKg⟩ := hseparated K hK (hKgood.mono fun _ h => h.1)
-    filter_upwards [hthreshold.eventually (gt_mem_nhds hκ)] with h hh
-    have hKlt := hbefore K hh.le hKg
-      ((hrow h).2.2.mono fun _ hn => ⟨hn.1.trans hn.2.1.le, hn.2.2.2.1⟩)
-    have hb : s h ≤ ε / 2 := le_of_tendsto (hscale h).2.1 (by
-      filter_upwards [hKlt, hKgood, (hrow h).2.2] with n hlt hk hn
-      exact ((hn.2.2.2.2.1 (K n) hk.1 hlt).2.trans hk.2.2.le))
+    obtain ⟨k, hk⟩ := eventually_atTop.mp (all_small (ε / 2) (half_pos hε))
+    filter_upwards [eventually_ge_atTop k] with h hh
+    have hb : s h ≤ ε / 2 := le_of_tendsto (hscale h).2.1
+      ((hk (max H h) (hh.trans (le_max_right _ _))).mono fun _ hn => hn.le)
     rw [Real.dist_eq, sub_zero, abs_of_pos (hscale h).1]
     linarith
-  have houter {f : ℕ → ℝ} (hf : Tendsto f atTop (𝓝 0)) :
-      Tendsto (fun k : ℕ × ℕ => f k.1) F (𝓝 0) := by
-    intro A hA
-    exact eventually_curry_iff.mpr (((hf.mono_left V.2).eventually hA).mono
-      fun _ hh => Eventually.of_forall fun _ => hh)
   have hratio : Tendsto (fun k => u k / s k.1) F (𝓝 1) :=
     Tendsto.curry (Eventually.of_forall fun h => (hscale h).2.2)
-  have hu : Tendsto u F (𝓝 0) := by
-    have hh := hratio.mul (houter hs)
-    rw [one_mul] at hh
-    exact hh.congr fun k => div_mul_cancel₀ _ (hscale k.1).1.ne'
-  have hTlim : Tendsto (fun k => Δ k.2 (T k)) F (𝓝 0) :=
-    squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _)
-      (eventually_curry_iff.mpr (Eventually.of_forall fun h =>
-        (hrow h).2.2.mono fun _ hn => hn.2.2.2.1)) (houter hthreshold)
+  have hTthreshold : ∀ᶠ k in F, 0 < u k ∧ Δ k.2 (T k) ≤ u k ∧
+      ∀ j, 1 ≤ j → j < T k → u k ≤ Δ k.2 j := hbound H
+  obtain ⟨hu, hbT, heT, hueT, hwidthT⟩ := profile H
+  change Tendsto (fun k => u k / e k) F (𝓝 0) at hueT
   have hpInput (h : ℕ) : (fun n => p (h, n)) ∈ effectiveTimes c U r ∧
       ∀ᶠ n in freeFilter U, 1 ≤ p (h, n) ∧ p (h, n) ≤ Q n ∧
         ∀ j, 1 ≤ j → j < p (h, n) → Δ n (p (h, n)) < Δ n j :=
     ⟨(hrow h).1, (hrow h).2.2.mono fun _ hn => ⟨hn.1, hn.2.1.le.trans hn.2.2.1, hn.2.2.2.2.2⟩⟩
-  have hTInput (h : ℕ) : (fun n => T (h, n)) ∈ effectiveTimes c U r ∧
-      ∀ᶠ n in freeFilter U, 1 ≤ T (h, n) ∧ T (h, n) ≤ Q n ∧
-        ∀ j, 1 ≤ j → j < T (h, n) → Δ n (T (h, n)) < Δ n j :=
-    ⟨(hrow h).2.1, (hrow h).2.2.mono fun _ hn =>
-      ⟨hn.1.trans hn.2.1.le, hn.2.2.1, fun j hj hjT =>
-        hn.2.2.2.1.trans_lt (hn.2.2.2.2.1 j hj hjT).1⟩⟩
-  have hTthreshold : ∀ᶠ k in F, 0 < u k ∧ Δ k.2 (T k) ≤ u k ∧
-      ∀ j, 1 ≤ j → j < T k → u k ≤ Δ k.2 j := by
-    apply eventually_curry_iff.mpr
-    exact Eventually.of_forall fun h => (hrow h).2.2.mono fun n hn => by
-      have hmin := hn.2.2.2.2.1 (p (h, n)) hn.1 hn.2.1
-      exact ⟨(threshold_pos _).trans hmin.1, hn.2.2.2.1.trans hmin.1.le,
-        fun j hj hjT => (hn.2.2.2.2.1 j hj hjT).2⟩
   have hpthreshold : ∀ᶠ k in F, 0 < u k ∧ Δ k.2 (p k) ≤ u k ∧
       ∀ j, 1 ≤ j → j < p k → u k ≤ Δ k.2 j := by
     apply eventually_curry_iff.mpr
@@ -304,10 +273,8 @@ private theorem consecutiveReturnRecords_conditional
       have hmin := hn.2.2.2.2.1 (p (h, n)) hn.1 hn.2.1
       exact ⟨(threshold_pos _).trans hmin.1, le_rfl,
         fun j hj hjp => (hn.2.2.2.2.2 j hj hjp).le⟩
-  obtain ⟨hbT, heT, hueT, hwidthT⟩ :=
-    width hreg hΓ hr hE hα hν m hx V T u hTInput hTlim hTthreshold
-  obtain ⟨_, _, _, hwidthp⟩ :=
-    width hreg hΓ hr hE hα hν m hx V p u hpInput hu hpthreshold
+  obtain ⟨_, _, _, _, hwidthp⟩ := width_and_distance commutes control
+    hreg hΓ hr hE hα hν m hx V p u hpInput hu hpthreshold
   have hse : Tendsto (fun k => s k.1 / e k) F (𝓝 0) := by
     have hi := tendsto_const_nhds (x := (1 : ℝ)) (f := F) |>.div hratio one_ne_zero
     have hh := hi.mul hueT
@@ -324,15 +291,15 @@ private theorem consecutiveReturnRecords_conditional
   · intro h hh
     have hh' : max H h = H := max_eq_left hh.le
     refine ⟨fun n => ⟨?_, ?_⟩, ?_⟩
-    · simp [p, hh']
-    · simp [T, hh']
-    · simp [s, u, p, hh']
+    · simp [p, pAt, hh']
+    · simp [T, tAt, hh']
+    · simp [s, u, vAt, pAt, hh']
   · intro ε hε
     have hlo := hratio.eventually (lt_mem_nhds (show 1 - ε < 1 by linarith))
     filter_upwards [hlo, hTthreshold] with k hk ht j hj hjT
     exact ((lt_div_iff₀ (hscale k.1).1).mp hk).le.trans (ht.2.2 j hj hjT)
 
 theorem consecutiveReturnRecords : LRecordPair.consecutiveReturnRecords_type :=
-  consecutiveReturnRecords_conditional effectiveReturnDistancesSeparated smallReturns closestReturnWidth
+  consecutiveReturnRecords_conditional closestReturnThreshold smallReturns closestReturnCommutes
 
 end YeChenExp

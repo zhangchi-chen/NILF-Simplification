@@ -16,6 +16,8 @@ open private disk_eq_ball from MathGenome.Internal.RationalMapsRigidity.YeChenII
 open private thick_boundaryVanishingGreen tendsto_greenDifference
   greenDifference_pair_core submean_zero_extension from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbPair
 
+open private greenCharge_exists_and_converges
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
 open private sphere_locallyConnected from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Harmonic
 
 attribute [local instance] sphericalSpace
@@ -35,7 +37,7 @@ private theorem greenDifference_eq_zero_off {X Y : Set S} {z y : S}
 private theorem harmonicMeasure_ae_frontier {X : Set S} {z : S}
     (hX : HasBoundaryVanishingGreen X z) :
     ∀ᵐ p ∂harmonicMeasure X z, p ∈ frontier (connectedComponentIn X z) := by
-  have h := (greenHarmonicMeasure_limit X z 0 hX le_rfl).1.2.1
+  have h := (greenCharge_exists_and_converges (M := 0) hX le_rfl).1.2.1
   rw [greenSuperlevel_zero X z hX.1] at h
   exact ae_iff.mpr h
 

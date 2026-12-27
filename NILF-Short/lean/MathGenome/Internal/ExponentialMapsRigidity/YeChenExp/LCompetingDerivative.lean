@@ -147,24 +147,36 @@ private theorem row_derivative
   linarith
 
 
-private theorem completed_chart_bound {c : ℂ} {r s α β : ℝ} {w ξ Z : ℂ} {T : ℕ}
-    (hdir : ξ = w / (α : ℂ) ∨ ξ = -(w / (α : ℂ)))
-    (hβ : β ∈ Icc (0 : ℝ) 1) (hZ : ‖Z‖ ≤ 4)
-    (h : ∀ W : ℂ, ‖W‖ ≤ 4 →
-      ‖recordChartIterate c r s w ξ T W - (W - Complex.I * (β : ℂ))‖ ≤ 1) :
-    ‖recordChartIterate c r s w (w / (α : ℂ)) T Z‖ ≤ 6 := by
-  have hM (W : ℂ) (hW : ‖W‖ ≤ 4) : ‖recordChartIterate c r s w ξ T W‖ ≤ 6 := by
-    have hβ' : ‖Complex.I * (β : ℂ)‖ ≤ 1 := by simp [abs_of_nonneg hβ.1, hβ.2]
-    have hcent := (norm_sub_le W (Complex.I * (β : ℂ))).trans (add_le_add hW hβ')
-    have hparts := norm_add_le
-      (recordChartIterate c r s w ξ T W - (W - Complex.I * (β : ℂ)))
-      (W - Complex.I * (β : ℂ))
-    rw [sub_add_cancel] at hparts
-    linarith [h W hW]
+private theorem competition_radial_bounds
+    {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ} {α : ℝ} {E : Set ℂ}
+    {ν : ProbabilityMeasure ℂ} {Γ : Set ℂ} {m : ℕ} {A : ℕ → ℕ}
+    (V : FreeUltrafilter) (F : ∀ h, CompetitionFamily c U r α E ν (A h) Γ m) :
+    ∀ᶠ j in jointFilter (freeFilter V) (freeFilter U), ∀ u,
+      0 < (F j.1).p u j.2 ∧ (F j.1).p u j.2 < (F j.1).T u j.2 ∧
+      ∀ Z : ℂ, ‖Z‖ ≤ (A j.1 : ℝ) →
+        |‖recordChartIterate c (r j.2) ((F j.1).s u) ((F j.1).w u)
+          ((F j.1).w u / (α : ℂ)) ((F j.1).T u j.2) Z‖ - ‖Z‖| ≤ 2 := by
+  apply eventually_curry_iff.mpr
+  refine Eventually.of_forall fun h => ?_
+  have hrows := eventually_all.mpr (fun u : Fin (F h).M =>
+    ((F h).row u).2.2.2.2.2.2.2.2.2.2)
+  filter_upwards [hrows] with n hn u
+  have hu := hn u
+  obtain ⟨hA₀, _, _, _, _, _, hdir, hβ, _⟩ := (F h).row u
+  refine ⟨hu.1, hu.2.1, fun Z hZ => ?_⟩
+  let G := recordChartIterate c (r n) ((F h).s u) ((F h).w u) ((F h).ξ u) ((F h).T u n)
+  have hm (W : ℂ) (hw : ‖W‖ ≤ (A h : ℝ)) : |‖G W‖ - ‖W‖| ≤ 2 := by
+    have ha : (1 : ℝ) ≤ (A h : ℝ) := by exact_mod_cast hA₀
+    have hb : ‖Complex.I * (((F h).β u : ℝ) : ℂ)‖ ≤ 1 := by simp [abs_of_nonneg hβ.1, hβ.2]
+    have he : ‖G W - (W - Complex.I * (((F h).β u : ℝ) : ℂ))‖ ≤ 1 :=
+      (hu.2.2.2.2.2.2.2 W hw).2.1.trans ((div_le_one (zero_lt_one.trans_le ha)).mpr ha)
+    have ht := norm_sub_le_norm_sub_add_norm_sub (G W) (W - Complex.I * (((F h).β u : ℝ) : ℂ)) W
+    rw [norm_sub_rev (W - _) W, sub_sub_cancel] at ht
+    exact (abs_norm_sub_norm_le _ _).trans (ht.trans (by linarith))
   rcases hdir with he | he
-  · exact he ▸ hM Z hZ
-  · simpa [he, recordChartIterate, recordChartInv, recordChart] using
-      hM (-Z) (by simpa using hZ)
+  · simpa only [G, he] using hm Z hZ
+  · simpa [G, he, recordChartIterate, recordChartInv, recordChart] using
+      hm (-Z) (by simpa using hZ)
 
 private theorem completed_value {c : ℂ} {l T : ℕ} {p q : ℕ} {t : ℤ} {r s α : ℝ}
     {w Z z : ℂ} (ht : annulusTime p q t < T) (hlin : (s : ℂ) * (w / (α : ℂ)) ≠ 0)
@@ -230,19 +242,7 @@ theorem competitionCrossingDerivative_conditional
     change ∀ᶠ _ in (freeFilter V).curry (freeFilter U), _
     exact Filter.eventually_curry_iff.mpr ((hA.eventually_ge_atTop 4).mono fun _ h =>
       Eventually.of_forall fun _ => h)
-  have hrows : ∀ᶠ j in g, ∀ u,
-      0 < (F j.1).p u j.2 ∧ (F j.1).p u j.2 < T j u ∧
-      ∀ Z : ℂ, ‖Z‖ ≤ (A j.1 : ℝ) →
-        ‖recordChartIterate c (r j.2) ((F j.1).s u) ((F j.1).w u) ((F j.1).ξ u)
-          (T j u) Z - (Z - Complex.I * ((F j.1).β u : ℂ))‖ ≤ 1 / (A j.1 : ℝ) := by
-    change ∀ᶠ _ in (freeFilter V).curry (freeFilter U), _
-    apply Filter.eventually_curry_iff.mpr
-    refine Eventually.of_forall fun h => ?_
-    have hrows := eventually_all.mpr (fun u : Fin (F h).M =>
-      ((F h).row u).2.2.2.2.2.2.2.2.2.2)
-    filter_upwards [hrows] with n hn u
-    have hu := hn u
-    exact ⟨hu.1, hu.2.1, fun Z hZ => (hu.2.2.2.2.2.2.2 Z hZ).2.1⟩
+  have hrows := competition_radial_bounds V F
   refine ⟨24 / ρ + 1, by positivity, fun ε hε => ?_⟩
   have hε' : 0 < min ε 1 := lt_min hε zero_lt_one
   filter_upwards [hlarge, hrows, hslice _ hε', hlift, hderiv] with j hlarge hrows hslice hlift hderiv
@@ -259,7 +259,7 @@ theorem competitionCrossingDerivative_conditional
   obtain ⟨hp₀, hpT, htest⟩ := hrows u
   obtain ⟨hA₁, _, hwE, hα, hw, hs, hdir, hβ, hsmall, _⟩ := (F j.1).row u
   have htimes : 0 < p j u ∧ 0 < q j u ∧ returnTime (p j u) (q j u) = T j u := by
-    dsimp [T] at hpT ⊢
+    dsimp [T]
     dsimp [p, q, competitionReturns, returnTime, Specs.YeChenExp.CReturnDef.returnTime]
     split <;> dsimp <;> omega
   have hlengths : 0 < a j u ∧ 0 < b j u ∧ a j u ≤ 2 ∧ b j u ≤ 2 := by
@@ -291,7 +291,7 @@ theorem competitionCrossingDerivative_conditional
       |>.trans_lt (hzerr.trans_le (min_le_left ε 1))
   have htime : annulusTime (p j u) (q j u) t < T j u := by
     rw [← htimes.2.2]
-    exact annulusTime_lt (by rw [htimes.2.2]; omega) _
+    exact annulusTime_lt (by rw [htimes.2.2]; exact hp₀.trans hpT) _
   let m := l + T j u - annulusTime (p j u) (q j u) t
   have hm : 1 ≤ m := by dsimp [m]; omega
   have hm' : m ≤ i.1 + T j i.2 := by dsimp [m]; omega
@@ -304,9 +304,8 @@ theorem competitionCrossingDerivative_conditional
       rw [hunit]; exact one_ne_zero)
   have hval := completed_value htime hlin hcrossEq
   have hAreal : (4 : ℝ) ≤ (A j.1 : ℝ) := by exact_mod_cast hlarge
-  have hd₁ : 1 / (A j.1 : ℝ) ≤ 1 := (div_le_iff₀ (by linarith)).mpr (by linarith)
-  have hM := completed_chart_bound hdir hβ hz (fun Z' hZ' =>
-    (htest Z' (hZ'.trans hAreal)).trans hd₁)
+  have hM := (sub_le_iff_le_add.mp (abs_le.mp (htest Z (hz.trans hAreal))).2).trans
+    (show 2 + ‖Z‖ ≤ 6 by linarith)
   have hdiff : ‖B j x m (v : ℂ) - (F j.1).w u‖ ≤ 6 * (F j.1).s u := by
     change ‖(f^[m]) (J j x (v : ℂ)) / (r j.2 : ℂ) - (F j.1).w u‖ ≤ _
     rw [hval, add_sub_cancel_left, norm_mul, norm_mul, Complex.norm_real,
@@ -314,6 +313,7 @@ theorem competitionCrossingDerivative_conditional
     exact mul_le_mul_of_nonneg_left hM hs.le
   have hsa : (F j.1).s u ≤ 1 := by
     have haux := mul_le_mul_of_nonneg_right (show (1 : ℝ) ≤ (A j.1 : ℝ) by linarith) hs.le
+    have he : 1 / (A j.1 : ℝ) ≤ 1 := (div_le_iff₀ (by linarith : (0 : ℝ) < A j.1)).2 (by linarith)
     linarith
   have hBnorm : ‖B j x m (v : ℂ)‖ ≤ α + 6 := by
     have hh := norm_add_le (B j x m (v : ℂ) - (F j.1).w u) ((F j.1).w u)

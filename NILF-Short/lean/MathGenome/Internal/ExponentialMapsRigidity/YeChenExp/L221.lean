@@ -236,7 +236,9 @@ private theorem area_vanishes_from_lifted_stretches
   intro L hL
   let M := L + 1
   have hM : 1 < M := by dsimp [M]; linarith
-  obtain ⟨W, hW, hseg⟩ := stretch_neighborhood_segment hM
+  let W := {w : ℂ | (1 / 2 : ℝ) < w.re} ∩ Metric.ball 0 (M + 1)
+  obtain ⟨hW, _, hseg⟩ := stretch_neighborhood_segment (d := 1 / 2) (B := M + 1)
+    hM (by norm_num) (by norm_num) (by linarith)
   let Good (i : ℕ) (x : ℂ) (s : ℕ) :=
     ∃ C : CLiftChart M ((f^[s]) ⁻¹' D i) (φ i ∘ (f^[s])) x,
       (∀ j < s, (f^[j]) (C.J (M : ℂ)) ∉ D i) ∧

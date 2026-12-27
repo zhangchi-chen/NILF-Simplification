@@ -33,13 +33,7 @@ private theorem row_limit {U V : FreeUltrafilter} {X : Type*} [TopologicalSpace 
     Tendsto f (jointFilter (freeFilter V) (freeFilter U)) (𝓝 a) :=
   fun _ hS => on_rows (fun i => h i hS)
 
-private theorem first_hit {c : ℂ} {r : ℝ} {α : ℝ} {x : ℂ}
-    (h : ∃ k : ℕ, 1 ≤ k ∧ ‖(Exp.f c)^[k] x‖ ≤ α * r) :
-    let S := {k : ℕ | 1 ≤ k ∧ ‖(Exp.f c)^[k] x‖ ≤ α * r}
-    sInf S ∈ S ∧ ∀ j : ℕ, 1 ≤ j → j < sInf S → α * r < ‖(Exp.f c)^[j] x‖ := by
-  dsimp
-  exact ⟨Nat.sInf_mem h, fun j hj hjQ => lt_of_not_ge fun hb =>
-    (not_le_of_gt hjQ) (Nat.sInf_le ⟨hj, hb⟩)⟩
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 
 private theorem minimum_le {c : ℂ} {r : ℕ → ℝ} {n i j : ℕ} {z : ℂ} (hj : j ≤ i) :
     forwardMinimum c r n i z ≤ ‖Scales.rescaledIterate c r (fun _ => j) n z‖ :=
@@ -349,18 +343,9 @@ private theorem record_axes
   have hY0 (n : ℕ) : Y n 0 = a n := by
     simp [Y, a, Q, LMarkedBranches.rescaledLagPoint, CPuzzleDef.lagPoint,
       LEntries.rescaledFirstEntry]
-  have hra (n : ℕ) : (r n : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hr.1 n).ne'
   have hα0 : 0 < α := zero_lt_one.trans hα.1.1
-  have hhit (n : ℕ) :
-      ‖a n‖ ≤ α ∧ ∀ j, 1 ≤ j → j < Q n → α * r n < ‖(Exp.f c)^[j] (x n)‖ := by
-    have hacc := (hE.2.2.2.2.1 (x n) (hmark.2.1 n)).2.2.2
-    obtain ⟨j, hj, hj'⟩ := hacc (α * r n) (mul_pos hα0 (hr.1 n)) 1
-    have hh := first_hit (c := c) (r := r n) (α := α) (x := x n) ⟨j, hj, hj'.le⟩
-    change (1 ≤ Q n ∧ ‖(Exp.f c)^[Q n] (x n)‖ ≤ α * r n) ∧ _ at hh
-    refine ⟨?_, hh.2⟩
-    change ‖(Exp.f c)^[Q n] (x n) / (r n : ℂ)‖ ≤ α
-    rw [norm_div, Complex.norm_of_nonneg (hr.1 n).le, div_le_iff₀ (hr.1 n)]
-    exact hh.1.2
+  have hw : ‖w‖ = α := (entrySupportCircle hΓ.1 hE hr hα hν).2.2.2 hmark.1
+  obtain ⟨_, _, hfloor⟩ := first_entry_estimates hΓ.1 hE hr hα m hmark.2.1
   obtain ⟨H, hH, p, T, s, hrepeat, hrow, hs, hs0, he, hWp, hWT, _⟩ :=
     records hreg hΓ hr hE hα hν m hmark V
   have htimes : ∀ᶠ k in F, 1 ≤ p k ∧ p k < T k ∧ T k ≤ Q k.2 ∧
@@ -368,28 +353,15 @@ private theorem record_axes
     on_rows fun h => (hrow h).2.2.mono fun n hn =>
       ⟨hn.1, hn.2.1, hn.2.2.1, hn.2.2.2.1.trans (hn.2.2.2.2.1 _ hn.1 hn.2.1).1.le⟩
   have h232 := (widths hreg hΓ hr hE hα hν m hmark).2.2.2
-  have h0 (n : ℕ) (z : ℂ) : Scales.rescaledIterate c r (fun _ => 0) n z = z := by
-    simp [Scales.rescaledIterate, hra n]
-  have hmin (h : ℕ) (z : ℕ → ℂ)
-      (hz : α ≤ (freeFilter U).liminf (fun n => forwardMinimum c r n (T (h,n)) (z n)))
-      (δ : ℝ) (hδ : 0 < δ) :
+  have hmin (h : ℕ) (δ : ℝ) (hδ : 0 < δ) :
       ∀ᶠ n in freeFilter U, ∀ j ≤ T (h,n), α - δ ≤
-        ‖Scales.rescaledIterate c r (fun _ => j) n (z n)‖ := by
+        ‖Scales.rescaledIterate c r (fun _ => j) n w‖ := by
+    have hz := (h232 _ (hrow h).2.1).2.2.2
     have hb : (freeFilter U).IsBoundedUnder (· ≥ ·)
-        (fun n => forwardMinimum c r n (T (h,n)) (z n)) :=
-      isBoundedUnder_of ⟨0, fun n => minimum_nonneg c r n (T (h,n)) (z n)⟩
+        (fun n => forwardMinimum c r n (T (h,n)) w) :=
+      isBoundedUnder_of ⟨0, fun n => minimum_nonneg c r n (T (h,n)) w⟩
     apply (eventually_lt_of_lt_liminf ((sub_lt_self α hδ).trans_le hz) hb).mono
     exact fun n hn j hj => hn.le.trans (minimum_le hj)
-  have hwlo : α ≤ ‖w‖ := by
-    by_contra! h
-    have ht := hmin 0 (fun _ => w) (h232 _ (hrow 0).2.1).2.2.2
-      ((α - ‖w‖) / 2) (by linarith)
-    obtain ⟨n, hn⟩ := ht.exists
-    have hh := hn 0 (Nat.zero_le _)
-    rw [h0] at hh
-    linarith
-  have hw : ‖w‖ = α :=
-    le_antisymm (le_of_tendsto hmark.2.2.norm (Eventually.of_forall fun n => (hhit n).1)) hwlo
   have hsF : Tendsto (fun k : ℕ × ℕ => s k.1) F (𝓝 0) := by
     apply (hs0.mono_left V.2).comp
     intro S hS
@@ -406,19 +378,18 @@ private theorem record_axes
     apply on_rows
     intro h
     have hd : 0 < ε * s h := mul_pos hε (hs h).1
-    have hforward := h232 _ (hrow h).2.1
-    filter_upwards [hforward.1, hmin h a hforward.2.2.1 _ hd,
-      hmin h (fun _ => w) hforward.2.2.2 _ hd] with n hn ha' hw' j hj
-    change T (h, n) < Q n at hn
+    have ha := hmark.2.2.norm.eventually (eventually_gt_nhds
+      (show α - ε * s h < ‖w‖ by rw [hw]; exact sub_lt_self _ hd))
+    filter_upwards [(hrow h).2.2, hfloor, ha, hmin h _ hd] with n hn hf ha' hw' j hj
     refine ⟨?_, hw' j hj⟩
-    by_cases hj0 : j = 0
-    · subst j
-      simpa [hY0, h0] using ha' 0 (Nat.zero_le _)
-    · have hh := (hhit n).2 (Q n - j) (by omega) (by omega)
-      have hy : α < ‖Y n j‖ := by
-        change α < ‖(Exp.f c)^[Q n - j] (x n) / (r n : ℂ)‖
-        rwa [norm_div, Complex.norm_of_nonneg (hr.1 n).le, lt_div_iff₀ (hr.1 n)]
-      exact (sub_le_self _ hd.le).trans hy.le
+    rcases Nat.eq_zero_or_pos j with rfl | hjpos
+    · rw [hY0]
+      exact ha'.le
+    · have hy : α ≤ ‖Y n j‖ := by
+        change α ≤ ‖lagPoint c (x n) (Q n) j / (r n : ℂ)‖
+        rw [norm_div, Complex.norm_of_nonneg (hr.1 n).le, le_div_iff₀ (hr.1 n)]
+        exact hf.2.2 j hjpos (hj.trans hn.2.2.1)
+      exact (sub_le_self _ hd.le).trans hy
   let u (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) := (Y k.2 (j k) - a k.2) / (s k.1 : ℂ)
   have unorm (j : ℕ × ℕ → ℕ) (k : ℕ × ℕ) :
       ‖u j k‖ = Δ k.2 (j k) / s k.1 := by

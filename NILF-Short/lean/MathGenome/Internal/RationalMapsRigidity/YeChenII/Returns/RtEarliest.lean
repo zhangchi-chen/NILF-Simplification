@@ -91,6 +91,34 @@ private theorem iterate_add_apply {d : ℕ} (f : Rat d) (j k : ℕ) (x : S) :
     ratIterate f (j + k) x = ratIterate f j (ratIterate f k x) :=
   Function.iterate_add_apply f.val j k x
 
+private theorem repeat_with_margin {d : ℕ} {f : Rat d} {j : ℕ} {U V K : Set ℂ}
+    {P : ℂ → S} {L e : ℝ} {v : ℂ}
+    (h : ChartPowerNearTranslation f j U P V v e)
+    (hL : 0 ≤ L) (hv : ‖v‖ + e ≤ L) (n : ℕ)
+    (hK : ∀ z ∈ K, ∀ w : ℂ, ‖w - z‖ ≤ (n : ℝ) * L → w ∈ V) :
+    ChartPowerNearTranslation f (n * j) U P K ((n : ℂ) * v) ((n : ℝ) * e) := by
+  induction n with
+  | zero =>
+    have hsub : K ⊆ V := fun z hz => hK z hz z (by simp)
+    exact ⟨hsub.trans h.1, fun z hz => ⟨z, h.1 (hsub hz),
+      by rw [Nat.zero_mul]; rfl, by simp⟩⟩
+  | succ n ih =>
+    have hk := ih fun z hz w hw => hK z hz w (by rw [Nat.cast_succ]; linarith)
+    refine ⟨hk.1, fun z hz => ?_⟩
+    obtain ⟨y, _, heq, herr⟩ := hk.2 z hz
+    have hy : y ∈ V := by
+      apply hK z hz
+      have ht := norm_le_norm_sub_add (y - z) ((n : ℂ) * v)
+      rw [norm_mul, Complex.norm_natCast] at ht
+      rw [Nat.cast_succ]
+      linarith [mul_le_mul_of_nonneg_left hv (Nat.cast_nonneg n)]
+    obtain ⟨w, hw, hit, he⟩ := h.2 y hy
+    refine ⟨w, hw, ?_, ?_⟩
+    · rw [Nat.succ_mul, Nat.add_comm (n * j), iterate_add_apply, heq, hit]
+    · rw [Nat.cast_succ, Nat.cast_succ, show w - z - ((n : ℂ) + 1) * v =
+        (w - y - v) + (y - z - (n : ℂ) * v) by ring]
+      exact (norm_add_le _ _).trans (by linarith)
+
 /-- A bound on the length of each step controls the available margin, while
 the displacement errors add with no loss from composition. -/
 private theorem repeat_step {d : ℕ} {f : Rat d} {U : Set ℂ} {P : ℂ → S}
@@ -100,28 +128,13 @@ private theorem repeat_step {d : ℕ} {f : Rat d} {U : Set ℂ} {P : ℂ → S}
     {z : ℂ} (hz : z ∈ oppositeRectangle A t) :
     ∃ w ∈ oppositeRectangle A (t - n * L),
       ratIterate f (n * j) (P z) = P w ∧ ‖w - z - (n : ℂ) * v‖ ≤ n * e := by
-  induction n with
-  | zero => exact ⟨z, by simpa using hz, by rw [Nat.zero_mul]; rfl, by simp⟩
-  | succ n ih =>
-    have hn : s ≤ t - (n : ℝ) * L := by
-      push_cast at hmargin
-      linarith
-    obtain ⟨y, hy, heq, herr⟩ := ih hn
-    obtain ⟨w, _, hw, he⟩ := h.2 y (rect_antitone A hn hy)
-    have hdist : ‖w - y‖ ≤ L := calc
-      ‖w - y‖ = ‖(w - y - v) + v‖ := by ring_nf
-      _ ≤ ‖w - y - v‖ + ‖v‖ := norm_add_le _ _
-      _ ≤ L := by linarith
-    refine ⟨w, ?_, ?_, ?_⟩
-    · have htrim : t - ↑(n + 1) * L = t - (n : ℝ) * L - L := by push_cast; ring
-      rw [htrim]
-      exact rect_move hy hdist
-    · rw [Nat.succ_mul, Nat.add_comm (n * j), iterate_add_apply, heq, hw]
-    · calc
-        ‖w - z - ((n + 1 : ℕ) : ℂ) * v‖ =
-            ‖(w - y - v) + (y - z - (n : ℂ) * v)‖ := by push_cast; ring_nf
-        _ ≤ ‖w - y - v‖ + ‖y - z - (n : ℂ) * v‖ := norm_add_le _ _
-        _ ≤ ((n + 1 : ℕ) : ℝ) * e := by push_cast; linarith
+  have hg := repeat_with_margin (K := oppositeRectangle A t) h hL hv n
+    (fun _ hx _ hw => rect_antitone A hmargin (rect_move hx hw))
+  obtain ⟨w, _, hw, he⟩ := hg.2 z hz
+  refine ⟨w, rect_move hz ?_, hw, he⟩
+  have ht := norm_le_norm_sub_add (w - z) ((n : ℂ) * v)
+  rw [norm_mul, Complex.norm_natCast] at ht
+  linarith [mul_le_mul_of_nonneg_left hv (Nat.cast_nonneg n)]
 
 private theorem coord_return_holomorphic {U V : Set ℂ} {P F : ℂ → S} {M : ℂ → ℂ}
     (hP : PlaneSphereUnivalentOn U P) (hF : DiskSpec.PlaneSphereHolomorphicOn V F)
@@ -220,13 +233,19 @@ private theorem opposite_chart_univalent (I : OppositeInitialData) (A : Opposite
   exact ⟨Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .sphere) hc hI.1 hmaps,
     hI.2.comp (hA.2.mono hsub) hmaps⟩
 
-private theorem zero_in_trim {A : OppositeChoice} {I : OppositeInitialData}
-    (hm : I.cMinus ∈ DiskSpec.disk (-Complex.I) (1 / 100))
-    (hp : I.cPlus ∈ DiskSpec.disk Complex.I (1 / 100))
-    (hclose₁ : ‖A.change A.zMinus - A.zMinus‖ ≤ 1 / 10)
-    (hclose₂ : ‖A.change A.zPlus - A.zPlus‖ ≤ 1 / 10)
-    (he₁ : A.change A.zMinus = I.cMinus) (he₂ : A.change A.zPlus = I.cPlus) :
-    0 ∈ oppositeRectangle A (Real.sqrt A.a) := by
+private theorem zero_in_trim {d : ℕ} {f : Rat d} {μ : CoefficientSpec.SphereCoefficient univ}
+    {ν : DiskSpec.UnitPhase} {I : OppositeInitialData} {A : OppositeChoice}
+    (hI : IsOppositeInitialData f μ ν I) (hA : IsOppositeChoice f I A)
+    (hδ : I.a₀ ≤ 1 / 10) : 0 ∈ oppositeRectangle A (4 * Real.sqrt A.a) := by
+  rcases hA with ⟨ha, _, hab, _, _, _, _, _, _, hz₁, hz₂, he₁, he₂, hbudget, _⟩
+  rcases hI with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hcm, hcp, _⟩
+  have closeMark (z : ℂ) (hz : z ∈ oppositeRectangle A 0) : ‖A.change z - z‖ ≤ 1 / 10 := by
+    have hneg : -(8 * A.b + 5 * Real.sqrt A.a) ≤ 0 := by linarith [Real.sqrt_nonneg A.a]
+    exact ((le_max_left _ _).trans (hbudget z (rect_antitone A hneg hz))).trans (by linarith)
+  have hclose₁ := closeMark _ hz₁
+  have hclose₂ := closeMark _ hz₂
+  have hm := hcm.1
+  have hp := hcp.1
   change dist I.cMinus (-Complex.I) < 1 / 100 at hm
   change dist I.cPlus Complex.I < 1 / 100 at hp
   rw [dist_eq_norm] at hm hp
@@ -239,9 +258,9 @@ private theorem zero_in_trim {A : OppositeChoice} {I : OppositeInitialData}
   simp only [Complex.sub_im, Complex.neg_im, Complex.I_im] at hm' hp' hz₁ hz₂
   have hr := Real.sqrt_nonneg A.a
   simpa only [oppositeRectangle, mem_ofPred_eq, Complex.zero_re, abs_zero, Complex.zero_im] using
-    (show (0 : ℝ) < 3 / 2 + 24 * Real.sqrt A.a - Real.sqrt A.a ∧
-      A.zMinus.im - 20 * Real.sqrt A.a + Real.sqrt A.a < 0 ∧
-      0 < A.zPlus.im + 20 * Real.sqrt A.a - Real.sqrt A.a from
+    (show (0 : ℝ) < 3 / 2 + 24 * Real.sqrt A.a - 4 * Real.sqrt A.a ∧
+      A.zMinus.im - 20 * Real.sqrt A.a + 4 * Real.sqrt A.a < 0 ∧
+      0 < A.zPlus.im + 20 * Real.sqrt A.a - 4 * Real.sqrt A.a from
       ⟨by linarith, by linarith [(abs_le.mp hm').2, (abs_le.mp hz₁).1],
         by linarith [(abs_le.mp hp').1, (abs_le.mp hz₂).2]⟩)
 
@@ -255,9 +274,9 @@ theorem earliest_opposite_return : earliest_opposite_return_type := by
   let r := Real.sqrt A.a
   let U := oppositeChartDomain I A
   let P := oppositeChart I A
-  rcases hA with ⟨ha, haa, hab, _, hsign, ht, _, hC, _, hz₁, hz₂, he₁, he₂, hbudget, hT, _⟩
-  rcases hI with ⟨hI, _, _, _, _, _, _, _, _, _, _, _, _, _, hm, hp, _⟩
-  have hP := opposite_chart_univalent I A hI hC
+  have hzero₄ := zero_in_trim hI hA (hδ.trans (by norm_num))
+  have hP := opposite_chart_univalent I A hI.1 hA.2.2.2.2.2.2.2.1
+  rcases hA with ⟨ha, haa, hab, _, hsign, ht, _, _, _, _, _, _, _, _, hT, _⟩
   have hr : 0 < r := Real.sqrt_pos.2 ha
   have haδ := haa.trans hδ
   have ha1 : A.a ≤ 1 := by linarith
@@ -305,15 +324,7 @@ theorem earliest_opposite_return : earliest_opposite_return_type := by
   have hnegT : -(6 * A.b + 4 * r) ≤ 0 := by linarith
   have hnegS : -(A.b + r) ≤ 0 := by linarith
   have hU : oppositeRectangle A 0 ⊆ U := (rect_antitone A hnegT).trans hT.1
-  have hbudget₁ : ‖A.change A.zMinus - A.zMinus‖ ≤ 1 / 10 := by
-    have h : -(8 * A.b + 5 * r) ≤ 0 := by linarith
-    have hb := (le_max_left _ _).trans (hbudget _ (rect_antitone A h hz₁))
-    linarith
-  have hbudget₂ : ‖A.change A.zPlus - A.zPlus‖ ≤ 1 / 10 := by
-    have h : -(8 * A.b + 5 * r) ≤ 0 := by linarith
-    have hb := (le_max_left _ _).trans (hbudget _ (rect_antitone A h hz₂))
-    linarith
-  have hzero : 0 ∈ oppositeRectangle A r := zero_in_trim hm.1 hp.1 hbudget₁ hbudget₂ he₁ he₂
+  have hzero := rect_antitone A (by linarith : r ≤ 4 * r) hzero₄
   have hdisp : ‖(k : ℂ) * T + (m : ℂ) * B‖ ≤ oppositeReturnGamma * A.a / 4 := by
     have hscaled : |(m : ℝ) * b₁ - k * A.a| ≤ oppositeReturnGamma / 4 * A.a := calc
       |(m : ℝ) * b₁ - k * A.a| = |((m : ℝ) * (b₁ / A.a) - k) * A.a| := by

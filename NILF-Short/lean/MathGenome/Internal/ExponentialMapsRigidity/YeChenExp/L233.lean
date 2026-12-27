@@ -1,6 +1,6 @@
 import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPropagate
-import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L233
+import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecordPair
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LRecordZeros
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch09.Rouche
 import Mathlib.Analysis.Complex.LocallyUniformLimit
@@ -51,14 +51,36 @@ private theorem forward_limit_of_inverse {F : Filter (ℕ × ℕ)} {R : ℝ}
 
 open private identity_of_marked_exchange from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecordZeros
 
-private theorem width_of_commuting
+private theorem width_and_distance
     (commutes : closestReturnCommutes_type)
     (threshold : LThreshold.closestReturnThreshold_type) :
-    L233.closestReturnWidth_type := by
+  ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ},
+    MRegime.MRegime c μ → PuzzleBoundary c Γ → IsScale U r →
+    FirstEntrySource c Γ μ E → IsEntryRadius c U r α →
+    IsEntryDistributionLimit c U r α E ν →
+    ∀ (m : ℕ) {w : ℂ} {x : ℕ → ℂ},
+      IsMarkedEntrySequence c U r α E ν w x →
+      ∀ (V : FreeUltrafilter) (l : ℕ × ℕ → ℕ) (u : ℕ × ℕ → ℝ),
+      let F := jointFilter (freeFilter V) (freeFilter U)
+      let Q n := orbitFirstEntryTime c r α n (x n)
+      let a n := rescaledFirstEntry c r α n (x n)
+      let Δ n j := ‖rescaledLagPoint c (x n) (r n) (Q n) j - a n‖
+      let e (p : ℕ × ℕ) := relativeWidth c Γ (x p.2) (Q p.2) m (l p)
+      (∀ h, (fun n => l (h, n)) ∈ effectiveTimes c U r ∧
+        ∀ᶠ n in freeFilter U, 1 ≤ l (h, n) ∧ l (h, n) ≤ Q n ∧
+          ∀ j, 1 ≤ j → j < l (h, n) → Δ n (l (h, n)) < Δ n j) →
+      Tendsto (fun p => Δ p.2 (l p)) F (𝓝 0) →
+      (∀ᶠ p in F, 0 < u p ∧ Δ p.2 (l p) ≤ u p ∧
+        ∀ j, 1 ≤ j → j < l p → u p ≤ Δ p.2 j) →
+      Tendsto u F (𝓝 0) ∧
+      Tendsto (fun p => (Exp.b c (l p)).toReal / r p.2) F (𝓝 0) ∧
+      Tendsto e F (𝓝 0) ∧ Tendsto (fun p => u p / e p) F (𝓝 0) ∧
+      LRecordPair.WidthReturn c Γ U V r x Q a m l := by
   intro c Γ E μ U r α ν hreg hΓ hr hsource hα hν m w x hx V l u F Q a Δ e hrecords hΔ hu
-  obtain ⟨_, hb, he, _, _, _, _, hue⟩ :=
+  obtain ⟨_, hb, he, _, _, _, hsmall, hue⟩ :=
     threshold hreg hΓ hr hsource hα hν m hx V l u hrecords hΔ hu
-  refine ⟨hb, he, hue, ?_⟩
+  refine ⟨hsmall, hb, he, hue, ?_⟩
   obtain ⟨ρ, h, d, R, s, M, g, hs, hsR, _, hh, hdomains, hzero, hhol,
       hG, hGd, hAd, hcomm⟩ :=
     commutes hreg hΓ hr hsource hα hν m hx V l u hrecords hΔ hu
@@ -82,6 +104,14 @@ private theorem width_of_commuting
       hp.2.2.2.1.2.mono hsub⟩, hp.2.2.2.2.2.mono hsub⟩
   · intro K hK hKs
     exact ⟨Eventually.of_forall fun _ => hKs, (hGid hK (hKs.trans hsub)).2⟩
+
+private theorem width_of_commuting
+    (commutes : closestReturnCommutes_type)
+    (threshold : LThreshold.closestReturnThreshold_type) :
+    L233.closestReturnWidth_type := by
+  intro c Γ E μ U r α ν hreg hΓ hr hsource hα hν m w x hx V l u F Q a Δ e hrecords hΔ hu
+  exact (width_and_distance commutes threshold hreg hΓ hr hsource hα hν m hx V l u
+    hrecords hΔ hu).2
 
 theorem closestReturnWidth_conditional
     (zeroControl : closestReturnZeroControl_type)

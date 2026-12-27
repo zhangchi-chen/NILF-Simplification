@@ -61,8 +61,12 @@ private theorem family_from_rows {c : ℂ} {Γ E : Set ℂ} {U : FreeUltrafilter
         simpa only [center, Equiv.symm_apply_apply] using hwv }
   exact ⟨F⟩
 
+open private window_of_marked_minimum from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LExtraTime
+
 open LEntries Limits in
-private theorem source_of_family (extraTime : LExtraTime.firstEntryExtraTime_type)
+private theorem source_of_family
+    (input : LExtraTime.firstEntryExtraTime_type ∨ L232.positiveWidthsZeroInfimum_type)
     {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
     {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ} {m h : ℕ}
     (hreg : MRegime.MRegime c μ) (hΓ : CPuzzleDef.PuzzleBoundary c Γ) (hr : Scales.IsScale U r)
@@ -98,8 +102,15 @@ private theorem source_of_family (extraTime : LExtraTime.firstEntryExtraTime_typ
     exact hall i hi
   obtain ⟨i, hi⟩ := hwinner
   have hhpos : 0 < (h : ℝ) := Nat.cast_pos.mpr (Nat.succ_le_iff.mp hh)
-  obtain ⟨δ, hδ, horbit⟩ :=
-    extraTime hreg hΓ hr hE hα hν (F.T i) (hdata i).2 _ (div_pos hsmin hhpos)
+  obtain ⟨δ, hδ, horbit⟩ : ∃ δ : ℝ, 0 < δ ∧
+      ∀ᶠ n in freeFilter U, ∀ x ∈ E,
+        Metric.infDist (rescaledFirstEntry c r α n x) W < δ →
+        ∀ k ≤ orbitFirstEntryTime c r α n x + F.T i n,
+          α - competitionMinScale F / (h : ℝ) ≤ ‖(Exp.f c)^[k] x‖ / r n := by
+    rcases input with extraTime | widths
+    · exact extraTime hreg hΓ hr hE hα hν (F.T i) (hdata i).2 _ (div_pos hsmin hhpos)
+    exact window_of_marked_minimum hreg.1.1 hr hE hα hν (F.T i) _ (div_pos hsmin hhpos)
+      (fun {w x} hm => ((widths hreg hΓ hr hE hα hν 0 hm).2.2.2 (F.T i) (hdata i).2).2.2.1)
   let O : Set ℂ := (⋃ i, competitionBall F i) ∩ {z | Metric.infDist z W < δ}
   have hO : IsOpen O :=
     (isOpen_iUnion fun _ => Metric.isOpen_ball).inter
@@ -145,7 +156,7 @@ theorem competitionCover_conditional
   obtain ⟨F⟩ := hfamily
   have hdiv (j : Fin F.M) := row_times hreg.1.1 (F.row j)
   obtain ⟨hs, ⟨i, hi⟩, δ, hδ, hmeasure, hsize⟩ :=
-    source_of_family extraTime hreg hΓ hr hE hα hν F
+    source_of_family (.inl extraTime) hreg hΓ hr hE hα hν F
   refine ⟨F, δ, fun j => ⟨(F.row j).2.2.1.1, hdiv j⟩, hs, ?_, hδ, hmeasure, ?_⟩
   · obtain ⟨_, _, _, _, _, _, _, _, _, ht, _⟩ := F.row i
     obtain ⟨d, hd, hbound⟩ := ht

@@ -25,14 +25,6 @@ open private annulusSliceHeight_pos from MathGenome.Internal.ExponentialMapsRigi
 open private period_positive from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CNesting
 open private compatible_stretch_of_normalization disk_data_of_annulus from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
 
-private theorem competitionEntry_time_le {M : ℕ} {f : ℂ → ℂ}
-    {D : Fin M → Set ℂ} {T : Fin M → ℕ} {x : ℂ} {a b : ℕ × Fin M}
-    (ha : IsCompetitionEntry f D T x a) (hb : (f^[b.1]) x ∈ D b.2) :
-    a.1 + T a.2 ≤ b.1 + T b.2 := by
-  have h := ha.2 b hb
-  rcases Prod.Lex.le_iff.mp h with h | h
-  · exact h.le
-  · exact h.1.le
 
 private theorem firstEntrySource_liftLebesgue {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ}
     (h : FirstEntrySource c Γ μ E) : LiftLebesgueSet μ E := by
@@ -47,40 +39,6 @@ private theorem firstEntrySource_liftLebesgue {c : ℂ} {Γ E : Set ℂ} {μ : �
   rw [abs_of_nonneg (by unfold Specs.YeChenExp.Field.meanNormError; positivity)]
   exact hle.trans_lt hlim
 
-/-- A selected label meets its disk at the first entry and ends by the
-longest cover return based at the initial entry into the rescaled circle. -/
-private theorem selected_entry_controls
-    {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ} {α : ℝ} {E : Set ℂ}
-    {ν : MeasureTheory.ProbabilityMeasure ℂ} {Γ : Set ℂ} {m h n : ℕ}
-    {F : CompetitionFamily c U r α E ν h Γ m} {δ : ℝ} {x : ℂ}
-    (W : Fin F.M → Set ℂ) (hr : 0 < r n) (hx : x ∈ competitionSource F δ n)
-    (hcover : ∀ i, (fun z : ℂ => (r n : ℂ) * z) '' competitionBall F i ⊆
-      competitionDisk F i n (W i)) :
-    ∃ a, competitionLabel F n W x = some a ∧
-      a.1 + F.T a.2 n ≤ orbitFirstEntryTime c r α n x + competitionMaxTime F n ∧
-      (Exp.f c)^[a.1] x ∈ competitionDisk F a.2 n (W a.2) ∧
-      ∀ j < a.1, (Exp.f c)^[j] x ∉ competitionDisk F a.2 n (W a.2) := by
-  let Q := orbitFirstEntryTime c r α n x
-  let T i := F.T i n
-  let D i := competitionDisk F i n (W i)
-  obtain ⟨i, hi⟩ := mem_iUnion.mp hx.1.2
-  have hQ : (Exp.f c)^[Q] x ∈ D i := hcover i
-    ⟨rescaledFirstEntry c r α n x, hi, by
-      unfold rescaledFirstEntry LEntries.rescaledFirstEntry
-      change (r n : ℂ) * ((Exp.f c)^[Q] x / (r n : ℂ)) = (Exp.f c)^[Q] x
-      rw [mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr hr.ne')]⟩
-  have hn : competitionLabel F n W x ≠ none :=
-    fun h => (selectCompetitionEntry_eq_none.mp h) ⟨Q, i, hQ⟩
-  cases hlabel : competitionLabel F n W x with
-  | none => exact (hn hlabel).elim
-  | some a =>
-    have ha : IsCompetitionEntry (Exp.f c) D T x a := selectCompetitionEntry_eq_some.mp hlabel
-    refine ⟨a, rfl, (competitionEntry_time_le (b := (Q, i)) ha hQ).trans ?_, ha.1, ?_⟩
-    · exact Nat.add_le_add_left (Finset.le_sup (s := Finset.univ) (Finset.mem_univ i)) Q
-    · intro j hj hm
-      have := competitionEntry_time_le (b := (j, a.2)) ha hm
-      change a.1 + T a.2 ≤ j + T a.2 at this
-      omega
 
 /-- A pointwise choice lemma for eventual estimates uniform over all source points. -/
 private theorem eventually_forall_sources {ι B : Type*} [Nonempty B] {l : Filter ι}
@@ -412,28 +370,14 @@ private theorem stretchExhaustion_mono (N : ℝ) : Monotone (stretchExhaustion N
   exact ⟨(stretchTolerance_antitone hnm).trans_lt hw.1,
     Metric.ball_subset_ball (by gcongr) hw.2⟩
 
+open private stretch_neighborhood_segment from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
+
 private theorem stretchExhaustion_data {N : ℝ} (hN : 1 < N) (n : ℕ) :
-    StretchNeighborhood (stretchExhaustion N n) ∧ Convex ℝ (stretchExhaustion N n) ∧
-      (N : ℂ) ∈ stretchExhaustion N n := by
-  let d := stretchTolerance n
-  let B := N + (n : ℝ) + 2
-  have hd : d < 1 := (stretchTolerance_antitone (Nat.zero_le n)).trans_lt (by norm_num [stretchTolerance])
-  have hmember (t : ℝ) (ht : t ∈ Icc 1 N) : (t : ℂ) ∈ stretchExhaustion N n := by
-    refine ⟨?_, ?_⟩
-    · change d < (t : ℂ).re
-      simpa only [Complex.ofReal_re] using hd.trans_le ht.1
-    · rw [Metric.mem_ball, dist_zero_right, Complex.norm_real, Real.norm_of_nonneg (zero_le_one.trans ht.1)]
-      linarith [ht.2, Nat.cast_nonneg (α := ℝ) n]
-  have h₁ : (1 : ℂ) ∈ stretchExhaustion N n := by
-    simpa only [Complex.ofReal_one] using hmember 1 ⟨le_rfl, hN.le⟩
-  have hsub : closure (stretchExhaustion N n) ⊆ {w : ℂ | d ≤ w.re} :=
-    closure_minimal (fun w hw => show d ≤ w.re from le_of_lt hw.1) (isClosed_le continuous_const Complex.continuous_re)
-  refine ⟨⟨(isOpen_lt continuous_const Complex.continuous_re).inter Metric.isOpen_ball,
-    h₁, (isCompact_closedBall (0 : ℂ) B).of_isClosed_subset isClosed_closure
-      (closure_minimal (inter_subset_right.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall),
-    fun w hw => (stretchTolerance_pos n).trans_le (hsub hw)⟩, ?_,
-    hmember N ⟨hN.le, le_rfl⟩⟩
-  exact (convex_halfSpace_re_gt d).inter (convex_ball 0 B)
+    let R := stretchExhaustion N n
+    StretchNeighborhood R ∧ D12Complex.IsDomain R ∧ Complex.ofReal '' Icc (1 : ℝ) N ⊆ R :=
+  stretch_neighborhood_segment (B := N + (n : ℝ) + 2) hN (stretchTolerance_pos n)
+    ((stretchTolerance_antitone (Nat.zero_le n)).trans_lt (by norm_num [stretchTolerance]))
+    (by linarith [Nat.cast_nonneg (α := ℝ) n])
 
 private theorem subset_stretchExhaustion {N : ℝ} {R : Set ℂ}
     (hR : StretchNeighborhood R) : ∃ n, R ⊆ stretchExhaustion N n := by
@@ -453,13 +397,87 @@ open private row_at_mark from MathGenome.Internal.ExponentialMapsRigidity.YeChen
 open private family_from_rows source_of_family from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCover
 
+private def stretchTest
+    {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ} {α : ℝ} {E Γ : Set ℂ}
+    {ν : MeasureTheory.ProbabilityMeasure ℂ} {h m : ℕ}
+    (F : CompetitionFamily c U r α E ν h Γ m) (δ : ℝ) (k : ℕ) (W : Fin F.M → Set ℂ)
+    (N : ℝ) (n : ℕ) (x : ℂ) (Z : (ℂ → ℂ) × (ℂ → ℂ)) : Prop :=
+  let f := Exp.f c
+  let R := stretchExhaustion N n
+  let D := fun i => competitionDisk F i k (W i)
+  let φ := fun i => competitionCoordinate F i k (W i)
+  let ψ := fun i => (Geometry.normalizedRiemannPair (D i) (competitionCenter F i k (W i))).1
+  let d := fun i => competitionDepth F i k (W i)
+  x ∈ competitionSource F δ k →
+  (‖Z.1 (N : ℂ) - x‖ < stretchTolerance n ∧ |Base.Jac Z.2 x - N| < stretchTolerance n ∧
+    ‖deriv Z.1 (N : ℂ) / deriv Z.1 1 - 1‖ < stretchTolerance n) ∧
+  ∀ a, competitionLabel F k W x = some a →
+    (Z.1 1 = x ∧ Base.UnivalentOn R Z.1 ∧
+      EqOn ((f^[a.1]) ∘ Z.1) (depthLogChart (φ a.2) (ψ a.2) ((f^[a.1]) x)) R ∧
+      Base.UnivalentOn R ((f^[a.1 + F.T a.2 k]) ∘ Z.1)) ∧
+    (let U₀ := (f^[a.1]) ⁻¹' (D a.2)
+     let G := φ a.2 ∘ (f^[a.1])
+     LocalRadialStretch N U₀ G Z.1 Z.2 x ∧ Z.2 x = Z.1 (N : ℂ) ∧
+       Base.Jac Z.2 x = N * ‖deriv Z.1 (N : ℂ) / deriv Z.1 1‖ ^ 2 ∧
+       ReverseRadialRecovery N U₀ G Z.1 x) ∧
+    d a.2 ((f^[a.1]) x) ≤ d a.2 ((f^[a.1]) (Z.1 (N : ℂ)))
+
 set_option maxHeartbeats 1200000 in
-private theorem stretch_from_family
+private theorem stretch_stages
     (selectedDepth : competitionSelectedDepth_type)
     (input : competitionCover_type ∨
       (L232.positiveWidthsZeroInfimum_type ∧ LRecordPair.consecutiveReturnRecords_type ∧
-        LCommonContinuation.commonContinuation_type ∧ LExtraTime.firstEntryExtraTime_type)) :
-    competitionSelectedStretch_type := by
+        LCommonContinuation.commonContinuation_type)) :
+  ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : MeasureTheory.ProbabilityMeasure ℂ}
+    (V : FreeUltrafilter) {A : ℕ → ℕ},
+    MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → IsScale U r →
+    FirstEntrySource c Γ μ E → IsEntryRadius c U r α →
+    IsEntryDistributionLimit c U r α E ν →
+    (∀ h, 1 ≤ A h) → Tendsto A (freeFilter V) atTop →
+    ∀ m : ℕ,
+    let l := jointFilter (freeFilter V) (freeFilter U)
+    let f := Exp.f c
+    ∃ (F : ∀ h, CompetitionFamily c U r α E ν (A h) Γ m) (δ : ℕ → ℝ)
+      (W : (j : ℕ × ℕ) → Fin (F j.1).M → Set ℂ),
+      let S := fun j => competitionSource (F j.1) (δ j.1) j.2
+      let D := fun j i => competitionDisk (F j.1) i j.2 (W j i)
+      let φ := fun j i => competitionCoordinate (F j.1) i j.2 (W j i)
+      let ψ := fun j i =>
+        (Geometry.normalizedRiemannPair (D j i)
+          (competitionCenter (F j.1) i j.2 (W j i))).1
+      let d := fun j i => competitionDepth (F j.1) i j.2 (W j i)
+      let label := fun j => competitionLabel (F j.1) j.2 (W j)
+      (∀ j, MeasurableSet (S j)) ∧
+      (∀ h i, (F h).w i ∈ entrySupport ν) ∧
+      (∀ᶠ j in l, ∀ i,
+        IsAnnulusRiemannCoordinate (D j i)
+          (competitionCenter (F j.1) i j.2 (W j i)) (φ j i) (ψ j i)) ∧
+      (∀ L R : ℝ, L ≤ -3 → 3 ≤ R → ∀ᶠ j in l, ∀ i,
+        let Φ := competitionAnnulus (F j.1) i j.2 (W j i)
+        Topology.IsEmbedding (annulusCylinderMap Φ L R) ∧
+          IsAnnulusInwardSign L R (annulusInnerDisk Φ) 1) ∧
+      (∀ L R : ℝ, L ≤ -3 → 3 ≤ R → ∀ ε > (0 : ℝ), ∀ᶠ j in l, ∀ i,
+        let C := competitionChart (F j.1) i j.2
+        let p := (competitionReturns (F j.1) i j.2).1
+        let q := (competitionReturns (F j.1) i j.2).2
+        let a := (competitionLengths (F j.1) i).1
+        let b := (competitionLengths (F j.1) i).2
+        ∀ t : ℤ, ∀ X ∈ Icc L R, ∀ v ∈ Icc 0 (annulusSliceHeight p q a b t),
+          let Z := annulusSliceCoordinate f C univ (W j i) p q a b t X v
+          ‖Z - ((X : ℂ) + (v : ℂ) * Complex.I)‖ < ε ∧
+          competitionAnnulus (F j.1) i j.2 (W j i) X
+              (↑(annulusBaseHeight p q a b t + v)) =
+            annulusIterateChart f C p q t Z) ∧
+      (∀ X > (-1 : ℝ), ∀ ε > (0 : ℝ), ∀ᶠ j in l, ∀ i,
+        CDepth.SectionDepthBounds (competitionAnnulus (F j.1) i j.2 (W j i))
+          (φ j i) (-1) X 1 ε) ∧
+      (∀ᶠ j in l, Base.planeArea E / 2 ≤ Base.planeArea (S j) ∧
+        ∀ x ∈ S j, ∃ a, label j x = some a) ∧
+      (∀ B : ℝ, ∀ᶠ j in l, ∀ x ∈ S j, ∀ a, label j x = some a →
+        ENNReal.ofReal B < d j a.2 ((f^[a.1]) x)) ∧
+      ∀ N : ℝ, 1 < N → ∀ n : ℕ, ∀ᶠ j in l, ∀ x, ∃ Z,
+        stretchTest (F j.1) (δ j.1) j.2 (W j) N n x Z := by
   classical
   intro c Γ E μ U r α ν V A hreg hΓ hr hE hα hν hApos hA m l f
   let ul := jointUltrafilter V.1 U.1
@@ -476,7 +494,7 @@ private theorem stretch_from_family
           ∀ x ∈ competitionSource F δ n,
             ∀ k ≤ orbitFirstEntryTime c r α n x + competitionMaxTime F n,
               α - competitionMinScale F / (A h : ℝ) ≤ ‖(f^[k]) x‖ / r n := by
-    rcases input with cover | ⟨widths, records, cont, extra⟩
+    rcases input with cover | ⟨widths, records, cont⟩
     · obtain ⟨F, δ, _, _, _, _, hm, hs⟩ :=
         cover hreg hΓ hr hE hα hν m (A h) (hApos h)
       exact ⟨F, δ, hm, hs.mono fun _ hn => ⟨hn.1, fun x hx => (hn.2 x hx).2⟩⟩
@@ -490,7 +508,7 @@ private theorem stretch_from_family
           m (A h) (hApos h) (w := w) (x := x) ⟨hw, hx, ha⟩
       exact ⟨w, s, x, ξ, β, p, T, ρ, g, row, Metric.mem_ball_self (half_pos row.2.2.2.2.2.1)⟩
     obtain ⟨F⟩ := hfamily
-    obtain ⟨_, _, δ, _, hm, hs⟩ := source_of_family extra hreg hΓ hr hE hα hν F
+    obtain ⟨_, _, δ, _, hm, hs⟩ := source_of_family (.inr widths) hreg hΓ hr hE hα hν F
     exact ⟨F, δ, hm, hs⟩
   choose F δ hF using hcov
   obtain ⟨W, hD, hAnn, hCenter, hSlice, hDepth⟩ := competitionMovingDisks V F hA hc hrep
@@ -512,8 +530,14 @@ private theorem stretch_from_family
     hD.mono fun j hj i => (hj i).1
   have hFirst : ∀ᶠ j in l, ∀ x ∈ S j, ∃ a, label j x = some a ∧
       a.1 + (F j.1).T a.2 j.2 ≤ cutoff j x ∧ (f^[a.1]) x ∈ D j a.2 ∧
-        ∀ t < a.1, (f^[t]) x ∉ D j a.2 :=
-    hIn.mono fun j hj x hx => selected_entry_controls (W j) (hr.1 j.2) hx hj
+        ∀ t < a.1, (f^[t]) x ∉ D j a.2 := by
+    have ho := competitionOrder V F δ W hr hE.2.1
+      (((hAnn (-3) 3 le_rfl le_rfl).and hIn).mono fun j hj i => ⟨(hj.1 i).1, hj.2 i⟩)
+    filter_upwards [ho] with j hj x hx
+    obtain ⟨a, ha, _⟩ := (hj.1 x hx).2
+    have he : label j x = some a := selectCompetitionEntry_eq_some.mpr ha
+    obtain ⟨hin, ht, hprev, _⟩ := hj.2.1 x hx a he
+    exact ⟨a, he, ht, hin, hprev⟩
   have hlabels : ∀ᶠ j in l, Base.planeArea E / 2 ≤ Base.planeArea (S j) ∧
       ∀ x ∈ S j, ∃ a, label j x = some a := by
     filter_upwards [hsize, hFirst] with j hsz hf
@@ -539,25 +563,11 @@ private theorem stretch_from_family
     exact .of_forall fun _ => by linarith [hα.1.1]
   refine ⟨F, δ, W, fun j => (hF j.1).1 j.2,
     fun h i => ((F h).row i).2.2.1.1, hD.mono (fun j hj i => (hj i).2.2),
-    hAnn, hSlice, hDepth, hlabels, ?_⟩
+    hAnn, hSlice, hDepth, hlabels, hDepthFirst, ?_⟩
   intro N hN
   let R := stretchExhaustion N
-  let Lift (j : ℕ × ℕ) (x : ℂ) (a : ℕ × Fin (F j.1).M) (J : ℂ → ℂ) (n : ℕ) :=
-    J 1 = x ∧ Base.UnivalentOn (R n) J ∧
-      EqOn ((f^[a.1]) ∘ J) (depthLogChart (φ j a.2) (ψ j a.2) ((f^[a.1]) x)) (R n) ∧
-      Base.UnivalentOn (R n) ((f^[a.1 + (F j.1).T a.2 j.2]) ∘ J)
-  let Local (j : ℕ × ℕ) (x : ℂ) (a : ℕ × Fin (F j.1).M) (J P : ℂ → ℂ) :=
-    let U₀ := (f^[a.1]) ⁻¹' (D j a.2)
-    let G := φ j a.2 ∘ (f^[a.1])
-    LocalRadialStretch N U₀ G J P x ∧ P x = J (N : ℂ) ∧
-      Base.Jac P x = N * ‖deriv J (N : ℂ) / deriv J 1‖ ^ 2 ∧
-      ReverseRadialRecovery N U₀ G J x
   let Stage (j : ℕ × ℕ) (x : ℂ) (n : ℕ) (Z : (ℂ → ℂ) × (ℂ → ℂ)) :=
-    x ∈ S j →
-    (‖Z.1 (N : ℂ) - x‖ < stretchTolerance n ∧ |Base.Jac Z.2 x - N| < stretchTolerance n ∧
-      ‖deriv Z.1 (N : ℂ) / deriv Z.1 1 - 1‖ < stretchTolerance n) ∧
-    ∀ a, label j x = some a → Lift j x a Z.1 n ∧ Local j x a Z.1 Z.2 ∧
-      ENNReal.ofReal (n : ℝ) < d j a.2 ((f^[a.1]) (Z.1 (N : ℂ)))
+    stretchTest (F j.1) (δ j.1) j.2 (W j) N n x Z
   have hstage (n : ℕ) : ∀ᶠ j in l, ∀ x, ∃ Z, Stage j x n Z := by
     apply (eventually_forall_sources (fun j x => ∃ Z, Stage j x n Z)).2
     intro x
@@ -624,48 +634,53 @@ private theorem stretch_from_family
     have hDepthData : LiftDepthLimit ul D₀ (fun j => φ j (i j)) H₀ z a₀ b₀ ∞ :=
       ⟨by simp, hdiv₀, fun h => (h rfl).elim⟩
     have hn := affine_lift_normalization hsetup hΓ hFE hDepthData
-    obtain ⟨hf, hPair⟩ := disk_data_of_annulus hsetup.1
+    obtain ⟨hf, _⟩ := disk_data_of_annulus hsetup.1
+    have hdisk : ∀ᶠ _ in l, _ := hdisk
+    rw [← hul] at hdisk
+    have hActual : ∀ᶠ j in ul.toFilter,
+        D12Complex.BiholomorphicPair (D j (i j)) Base.unitDisk (φ j (i j)) (ψ j (i j)) ∧
+        0 < H j (i j) :=
+      (hdisk.and hH).mono fun j h => ⟨h.1.2.2.1, h.2.2⟩
     have hRn := (stretchExhaustion_data hN n).1
-    obtain ⟨_, _, J, hJ, hstretch⟩ := compatible_stretch_of_normalization hf hPair
-      (hFE.2.2.mono fun _ hj => hj.2.2.1) hn
+    obtain ⟨_, _, J, hJ, hstretch⟩ := compatible_stretch_of_normalization (z := z) hf hActual
+      (hentry.mono fun _ hj => hj.2.2.2.1) hn
     obtain ⟨hdisp, hRatio, P, hLocal, hJac⟩ := hstretch N hN
-    have hNDepth : Tendsto (fun j => depth (D₀ j) (φ j (i j)) (H₀ j)
-        ((f^[k j]) (J j (N : ℂ)))) ul.toFilter (𝓝 ∞) := by
-      have ht := (ENNReal.continuous_const_mul (a := ENNReal.ofReal N)
-        ENNReal.ofReal_ne_top).continuousAt.tendsto.comp hdiv₀
-      rw [ENNReal.mul_top (ENNReal.ofReal_pos.mpr (zero_lt_one.trans hN)).ne'] at ht
-      exact ht.congr' (hLocal.mono fun j hj => hj.1.symm)
-    have hOutput : Tendsto (fun j => d j (i j) ((f^[k j]) (J j (N : ℂ))))
-        ul.toFilter (𝓝 ∞) := by
-      have h := (depth_rescale_asymptotics (z := fun j => (f^[k j]) (J j (N : ℂ))) hH hratio).2.mpr hNDepth
-      refine h.congr' (hDK'.mono fun j hd => ?_)
-      change depth (D₀ j) (φ j (i j)) (H j (i j)) ((f^[k j]) (J j (N : ℂ))) =
-        depth (D j (i j)) (φ j (i j)) (H j (i j)) ((f^[k j]) (J j (N : ℂ)))
-      rw [hd]
     rw [← hul]
     have hε := stretchTolerance_pos n
     have hDisp := Metric.tendsto_nhds.mp hdisp _ hε
     have hJac' := Metric.tendsto_nhds.mp hJac _ hε
     have hRatio' := Metric.tendsto_nhds.mp hRatio _ hε
-    have hOut := ENNReal.tendsto_nhds_top_iff_nat.mp hOutput n
-    filter_upwards [hentry, hDK', hT, hJ (R n) hRn, hLocal, hDisp, hJac', hRatio', hOut]
-      with j he hk ht hj hl hdi hjac hra hou
+    filter_upwards [hentry, hT, hJ (R n) hRn, hLocal, hDisp, hJac', hRatio']
+      with j he ht hj hl hdi hjac hra
     refine ⟨(J j, P j), fun _ => ⟨?_, ?_⟩⟩
     · exact ⟨by simpa [dist_eq_norm] using hdi, by simpa [Real.dist_eq] using hjac,
         by simpa [dist_eq_norm] using hra⟩
-    · intro b hb
-      have hb' : b = a j := Option.some.inj (hb.symm.trans he.1)
-      subst b
-      refine ⟨⟨hj.1, hj.2.1, hj.2.2.1, ?_⟩, ?_,
-        by simpa [i, k] using hou⟩
-      · simpa [k, i, ht] using hj.2.2.2
-      · have hLocal' : LocalRadialStretch N ((f^[k j]) ⁻¹' D₀ j)
-            (φ j (i j) ∘ (f^[k j])) (J j) (P j) (x j) ∧
-            P j (x j) = J j (N : ℂ) ∧
-            Base.Jac (P j) (x j) = N * ‖deriv (J j) (N : ℂ) / deriv (J j) 1‖ ^ 2 ∧
-            ReverseRadialRecovery N ((f^[k j]) ⁻¹' D₀ j)
-              (φ j (i j) ∘ (f^[k j])) (J j) (x j) := hl.2
-        simpa only [Local, hk] using hLocal'
+    intro b hb
+    have hb' : b = a j := Option.some.inj (hb.symm.trans he.1)
+    subst b
+    refine ⟨⟨hj.1, hj.2.1, hj.2.2.1, ?_⟩, hl.2, ?_⟩
+    · simpa [k, i, ht] using hj.2.2.2
+    have hmul : (1 : ℝ≥0∞) ≤ ENNReal.ofReal N := by
+      simpa using ENNReal.ofReal_le_ofReal hN.le
+    exact (le_mul_of_one_le_left (show 0 ≤ d j (i j) (z j) from bot_le) hmul).trans hl.1.ge
+  exact hstage
+
+set_option maxHeartbeats 1200000 in
+private theorem stretch_from_family
+    (selectedDepth : competitionSelectedDepth_type)
+    (input : competitionCover_type ∨
+      (L232.positiveWidthsZeroInfimum_type ∧ LRecordPair.consecutiveReturnRecords_type ∧
+        LCommonContinuation.commonContinuation_type)) :
+    competitionSelectedStretch_type := by
+  classical
+  intro c Γ E μ U r α ν V A hreg hΓ hr hE hα hν hApos hA m l f
+  obtain ⟨F, δ, W, hS, hw, hD, hAnn, hSlice, hDepth, hlabels, hFirst, hstages⟩ :=
+    stretch_stages selectedDepth input V (A := A) hreg hΓ hr hE hα hν hApos hA m
+  refine ⟨F, δ, W, hS, hw, hD, hAnn, hSlice, hDepth, hlabels, ?_⟩
+  intro N hN
+  let Stage (j : ℕ × ℕ) (x : ℂ) (n : ℕ) (Z : (ℂ → ℂ) × (ℂ → ℂ)) :=
+    stretchTest (F j.1) (δ j.1) j.2 (W j) N n x Z
+  have hstage (n : ℕ) : ∀ᶠ j in l, ∀ x, ∃ Z, Stage j x n Z := hstages N hN n
   have hmono j x n m Z (hnm : n ≤ m) (hm : Stage j x m Z) : Stage j x n Z := by
     intro hx
     obtain ⟨⟨hd, hj, hr⟩, h⟩ := hm hx
@@ -675,8 +690,7 @@ private theorem stretch_from_family
     have hm := stretchExhaustion_mono N hnm
     exact ⟨⟨h1, ⟨⟨(stretchExhaustion_data hN n).1.1, fun z hz => hu.1.2 z (hm hz)⟩,
       hu.2.mono hm⟩, heq.mono hm, ⟨⟨(stretchExhaustion_data hN n).1.1,
-      fun z hz => hu'.1.2 z (hm hz)⟩, hu'.2.mono hm⟩⟩, hl,
-      (ENNReal.ofReal_le_ofReal (by exact_mod_cast hnm)).trans_lt hdp⟩
+      fun z hz => hu'.1.2 z (hm hz)⟩, hu'.2.mono hm⟩⟩, hl, hdp⟩
   obtain ⟨Z, hZ⟩ := simultaneous_labeled_choice
     (competition_outer_index_tendsto V U) (I := fun _ => ℂ) Stage hmono hstage
   refine ⟨fun j x => (Z j x).1, fun j x => (Z j x).2, ?_, ?_, ?_, ?_⟩
@@ -692,9 +706,8 @@ private theorem stretch_from_family
     exact (hZ n).mono fun j hj x hx =>
       ⟨(hj x hx).1.1.trans hn, (hj x hx).1.2.1.trans hn, (hj x hx).1.2.2.trans hn⟩
   · intro B
-    obtain ⟨n, hn⟩ := exists_nat_ge B
-    exact (hZ n).mono fun j hj x hx a ha =>
-      (ENNReal.ofReal_le_ofReal hn).trans_lt ((hj x hx).2 a ha).2.2
+    filter_upwards [hFirst B, hZ 0] with j hd hj x hx a ha
+    exact (hd x hx a ha).trans_le ((hj x hx).2 a ha).2.2
 
 theorem competitionSelectedStretch_conditional
     (selectedDepth : competitionSelectedDepth_type) (cover : competitionCover_type) :
@@ -703,6 +716,6 @@ theorem competitionSelectedStretch_conditional
 
 theorem _root_.«YeChenExp».«competitionSelectedStretch» : _root_.«Specs».«YeChenExp».«LSelectedStretch».«competitionSelectedStretch_type» :=
   stretch_from_family competitionSelectedDepth
-    (.inr ⟨positiveWidthsZeroInfimum, consecutiveReturnRecords, commonContinuation, firstEntryExtraTime⟩)
+    (.inr ⟨positiveWidthsZeroInfimum, consecutiveReturnRecords, commonContinuation⟩)
 
 end YeChenExp

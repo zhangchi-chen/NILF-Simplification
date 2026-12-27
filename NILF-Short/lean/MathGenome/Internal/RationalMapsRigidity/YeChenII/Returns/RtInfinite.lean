@@ -1,4 +1,5 @@
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtInfinite
+import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.CylEnd
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtConstant
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEndChart
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.UniRadius
@@ -410,8 +411,9 @@ private theorem displacement_end_limit (C : CylinderData) (s : CylinderEnd)
     (h0 : 0 ∈ C.heights.interior) (hs : C.heights.infinite s)
     (hL : CylinderLiftOnStrip C) :
     ∃ A : ℂ, ‖A‖ ≤ 2 * C.τ ∧
+      Tendsto C.Δ (comap (RtEndChartSpec.height (CylEndSpec.upperEnd s)) atTop) (𝓝 A) ∧
       ∀ z : ℂ, Tendsto (fun y => C.Δ (C.graph y + z)) (endFilter s) (𝓝 A) := by
-  let upper : Bool := match s with | .lower => false | .upper => true
+  let upper := CylEndSpec.upperEnd s
   let U := RtEndChartSpec.strip upper 0 none
   have hsub : U ⊆ C.heights.strip 4 := by
     intro z hz
@@ -432,13 +434,13 @@ private theorem displacement_end_limit (C : CylinderData) (s : CylinderEnd)
     intro z
     cases s with
     | upper =>
-      simpa [upper, RtEndChartSpec.height, endFilter, RtCylDataSpec.CylinderData.graph]
+      simpa [upper, CylEndSpec.upperEnd, RtEndChartSpec.height, endFilter, RtCylDataSpec.CylinderData.graph]
         using tendsto_atTop_add_const_right atTop z.im tendsto_id
     | lower =>
       have he : (fun y => RtEndChartSpec.height upper (C.graph y + z)) =
           fun y => -(y + z.im) := by
         funext y
-        simp [upper, RtEndChartSpec.height, RtCylDataSpec.CylinderData.graph]
+        simp [upper, CylEndSpec.upperEnd, RtEndChartSpec.height, RtCylDataSpec.CylinderData.graph]
       rw [he]
       exact tendsto_neg_atBot_atTop.comp (tendsto_atBot_add_const_right atBot z.im tendsto_id)
   have hg : ∀ z : ℂ, Tendsto (fun y => C.Δ (C.graph y + z)) (endFilter s) (𝓝 (g 0)) :=
@@ -447,7 +449,7 @@ private theorem displacement_end_limit (C : CylinderData) (s : CylinderEnd)
     filter_upwards [(ht 0).eventually_gt_atTop 0] with y hy
     exact hL.2.2 _ (hsub ⟨hy, by simp⟩)
   have : NeBot (endFilter s) := by cases s <;> dsimp [endFilter] <;> infer_instance
-  exact ⟨g 0, le_of_tendsto (hg 0).norm he, hg⟩
+  exact ⟨g 0, le_of_tendsto (hg 0).norm he, hlim, hg⟩
 
 private theorem compact_ultralimit {X Y : Type*} [TopologicalSpace Y]
     (u : Ultrafilter X) {f : X → Y} {K : Set Y} (hK : IsCompact K)
@@ -692,7 +694,7 @@ private theorem cylinder_step_tendsto_zero (r : CylinderReturn) (C : CylinderDat
   obtain ⟨X, hX₀, hX, hXconv⟩ := translated_graph_limit r C s hg hs hLip u hu'
   obtain ⟨V, hV, hm, ht, hlocal⟩ :=
     translated_windows_limit r C s hg.2.1 hs hstop hw hval hder u hu' X hX hXconv
-  obtain ⟨A, hA, hAconv⟩ := displacement_end_limit C s hg.2.1 hs hL
+  obtain ⟨A, hA, _, hAconv⟩ := displacement_end_limit C s hg.2.1 hs hL
   obtain ⟨hK, _, hprefix⟩ := cylinderWindowClosure r C hstop hval
   have hprefix' : ∀ a < r.h, ∃ U g, windowClosure C ⊆ U ∧ HolomorphicOn U g ∧
       ∀ z ∈ U, (r.affineMap.map.val^[a]) (sphereFinite z) = sphereFinite (g z) := by

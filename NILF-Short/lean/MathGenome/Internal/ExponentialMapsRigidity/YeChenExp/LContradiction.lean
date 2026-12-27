@@ -18,16 +18,20 @@ namespace YeChenExp
 open Specs.YeChenExp
 open Specs.YeChenExp.Limits
 open private source_pool from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSourceSet
-open private stretchDomain labels_at_depth from
-  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels
+open private labels_at_depth from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels
+open private stretch_stages stretchExhaustion stretchExhaustion_data stretchTest stretchTolerance from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSelectedStretch
+open private choose_eventually from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 open private LAreaBound.sample_area LAreaBound.disk_area_le from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAreaBound
 
 private theorem no_standing_from_sample
     (src : Specs.YeChenExp.LSourceSet.exists_compact_first_entry_source_type ∨
-      (L192.successiveMinimaLogRatio_type ∧ M121.accumulation_at_zero_type))
+      (L191.commonInverseRadius_type ∧ M121.accumulation_at_zero_type))
     (input : Specs.YeChenExp.LAreaBound.competitionAreaBound_type ∨
-      (LSelectedStretch.competitionSelectedStretch_type ∧ L252.competitionCrossingDepth_type)) :
+      (L251.competitionSelectedDepth_type ∧ L232.positiveWidthsZeroInfimum_type ∧
+        LRecordPair.consecutiveReturnRecords_type ∧ LCommonContinuation.commonContinuation_type ∧
+        L252.competitionCrossingDepth_type)) :
     Specs.YeChenExp.LContradiction.no_standing_type := by
   intro c μ standing
   have regime : Specs.YeChenExp.MRegime.MRegime c μ :=
@@ -39,7 +43,7 @@ private theorem no_standing_from_sample
     rcases src with sourceSet | ⟨ratio, acc⟩
     · obtain ⟨E, _, hE⟩ := sourceSet c μ _ regime boundary
       exact ⟨E, hE⟩
-    obtain ⟨B, hB, hpos, good⟩ := source_pool ratio acc c μ _ regime boundary
+    obtain ⟨B, hB, hpos, good⟩ := source_pool (.inr ratio) acc c μ _ regime boundary
     exact ⟨B, good B Subset.rfl hB hpos⟩
   obtain ⟨R, hR⟩ := source.1.subset_ball (0 : ℂ)
   obtain ⟨U⟩ := (freeUltrafilter_nonempty : Nonempty Specs.YeChenExp.Limits.FreeUltrafilter)
@@ -63,39 +67,46 @@ private theorem no_standing_from_sample
   have hlarge : bound / (mass / 2) < N :=
     lt_add_of_le_of_pos (le_max_right _ _) zero_lt_one
   have inequality : ENNReal.ofReal N * (Base.planeArea E / 2) ≤ ENNReal.ofReal bound := by
-    rcases input with areaBound | ⟨stretch, crossing⟩
+    rcases input with areaBound | ⟨sel, widths, records, cont, crossing⟩
     · obtain ⟨_, _, _, hstretch⟩ :=
         areaBound V (A := A) regime boundary scale source radius law (fun _ => Nat.succ_pos _) hA 0
       obtain ⟨_, _, _, _, hle⟩ := hstretch R hR N hN
       exact hle
-    obtain ⟨F, δ, W, hS, _, hcoord, hAnn, hSlice, hSection, hcover, hstretch⟩ :=
-      stretch V (A := A) regime boundary scale source radius law (fun _ => Nat.succ_pos _) hA 0
-    let M := 4 * N
+    obtain ⟨F, δ, W, hS, _, hcoord, hAnn, hSlice, hSection, hcover, hfirst, hstage⟩ :=
+      stretch_stages sel (.inr ⟨widths, records, cont⟩)
+        V (A := A) regime boundary scale source radius law (fun _ => Nat.succ_pos _) hA 0
+    let M := N + 1
     have hM : 1 < M := by unfold M; linarith
-    obtain ⟨J, _, hchart, _, happrox, hdeep⟩ := hstretch M hM
-    obtain ⟨H, hH, hdom, hseg⟩ := stretchDomain hM
-    have hcharts := hchart H hH
+    let H := stretchExhaustion M 0
+    obtain ⟨hH, hdom, hseg⟩ := stretchExhaustion_data hM 0
+    obtain ⟨Z, hcharts⟩ := choose_eventually
+      (P := fun (j : ℕ × ℕ) (Y : ℂ → (ℂ → ℂ) × (ℂ → ℂ)) =>
+        ∀ x, stretchTest (F j.1) (δ j.1) j.2 (W j) M 0 x (Y x))
+      ((hstage M hM 0).mono fun _ h => by
+        choose Y hY using h
+        exact ⟨Y, hY⟩)
+    let J (j : ℕ × ℕ) (x : ℂ) := (Z j x).1
     obtain ⟨K, _, hboundK⟩ := crossing V regime boundary scale source radius law hA
       F δ W M H J hM hH hdom hseg hAnn hSlice hSection
       (hcharts.mono fun j hj x hx a ha =>
-        let hc := hj x hx a ha
+        let hc := ((hj x hx).2 a ha).1
         ⟨hc.1, hc.2.1, hc.2.2.2⟩)
     have : NeBot (jointFilter (freeFilter V) (freeFilter U)) := (jointUltrafilter V.1 U.1).neBot
-    obtain ⟨j, hφj, hcov, hj, hnear, hd, hk⟩ :=
-      (hcoord.and (hcover.and (hcharts.and ((happrox (1 / 2) (by norm_num)).and
-        ((hdeep K).and hboundK))))).exists
+    obtain ⟨j, hφj, hcov, hj, hd, hk⟩ :=
+      (hcoord.and (hcover.and (hcharts.and ((hfirst K).and hboundK)))).exists
+    have htol : stretchTolerance 0 = 1 / 2 := by norm_num [stretchTolerance]
     let S := LCompetition.competitionSource (F j.1) (δ j.1) j.2
     let X := fun x => J j x (M : ℂ)
-    have hlabels := labels_at_depth (F j.1) (δ j.1) j.2 (W j) X K hcov.2 hd hk
+    have hlabels := labels_at_depth (F j.1) (δ j.1) j.2 (W j) X K hcov.2
+      (fun x hx a ha => (hd x hx a ha).trans_le ((hj x hx).2 a ha).2.2) hk
     have hweight : ∀ x ∈ S, N ≤ M * ‖deriv (J j x) (M : ℂ) / deriv (J j x) 1‖ ^ 2 := by
       intro x hx
-      let z := deriv (J j x) (M : ℂ) / deriv (J j x) 1
-      have hsmall : ‖z - 1‖ < 1 / 2 := (hnear x hx).2.2
-      have ht := norm_sub_le z (z - 1)
-      rw [sub_sub_cancel, norm_one] at ht
-      have hsq : 1 ≤ 4 * ‖z‖ ^ 2 := by nlinarith [sq_nonneg (‖z‖ - 1 / 2)]
-      change N ≤ 4 * N * ‖z‖ ^ 2
-      nlinarith only [mul_le_mul_of_nonneg_left hsq (zero_lt_one.trans hN).le]
+      obtain ⟨a, ha⟩ := hcov.2 x hx
+      have he : Base.Jac (Z j x).2 x = M * ‖deriv (J j x) (M : ℂ) / deriv (J j x) 1‖ ^ 2 :=
+        ((hj x hx).2 a ha).2.1.2.2.1
+      rw [← he]
+      have hl := (abs_lt.mp ((hj x hx).1.2.1.trans_le htol.le)).1
+      linarith [show M = N + 1 from rfl]
     let D := fun i => LCompetition.competitionDisk (F j.1) i j.2 (W j i)
     let φ := fun i => LCompetition.competitionCoordinate (F j.1) i j.2 (W j i)
     let ψ := fun i => (Geometry.normalizedRiemannPair (D i)
@@ -105,11 +116,12 @@ private theorem no_standing_from_sample
       fun_prop
     have hlow : ENNReal.ofReal N * Base.planeArea S ≤ Base.planeArea (X '' S) :=
       (LAreaBound.sample_area (B := N) D φ ψ (fun i => (F j.1).T i j.2) (J j) hM hH hseg
-        hf (hS j) (fun i => (hφj i).2.1) hcov.2 hj hlabels hweight).2
+        hf (hS j) (fun i => (hφj i).2.1) hcov.2
+        (fun x hx a ha => ((hj x hx).2 a ha).1) hlabels hweight).2
     have hinside : X '' S ⊆ Base.disk 0 (R + 1) := by
       rintro _ ⟨x, hx, rfl⟩
       have hxR : ‖x‖ < R := mem_ball_zero_iff.mp (hR hx.1.1)
-      have hdist : ‖X x - x‖ < 1 / 2 := (hnear x hx).1
+      have hdist : ‖X x - x‖ < 1 / 2 := (hj x hx).1.1.trans_le htol.le
       have ht := norm_add_le (X x - x) x
       rw [sub_add_cancel] at ht
       exact mem_ball_zero_iff.mpr (by linarith)
@@ -129,7 +141,8 @@ theorem no_standing_conditional :
   fun sourceSet areaBound => no_standing_from_sample (.inl sourceSet) (.inl areaBound)
 
 theorem _root_.«YeChenExp».«no_standing» : _root_.«Specs».«YeChenExp».«LContradiction».«no_standing_type» :=
-  no_standing_from_sample (.inr ⟨successiveMinimaLogRatio, accumulation_at_zero⟩)
-    (.inr ⟨competitionSelectedStretch, competitionCrossingDepth⟩)
+  no_standing_from_sample (.inr ⟨commonInverseRadius, accumulation_at_zero⟩)
+    (.inr ⟨competitionSelectedDepth, positiveWidthsZeroInfimum, consecutiveReturnRecords,
+      commonContinuation, competitionCrossingDepth⟩)
 
 end YeChenExp

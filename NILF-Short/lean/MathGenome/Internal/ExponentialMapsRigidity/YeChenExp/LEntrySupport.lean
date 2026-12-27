@@ -132,6 +132,38 @@ theorem entrySupportCircle : Specs.YeChenExp.LEntrySupport.entrySupportCircle_sp
     (prob_compl_eq_zero_iff Measure.isClosed_support.measurableSet).mp
       Measure.measure_compl_support, hcircle⟩
 
+private theorem choose_small_errors {E : Set ℂ} {U : FreeUltrafilter}
+    (d : ℕ → ℂ → ℝ) (P : ℕ → ℂ → Prop) (hn : ∀ n x, 0 ≤ d n x)
+    (h : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in freeFilter U, ∃ x ∈ E, d n x < ε ∧ P n x) :
+    ∃ x : ℕ → ℂ, (∀ n, x n ∈ E) ∧ Tendsto (fun n => d n (x n)) (freeFilter U) (𝓝 0) ∧
+      ∀ᶠ n in freeFilter U, P n (x n) := by
+  classical
+  let : NeBot (freeFilter U) := U.1.neBot
+  obtain ⟨_, x₀, hx₀, _⟩ := (h 1 zero_lt_one).exists
+  let A (n : ℕ) := d n '' {x ∈ E | P n x}
+  let τ (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
+  have hτ (n : ℕ) : 0 < τ n := Nat.one_div_pos_of_nat
+  have pick (n : ℕ) : ∃ x ∈ E, ∀ y ∈ E, P n y → P n x ∧ d n x < d n y + τ n := by
+    by_cases ha : (A n).Nonempty
+    · have hu : ∃ u ∈ A n, u < sInf (A n) + τ n := by
+        by_contra! hf
+        exact (lt_add_of_pos_right (sInf (A n)) (hτ n)).not_ge (le_csInf ha hf)
+      obtain ⟨_, ⟨x, hx, rfl⟩, hlt⟩ := hu
+      have hb : BddBelow (A n) := ⟨0, by rintro _ ⟨z, _, rfl⟩; exact hn n z⟩
+      refine ⟨x, hx.1, fun y hy hp => ⟨hx.2, hlt.trans_le ?_⟩⟩
+      exact add_le_add (csInf_le hb ⟨y, ⟨hy, hp⟩, rfl⟩) le_rfl
+    exact ⟨x₀, hx₀, fun y hy hp => (ha ⟨_, y, ⟨hy, hp⟩, rfl⟩).elim⟩
+  choose x hx hbest using pick
+  have ht : Tendsto τ (freeFilter U) (𝓝 0) :=
+    tendsto_one_div_add_atTop_nhds_zero_nat.mono_left U.2
+  have hall (b : ℝ) (hb : 0 < b) : ∀ᶠ n in freeFilter U, P n (x n) ∧ d n (x n) < b := by
+    filter_upwards [h (b / 2) (half_pos hb), ht.eventually_lt_const (half_pos hb)] with n hh hs
+    obtain ⟨y, hy, hdy, hp⟩ := hh
+    obtain ⟨hpx, hd⟩ := hbest n y hy hp
+    exact ⟨hpx, hd.trans (by linarith)⟩
+  exact ⟨x, hx, tendsto_order.mpr ⟨fun b hb => Eventually.of_forall fun n => hb.trans_le (hn n (x n)),
+    fun b hb => (hall b hb).mono fun _ => And.right⟩, (hall 1 zero_lt_one).mono fun _ => And.left⟩
+
 theorem entrySupportApproximation : Specs.YeChenExp.LEntrySupport.entrySupportApproximation_spec := by
   classical
   intro c E U r α ν hE hν w hw
@@ -141,39 +173,20 @@ theorem entrySupportApproximation : Specs.YeChenExp.LEntrySupport.entrySupportAp
         (fun n => planeArea {x ∈ E | rescaledFirstEntry c r α n x ∈ O} / planeArea E) :=
     ⟨(mem_probability_support ν w).mp hw _ (hO.mem_nhds hwO), entryOpenProportion hE hν O hO⟩
   refine ⟨hpositive, ?_⟩
-  let ρ (k : ℕ) : ℝ := 1 / ((k : ℝ) + 1)
-  have hρ (k : ℕ) : 0 < ρ k := by dsimp [ρ]; positivity
-  let A (k : ℕ) := {n | ∃ x ∈ E, rescaledFirstEntry c r α n x ∈ Metric.ball w (ρ k)}
-  have hA (k : ℕ) : A k ∈ freeFilter U := by
-    obtain ⟨hpos, hbound⟩ := hpositive _ Metric.isOpen_ball (Metric.mem_ball_self (hρ k))
-    filter_upwards [eventually_lt_of_lt_liminf (hpos.trans_le hbound)] with n hn
-    by_contra h
-    have hempty : {x ∈ E | rescaledFirstEntry c r α n x ∈ Metric.ball w (ρ k)} = ∅ := by
-      apply eq_empty_iff_forall_notMem.mpr
-      rintro x ⟨hx, hb⟩
-      exact h ⟨x, hx, hb⟩
-    change 0 < planeArea {x ∈ E | rescaledFirstEntry c r α n x ∈ Metric.ball w (ρ k)} /
-      planeArea E at hn
-    rw [hempty, measure_empty, ENNReal.zero_div] at hn
-    exact (lt_irrefl _ hn)
-  obtain ⟨_n₀, x₀, hx₀, _⟩ := (show ∀ᶠ n in freeFilter U, n ∈ A 0 from hA 0).exists
-  let j := diagonalIndex A
-  have hj : Tendsto j (freeFilter U) atTop := tendsto_diagonalIndex U A (fun k _ => hA k)
-  let x (n : ℕ) : ℂ := if h : n ∈ A (j n) then Classical.choose h else x₀
-  have hx (n : ℕ) : x n ∈ E := by
-    by_cases h : n ∈ A (j n)
-    · simp only [x, dite_eq_left h]
-      exact (Classical.choose_spec h).1
-    · simpa only [x, dite_eq_right h] using hx₀
-  refine ⟨x, hx, Metric.tendsto_nhds.mpr ?_⟩
-  intro ε hε
-  have hρlim : Tendsto (fun n => ρ (j n)) (freeFilter U) (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat.comp hj
-  filter_upwards [(tendsto_atTop.mp hj) 1, hρlim.eventually (gt_mem_nhds hε)] with n hn hsmall
-  have h : n ∈ A (j n) := (diagonalIndex_greatest A n).1.2 _ hn le_rfl
-  have hb : rescaledFirstEntry c r α n (x n) ∈ Metric.ball w (ρ (j n)) := by
-    simp only [x, dite_eq_left h]
-    exact (Classical.choose_spec h).2
-  exact (Metric.mem_ball.mp hb).trans hsmall
+  let a := rescaledFirstEntry c r α
+  have hits (ε : ℝ) (hε : 0 < ε) :
+      ∀ᶠ n in freeFilter U, ∃ x ∈ E, dist (a n x) w < ε ∧ True := by
+    obtain ⟨hp, hb⟩ := hpositive _ Metric.isOpen_ball (Metric.mem_ball_self hε)
+    filter_upwards [eventually_lt_of_lt_liminf (hp.trans_le hb)] with n hn
+    change 0 < planeArea {x ∈ E | a n x ∈ Metric.ball w ε} / planeArea E at hn
+    have hne : {x ∈ E | a n x ∈ Metric.ball w ε}.Nonempty := by
+      by_contra! he
+      rw [he] at hn
+      simp at hn
+    obtain ⟨x, hx, hwx⟩ := hne
+    exact ⟨x, hx, Metric.mem_ball.mp hwx, trivial⟩
+  obtain ⟨x, hx, ht, _⟩ := choose_small_errors (fun n z => dist (a n z) w)
+    (fun _ _ => True) (fun _ _ => dist_nonneg) hits
+  exact ⟨x, hx, tendsto_iff_dist_tendsto_zero.mpr ht⟩
 
 end YeChenExp

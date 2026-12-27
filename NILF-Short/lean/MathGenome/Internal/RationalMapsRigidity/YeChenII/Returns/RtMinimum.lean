@@ -201,23 +201,15 @@ theorem markedDisplacementBounds : markedDisplacementBounds_type := by
   have hbound := change_sub_id_bound hA hball
   obtain ⟨hchart, _, _, _, _, _, _, _, _, _, _, _, _, hstar, _, _, _, _⟩ := hI
   rcases hA with ⟨ha, haI, hab, _, hs, _, _, _, _, _, _, _, _, _, hT, _⟩
-  have hc : I.cStar ∈ Metric.closedBall (0 : ℂ) (1 / 3) := by
-    have hn := norm_lt_of_mem_disk hstar.1
-    rw [sub_zero] at hn
-    rw [Metric.mem_closedBall, dist_zero_right]
-    linarith
-  obtain ⟨z, hz, hzC⟩ := hcover hc
+  obtain ⟨z, hz, hzC⟩ := hcover
+    (Metric.ball_subset_closedBall (Metric.ball_subset_ball (by norm_num) hstar.1))
   let v : ℂ := (A.sign * A.a : ℝ)
   have hv : ‖v‖ = A.a := by
-    change ‖((A.sign * A.a : ℝ) : ℂ)‖ = A.a
-    rcases hs with hs | hs <;>
-      simp [hs, Complex.norm_real, Real.norm_eq_abs, abs_of_pos ha]
-  have hz₀ : ‖z‖ ≤ 1 / 2 := by
-    simpa [Metric.mem_closedBall, dist_zero_right] using hz
+    rcases hs with hs | hs <;> simp [v, hs, Complex.norm_real, Real.norm_eq_abs, abs_of_pos ha]
   have hzB : z ∈ Metric.closedBall (0 : ℂ) (3 / 4) :=
     Metric.closedBall_subset_closedBall (by norm_num) hz
   have hwB : z + v ∈ Metric.closedBall (0 : ℂ) (3 / 4) := by
-    rw [Metric.mem_closedBall, dist_zero_right]
+    rw [Metric.mem_closedBall, dist_zero_right] at hz ⊢
     linarith [norm_add_le z v]
   have hzV : z ∈ oppositeRectangle A (-(6 * A.b + 4 * Real.sqrt A.a)) :=
     rectangle_mono (by linarith [Real.sqrt_nonneg A.a]) (hball hzB)
@@ -226,33 +218,25 @@ theorem markedDisplacementBounds : markedDisplacementBounds_type := by
   have horbit : ratIterate f A.exactTime (I.chart I.cStar) = I.chart (A.change (z + v)) := by
     rw [← hzC]
     exact hT.2.2 z hzV
-  have hzIn : I.cStar ∈ I.domain := hzC ▸ hzDom.2
-  have hwIn : A.change (z + v) ∈ I.domain := hwDom.2
   have hreturn : I.cStar ∈ chartReturnDomain f A.exactTime I.domain I.chart :=
-    ⟨hzIn, ⟨_, hwIn, horbit.symm⟩⟩
-  have hInv : LimitSpec.chartInverse I.domain I.chart
-      (ratIterate f A.exactTime (I.chart I.cStar)) = A.change (z + v) := by
-    rw [horbit]
-    exact hchart.2.leftInvOn_invFunOn hwIn
+    ⟨hzC ▸ hzDom.2, _, hwDom.2, horbit.symm⟩
+  have hvalue : RtOppDataSpec.markedDisplacement f I A.exactTime hreturn = ‖A.change (z + v) - A.change z‖ := by
+    change ‖LimitSpec.chartInverse I.domain I.chart
+      (ratIterate f A.exactTime (I.chart I.cStar)) - I.cStar‖ = _
+    rw [horbit, show LimitSpec.chartInverse I.domain I.chart (I.chart (A.change (z + v))) =
+      A.change (z + v) from hchart.2.leftInvOn_invFunOn hwDom.2, hzC]
   refine ⟨hreturn, ?_⟩
-  change A.a / 2 ≤ ‖LimitSpec.chartInverse I.domain I.chart
-      (ratIterate f A.exactTime (I.chart I.cStar)) - I.cStar‖ ∧
-    ‖LimitSpec.chartInverse I.domain I.chart
-      (ratIterate f A.exactTime (I.chart I.cStar)) - I.cStar‖ ≤ 2 * A.a
-  rw [hInv, ← hzC]
+  rw [hvalue]
   let Δ := A.change (z + v) - A.change z
   have herr := hbound z hzB (z + v) hwB
   change ‖(A.change (z + v) - (z + v)) - (A.change z - z)‖ ≤ _ at herr
   rw [show (A.change (z + v) - (z + v)) - (A.change z - z) = Δ - v by dsimp [Δ]; ring,
     add_sub_cancel_left, hv] at herr
-  have hlo := norm_sub_norm_le v Δ
-  have hhi := norm_sub_norm_le Δ v
-  rw [hv, norm_sub_rev v Δ] at hlo
-  rw [hv] at hhi
-  have he : ‖Δ - v‖ ≤ A.a / 2 :=
-    herr.trans (by nlinarith [mul_le_mul_of_nonneg_right (show I.a₀ - A.a ≤ 1 / 2 by linarith) ha.le])
+  have he := (abs_norm_sub_norm_le Δ v).trans herr
+  rw [hv] at he
+  have hsmall := mul_le_mul_of_nonneg_right (show I.a₀ - A.a ≤ 1 / 2 by linarith) ha.le
   change A.a / 2 ≤ ‖Δ‖ ∧ ‖Δ‖ ≤ 2 * A.a
-  constructor <;> linarith
+  constructor <;> linarith [(abs_le.mp he).1, (abs_le.mp he).2]
 
 theorem existsMarkedDisplacementMinimum : existsMarkedDisplacementMinimum_type := by
   classical
@@ -284,15 +268,10 @@ theorem existsMarkedDisplacementMinimum : existsMarkedDisplacementMinimum_type :
     obtain ⟨z, hz, hzC⟩ := hcover (hsmall hx)
     obtain ⟨w, hw, hwC⟩ := hcover (hsmall hy)
     simp only [Function.comp_apply, ← hzC, ← hwC] at he
-    have htZ := hT.2.2 z (hV hz)
-    have htW := hT.2.2 w (hV hw)
-    change ratIterate f A.exactTime (I.chart (A.change z)) =
-      I.chart (A.change (z + (A.sign * A.a : ℝ))) at htZ
-    change ratIterate f A.exactTime (I.chart (A.change w)) =
-      I.chart (A.change (w + (A.sign * A.a : ℝ))) at htW
     have hZ := hT.2.1 (hV hz)
     have hW := hT.2.1 (hV hw)
-    have he' := hC.2 hZ.1 hW.1 (hchart.2 hZ.2 hW.2 (htZ.symm.trans (he.trans htW)))
+    have ht := (hT.2.2 z (hV hz)).symm.trans (he.trans (hT.2.2 w (hV hw)))
+    have he' := hC.2 hZ.1 hW.1 (hchart.2 hZ.2 hW.2 ht)
     exact hzC.symm.trans ((congrArg A.change (add_right_cancel he')).trans hwC)
   have hne : times.Nonempty := ⟨I.exactTime, _, identityOppositeChoice f μ ν I hI hb, rfl⟩
   -- This value depends only on the exact time in the original chart.

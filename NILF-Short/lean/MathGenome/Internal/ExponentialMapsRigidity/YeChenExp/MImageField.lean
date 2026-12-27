@@ -294,9 +294,11 @@ private theorem finite_source_limit {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
 
 end
 
-theorem source_image_field_conditional
+private theorem image_field_of_separation
     (cover : Specs.YeChenExp.M163.source_terminal_universal_cover_type)
-    (boundary : Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type) :
+    (separate : ∀ c μ Γ U r, Specs.YeChenExp.MRegime.MRegime c μ →
+      Specs.YeChenExp.CPuzzleDef.PuzzleBoundary c Γ → Specs.YeChenExp.Scales.IsScale U r →
+      Disjoint (regularLocus U r μ) (Specs.YeChenExp.MSingularSet.closedSingularSet c U r)) :
     Specs.YeChenExp.MImageField.source_image_field_type := by
   intro c μ Γ U r m H w h
   let : (freeFilter U).NeBot := U.1.neBot
@@ -313,7 +315,7 @@ theorem source_image_field_conditional
       mem_of_superset (isOpen_ball.mem_nhds hzero) fun v hv => he v hv 0 hzero
     exact (hGd 0 hzero).2 (by simpa using heq.deriv_eq)
   have him := (hfield (fun _ => 0) G₀ hG₀ hnonconst).1
-  have hb := (boundary c μ Γ U r h.1.1 h.1.2.1 h.1.2.2.1).1
+  have hb := separate c μ Γ U r h.1.1 h.1.2.1 h.1.2.2.1
   have hdisj := hb.mono_left him
   have hcap : SourceCapHypotheses c Γ U r m H G₀ := by
     refine ⟨h.2.1, ⟨h.1.2.2.2.1.mono fun _ _ => Nat.zero_le _, ?_⟩, hdisj⟩
@@ -340,7 +342,25 @@ theorem source_image_field_conditional
   exact ⟨χ, G₀, ω, hχ, hχu, hχ0, hχ1, hω, hf,
     fun i G _ hG hnc => hfield i G (finite_source_limit h.1 hG) hnc, hG₀, hGz, hdisj, hcomponent, hcomponent.symm ▸ hc, hs⟩
 
-end YeChenExp
+theorem source_image_field_conditional
+    (cover : Specs.YeChenExp.M163.source_terminal_universal_cover_type)
+    (boundary : Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type) :
+    Specs.YeChenExp.MImageField.source_image_field_type := by
+  exact image_field_of_separation cover fun c μ Γ U r hc hΓ hr =>
+    (boundary c μ Γ U r hc hΓ hr).1
 
-theorem _root_.«YeChenExp».«source_image_field» : _root_.«Specs».«YeChenExp».«MImageField».«source_image_field_type» :=
-  @_root_.«YeChenExp».«source_image_field_conditional» (@_root_.«YeChenExp».«source_terminal_universal_cover») (@_root_.«YeChenExp».«regularLocus_disjoint_closedSingularSet»)
+open private separation_at_scale from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRegularBoundary
+open private singular_set_from_puzzle from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
+
+theorem _root_.«YeChenExp».«source_image_field» : _root_.«Specs».«YeChenExp».«MImageField».«source_image_field_type» := by
+  apply image_field_of_separation source_terminal_universal_cover
+  intro c μ Γ U r hc hΓ hr
+  refine (separation_at_scale (Or.inr no_constant_limit) boundaryGerm hc hΓ hr ?_).1
+  intro δ
+  exact (singular_set_from_puzzle boundary_representative_estimates finite_boundary_large_derivative
+    small_derivative_boundary_countable hc hΓ hr (δ.1 : ℝ)
+    (Specs.YeChenExp.MRescale.cutoffTime c r (δ.1 : ℝ)) (Rat.cast_pos.mpr δ.2)
+    (Eventually.of_forall fun _ => le_rfl)).1
+
+end YeChenExp

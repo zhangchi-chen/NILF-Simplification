@@ -14,9 +14,14 @@ namespace YeChenII
 open RbPairSpec (signedHarmonicMeasure)
 open private sphere_locallyConnected sphereContinuousOn sphere_harmonic_sub
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Harmonic
-open private green_tendsto_pole superlevel_closure_bound
-  closure_component_inter_subset from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Superlevels
-open private harmonic_restrict from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private closure_component_inter_subset green_tendsto_pole
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Superlevels
+open private harmonic_restrict green_nonnegative
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Potential
+open private greenCharge_exists_and_converges
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
+open private spherical_green_limit
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.Greenpart
 open private hyperbolic_of_triple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
 
 private theorem thick_boundaryVanishingGreen {𝒳 : Set (Set S)}
@@ -47,23 +52,6 @@ private theorem thick_boundaryVanishingGreen {𝒳 : Set (Set S)}
   apply (tendsto_const_nhds : Tendsto (fun _ : S => (0 : ℝ)) (𝓝 y) (𝓝 0)).congr'
   filter_upwards [isClosed_closure.isOpen_compl.mem_nhds hycl] with p hp
   exact (sphereGreen_eq_zero (fun h => hp (subset_closure h.1))).symm
-
-private theorem continuous_truncation {X : Set S} {z : S} {M : ℝ}
-    (hG : HasBoundaryVanishingGreen X z) : Continuous (truncatedGreen X z M) := by
-  rw [continuous_iff_continuousAt]
-  intro y
-  by_cases hy : y = z
-  · subst y
-    rw [continuousAt_iff_punctured_nhds, truncatedGreen_pole]
-    apply (tendsto_const_nhds : Tendsto (fun _ : S => M) (𝓝[≠] z) (𝓝 M)).congr'
-    filter_upwards [(green_tendsto_pole hG.1).eventually_ge_atTop M, self_mem_nhdsWithin]
-      with p hp hne
-    rw [truncatedGreen_of_ne X M hne, min_eq_left hp]
-  · have hcont := (hG.2 y hy).continuousAt (isClosed_singleton.isOpen_compl.mem_nhds hy)
-    have hconst : ContinuousAt (fun _ : S => M) y := continuousAt_const
-    apply (hconst.inf hcont).congr
-    filter_upwards [isClosed_singleton.isOpen_compl.mem_nhds hy] with p hp
-    exact (truncatedGreen_of_ne X M hp).symm
 
 private theorem tendsto_greenDifference {X Y : Set S} {z : S}
     (hX : Tendsto (fun y => sphereGreen X z y + Real.log (sphericalDist z y))
@@ -177,13 +165,6 @@ private theorem pairing_boundaryDifference {u : S → ℝ} {X Y : Set S} {z : S}
     (∫ᵛ p, v p ∂<•(harmonicMeasure X z).toSignedMeasure) = _
   simp only [VectorMeasure.integral_toSignedMeasure]
 
-private theorem frontier_component_green_zero {X : Set S} {z y : S}
-    (hX : IsOpen X) (hy : y ∈ frontier (connectedComponentIn X z)) :
-    sphereGreen X z y = 0 := by
-  let : LocallyConnectedSpace S := sphere_locallyConnected
-  rw [hX.connectedComponentIn.frontier_eq] at hy
-  exact sphereGreen_eq_zero (fun h => hy.2 h.1)
-
 private theorem integral_frontier_constant {X : Set S} {z : S} {M k : ℝ}
     (hμ : IsGreenHarmonicMeasure X z M (greenHarmonicMeasure X z M))
     {f : S → ℝ} (hf : ∀ y ∈ frontier (greenSuperlevel X z M), f y = k) :
@@ -193,62 +174,6 @@ private theorem integral_frontier_constant {X : Set S} {z : S} {M k : ℝ}
     rw [ae_iff]
     exact hμ.2.1
   rw [integral_congr_ae (hae.mono hf), integral_const, probReal_univ, one_smul]
-
-theorem truncatedGreen_pair : RbPairSpec.truncatedGreen_pair_type := by
-  intro 𝒳 hthick X hX z hz M hM
-  let g := truncatedGreen X z M
-  let D := greenSuperlevel X z M
-  have hG := thick_boundaryVanishingGreen hthick hX hz
-  have hg : Continuous g := continuous_truncation hG
-  have hμ₀ := (greenHarmonicMeasure_limit X z 0 hG le_rfl).1
-  obtain ⟨hμM, _, hμeq, _⟩ := greenHarmonicMeasure_limit X z M hG hM.le
-  have hμeq' : greenHarmonicMeasure X z M = harmonicMeasure D z := hμeq
-  have hc := charge_of_cutoff_sub hG hG le_rfl hM.le hg (by
-    intro y hy
-    change truncatedGreen X z M y = EnergySpec.greenAboveHeight X z 0 y - _
-    rw [truncatedGreen_of_ne X M hy, greenAboveHeight_zero X z hG.1 hy]
-    change min M (sphereGreen X z y) =
-      sphereGreen X z y - max (sphereGreen X z y - M) 0
-    rw [min_def, max_def]
-    split_ifs <;> linarith)
-  rw [cutoffCharge_eq (D := X) rfl, cutoffCharge_eq hμeq'] at hc
-  have hcharge : HasSphereCharge g (signedHarmonicMeasure D z - signedHarmonicMeasure X z) := by
-    convert hc using 1
-    abel
-  let : IsProbabilityMeasure (harmonicMeasure X z) := hμ₀.1
-  let : IsProbabilityMeasure (harmonicMeasure D z) := hμeq' ▸ hμM.1
-  obtain ⟨henergy, hpair⟩ := pairing_boundaryDifference hg hcharge
-  have hintD : (∫ y, g y ∂harmonicMeasure D z) = M := by
-    rw [← hμeq']
-    apply integral_frontier_constant hμM
-    intro y hy
-    have hyz : y ≠ z := by
-      intro he
-      subst y
-      obtain ⟨hzD, hD, _, _⟩ := greenSuperlevel_domain X z M hG hM
-      rw [hD.frontier_eq] at hy
-      exact hy.2 hzD
-    change truncatedGreen X z M y = _
-    rw [truncatedGreen_of_ne X M hyz,
-      min_eq_left (superlevel_closure_bound hG hM.le (frontier_subset_closure hy) hyz)]
-  have hintX : (∫ y, g y ∂harmonicMeasure X z) = 0 := by
-    change (∫ y, g y ∂greenHarmonicMeasure X z 0) = _
-    apply integral_frontier_constant hμ₀
-    intro y hy
-    change y ∈ frontier (EnergySpec.greenSuperlevel X z 0) at hy
-    rw [greenSuperlevel_zero X z hG.1] at hy
-    have hyz : y ≠ z := by
-      let : LocallyConnectedSpace S := sphere_locallyConnected
-      intro he
-      subst y
-      rw [hG.1.1.connectedComponentIn.frontier_eq] at hy
-      exact hy.2 (mem_connectedComponentIn hz)
-    change truncatedGreen X z M y = _
-    rw [truncatedGreen_of_ne X M hyz, frontier_component_green_zero hG.1.1 hy,
-      min_eq_right hM.le]
-  exact ⟨hg, henergy, hcharge, by
-    change dirichletPairing g g = M
-    rw [hpair g henergy, hintD, hintX, sub_zero], hpair⟩
 
 -- Only the pole limit, monotonicity and vanishing boundary values enter here.
 -- This covers both a domain in the thick family and the auxiliary round disk.
@@ -279,8 +204,8 @@ private theorem greenDifference_pair_core {X Y : Set S} {z : S}
       filter_upwards [@self_mem_nhdsWithin S _ z ({z}ᶜ : Set S)] with p hp
       exact hnonnegOff p hp
     · exact hnonnegOff y hy
-  have hμX := (greenHarmonicMeasure_limit X z 0 hGX le_rfl).1
-  have hμY := (greenHarmonicMeasure_limit Y z 0 hGY le_rfl).1
+  have hμX := (greenCharge_exists_and_converges (M := 0) hGX le_rfl).1
+  have hμY := (greenCharge_exists_and_converges (M := 0) hGY le_rfl).1
   have hc := charge_of_cutoff_sub hGX hGY le_rfl le_rfl hu (by
     intro y hy
     change greenDifference X Y z y = EnergySpec.greenAboveHeight X z 0 y -
@@ -302,26 +227,58 @@ private theorem greenDifference_pair_core {X Y : Set S} {z : S}
     apply integral_frontier_constant hμX
     intro y hy
     change y ∈ frontier (EnergySpec.greenSuperlevel X z 0) at hy
-    rw [greenSuperlevel_zero X z hGX.1] at hy
-    let : LocallyConnectedSpace S := sphere_locallyConnected
-    have hyn : y ∉ connectedComponentIn X z := by
-      rw [hGX.1.1.connectedComponentIn.frontier_eq] at hy
-      exact hy.2
-    have hyz : y ≠ z := by
-      rintro rfl
-      exact hyn (mem_connectedComponentIn (hYX hz))
+    rw [greenSuperlevel_zero X z hGX.1, (sphereGreen_isLeast hGX.1).1.1.frontier_eq] at hy
+    have hyn : y ∉ connectedComponentIn X z := hy.2
+    have hyz : y ≠ z := fun e => hyn (e.symm ▸ mem_connectedComponentIn (hYX hz))
     change greenDifference X Y z y = 0
-    rw [greenDifference_of_ne X Y hyz, frontier_component_green_zero hGX.1.1 hy,
+    rw [greenDifference_of_ne X Y hyz, sphereGreen_eq_zero (fun h => hyn h.1),
       sphereGreen_eq_zero (fun h => hyn (connectedComponentIn_mono z hYX h.1)), sub_zero]
   exact ⟨hu, hnonneg, huharm, henergy, hcharge, by
     change dirichletPairing u u = u z
     rw [hpair u henergy, hintY, hintX, sub_zero], greenDifference_pole X Y z, hpair⟩
+
+theorem truncatedGreen_pair : RbPairSpec.truncatedGreen_pair_type := by
+  intro 𝒳 hthick X hX z hz M hM
+  let D := greenSuperlevel X z M
+  have hG := thick_boundaryVanishingGreen hthick hX hz
+  obtain ⟨hD, hker, _⟩ := greenSuperlevel_kernel X z M hG hM
+  obtain ⟨hzD, _, _, _, hcl⟩ := greenSuperlevel_domain X z M hG hM
+  have hsub : D ⊆ X := fun _ hy =>
+    connectedComponentIn_subset X z (hcl (subset_closure hy))
+  have hcut (y : S) : sphereGreen D z y = max (sphereGreen X z y - M) 0 :=
+    congrFun hker y
+  have hmono (y : S) : sphereGreen D z y ≤ sphereGreen X z y := by
+    rw [hcut]
+    exact max_le (sub_le_self _ hM.le) (green_nonnegative X z y)
+  have hlim := tendsto_greenDifference (spherical_green_limit hG.1) (spherical_green_limit hD.1)
+  have hoff (y : S) (hy : y ≠ z) :
+      greenDifference X D z y = min M (sphereGreen X z y) := by
+    rw [greenDifference_of_ne X D hy, hcut, min_def, max_def]
+    split_ifs <;> linarith
+  have hp : greenDifference X D z z = M := by
+    apply tendsto_nhds_unique hlim
+    apply (tendsto_const_nhds : Tendsto (fun _ : S => M) (𝓝[≠] z) (𝓝 M)).congr'
+    filter_upwards [(green_tendsto_pole hG.1).eventually_ge_atTop M, self_mem_nhdsWithin]
+      with y hy hne
+    rw [hoff y hne, min_eq_left hy]
+  have heq : HiGreenSpec.truncatedGreen X z M = greenDifference X D z := by
+    funext y
+    by_cases h : y = z
+    · subst y
+      exact (truncatedGreen_pole X z M).trans hp.symm
+    · exact (truncatedGreen_of_ne X M h).trans (hoff y h).symm
+  obtain ⟨hg, _, _, he, hc, hE, _, ht⟩ :=
+    greenDifference_pair_core hG hD hsub hzD hlim hmono
+  dsimp only
+  erw [heq]
+  exact ⟨hg, he, hc, hE.trans hp, ht⟩
+
 theorem greenDifference_pair : RbPairSpec.greenDifference_pair_type := by
   intro 𝒳 hthick X Y hX hY hYX z hz
   have hGX := thick_boundaryVanishingGreen hthick hX (hYX hz)
   have hGY := thick_boundaryVanishingGreen hthick hY hz
-  obtain ⟨_, _, hparts⟩ := uniformlyThick_greenRegularPart hthick
-  have huLim := tendsto_greenDifference (hparts X hX z (hYX hz)).2.2.1 (hparts Y hY z hz).2.2.1
+  have huLim := tendsto_greenDifference (spherical_green_limit hGX.1)
+    (spherical_green_limit hGY.1)
   obtain ⟨σ, hσ, htrip⟩ := hthick.1
   have hmono := (sphereGreenMonotone (hyperbolic_of_triple hGY.1.1 hσ (htrip Y hY))
     hYX hz hGX.1).2

@@ -195,13 +195,11 @@ private theorem direction_small_angle (direction : OpDirectionSpec.oppositeStepD
     (ha : Tendsto a atTop (𝓝 0))
     (hL : Tendsto (fun n => max ‖d n‖ |t n|) atTop (𝓝 0))
     (hstep : ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ n in atTop, ∀ z ∈ disk (center n) (ρ / 2),
-      U n z ∈ disk (center n) ρ ∧ V n z ∈ disk (center n) ρ ∧
       ratIterate f (p n) (P n z) = P n (U n z) ∧
       ratIterate f (q n) (P n z) = P n (V n z) ∧
       ‖U n z - (z + d n)‖ ≤ C * a n ^ 5 * ‖d n‖ ∧
       ‖V n z - (z + (t n : ℂ))‖ ≤ C * a n ^ 5 * |t n|)
-    (hfield : CoefficientTendstoLocallyL1 atTop
-      (fun n => disk 0 (ρ / max ‖d n‖ |t n|))
+    {Ω : ℕ → Set ℂ} (hfield : CoefficientTendstoLocallyL1 atTop Ω
       (fun n => planeSphereBeltramiPull
         (fun z => P n (center n + ((max ‖d n‖ |t n| : ℝ) : ℂ) * z)) μ)
       univ (fun _ => ν)) :
@@ -215,7 +213,7 @@ private theorem direction_small_angle (direction : OpDirectionSpec.oppositeStepD
   have hdir := direction_eventually
     (r := ρ) (P := P) (center := center) (p := p) (q := q)
     (U := U) (V := V) (d := d) (t := t) (e := fun n => a n ^ 5) (ν := ν)
-    direction F hμ hρ
+    (.inl direction) F hμ hρ
     (hF (hgood.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
       h.2.2.2.2.1, pow_pos h.2.2.2.2.2.1 _, h.2.2.2.2.2.2⟩))
     ht (hL.mono_left hF) ⟨C, hC, hF hsteps⟩ hν (coefficient_mono hF hfield)
@@ -716,68 +714,23 @@ private theorem angle_of_return (direction : OpDirectionSpec.oppositeStepDirecti
     exact ⟨h, by norm_num, hc.2.1.trans (rectangle_subset_budget hn), hc.2.2⟩
   have hzoom := goodCenterZoom hI hA hzarg hL
     (show Tendsto (fun n => L n / (1 / 4)) atTop (𝓝 0) by simpa using hL.div_const (1 / 4))
-  have hfield : CoefficientTendstoLocallyL1 atTop (fun n => disk 0 (ρ / L n))
-      (fun n => planeSphereBeltramiPull (fun w => P n (z n + (L n : ℂ) * w)) μ)
-      univ (fun _ => (ν : ℂ)) := by
-    refine ⟨?_, hzoom.2⟩
-    intro K hK _
-    obtain ⟨b, hb, hKb⟩ := hK.isBounded.subset_ball_lt 0 (0 : ℂ)
-    filter_upwards [hLpos, hL.eventually (gt_mem_nhds (show 0 < ρ / b by positivity))]
-      with n hn hnb w hw
-    have hh := hKb hw
-    change dist w 0 < b at hh
-    change dist w 0 < _
-    rw [lt_div_iff₀ hn]
-    exact (mul_lt_mul_of_pos_right hh hn).trans (by
-      have ht := (lt_div_iff₀ hb).mp hnb
-      linarith)
   have hν : (ν : ℂ) ≠ 0 := norm_pos_iff.mp (by rw [ν.property]; norm_num)
   apply direction_small_angle direction ρ P z p q M N m t a (ν : ℂ)
-    hI.2.1 (by norm_num [ρ]) hν hgood ha hL ?_ hfield
+    hI.2.1 (by norm_num [ρ]) hν hgood ha hL ?_ hzoom
   refine ⟨2, by norm_num, ?_⟩
-  filter_upwards [hA, hraw, hu, hdata, hnear, hopp, a₀_small hI]
-    with n hA' hraw' hu' hn hnear' hopp' hsmall w hw
+  filter_upwards [hA, hraw, hu, hdata, hnear, hopp]
+    with n hA' hraw' hu' hn hnear' hopp' w hw
   have ha' : 0 < a n := hA'.1
-  have ha₁ : a n < 1 / 10000 := hA'.2.1.trans_lt hsmall
   have hle : 10 * Real.sqrt (a n) ≥ 0 := by positivity
   have hwρ : w ∈ disk (z n) ρ := Metric.ball_subset_ball (by norm_num [ρ]) hw
   have hx := hraw' hwρ
   obtain ⟨_, hM, hMe⟩ := near_translation_in_coords hu'.2 hnear' hx
   obtain ⟨_, hN, hNe⟩ := near_translation_in_coords hu'.2 hopp'
     (rect_antitone (A n) hle hx)
-  have hm₀ : ‖m n‖ ≤ a n := hn.2.2.2.1.trans
-    (by nlinarith only [mul_le_mul_of_nonneg_right hgamma ha'.le])
-  have hv : |t n| ≤ 2 * a n := hn.2.2.2.2.2.1
   have htlo : a n ≤ |t n| := hn.2.2.2.2.1
-  have hae : a n ^ 5 ≤ 1 := by simpa using pow_le_pow_left₀ ha'.le (show a n ≤ 1 by linarith) 5
-  have hay : 2 * a n ^ 6 ≤ a n := by
-    have hh := pow_le_pow_left₀ ha'.le (show a n ≤ 1 / 2 by linarith) 5
-    norm_num at hh
-    nlinarith only [mul_le_mul_of_nonneg_right hh ha'.le, ha']
   change ‖M n w - (w + m n)‖ ≤ a n ^ 5 * ‖m n‖ at hMe
   change ‖N n w - (w + (t n : ℂ))‖ ≤ 2 * a n ^ 6 at hNe
-  have hMdist : dist (M n w) w ≤ 3 * a n := by
-    rw [dist_eq_norm]
-    have hh := norm_add_le (M n w - (w + m n)) (m n)
-    rw [show M n w - (w + m n) + m n = M n w - w by abel] at hh
-    have he := hMe.trans (by simpa using mul_le_mul_of_nonneg_right hae (norm_nonneg (m n)))
-    exact hh.trans (by linarith)
-  have hNdist : dist (N n w) w ≤ 3 * a n := by
-    rw [dist_eq_norm]
-    have hh := norm_add_le (N n w - (w + (t n : ℂ))) (t n : ℂ)
-    rw [show N n w - (w + (t n : ℂ)) + (t n : ℂ) = N n w - w by abel,
-      Complex.norm_real, Real.norm_eq_abs] at hh
-    linarith
-  have hwz : dist w (z n) < ρ / 2 := hw
-  refine ⟨?_, ?_, hM, hN, ?_, ?_⟩
-  · change dist (M n w) (z n) < ρ
-    have ht := dist_triangle (M n w) w (z n)
-    dsimp [ρ] at hwz ⊢
-    linarith
-  · change dist (N n w) (z n) < ρ
-    have ht := dist_triangle (N n w) w (z n)
-    dsimp [ρ] at hwz ⊢
-    linarith
+  refine ⟨hM, hN, ?_, ?_⟩
   · exact hMe.trans (by nlinarith only [mul_nonneg (pow_nonneg ha'.le 5) (norm_nonneg (m n))])
   · have ht := mul_le_mul_of_nonneg_left htlo (show 0 ≤ 2 * a n ^ 5 by positivity)
     exact hNe.trans (by nlinarith only [ht])
@@ -838,26 +791,16 @@ theorem improveOppositeChoice_conditional
     (hA.mono fun _ h => h.2.1) (a₀_tendsto hI)
   have hr : Tendsto r atTop (𝓝 0) := by
     simpa [r, Function.comp_def] using (Real.continuous_sqrt.tendsto 0).comp ha
-  have hnear_of {e : ℕ → ℝ}
-      (he : ∀ᶠ n in atTop, K * Real.exp (-c / r n) ≤ e n) :
-      ∀ᶠ n in atTop, ChartPowerNearTranslation f (p n) (U n) (P n) (R n (10 * r n))
-        (m n) (e n * ‖m n‖) := by
-    filter_upwards [he, hret, hest] with n hen hn he'
+  have hnear : ∀ᶠ n in atTop, ∀ e : ℝ, a n ^ 5 ≤ e →
+      ChartPowerNearTranslation f (p n) (U n) (P n) (R n (10 * r n)) (m n) (e * ‖m n‖) := by
+    have he := exp_eventually_le_pow (hA.mono fun _ h => h.1) ha (K := K) hc
+      (show (0 : ℝ) < 1 by norm_num) 5
+    filter_upwards [he, hret, hest] with n hen hn he' e hle
+    rw [one_mul] at hen
     apply power_near_from_propagation hn.2.1
     intro z hz
     exact (he'.2 z hz).trans (by
-      have hh := mul_le_mul_of_nonneg_right hen (norm_nonneg (m n))
-      convert hh using 1; ring)
-  have hnear : ∀ᶠ n in atTop, ChartPowerNearTranslation f (p n) (U n) (P n) (R n (10 * r n))
-      (m n) ((a n) ^ 5 * ‖m n‖) := hnear_of (by
-    have he := exp_eventually_le_pow (hA.mono fun _ h => h.1) ha (K := K) hc
-      (show (0 : ℝ) < 1 by norm_num) 5
-    simpa only [r, one_mul] using he)
-  have hnear' : ∀ᶠ n in atTop, ChartPowerNearTranslation f (p n) (U n) (P n) (R n (10 * r n))
-      (m n) ((a n) ^ 4 / 4 * ‖m n‖) := hnear_of (by
-    have he := exp_eventually_le_pow (hA.mono fun _ h => h.1) ha (K := K) hc
-      (show (0 : ℝ) < 1 / 4 by norm_num) 4
-    exact he.mono fun _ hh => hh.trans (by ring_nf; exact le_rfl))
+      convert mul_le_mul_of_nonneg_right (hen.trans hle) (norm_nonneg (m n)) using 1; ring)
   let Comp n j t := 0 < j ∧ a n ≤ |t| ∧ |t| ≤ 2 * a n ∧ t * (m n).re ≤ 0 ∧
     ChartPowerNearTranslation f j (U n) (P n) (R n 0) (t : ℂ) (2 * (a n) ^ 6)
   have hcmp : ∀ᶠ n in atTop, ∃ j t, Comp n j t := by
@@ -870,7 +813,7 @@ theorem improveOppositeChoice_conditional
       a n ≤ |t n| ∧ |t n| ≤ 2 * a n ∧ t n * (m n).re ≤ 0 := by
     filter_upwards [hret, hest, hcompare] with n hn he hcomp
     exact ⟨hn.1.1.1, hcomp.1, he.1, hn.2.2.1, hcomp.2.1, hcomp.2.2.1, hcomp.2.2.2.1⟩
-  have hangle := angle_of_return direction hI hA hdata hnear
+  have hangle := angle_of_return direction hI hA hdata (hnear.mono fun _ h => h _ le_rfl)
     (hcompare.mono fun _ h => h.2.2.2.2)
   obtain ⟨r₀, C', hr₀, _, hstraight⟩ := opStraight (1 / 2) 3 (by norm_num) (by norm_num)
   have hεlim : Tendsto (fun n => r n ^ 3) atTop (𝓝 0) := by simpa using hr.pow 3
@@ -882,15 +825,18 @@ theorem improveOppositeChoice_conditional
   have hb : ∀ᶠ n in atTop, (I n).b₀ ≤ 1 / 100 :=
     (hI.2.2.2.1.eventually (gt_mem_nhds (by norm_num : (0 : ℝ) < 1 / 100))).mono
       (fun _ h => h.le)
-  filter_upwards [hI.2.2.1, hb, hA, a₀_small hI, hdata, hnear', hcompare, hangle,
+  filter_upwards [hI.2.2.1, hb, hA, a₀_small hI, hdata, hnear, hcompare, hangle,
     hrlim.eventually (gt_mem_nhds hr₀),
     hεlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 1024 by norm_num)),
     hElim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 8 by norm_num)),
     hFlim.eventually (ge_mem_nhds (show (0 : ℝ) < 1 / 16 by norm_num))]
-    with n hin hbn han hsmall hn hret' hcomp hang hrn hε hE hF
+    with n hin hbn han hsmall hn hpow hcomp hang hrn hε hE hF
   have hap : 0 < a n := han.1
   obtain ⟨hε', hE', hF'⟩ := straightening_budget hap (Real.sqrt_pos.mpr hap)
     (Real.sq_sqrt hap.le) hε hE hF
+  have hret' := hpow (a n ^ 4 / 4) (by
+    have h₁ : a n ≤ 1 / 4 := by linarith [han.2.1]
+    nlinarith only [mul_le_mul_of_nonneg_left h₁ (pow_nonneg hap.le 4)])
   obtain ⟨hmre, Ψ, hΨ, him, hmaps, hconj, hclose⟩ :=
     straightens_return hstraight hin han hsmall hrn hε' hn.2.2.1 hn.2.2.2.1 hang hret'
   have hmag := (Complex.abs_re_le_norm _).trans hn.2.2.2.1

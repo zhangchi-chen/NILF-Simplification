@@ -282,7 +282,8 @@ open private cycle_period_at exact_period_unique from MathGenome.Internal.Ration
 
 private theorem cycle_threshold {d : ℕ} (f : Rat d) (C : Cycle f) :
     ∀ᶠ h : ℕ in atTop, ∀ x ∈ C.val, ratIterate f h x = x →
-      (CyclesSpec.IsAttractingCycle C → ‖CyclesSpec.returnMultiplier f x h‖ < 1 / 2) ∧
+      (CyclesSpec.IsAttractingCycle C → ‖CyclesSpec.returnMultiplier f x h‖ < 1 / 2 ∧
+        Function.minimalPeriod f.val x < h) ∧
       (∀ a : ℂ, x = sphereFinite a → CyclesSpec.returnMultiplier f x h = 1 →
         ∃ t < h, RtTangentSpec.IsTangentReturn f a t) := by
   obtain ⟨w, p, hp, hC⟩ := C.property
@@ -296,7 +297,8 @@ private theorem cycle_threshold {d : ℕ} (f : Rat d) (C : Cycle f) :
     exact eventually_atTop.mp (ht.eventually (gt_mem_nhds (by norm_num)))
   classical
   let N := if ha : CyclesSpec.IsAttractingCycle C then (hpower ha).choose else 0
-  filter_upwards [eventually_gt_atTop (p * N + p * orderOf (CyclesSpec.cycleMultiplier C))] with h hh
+  filter_upwards [eventually_gt_atTop (p * N + p * orderOf (CyclesSpec.cycleMultiplier C)),
+    eventually_gt_atTop p] with h hh hlong
   intro x hx hfix
   have hpx := cycle_period_at hw hx hp
   have hμ := multiplier_cycle C hx hpx
@@ -309,6 +311,7 @@ private theorem cycle_threshold {d : ℕ} (f : Rat d) (C : Cycle f) :
   obtain ⟨b, hb⟩ := hdiv
   constructor
   · intro ha
+    refine ⟨?_, hmin.trans_lt hlong⟩
     have hN : N ≤ b := by
       by_contra! hbad
       exact (Nat.mul_le_mul_left p hbad.le).not_gt
@@ -331,7 +334,7 @@ private theorem cycle_threshold {d : ℕ} (f : Rat d) (C : Cycle f) :
 private def AboveCycleThreshold (f : RtTwoSpec.AffineReturnMap) (h : ℕ) : Prop :=
   ∀ a : ℂ, ratIterate f.map h (sphereFinite a) = sphereFinite a →
     let m := CyclesSpec.returnMultiplier f.map (sphereFinite a) h
-    (‖m‖ < 1 → ‖m‖ < 1 / 2) ∧
+    (‖m‖ < 1 → ‖m‖ < 1 / 2 ∧ Function.minimalPeriod f.map.val (sphereFinite a) < h) ∧
     (m = 1 → ∃ t < h, RtTangentSpec.IsTangentReturn f.map a t)
 
 private theorem eventually_above_threshold (f : RtTwoSpec.AffineReturnMap) :
@@ -639,7 +642,7 @@ private theorem infinite_end_multipliers {ι : Type*} {l : Filter ι}
   have heq : endLambda (r i) (C i) s =
       CyclesSpec.returnMultiplier (r i).affineMap.map (sphereFinite ((C i).endPoint s)) (r i).h :=
     finiteIterate_multiplier (r i) hp.2.1
-  have hbad := (hth _ hp.2.1).1 (heq ▸ hn)
+  have hbad := ((hth _ hp.2.1).1 (heq ▸ hn)).1
   rw [← heq] at hbad
   have htri : 1 ≤ ‖endLambda (r i) (C i) s - 1‖ + ‖endLambda (r i) (C i) s‖ := by
     simpa only [sub_add_cancel, norm_one, norm_sub_rev (1 : ℂ)] using

@@ -255,14 +255,13 @@ private theorem radial_parametrization_bounded {U : ℂ → ℂ} (hU : Univalent
 
 private theorem radial_profile_clearance (data : RadialData h) (C : HistoryCriticalPoint f → S → S)
     (hh : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
-    (hC : IsRadialCriticalCoordinates C) (hgap : HasRescaledRelationGap h data.domain)
-    {β : ℝ} (hβ : 0 < β)
-    (hinner : ∀ᶠ n in freeFilter u,
-      ∀ l, h.startTime ≤ l → l < (h.levels.history n).length → ∀ c z,
-        z ∈ closedBall (0 : ℂ) (1 / 2) → 2 * β ≤ ‖radialCriticalPrefix data C n l c z‖) :
-    ∀ᵐ θ : ℝ ∂volume, ∃ ε : ℝ, 0 < ε ∧ ε ≤ β ∧
-      ∀ c P, IsRadialProfile data C c P → ∀ t ∈ Ico (0 : ℝ) 1, ε ≤ ‖P (radialPoint t θ)‖ := by
+    (hC : IsRadialCriticalCoordinates C) (hgap : HasRescaledRelationGap h data.domain) :
+    ∀ᵐ θ : ℝ ∂volume, ∃ ε : ℝ, 0 < ε ∧ ε ≤ 1 ∧
+      ∀ c l P, IsRadialPastTime h l → HasRadialFiniteLimit data C c l P →
+        ∀ t ∈ Ico (0 : ℝ) 1, ε ≤ ‖P (radialPoint t θ)‖ := by
   classical
+  obtain ⟨β, hβ, hβ', hinner'⟩ := radialCriticalPrefix_halfDisk data C hh hC
+  have hinner := hinner'.mono fun _ hn l hl hl' c z hz => (hn l hl hl' c z hz).2
   obtain ⟨_, σ, hσ, hσgap⟩ := id hgap
   let (c : HistoryCriticalPoint f) : Countable (radialProfiles data C c) :=
     radialProfiles_countable data C hh hC hgap c
@@ -329,8 +328,16 @@ private theorem radial_profile_clearance (data : RadialData h) (C : HistoryCriti
   let ε := β * Real.exp (1 - Real.exp L)
   have hε : ε ≤ β := mul_le_of_le_one_right hβ.le
     (Real.exp_le_one_iff.mpr (sub_nonpos.mpr (Real.one_le_exp_iff.mpr hL)))
-  refine ⟨ε, mul_pos hβ (Real.exp_pos _), hε, ?_⟩
-  intro c P hP t ht
+  refine ⟨ε, mul_pos hβ (Real.exp_pos _), by linarith, ?_⟩
+  intro c j P hj hjlim t ht
+  by_cases hconst : ∀ z ∈ unitDisk, ∀ w ∈ unitDisk, P z = P w
+  · have hin := finite_limit_inner_bound hinner hj hjlim (show (0 : ℂ) ∈
+        closedBall (0 : ℂ) (1 / 2) by simp)
+    rw [hconst _ (radialPoint_mem_disk (θ := θ) ht.1 ht.2) 0
+      (show (0 : ℂ) ∈ Metric.ball 0 1 by simp)]
+    linarith
+  push Not at hconst
+  have hP : IsRadialProfile data C c P := ⟨hconst, j, hj, hjlim⟩
   let p : ProfileIndex data C := ⟨c, ⟨fun z => P z, ⟨P, hP, rfl⟩⟩⟩
   let Q := profileRepresentative p
   have heq (z : ℂ) (hz : z ∈ unitDisk) : Q z = P z :=
@@ -373,52 +380,29 @@ private theorem radial_profile_clearance (data : RadialData h) (C : HistoryCriti
 
 open private inverse_holomorphic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 
-theorem radialClearance : radialClearance_type := by
+private theorem moving_prefix_lower (data : RadialData h) (C : HistoryCriticalPoint f → S → S)
+    (hh : IsPositiveRescaledHistory h ∨ IsSmallerRescaledHistory h)
+    (hC : IsRadialCriticalCoordinates C)
+    {θ ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1)
+    (hθ : ∀ c l P, IsRadialPastTime h l → HasRadialFiniteLimit data C c l P →
+      ∀ t ∈ Ico (0 : ℝ) 1, ε ≤ ‖P (radialPoint t θ)‖)
+    (t : ℝ) (ht : t ∈ Ico (0 : ℝ) 1) (Z : ℕ → ℂ)
+    (hZ : Tendsto Z (freeFilter u) (𝓝 (HiRadialDataSpec.RadialData.sourcePoint data θ t))) :
+    ∀ᶠ n in freeFilter u, ∀ l, h.startTime ≤ l → l < (h.levels.history n).length →
+      ∀ c : HistoryCriticalPoint f, ε / 2 ≤ min 1 ‖HiLogderSpec.scaledCriticalPrefix f
+        (h.sourceChart n) l (C c) (h.units n c).val (Z n)‖ := by
   classical
-  intro d f u h data C hh hC hgap
   let : (freeFilter u).NeBot := u.val.neBot
   let := finite_history_labels h
-  obtain ⟨β, hβ, hβ', hinner'⟩ := radialCriticalPrefix_halfDisk data C hh hC
-  have hinner := hinner'.mono fun _ hn l hl hl' c z hz => (hn l hl hl' c z hz).2
-  filter_upwards [radial_profile_clearance data C hh hC hgap hβ hinner] with θ hθ
-  obtain ⟨ε, hε, hεβ, hθ⟩ := hθ
-  refine ⟨ε, hε, ?_⟩
-  intro t ht Z hZ
-  let mseq := fun n => radialPrefixMinimum h C n (Z n)
-  have hmseq : ∀ n, mseq n ∈ Icc (0 : ℝ) 1 := by
-    intro n
-    unfold mseq radialPrefixMinimum
-    have hnonneg : ∀ r ∈ insert (1 : ℝ) {r : ℝ | ∃ l c, h.startTime ≤ l ∧
-        l < (h.levels.history n).length ∧ r = min 1 ‖HiLogderSpec.scaledCriticalPrefix f
-          (h.sourceChart n) l (C c) (h.units n c).val (Z n)‖}, 0 ≤ r := by
-      intro r hr
-      rcases hr with rfl | ⟨l, c, _, _, rfl⟩
-      · norm_num
-      · exact le_min zero_le_one (norm_nonneg _)
-    exact ⟨le_csInf (insert_nonempty _ _) hnonneg,
-      csInf_le ⟨0, hnonneg⟩ (mem_insert _ _)⟩
-  obtain ⟨m, hm, hconv⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := 1)).ultrafilter_le_nhds
-    (u.val.map mseq) (show Filter.map mseq (freeFilter u) ≤ 𝓟 (Icc 0 1) from
-      le_principal_iff.mpr (Filter.mem_map.mpr (Eventually.of_forall hmseq)))
-  have hmconv : Tendsto mseq (freeFilter u) (𝓝 m) := hconv
-  refine ⟨m, ?_, hmconv⟩
-  by_contra! hlt
-  let r := (m + ε) / 2
-  have hrε : r < ε := by dsimp [r]; linarith
-  have hr1 : r < 1 := by linarith
-  -- If the limit of the minima were below clearance, a single fixed label
-  -- would witness a smaller modulus on a set in the ultrafilter.
+  let r := ε / 2
+  have hrε : r < ε := half_lt_self hε
+  have hr1 : r < 1 := hrε.trans_le hε1
+  by_contra hbad
   have hlow : ∀ᶠ n in freeFilter u, ∃ c l, h.startTime ≤ l ∧ l < (h.levels.history n).length ∧
       ‖HiLogderSpec.scaledCriticalPrefix f (h.sourceChart n) l (C c) (h.units n c).val (Z n)‖ < r := by
-    filter_upwards [hmconv.eventually_lt_const (show m < r by dsimp [r]; linarith)] with n hn
+    filter_upwards [(Ultrafilter.eventually_not (f := u.val)).mpr hbad] with n hn
     by_contra! hall
-    apply (not_le_of_gt hn)
-    unfold mseq radialPrefixMinimum
-    apply le_csInf (insert_nonempty _ _)
-    intro x hx
-    rcases hx with rfl | ⟨l, c, ha, hb, rfl⟩
-    · exact hr1.le
-    · exact le_min hr1.le (hall c l ha hb)
+    exact hn (fun l hl hN c => le_min hr1.le (hall c l hl hN))
   obtain ⟨c, hc⟩ := Ultrafilter.eventually_exists_iff.mp hlow
   let l := fun n => if hn : ∃ j, h.startTime ≤ j ∧ j < (h.levels.history n).length ∧
       ‖HiLogderSpec.scaledCriticalPrefix f (h.sourceChart n) j (C c) (h.units n c).val (Z n)‖ < r
@@ -474,14 +458,29 @@ theorem radialClearance : radialClearance_type := by
     exact hdist.not_ge hge
   · have hpconv := moving_plane_limit hP hK hKu hZa hZaK (hPh.2 a ha).continuousAt
     have hb : ‖P a‖ ≤ r := le_of_tendsto hpconv.norm (hbnd.mono fun _ hn => hn.le)
-    have hcle : ε ≤ ‖P a‖ := by
-      by_cases hnc : ∃ z ∈ unitDisk, ∃ w ∈ unitDisk, P z ≠ P w
-      · exact hθ c P ⟨hnc, l, hltime, hP⟩ t ht
-      · push Not at hnc
-        have h0 : (0 : ℂ) ∈ closedBall (0 : ℂ) (1 / 2) := by simp
-        have hin := finite_limit_inner_bound hinner hltime hP h0
-        rw [hnc a ha 0 (show (0 : ℂ) ∈ Metric.ball 0 1 by simp)]
-        linarith
-    exact hrε.not_ge (hcle.trans hb)
+    exact hrε.not_ge ((hθ c l P hltime hP t ht).trans hb)
+
+theorem radialClearance : radialClearance_type := by
+  classical
+  intro d f u h data C hh hC hgap
+  filter_upwards [radial_profile_clearance data C hh hC hgap] with θ hθ
+  obtain ⟨ε, hε, hε1, hθ⟩ := hθ
+  refine ⟨ε / 2, half_pos hε, ?_⟩
+  intro t ht Z hZ
+  let mseq := fun n => radialPrefixMinimum h C n (Z n)
+  have hmseq : ∀ᶠ n in freeFilter u, mseq n ∈ Icc (ε / 2) 1 := by
+    filter_upwards [moving_prefix_lower data C hh hC hε hε1 hθ t ht Z hZ] with n hn
+    have hlow : ∀ x ∈ insert (1 : ℝ) {r : ℝ | ∃ l c, h.startTime ≤ l ∧
+        l < (h.levels.history n).length ∧ r = min 1 ‖HiLogderSpec.scaledCriticalPrefix f
+          (h.sourceChart n) l (C c) (h.units n c).val (Z n)‖}, ε / 2 ≤ x := by
+      rintro x (rfl | ⟨l, c, hl, hN, rfl⟩)
+      · exact (half_lt_self hε).le.trans hε1
+      · exact hn l hl hN c
+    exact ⟨le_csInf (insert_nonempty _ _) hlow,
+      csInf_le ⟨ε / 2, hlow⟩ (mem_insert _ _)⟩
+  obtain ⟨m, hm, hconv⟩ := (isCompact_Icc (a := ε / 2) (b := (1 : ℝ))).ultrafilter_le_nhds
+    (u.val.map mseq) (show Filter.map mseq (freeFilter u) ≤ 𝓟 (Icc (ε / 2) 1) from
+      le_principal_iff.mpr (Filter.mem_map.mpr hmseq))
+  exact ⟨m, hm.1, hconv⟩
 
 end YeChenII

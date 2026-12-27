@@ -71,7 +71,7 @@ private theorem normalized_chart {ι : Type*} {l : Filter ι} {D : ι → FlowDo
     (hm : FlowMicroscopic l D η center scale σ v)
     (hs : ∀ᶠ i in l, FlowInitialSquare (D i) (η i) M (σ i) (p i) (U i) (inverse i))
     (hc : FlowInverseConvergence l M U inverse v)
-    (hW : ∀ᶠ i in l, ∀ z ∈ ball (0 : ℂ) 1, DifferentiableAt ℂ (RtFlowDataSpec.FlowDomain.W (D i)) z) :
+    (hW : ∀ᶠ i in l, ∀ z ∈ RtFlowDataSpec.FlowDomain.chartDomain (D i), DifferentiableAt ℂ (RtFlowDataSpec.FlowDomain.W (D i)) z) :
     let G := fun i w =>
       (RtFlowDataSpec.FlowDomain.W (D i) (RtFlowDataSpec.flowInitialChart (σ i) (inverse i) w)
         - center i) / scale i
@@ -84,16 +84,10 @@ private theorem normalized_chart {ι : Type*} {l : Filter ι} {D : ι → FlowDo
     obtain ⟨_, _, _, _, _, _, _, hsub, holo, hrange, _⟩ := hi
     exact ⟨ball_subset_closedBall (hrange (hsub hw)), holo.2 _ (hsub hw)⟩
   constructor
-  · have ht : Tendsto (fun i => ‖σ i‖ * (3 * M)) l (𝓝 (0 * (3 * M))) :=
-      by simpa only [norm_zero] using hm.2.2.1.norm.mul_const (3 * M)
-    have ht' : ∀ᶠ i in l, ‖σ i‖ * (3 * M) < 1 :=
-      ht.eventually (gt_mem_nhds (by norm_num))
-    filter_upwards [hinv, hW, ht'] with i hi hWi hti w hw
+  · filter_upwards [hinv, hW, hm.2.2.2.1.1 _ (isCompact_closedBall (0 : ℂ) (3 * M))
+      (subset_univ _)] with i hi hWi hdom w hw
     obtain ⟨hb, hd⟩ := hi w hw
-    have hz : RtFlowDataSpec.flowInitialChart (σ i) (inverse i) w ∈ ball (0 : ℂ) 1 := by
-      rw [mem_ball, dist_zero_right, RtFlowDataSpec.flowInitialChart, norm_mul]
-      rw [mem_closedBall, dist_zero_right] at hb
-      exact (mul_le_mul_of_nonneg_left hb (norm_nonneg _)).trans_lt hti
+    have hz := (hdom hb).1
     exact (((hWi _ hz).comp w (hd.const_mul _)).sub_const _).div_const _
   · intro ε hε
     have hvals := (hc 0).2 _ compact_flowSquare Subset.rfl (ε / 2) (by positivity)
@@ -153,7 +147,7 @@ private theorem transfer_return {ι : Type u} {l : Filter ι} {D : ι → FlowDo
         ((0 : ℝ) : EReal) < C.truncatedHeights.upper ∧
         (∃ m : ℝ, CylinderCaps C m) ∧ CylinderLiftOnStrip C)
     (hbox : InitialFlowbox l D η σ v M)
-    (hW : ∀ᶠ i in l, ∀ z ∈ ball (0 : ℂ) 1, DifferentiableAt ℂ (RtFlowDataSpec.FlowDomain.W (D i)) z)
+    (hW : ∀ᶠ i in l, ∀ z ∈ RtFlowDataSpec.FlowDomain.chartDomain (D i), DifferentiableAt ℂ (RtFlowDataSpec.FlowDomain.W (D i)) z)
     [l.NeBot] : LocalTranslations l f center scale v R := by
   classical
   have hlarge : 10000 < M := by linarith
@@ -234,6 +228,7 @@ private theorem transfer_return {ι : Type u} {l : Filter ι} {D : ι → FlowDo
       _ < ε := by rw [norm_sub_rev (v * w) (G i w)]; linarith
 
 open private displacement_analytic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.Form
+open private cylinder_periods_at from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.FlowPeriods
 
 private theorem cylinder_transfer {ι : Type u} {l : Filter ι} [hl : l.NeBot]
     {f : ι → DiskSpec.S → DiskSpec.S} {r : ι → CylinderReturn} {C : ι → CylinderData}
@@ -243,7 +238,8 @@ private theorem cylinder_transfer {ι : Type u} {l : Filter ι} [hl : l.NeBot]
     (H : CylinderFlowInput l r C η mStar)
     (hm : FlowMicroscopic l (fun i => .cylinder (C i)) η center scale σ v)
     (hR : 0 < R) (hM : 10000 * (1 + R) < M)
-    (hp : FlowPeriodsAlong l (fun i => .cylinder (C i)) η)
+    (hform : (∀ᶠ i in l, FormSpec.FlowFormAt (.cylinder (C i)) (η i)) ∧
+      FormSpec.FlowFormAsymptotics l (fun i => .cylinder (C i)) η)
     (hbox : InitialFlowbox l (fun i => .cylinder (C i)) η σ v M) :
     LocalTranslations l f center scale v R := by
   obtain ⟨hb, hl, hu⟩ := cylinderFlowBounds l r C η mStar H
@@ -258,15 +254,13 @@ private theorem cylinder_transfer {ι : Type u} {l : Filter ι} [hl : l.NeBot]
       hl.eventually_lt_const (EReal.bot_lt_coe (0 : ℝ)),
       hu.eventually_const_lt (EReal.coe_lt_top (0 : ℝ))] with i hlo hhi hw hL hl hu
     exact ⟨hlo.ne, hhi.ne', hw.1, hl, hu, ⟨_, hw.2.1⟩, hL.2.2.2.2.1⟩
-  have hW : ∀ᶠ i in l, ∀ z ∈ ball (0 : ℂ) 1, DifferentiableAt ℂ (C i).W z := by
-    filter_upwards [H.2.1.1] with i hi z hz
-    have hg := hi.2.1
-    have hwin := hi.2.2.1
-    have h0 : (0 : ℝ) ∈ (C i).heights.withEnds := ⟨hg.2.1.1.le, hg.2.1.2.le⟩
-    apply hwin.1.2 _ ((hwin.2 0 h0).1 _)
-    have hgraph : (C i).graph 0 = 0 := by simp [CylinderData.graph, hg.2.2.1]
-    rw [hgraph]
-    exact ball_subset_closedBall (ball_subset_ball (by norm_num) hz)
+  have hW : ∀ᶠ i in l, ∀ z ∈ (C i).windowDomain, DifferentiableAt ℂ (C i).W z :=
+    H.2.1.1.mono fun _ hi => hi.2.2.1.1.2
+  have hp : FlowPeriodsAlong l (fun i => .cylinder (C i)) η := by
+    refine ⟨?_, hform.2⟩
+    filter_upwards [hform.1, hgeom] with i hF hg
+    obtain ⟨hLo, hHi, hcap, hneg, hpos, ⟨m, hc⟩, hL⟩ := hg
+    exact cylinder_periods_at hF ⟨hneg, hpos⟩ hLo hHi hcap hc hL
   exact transfer_return realize hM hR hm
     (Or.inr ⟨r, C, mStar, rfl, fun i => ⟨hr i, rfl, rfl⟩, H⟩)
     hb (H.2.1.1.mono fun i hi => displacement_analytic hi.2.2.2.2.1.1)
@@ -283,7 +277,7 @@ theorem flowLocalDisk_conditional (realize : RtRealizeSpec.realizeFlowReturn_typ
     (diskFlowStep l f h W Δ η H) (diskFlowPeriods l f h W Δ η H)
     (Eventually.of_forall fun _ => True.intro)
     (diskInitialFlowbox l f h W Δ η center scale σ v R M H hm hR (by norm_num; exact hM))
-    (H.2.1.mono fun i hi z hz => hi.2.1.1.2 z (ball_subset_ball (by norm_num) hz))
+    (H.2.1.mono fun _ hi => hi.2.1.1.2)
 
 theorem flowLocalFixedCylinder_conditional (realize : RtRealizeSpec.realizeFlowReturn_type.{0}) :
     FlowLocalSpec.flowLocalFixedCylinder_type := by
@@ -297,7 +291,7 @@ theorem flowLocalFixedCylinder_conditional (realize : RtRealizeSpec.realizeFlowR
     | none => exact (inferInstance : (atTop : Filter ℕ).NeBot)
     | some u => exact (inferInstance : u.val.toFilter.NeBot)
   exact cylinder_transfer (hl := hne) realize (fun i => congrArg (fun g : AffineReturnMap => g.map.val) (H.1 i))
-    H.2.2.2 hm hR hM (fixedCylinderFlowPeriods f u r C η mStar H)
+    H.2.2.2 hm hR hM (fixedCylinderTimeForm f u r C η mStar H)
     (fixedCylinderInitialFlowbox f u r C η mStar center scale σ v R M H hm hR
       (by norm_num; exact hM))
 
@@ -317,7 +311,7 @@ theorem flowLocalSuccessiveCylinder_conditional (realize : RtRealizeSpec.realize
         ∀ᶠ _ in inner.val.toFilter, True).frequently :
       ∀ᶠ _ in outer.val.toFilter, ∃ᶠ _ in inner.val.toFilter, True).frequently
   exact cylinder_transfer (hl := hne) realize (fun i => congrArg (fun g : AffineReturnMap => g.map.val) (H.1 i))
-    H.2.2.2 hm hR hM (successiveCylinderFlowPeriods f outer inner r C η mStar H)
+    H.2.2.2 hm hR hM (successiveCylinderTimeForm f outer inner r C η mStar H)
     (successiveCylinderInitialFlowbox f outer inner r C η mStar center scale σ v R M H hm hR
       (by norm_num; exact hM))
 

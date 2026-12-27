@@ -13,6 +13,8 @@ namespace YeChenII
 local instance : planeArea.IsAddHaarMeasure :=
   inferInstanceAs (volume : Measure ℂ).IsAddHaarMeasure
 
+open private greenCharge_exists_and_converges
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
 open private chartRegion_univ from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.EnergyTest
 open private coordinate_inverse_continuous from
   MathGenome.Internal.ComplexAnalysis.D12Complex.Ch07.SphereHolomorphic
@@ -37,7 +39,7 @@ private theorem chart_ae_avoid_finite (c : SphereCoordinate) {P : Set S} (hP : P
 theorem greenCutoffSum_charge : ChargeSpec.greenCutoffSum_charge_type := by
   classical
   intro ι _ U x M a u hU hM hu heq
-  have hc i := (greenHarmonicMeasure_limit (U i) (x i) (M i) (hU i) (hM i)).1
+  have hc i := (greenCharge_exists_and_converges (hU i) (hM i)).1
   refine ⟨isOpen_univ, fun c => ⟨?_, ?_⟩⟩
   · exact (hu.comp (coordinate_inverse_continuous c)).locallyIntegrable.locallyIntegrableOn _
   intro φ hφ hk hs

@@ -15,15 +15,6 @@ open Limits LCompetition L213 LRecoverLabels
 
 open private stretchExhaustion stretchExhaustion_data from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSelectedStretch
 
-private theorem stretchDomain {N : ℝ} (hN : 1 < N) :
-    ∃ R : Set ℂ, StretchNeighborhood R ∧ D12Complex.IsDomain R ∧
-      Complex.ofReal '' Icc 1 N ⊆ R := by
-  obtain ⟨hR, hconv, hEnd⟩ := stretchExhaustion_data hN 0
-  refine ⟨stretchExhaustion N 0, hR, ⟨⟨1, hR.2.1⟩, hR.1, hconv.isPreconnected⟩, ?_⟩
-  have hc := (hconv.linear_preimage Complex.ofRealCLM.toLinearMap).ordConnected
-  have hstart : ((1 : ℝ) : ℂ) ∈ stretchExhaustion N 0 := by simpa using hR.2.1
-  refine image_subset_iff.mpr ?_
-  exact hc.out (x := (1 : ℝ)) (y := N) hstart hEnd
 
 open private competitionEntryKey_injective from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCompetition
 
@@ -106,7 +97,8 @@ theorem competitionRecoversLabels_conditional
   intro N hN
   obtain ⟨J, P, hchart, hlocal, happrox, hdeep⟩ := hStretch N hN
   refine ⟨J, P, hchart, hlocal, happrox, hdeep, ?_⟩
-  obtain ⟨R, hR, hdom, hseg⟩ := stretchDomain hN
+  let R := stretchExhaustion N 0
+  obtain ⟨hR, hdom, hseg⟩ := stretchExhaustion_data hN 0
   have hcharts := hchart R hR
   obtain ⟨K, _, hbound⟩ :=
     crossing V hreg hΓ hr hE hα hν hlim F δ W N R J hN hR hdom hseg

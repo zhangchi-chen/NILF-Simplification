@@ -12,6 +12,13 @@ open Filter Set Function Metric
 open scoped Topology
 
 namespace YeChenII
+section
+variable (reverse : ∀ {d : ℕ} (f : RatdefsSpec.Rat d) (μ : CoefficientSpec.SphereCoefficient univ)
+    (Q : LimitSpec.FreeUltrafilter) (x ℓ : ℕ → ℂ) (h : ℕ → ℕ) (η : ℕ → ℝ) (v : ℂ),
+    RtShiftSpec.SmallReturnHypotheses (LimitSpec.freeFilter Q) f μ x ℓ h η v →
+    RtShiftSpec.SmallReturnSeparation (LimitSpec.freeFilter Q) f x ℓ h →
+    FlowLocalSpec.LocalTranslations (LimitSpec.freeFilter Q) (fun _ => f.val) x ℓ v 40)
+
 namespace RtOrder
 
 open DiskSpec (S sphereFinite sphereInfty finiteChart)
@@ -712,7 +719,8 @@ private theorem affine_shift_error {d : ℕ} {f : RatdefsSpec.Rat d}
       exact (div_le_iff₀ hη).mpr (by simpa [mul_comm] using hsec)
     linarith
 
-private theorem reverse_in_return_chart (reverse : TermReverseSpec.termReverse_type)
+include reverse in
+private theorem reverse_in_return_chart
     {d : ℕ} {f : RatdefsSpec.Rat d} {μ : CoefficientSpec.SphereCoefficient univ}
     {Q : LimitSpec.FreeUltrafilter} {Z : ℕ → ℂ → S} {U V : ℕ → ℂ → ℂ}
     {x ℓ : ℕ → ℂ} {h : ℕ → ℕ} {η : ℕ → ℝ} {v : ℂ}
@@ -724,28 +732,26 @@ private theorem reverse_in_return_chart (reverse : TermReverseSpec.termReverse_t
       (∀ z ∈ ball ξ 20, ‖U n z - z‖ < ε ∧ Z n z = sphereFinite (x n + ℓ n * U n z)) ∧
       (∀ z ∈ ball ξ 30, ‖V n z - z‖ < ε ∧ U n (V n z) = z ∧
         Z n (V n z) = sphereFinite (x n + ℓ n * U n (V n z)))) :
-    ∃ (ξ : ℂ) (j : ℕ → ℕ) (l' : Filter ℕ),
-      l' ≤ LimitSpec.freeFilter Q ∧ l'.NeBot ∧
-      ∀ ε > (0 : ℝ), ∀ᶠ n in l', 0 < j n ∧
-        ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
-          ∀ z ∈ ball ξ 20, (f.val^[j n]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
-  have hv : ‖v‖ = 1 := hinput.2.2.1.2.2.2.2.2.2.1
-  obtain ⟨ξ, j, l', hl, hne, hj, hstep⟩ :=
-    reverse f μ (some Q) x ℓ h η v 40 hinput hsep (by norm_num)
-  refine ⟨ξ, fun n => j n (-1), l', hl, hne, ?_⟩
+    ∀ ε > (0 : ℝ), ∃ ξ : ℂ, ∃ᶠ n in LimitSpec.freeFilter Q, ∃ j : ℕ, 0 < j ∧
+      ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
+        ∀ z ∈ ball ξ 20, (f.val^[j]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
   intro ε hε
+  have hv : ‖v‖ = 1 := hinput.2.2.1.2.2.2.2.2.2.1
   let ε' := min ε 1
   have hε' : 0 < ε' := lt_min hε zero_lt_one
+  obtain ⟨ξ, j, l', hl, hne, hj, hs⟩ := reverse f μ Q x ℓ h η v hinput hsep
+  let _ : l'.NeBot := hne
   have hneg : |(-1 : ℝ)| < 2 := by norm_num
-  filter_upwards [hj, hstep (ε' / 3) (by positivity), (hcharts ξ (ε' / 3) (by positivity)).filter_mono hl]
-    with n hj hs hc
-  obtain ⟨hU, hV, hU', hV'⟩ := hc
-  refine ⟨hj.2 (-1) hneg, ?_⟩
-  obtain ⟨F, hF, hFe⟩ := transfer_reverse_step (v := v) f hj.1 (min_le_right ..) hv hU hV
+  have hf := (hj.and (hs (ε' / 3) (by positivity))).frequently.filter_mono hl
+  refine ⟨ξ, (hf.and_eventually (hcharts ξ (ε' / 3) (by positivity))).mono ?_⟩
+  rintro n ⟨⟨hj, hs⟩, hU, hV, hU', hV'⟩
+  obtain ⟨F, hF, hFe⟩ := transfer_reverse_step (Y := Z n) (ξ := ξ) (v := v)
+    (x := x n) (ε := ε') (j := j n (-1)) f hj.1 (min_le_right ..) hv hU hV
     (fun z hz => (hU' z hz).1) (fun z hz => ⟨(hV' z hz).1, (hV' z hz).2.1⟩)
     (fun z hz => (hU' z hz).2) (fun z hz => (hV' z hz).2.2)
     (fun z hz => by simpa using hs (-1) hneg z hz)
-  exact ⟨F, hF, fun z hz => ⟨(hFe z hz).1, (hFe z hz).2.trans_le (min_le_left ..)⟩⟩
+  exact ⟨j n (-1), hj.2 (-1) hneg, F, hF,
+    fun z hz => ⟨(hFe z hz).1, (hFe z hz).2.trans_le (min_le_left ..)⟩⟩
 
 private theorem unit_direction_limit (Q : LimitSpec.FreeUltrafilter) {b : ℕ → ℂ}
     (hb : ∀ᶠ n in LimitSpec.freeFilter Q, 0 < ‖b n‖) :
@@ -761,12 +767,10 @@ private theorem unit_direction_limit (Q : LimitSpec.FreeUltrafilter) {b : ℕ �
   obtain ⟨v, hv, hlim⟩ := hK.ultrafilter_le_nhds (Q.val.map g) hg
   exact ⟨v, by simpa [mem_sphere, dist_zero_right] using hv, hlim⟩
 
-/-- The final obstruction is stable under every nontrivial filter refinement
-where a reverse step is available. -/
-private theorem no_reverse_step {f : S → S} {l l' : Filter ℕ} [l'.NeBot]
+private theorem no_reverse_step {f : S → S} {l : Filter ℕ} [l.NeBot]
     {R r D δ : ℕ → ℝ} {Y : ℕ → ℂ → S} {z₀ b c : ℕ → ℂ} {h t : ℕ → ℤ}
-    {M C κ : ℝ} {ξ v : ℂ} {j : ℕ → ℕ}
-    (hl : l' ≤ l) (hκ : 0 < κ) (hR : Tendsto R l atTop) (hr : Tendsto r l atTop)
+    {M C κ : ℝ} {v : ℂ}
+    (hκ : 0 < κ) (hR : Tendsto R l atTop) (hr : Tendsto r l atTop)
     (hdata : ∀ᶠ n in l, 0 < δ n ∧ δ n ≤ D n ∧ D n ≤ M ∧ 0 < h n ∧ 0 < t n ∧
       δ n ≤ ‖b n‖ ∧ ‖b n‖ ≤ C * δ n ∧ ‖b n‖ ≤ D n ∧ ‖c n‖ ≤ D n ∧
       κ * δ n * D n ≤ |RtTranslationsSpec.translationDet (b n) (c n)| ∧
@@ -775,32 +779,30 @@ private theorem no_reverse_step {f : S → S} {l l' : Filter ℕ} [l'.NeBot]
     (hdec : ∀ K ≥ (0 : ℝ), ∀ᶠ n in l, ∀ (j : ℤ) (w : ℂ),
       RecordedTranslation f (R n) (Y n) j w → ‖w‖ ≤ K →
       ∃ a m : ℤ, w = a • b n + m • c n ∧ j = a * h n + m * t n)
-    (hs : ∀ᶠ n in l, ∀ z ∈ ball ξ 22,
+    (hs : ∀ ξ : ℂ, ∀ᶠ n in l, ∀ z ∈ ball ξ 22,
       f^[(h n).toNat] (Y n (z₀ n + (D n : ℂ) * z)) =
         Y n (z₀ n + (D n : ℂ) * (z + b n / (D n : ℂ))) ∧
       f^[(t n).toNat] (Y n (z₀ n + (D n : ℂ) * z)) =
         Y n (z₀ n + (D n : ℂ) * (z + c n / (D n : ℂ))))
     (hv : Tendsto (fun n => b n / (‖b n‖ : ℂ)) l (𝓝 v))
-    (hrev : ∀ ε > (0 : ℝ), ∀ᶠ n in l', 0 < j n ∧ ∃ F : ℂ → ℂ,
+    (hrev : ∀ ε > (0 : ℝ), ∃ ξ : ℂ, ∃ᶠ n in l, ∃ j : ℕ, 0 < j ∧ ∃ F : ℂ → ℂ,
       DiskSpec.HolomorphicOn (ball ξ 20) F ∧ ∀ z ∈ ball ξ 20,
-        f^[j n] (Y n (z₀ n + (D n : ℂ) * z)) = Y n (z₀ n + (D n : ℂ) * F z) ∧
+        f^[j] (Y n (z₀ n + (D n : ℂ) * z)) = Y n (z₀ n + (D n : ℂ) * F z) ∧
           ‖F z - z + v‖ < ε) : False := by
   have hC : 0 < C := by
-    obtain ⟨n, hn⟩ := (hdata.filter_mono hl).exists
+    obtain ⟨n, hn⟩ := hdata.exists
     by_contra! h
     exact (mul_nonpos_of_nonpos_of_nonneg h hn.1.le).not_gt
       ((hn.1.trans_le hn.2.2.2.2.2.1).trans_le hn.2.2.2.2.2.2.1)
   let ε := min 1 (κ / (C + 1)) / 2
   have hε : 0 < ε := by dsimp [ε]; positivity
-  have hv' := (Metric.tendsto_nhds.mp (hv.mono_left hl)) ε hε
-  have hfalse : ∀ᶠ n in l', False := by
-    filter_upwards [(hdata.filter_mono hl),
-      ((hR.mono_left hl).eventually_gt_atTop (max (1 + M * (‖ξ‖ + 22)) ((2 * M)^2))),
-      ((hr.mono_left hl).eventually_gt_atTop (‖ξ‖ + 30)), hs.filter_mono hl,
-      ((hdec (max 0 (2 * M)) (le_max_left ..)).filter_mono hl), hrev ε hε, hv']
-      with n hdata hR hr hsteps hd hj hv'
+  obtain ⟨ξ, hf⟩ := hrev ε hε
+  refine hf ?_
+  · filter_upwards [hdata, hR.eventually_gt_atTop (max (1 + M * (‖ξ‖ + 22)) ((2 * M)^2)),
+      hr.eventually_gt_atTop (‖ξ‖ + 30), hs ξ, hdec (max 0 (2 * M)) (le_max_left ..),
+      (Metric.tendsto_nhds.mp hv) ε hε] with n hdata hR hr hsteps hd hv'
+    rintro ⟨j, hj, F, hF, hFe⟩
     obtain ⟨hδ, hδD, hDM, hh, ht, hbδ, hbC, hbD, hcD, hdet, hz₀, hY⟩ := hdata
-    obtain ⟨hj, F, hF, hFe⟩ := hj
     have hD := hδ.trans_le hδD
     have hM := hD.le.trans hDM
     have hR₁ : ‖z₀ n‖ + D n * (‖ξ‖ + 22) < R n :=
@@ -822,10 +824,9 @@ private theorem no_reverse_step {f : S → S} {l l' : Filter ℕ} [l'.NeBot]
     exact reverse_step_obstruction hκ hδ hD (by omega : 0 < (h n).toNat)
       (by exact hj) hbδ hbC hbD hcD hdet hR₁ hR₂ hr hY hF (fun z hz => (hFe z hz).1)
       hfε hsteps (fun w hw hwb => by
-        obtain ⟨a, m, ha, hm⟩ := hd (j n : ℤ) w hw
+        obtain ⟨a, m, ha, hm⟩ := hd (j : ℤ) w hw
           (hwb.trans ((mul_le_mul_of_nonneg_left hDM (by norm_num)).trans (le_max_right ..)))
         exact ⟨a, m, ha, by simpa [Int.toNat_of_nonneg hh.le, Int.toNat_of_nonneg ht.le] using hm⟩)
-  exact ‹l'.NeBot›.ne (eventually_false_iff_eq_bot.mp hfalse)
 
 open MeasureTheory
 open CoefficientSpec (SphereCoefficient PlaneCoefficient
@@ -970,7 +971,8 @@ private theorem eventual_affine_shift {d : ℕ} {l : Filter ℕ} {f : RatdefsSpe
   refine ⟨fun K hK _ => (hmain K hK 1 zero_lt_one).mono (fun _ hn _ hz => (hn _ hz).1),
     fun K hK _ ε hε => (hmain K hK ε hε).mono (fun _ hn z hz => (hn z hz).2)⟩
 
-private theorem reverse_in_critical_infinity_coordinate (reverse : TermReverseSpec.termReverse_type)
+include reverse in
+private theorem reverse_in_critical_infinity_coordinate
     {d : ℕ} {f : RatdefsSpec.Rat d} {hd : 2 ≤ d} {μ : SphereCoefficient univ}
     {Q : LimitSpec.FreeUltrafilter} {Z : ℕ → ℂ → S} {r : ℕ → ℝ}
     {a : ℕ → ℂ} {h : ℕ → ℕ} {v : ℂ} {M : ℝ} {q : ℂ}
@@ -992,11 +994,9 @@ private theorem reverse_in_critical_infinity_coordinate (reverse : TermReverseSp
       RatdefsSpec.ratIterate f (h n) (Z n z) = Z n (z + a n))
     (hsep : ∀ K ≥ (0 : ℝ), ∀ᶠ n in LimitSpec.freeFilter Q, ∀ (j : ℕ) (z : ℂ),
       0 < j → j < h n → ‖z‖ ≤ K → RatdefsSpec.ratIterate f j (Z n 0) ≠ Z n z) :
-    ∃ (ξ : ℂ) (j : ℕ → ℕ) (l' : Filter ℕ),
-      l' ≤ LimitSpec.freeFilter Q ∧ l'.NeBot ∧
-      ∀ ε > (0 : ℝ), ∀ᶠ n in l', 0 < j n ∧
-        ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
-          ∀ z ∈ ball ξ 20, (f.val^[j n]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
+    ∀ ε > (0 : ℝ), ∃ ξ : ℂ, ∃ᶠ n in LimitSpec.freeFilter Q, ∃ j : ℕ, 0 < j ∧
+      ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
+        ∀ z ∈ ball ξ 20, (f.val^[j]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
   let l := LimitSpec.freeFilter Q
   let inst : l.NeBot := Q.val.neBot
   let F (n : ℕ) := finiteChart ∘ Z n
@@ -1093,7 +1093,7 @@ private theorem reverse_in_critical_infinity_coordinate (reverse : TermReverseSp
         rw [hz (mem_ball_zero_iff.mpr (by linarith))]
         simp only [he w hw₁]⟩)
     (fun K hK => ((hsep K hK).and hh).mono (fun _ hn => by simpa [hn.2] using hn.1))
-  apply reverse_in_return_chart reverse hin hsep'
+  refine reverse_in_return_chart (U := U) (V := V) reverse hin hsep' ?_
   intro ξ ε hε
   let K := ‖ξ‖ + 31
   have hK : 0 ≤ K := by dsimp [K]; positivity
@@ -1338,7 +1338,8 @@ private theorem conjugateChartLimit {l : Filter ℕ} {r : ℕ → ℝ} {Z : ℕ 
     hn.1 hc isOpen_univ (mapsTo_univ _ _) (hTν.trans hTv)
   simpa only [coefficientPull_coordinates.2.1] using! (hp₁.trans hp₂).symm
 
-private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_type)
+include reverse in
+private theorem reverse_in_sphere_chart
     {d : ℕ} {f : Rat d} {hd : 2 ≤ d} {μ : SphereCoefficient univ}
     {Q : LimitSpec.FreeUltrafilter} {Z : ℕ → ℂ → S} {r : ℕ → ℝ}
     {a : ℕ → ℂ} {h : ℕ → ℕ} {v : ℂ}
@@ -1357,11 +1358,9 @@ private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_t
       RatdefsSpec.ratIterate f (h n) (Z n z) = Z n (z + a n))
     (hsep : ∀ K ≥ (0 : ℝ), ∀ᶠ n in LimitSpec.freeFilter Q, ∀ (j : ℕ) (z : ℂ),
       0 < j → j < h n → ‖z‖ ≤ K → RatdefsSpec.ratIterate f j (Z n 0) ≠ Z n z) :
-    ∃ (ξ : ℂ) (j : ℕ → ℕ) (l' : Filter ℕ),
-      l' ≤ LimitSpec.freeFilter Q ∧ l'.NeBot ∧
-      ∀ ε > (0 : ℝ), ∀ᶠ n in l', 0 < j n ∧
-        ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
-          ∀ z ∈ ball ξ 20, (f.val^[j n]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
+    ∀ ε > (0 : ℝ), ∃ ξ : ℂ, ∃ᶠ n in LimitSpec.freeFilter Q, ∃ j : ℕ, 0 < j ∧
+      ∃ F : ℂ → ℂ, DiskSpec.HolomorphicOn (ball ξ 20) F ∧
+        ∀ z ∈ ball ξ 20, (f.val^[j]) (Z n z) = Z n (F z) ∧ ‖F z - z + v‖ < ε := by
   let l := LimitSpec.freeFilter Q
   have hK : IsCompact (univ : Set S) := isCompact_univ
   obtain ⟨p, _, hp⟩ := hK.ultrafilter_le_nhds (Q.val.map (fun n => Z n 0)) (by simp)
@@ -1417,20 +1416,19 @@ private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_t
     intro K hK
     filter_upwards [hsep K hK] with n hn j z hj hjh hz he
     exact hn j z hj hjh hz (hi (((hsem.iterate_right j) (Z n 0)).trans he))
-  obtain ⟨ξ, j, l', hl', hne', hrev⟩ := reverse_in_critical_infinity_coordinate reverse
+  intro ε hε
+  obtain ⟨ξ, hr'⟩ := reverse_in_critical_infinity_coordinate reverse
     hνg hinfty hgq hr hZ' (conjugateChartLimit hM hν (hZ.mono fun _ hn => hn.1) hvZ)
-    hpos ha hv hav hsv hs'
-  refine ⟨ξ, j, l', hl', hne', fun ε hε => ?_⟩
-  filter_upwards [hrev ε hε] with n ⟨hj, F, hF, he⟩
-  exact ⟨hj, F, hF, fun z hz => ⟨hi (((hsem.iterate_right (j n)) (Z n z)).trans
+    hpos ha hv hav hsv hs' ε hε
+  refine ⟨ξ, hr'.mono ?_⟩
+  rintro n ⟨j, hj, F, hF, he⟩
+  exact ⟨j, hj, F, hF, fun z hz => ⟨hi (((hsem.iterate_right j) (Z n z)).trans
     (he z hz).1), (he z hz).2⟩⟩
 
 end RtOrder
 
-/-- The bounded multiple used to reduce the second return time modulo the
-first, conditional on Proposition 8.2. -/
-theorem shortReturnTimeQuotient_conditional (reverse : TermReverseSpec.termReverse_type) :
-    RtOrderSpec.shortReturnTimeQuotient_type := by
+include reverse in
+private theorem quotient_from_hits : RtOrderSpec.shortReturnTimeQuotient_type := by
   intro d f hd μ Q R r δ D Y p q A B z₀ b c h t M C l Z hμ hR hr hdata hord hdec hlim hsteps
   let κ := Real.sqrt 3 / 2
   have hκ : 0 < κ := by dsimp [κ]; positivity
@@ -1480,7 +1478,7 @@ theorem shortReturnTimeQuotient_conditional (reverse : TermReverseSpec.termRever
     rw [he]
     simp only [a, Complex.ofReal_div]
     field_simp [Complex.ofReal_ne_zero.mpr hd.ne', Complex.ofReal_ne_zero.mpr hb.ne']
-  obtain ⟨ξ, j, l', hl', hne', hrev⟩ := RtOrder.reverse_in_sphere_chart reverse hμ hr
+  have hrev := RtOrder.reverse_in_sphere_chart reverse hμ hr
     (show ∀ᶠ n in l, DiskSpec.PlaneSphereUnivalentOn (ball 0 (r n)) (Z n) ∧
       MapsTo (Z n) (ball 0 (r n)) (DegreeDefsSpec.criticalSet univ f.val)ᶜ from
       hdata.mono fun _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hZ, hM⟩ =>
@@ -1493,16 +1491,31 @@ theorem shortReturnTimeQuotient_conditional (reverse : TermReverseSpec.termRever
     ha hv hvlim' (fun K hK => (hsteps K hK).mono fun _ hn z hz => (hn z hz).1)
     (fun K hK => (hsep K hK).mono fun n hn j z hj hjh hz => by
       simpa only [Z, mul_zero, add_zero] using hn j z hj hjh hz)
-  let inst : l'.NeBot := hne'
+  let inst : l.NeBot := Q.val.neBot
   exact RtOrder.no_reverse_step (D := D) (δ := δ) (h := h) (t := t)
-    (b := b) (c := c) (z₀ := z₀) (Y := Y) (M := M) (C := C) hl' hκ hR hr
+    (b := b) (c := c) (z₀ := z₀) (Y := Y) (M := M) (C := C) hκ hR hr
     (hdata.mono fun _ ⟨_, _, _, _, _, _, _, _, hh, ht, _, hδ, hδD, hM, hbδ, hbC, hbD,
       hcD, hdet, hz, hZ, _⟩ =>
       ⟨hδ, hδD, hM, hh, ht, hbδ, hbC, hbD, hcD, hdet, hz, hZ.2⟩)
-    hdec ((hsteps (closedBall ξ 22) (isCompact_closedBall ..)).mono
+    hdec (fun ξ => (hsteps (closedBall ξ 22) (isCompact_closedBall ..)).mono
       (fun _ hn z hz => hn z (ball_subset_closedBall hz))) hvlim hrev
 
-end YeChenII
+end
 
-theorem _root_.«YeChenII».«shortReturnTimeQuotient» : _root_.«YeChenII».«RtOrderSpec».«shortReturnTimeQuotient_type» :=
-  @_root_.«YeChenII».«shortReturnTimeQuotient_conditional» (@_root_.«YeChenII».«termReverse»)
+/-- The bounded multiple used to reduce the second return time modulo the
+first, conditional on Proposition 8.2. -/
+theorem shortReturnTimeQuotient_conditional (reverse : TermReverseSpec.termReverse_type) :
+    RtOrderSpec.shortReturnTimeQuotient_type := by
+  refine quotient_from_hits ?_
+  intro d f μ Q x ℓ h η v hin hsep
+  exact reverse f μ (some Q) x ℓ h η v 40 hin hsep (by norm_num)
+
+open private termReverseAlongUltrafilter from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.TermReverse
+
+theorem _root_.«YeChenII».«shortReturnTimeQuotient» : _root_.«YeChenII».«RtOrderSpec».«shortReturnTimeQuotient_type» := by
+  refine quotient_from_hits ?_
+  intro d f μ Q x ℓ h η v hin hsep
+  exact termReverseAlongUltrafilter flowLocalDisk flowLocalFixedCylinder
+    rtCylCase f μ Q x ℓ h η v 40 hin hsep (by norm_num)
+
+end YeChenII

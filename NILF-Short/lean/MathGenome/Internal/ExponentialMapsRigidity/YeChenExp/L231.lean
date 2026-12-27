@@ -180,7 +180,8 @@ private theorem support_from_entry_returns
     (hInverse : L191.commonInverseRadius_type ∨ MMatchPair.source_matching_pair_type)
     (hRotation : Specs.YeChenExp.L202.exclusion_of_rotations_type)
     (hParabolic : Specs.YeChenExp.L205.limiting_automorphisms_parabolic_type)
-    (hArea : Specs.YeChenExp.L221.fixed_disk_vanishing_area_type) :
+    (hArea : L221.fixed_disk_vanishing_area_type ∨
+      (LFixedLift.fixed_disk_first_entry_lift_type ∧ LSameEntry.fixed_disk_same_entry_type)) :
     Specs.YeChenExp.L231.entrySupport_subset_closedSingularSet_type := by
   intro c Γ E μ U r α ν hreg hΓ hE hr hα hν
   let : NeBot (freeFilter U) := U.1.neBot
@@ -220,7 +221,7 @@ private theorem support_from_entry_returns
     obtain ⟨D, hD, hwD, hDlower⟩ := hret
     obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
       hComponent hreg hΓ hr hw₀ hD hwD hDlower
-    exact marked_entry_excludes_component hRotation hParabolic (Or.inl hArea) hΓ hE hr hα hν
+    exact marked_entry_excludes_component hRotation hParabolic hArea hΓ hE hr hα hν
       hw hx hxlim hdata (mem_connectedComponentIn hwd)
   refine ⟨hsubset, fun w hw => ⟨hsubset hw, havoid w hw⟩, ?_⟩
   intro δ hδ
@@ -233,11 +234,12 @@ theorem entrySupport_subset_closedSingularSet_conditional
     (hParabolic : Specs.YeChenExp.L205.limiting_automorphisms_parabolic_type)
     (hArea : Specs.YeChenExp.L221.fixed_disk_vanishing_area_type) :
     Specs.YeChenExp.L231.entrySupport_subset_closedSingularSet_type :=
-  support_from_entry_returns hComponent (Or.inl hInverse) hRotation hParabolic hArea
+  support_from_entry_returns hComponent (Or.inl hInverse) hRotation hParabolic (Or.inl hArea)
 
 
 theorem _root_.«YeChenExp».«entrySupport_subset_closedSingularSet» : _root_.«Specs».«YeChenExp».«L231».«entrySupport_subset_closedSingularSet_type» :=
   support_from_entry_returns returnDomain_component (Or.inr source_matching_pair)
-    exclusion_of_rotations limiting_automorphisms_parabolic fixed_disk_vanishing_area
+    exclusion_of_rotations limiting_automorphisms_parabolic
+    (.inr ⟨fixed_disk_first_entry_lift, fixed_disk_same_entry⟩)
 
 end YeChenExp

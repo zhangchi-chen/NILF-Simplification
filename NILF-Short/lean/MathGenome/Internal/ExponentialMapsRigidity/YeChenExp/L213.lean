@@ -128,27 +128,26 @@ private theorem logCoordinate_inj {φ : ℂ → ℂ} {z : ℂ} {K : Set ℂ} {R 
     (hi V hV).1 (hi V hV).2.le (hi W hW).1 (hi W hW).2.le he
   exact mul_left_cancel₀ (Complex.ofReal_ne_zero.mpr hd.ne') (neg_injective h)
 
-private theorem stretch_neighborhood_segment {N : ℝ} (hN : 1 < N) :
-    ∃ R, StretchNeighborhood R ∧ Complex.ofReal '' Icc (1 : ℝ) N ⊆ R := by
-  let R := {w : ℂ | (1 / 2 : ℝ) < w.re} ∩ Metric.ball 0 (N + 1)
+private theorem stretch_neighborhood_segment {N d B : ℝ} (hN : 1 < N)
+    (hd : 0 < d) (hd1 : d < 1) (hB : N < B) :
+    let R := {w : ℂ | d < w.re} ∩ Metric.ball 0 B
+    StretchNeighborhood R ∧ D12Complex.IsDomain R ∧ Complex.ofReal '' Icc (1 : ℝ) N ⊆ R := by
+  let R := {w : ℂ | d < w.re} ∩ Metric.ball 0 B
   have hs : Complex.ofReal '' Icc (1 : ℝ) N ⊆ R := by
     rintro _ ⟨t, ht, rfl⟩
-    refine ⟨?_, ?_⟩
-    · change (1 / 2 : ℝ) < (t : ℂ).re
-      rw [Complex.ofReal_re]
-      linarith [ht.1]
-    · rw [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg (zero_le_one.trans ht.1)]
-      linarith [ht.2]
-  refine ⟨R, ⟨(isOpen_lt continuous_const Complex.continuous_re).inter Metric.isOpen_ball,
-    ?_, (isCompact_closedBall (0 : ℂ) (N + 1)).of_isClosed_subset isClosed_closure
+    refine ⟨hd1.trans_le ht.1, ?_⟩
+    rw [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg (zero_le_one.trans ht.1)]
+    exact ht.2.trans_lt hB
+  have h1 : (1 : ℂ) ∈ R := by
+    simpa only [Complex.ofReal_one] using hs ⟨1, left_mem_Icc.mpr hN.le, rfl⟩
+  have ho : IsOpen R := (isOpen_lt continuous_const Complex.continuous_re).inter Metric.isOpen_ball
+  have hsub : closure R ⊆ {w : ℂ | d ≤ w.re} :=
+    closure_minimal (fun w hw => show d ≤ w.re from le_of_lt hw.1)
+      (isClosed_le continuous_const Complex.continuous_re)
+  exact ⟨⟨ho, h1, (isCompact_closedBall (0 : ℂ) B).of_isClosed_subset isClosed_closure
       (closure_minimal (inter_subset_right.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall),
-    ?_⟩, hs⟩
-  · simpa only [Complex.ofReal_one] using hs ⟨1, left_mem_Icc.mpr hN.le, rfl⟩
-  · intro w hw
-    have hw' : (1 / 2 : ℝ) ≤ w.re :=
-      closure_minimal (show R ⊆ {w : ℂ | (1 / 2 : ℝ) ≤ w.re} from
-        fun w ha => show (1 / 2 : ℝ) ≤ w.re from le_of_lt ha.1) (isClosed_le continuous_const Complex.continuous_re) hw
-    exact lt_of_lt_of_le (by norm_num) hw'
+      fun w hw => hd.trans_le (hsub hw)⟩,
+    ⟨⟨1, h1⟩, ho, ((convex_halfSpace_re_gt d).inter (convex_ball 0 B)).isPreconnected⟩, hs⟩
 
 private theorem positive_returnHeight {p q : ℕ} {a b : ℝ}
     (hp : 0 < p) (hq : 0 < q) (ha : 0 < a) (hb : 0 < b) :
@@ -268,7 +267,9 @@ private theorem compatible_stretch_of_normalization
     · exact fun V hV => (hLT.1.2 _ (hMap hV)).comp V (hCd V hV)
   refine ⟨hδ, hmark, J, hlift_all, ?_⟩
   intro N hN
-  obtain ⟨R, hR, hseg⟩ := stretch_neighborhood_segment hN
+  let R := {w : ℂ | (1 / 2 : ℝ) < w.re} ∩ Metric.ball 0 (N + 1)
+  obtain ⟨hR, _, hseg⟩ := stretch_neighborhood_segment (d := 1 / 2) (B := N + 1)
+    hN (by norm_num) (by norm_num) (by linarith)
   have h1 : (1 : ℂ) ∈ R := hR.2.1
   have hM : (N : ℂ) ∈ R := hseg ⟨N, right_mem_Icc.mpr hN.le, rfl⟩
   have hP : R ⊆ depthHalfPlane := subset_closure.trans hR.2.2.2

@@ -20,7 +20,9 @@ open private harmonic_restrict from MathGenome.Internal.RationalMapsRigidity.YeC
 open private thick_boundaryVanishingGreen integral_frontier_constant submean_zero_extension
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.RbPair
 open private boundary_eq_infDist boundary_pos hyperbolic_of_triple from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Thickness
-open private superlevel_open superlevel_closure_bound closure_component_inter_subset
+open private greenCharge_exists_and_converges
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.ChargeLimit
+open private superlevel_closure_bound closure_component_inter_subset
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Geometry.Superlevels
 open private exists_rotation_center dist_zero_finite dist_zero_infty
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.SphereMetric
@@ -182,12 +184,17 @@ theorem lowerGreenPairing : HiEnergyLowerSpec.lowerGreenPairing_type := by
   obtain ⟨hpcont, hpnonneg, _, hpEnergy, _, _, _, _⟩ :=
     greenDifference_pair hthick hD hY hYD hz
   obtain ⟨_, _, _, _, htest⟩ := truncatedGreen_pair hthick hU hc hM
-  obtain ⟨hμT, _, hμTeq, _⟩ := greenHarmonicMeasure_limit U c (4 * γ) hGU hM.le
-  have hμU := (greenHarmonicMeasure_limit U c 0 hGU le_rfl).1
-  let : IsProbabilityMeasure (greenHarmonicMeasure U c (4 * γ)) := hμT.1
-  have hTae : ∀ᵐ y ∂greenHarmonicMeasure U c (4 * γ), y ∈ frontier T := by
-    rw [ae_iff]
-    exact hμT.2.1
+  have hGT := (greenSuperlevel_kernel U c (4 * γ) hGU hM).1
+  obtain ⟨hcT, hTo, hTconn, _, _⟩ := greenSuperlevel_domain U c (4 * γ) hGU hM
+  have hT₀ : EnergySpec.greenSuperlevel T c 0 = T :=
+    (greenSuperlevel_zero T c hGT.1).trans (hTconn.isPreconnected.connectedComponentIn hcT)
+  have hμT := (greenCharge_exists_and_converges (M := 0) hGT le_rfl).1
+  have hμU := (greenCharge_exists_and_converges (M := 0) hGU le_rfl).1
+  let : IsProbabilityMeasure (harmonicMeasure T c) := hμT.1
+  have hTae : ∀ᵐ y ∂harmonicMeasure T c, y ∈ frontier T := by
+    have hs : ∀ᵐ y ∂harmonicMeasure T c, y ∈ frontier (EnergySpec.greenSuperlevel T c 0) :=
+      ae_iff.mpr hμT.2.1
+    rwa [hT₀] at hs
   -- The outer charge is supported where both Green functions vanish.
   have hpzero : (∫ y, p y ∂harmonicMeasure U c) = 0 := by
     change (∫ y, p y ∂greenHarmonicMeasure U c 0) = 0
@@ -206,13 +213,11 @@ theorem lowerGreenPairing : HiEnergyLowerSpec.lowerGreenPairing_type := by
       sphereGreen_eq_zero (fun hy' => hyU (hDU (connectedComponentIn_subset D z hy'.1))),
       sphereGreen_eq_zero (fun hy' => hyU (hDU (hYD (connectedComponentIn_subset Y z hy'.1)))),
       sub_zero]
-  have hpair : dirichletPairing p g = ∫ y, p y ∂greenHarmonicMeasure U c (4 * γ) := by
-    change EnergySpec.dirichletPairing p g =
-      ∫ y, p y ∂EnergySpec.greenHarmonicMeasure U c (4 * γ)
+  have hpair : dirichletPairing p g = ∫ y, p y ∂harmonicMeasure T c := by
+    change EnergySpec.dirichletPairing p g = ∫ y, p y ∂EnergySpec.harmonicMeasure T c
     rw [dirichletPairing_comm p g, htest p hpEnergy]
-    change (∫ y, p y ∂EnergySpec.harmonicMeasure (EnergySpec.greenSuperlevel U c (4 * γ)) c) -
-      (∫ y, p y ∂harmonicMeasure U c) = _
-    rw [hpzero, sub_zero, hμTeq]
+    change (∫ y, p y ∂EnergySpec.harmonicMeasure T c) - (∫ y, p y ∂harmonicMeasure U c) = _
+    rw [hpzero, sub_zero]
   change sphereGreen D z c / 2 ≤ dirichletPairing p g
   rw [hpair]
   by_cases hv : 0 < sphereGreen D z c
@@ -367,30 +372,31 @@ theorem lowerGreenPairing : HiEnergyLowerSpec.lowerGreenPairing_type := by
         · exact hmax hbd y ⟨hyY, not_le.mpr (lt_of_le_of_ne hy (Ne.symm he))⟩
         · rw [sphereGreen_eq_zero (fun hg => hyY hg.1)]
           linarith [green_nonneg hGD.1 y]
-    have hTo : IsOpen T := superlevel_open hGU hM.le
     have hTv : T ⊆ ({z} : Set S)ᶜ := fun y hy he => by
       have hy' := hTres (subset_closure hy)
       exact hy' (mem_singleton_iff.mp he ▸ Metric.mem_closedBall_self hr.le)
-    have hsubmean := greenHarmonicMeasure_submean U c (4 * γ) hGU hM.le
-      (sphereGreen D z)
-      (hGD.2.mono fun y hy he => hTres hy (mem_singleton_iff.mp he ▸ Metric.mem_closedBall_self hr.le))
-      (green_subharmonic_off_pole hGD hTo (fun hzT => hTv hzT rfl))
-    have hint : Integrable (sphereGreen D z) (greenHarmonicMeasure U c (4 * γ)) := by
-      have hcont : ContinuousOn (sphereGreen D z) (closure T) :=
-        hGD.2.mono fun y hy he =>
-          hTres hy (mem_singleton_iff.mp he ▸ Metric.mem_closedBall_self hr.le)
-      have hi := hcont.integrableOn_compact (μ := greenHarmonicMeasure U c (4 * γ))
+    have hcont : ContinuousOn (sphereGreen D z) (closure T) :=
+      hGD.2.mono fun y hy he =>
+        hTres hy (mem_singleton_iff.mp he ▸ Metric.mem_closedBall_self hr.le)
+    have hsubmean : sphereGreen D z c ≤ ∫ y, sphereGreen D z y ∂harmonicMeasure T c := by
+      apply greenHarmonicMeasure_submean T c 0 hGT le_rfl (sphereGreen D z)
+      · rw [hT₀]
+        exact hcont
+      · rw [hT₀]
+        exact green_subharmonic_off_pole hGD hTo (fun hzT => hTv hzT rfl)
+    have hint : Integrable (sphereGreen D z) (harmonicMeasure T c) := by
+      have hi := hcont.integrableOn_compact (μ := harmonicMeasure T c)
         isClosed_closure.isCompact
       rwa [IntegrableOn, Measure.restrict_eq_self_of_ae_mem (hTae.mono fun _ hy => hy.1)] at hi
-    have hpint : Integrable p (greenHarmonicMeasure U c (4 * γ)) :=
+    have hpint : Integrable p (harmonicMeasure T c) :=
       hpcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace p)
     calc
-      sphereGreen D z c / 2 ≤ (∫ y, sphereGreen D z y ∂greenHarmonicMeasure U c (4 * γ)) / 2 :=
+      sphereGreen D z c / 2 ≤ (∫ y, sphereGreen D z y ∂harmonicMeasure T c) / 2 :=
         div_le_div_of_nonneg_right hsubmean (by norm_num)
-      _ = ∫ y, sphereGreen D z y / 2 ∂greenHarmonicMeasure U c (4 * γ) := by rw [integral_div]
+      _ = ∫ y, sphereGreen D z y / 2 ∂harmonicMeasure T c := by rw [integral_div]
       _ ≤ _ := integral_mono_ae (hint.div_const _) hpint
         (hTae.mono fun y hy => hout y (le_of_lt (lt_of_not_ge (hTres hy.1))))
-  · have hnon := integral_nonneg (show 0 ≤ p from hpnonneg) (μ := greenHarmonicMeasure U c (4 * γ))
+  · have hnon := integral_nonneg (show 0 ≤ p from hpnonneg) (μ := harmonicMeasure T c)
     linarith
 
 end YeChenII

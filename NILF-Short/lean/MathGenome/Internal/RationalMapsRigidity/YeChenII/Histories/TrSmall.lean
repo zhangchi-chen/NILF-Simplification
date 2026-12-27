@@ -56,6 +56,8 @@ private theorem outerArc_not_angularNull {ξ : ℂ} {δ : ℝ}
   exact (Metric.isOpen_ball.preimage he).measure_ne_zero volume
     ⟨ξ.arg, by simp [heξ, Metric.mem_ball, hδ]⟩
 
+open private restrict_relation_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
+
 /-- The boundary contradiction for a single available univalent sector. -/
 private theorem smallerTerminalScale_of_sector
     (sectorBoundary : FiberSpec.fiberSectorBoundary_type)
@@ -67,7 +69,7 @@ private theorem smallerTerminalScale_of_sector
     (hδ : 0 < δ) (hδ' : δ < 1)
     (hF : UnivalentOn (HiSectorsSpec.annularSector ξ r δ) (h.F ∘ ψ))
     (hv : D12Complex.BiholomorphicPair unitDisk (HiSectorsSpec.annularSector ξ r δ) v g) :
-    ∃ data : RadialData h, ¬ HasRescaledRelationGap h data.domain := by
+    ¬ HasRescaledRelationGap h h.kernel := by
   let S₀ := HiSectorsSpec.annularSector ξ r δ
   let O := ψ '' S₀
   let p := ψ ∘ v
@@ -91,8 +93,8 @@ private theorem smallerTerminalScale_of_sector
     have hh := hs.2
     rw [e] at hh
     exact hh
-  refine ⟨hdata, ?_⟩
-  intro hgap
+  intro hk
+  have hgap := restrict_relation_gap (h := h) hO hk
   have hnone := radialBoundaryTest hdata 0 (Or.inr hs) (fun e => (hterm e).elim) hgap
   obtain ⟨_, b, _, _, _, hnull, _, hlimits⟩ :=
     sectorBoundary h.kernel h.F ψ φ hψ ξ r δ hξ hr hr' hδ hδ' hF v g hv
@@ -119,22 +121,22 @@ private theorem smallerTerminalScale_of_sector
 
 open private circle_mem from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiReflection
 
-open private restrict_relation_gap from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
 open private sectors_of_orbits from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiSectors
 open private FiberOrbits action_full_fiber action_hyperbolic from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiAction
 open private puncture_of_orbits from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiPuncture
 open private NoBallCollision from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiNonreturn
 open private action_without_recurrence from MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.HiContinuation
 
-private theorem small_radial_obstruction
-    (sectorBoundary : FiberSpec.fiberSectorBoundary_type)
+private theorem gap_and_sector
     (sectors : HiSectorsSpec.rescaledFiberGroup_boundarySectors_type)
+    (gap : HiContinuationSpec.rescaledComponentRelationGap_type)
     {d : ℕ} {f : RatdefsSpec.Rat d} {u : LimitSpec.FreeUltrafilter}
     {h : HiRescaledSpec.RescaledHistory f u} (hs : IsSmallerRescaledHistory h) :
-    (h.terminal = .positiveScale → ‖h.F 0‖ < (0 : ℝ) ∧ 0 < h.α₀) ∧
-    ∃ data : RadialData h,
-      data.domain ⊆ HiActionSpec.rescaledFiberDomain_value h 0 ∧
-      ¬ HasRescaledRelationGap h data.domain := by
+    HasRescaledRelationGap h h.kernel ∧
+    ∃ (ψ φ : ℂ → ℂ) (ξ : ℂ) (r δ : ℝ),
+      D12Complex.BiholomorphicPair unitDisk h.kernel ψ φ ∧
+      ξ ∈ unitCircle ∧ 0 < r ∧ r < 1 ∧ 0 < δ ∧ δ < 1 ∧
+      UnivalentOn (HiSectorsSpec.annularSector ξ r δ) (h.F ∘ ψ) := by
   have hterm : h.terminal ≠ .positiveScale := by
     intro e
     have hh := hs.2
@@ -166,10 +168,9 @@ private theorem small_radial_obstruction
   have h₁ : ξ ≠ e₁ := fun eq => he (Or.inl eq)
   have h₂ : ξ ≠ e₂ := fun eq => he (Or.inr (mem_singleton_iff.mpr eq))
   obtain ⟨r, δ, hr, hr', hδ, hδ', _, hF⟩ := hsectors ξ hξ h₁ h₂
-  obtain ⟨v, g, hv⟩ := sector_pair hξ hr hr' hδ hδ'
-  obtain ⟨D, hD⟩ :=
-    smallerTerminalScale_of_sector sectorBoundary hs hψ hξ hr hr' hδ hδ' hF hv
-  exact ⟨ha, D, by rw [hC]; exact D.subset_kernel, hD⟩
+  refine ⟨?_, ψ, φ, ξ, r, δ, hψ, hξ, hr, hr', hδ, hδ', hF⟩
+  rw [← hC]
+  exact gap (h := h) 0 (Or.inr hs) ha
 
 private theorem small_from_sectors
     (boundary : FiberSpec.fiberSectorBoundary_type)
@@ -177,8 +178,10 @@ private theorem small_from_sectors
     (gap : HiContinuationSpec.rescaledComponentRelationGap_type) :
     TrSmallSpec.smallerTerminalScale_type := by
   intro d f u h hs
-  obtain ⟨ha, D, hsub, hn⟩ := small_radial_obstruction boundary sectors hs
-  exact hn (restrict_relation_gap (h := h) hsub (gap (h := h) 0 (Or.inr hs) ha))
+  obtain ⟨hk, ψ, φ, ξ, r, δ, hψ, hξ, hr, hr', hδ, hδ', hF⟩ :=
+    gap_and_sector sectors gap hs
+  obtain ⟨v, g, hv⟩ := sector_pair hξ hr hr' hδ hδ'
+  exact smallerTerminalScale_of_sector boundary hs hψ hξ hr hr' hδ hδ' hF hv hk
 
 theorem smallerTerminalScale_conditional
     (sectorBoundary : FiberSpec.fiberSectorBoundary_type) :

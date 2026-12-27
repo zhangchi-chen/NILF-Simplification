@@ -124,8 +124,56 @@ private theorem regularity_at_univalent_limit_center
   exact (rescaledIterate_preserves_regularField c U r j (Specs.YeChenExp.Julia.J c)
     (ball 0 ρ) μ H hregime.1.1 hr hregime.1.2.2.2 hD hnc hconv').2.1 0 h0
 
-/-- Conditional proof of (17.1) using the continuous-limit exclusion, the
-boundary-germ construction, and the countability and accumulation results. -/
+/-- Separation uses only the germ at zero. Accumulation propagates if present. -/
+private theorem separation_at_scale
+    (exclude : M143.no_scaled_continuous_limit_type ∨ MNoConstantLimit.no_constant_limit_type)
+    (boundary : MBoundaryGerm.boundaryGerm_type)
+    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
+    (hregime : MRegime.MRegime c μ) (hΓ : CPuzzleDef.PuzzleBoundary c Γ)
+    (hr : IsScale U r) (hcut : ∀ δ : PositiveRational,
+      (cutoffSingularSet c U r (δ.1 : ℝ)).Countable) :
+    Disjoint (regularLocus U r μ) (closedSingularSet c U r) ∧
+    (AccPt (0 : ℂ) (𝓟 (singularCandidateSet c U r)) →
+      ∀ z ∈ closedSingularSet c U r, AccPt z (𝓟 (closedSingularSet c U r))) := by
+  let S := singularCandidateSet c U r
+  let A := {z : ℂ | z ∉ regularLocus U r μ ∧ (AccPt (0 : ℂ) (𝓟 S) → AccPt z (𝓟 S))}
+  have hzero := zero_notMem_regularLocus exclude hregime hΓ hr
+  have hS : S ⊆ closure A := by
+    intro w hw
+    by_cases hw₀ : w = 0
+    · subst w
+      exact subset_closure (show (0 : ℂ) ∈ A from ⟨hzero, id⟩)
+    have hwunion : w ∈ ⋃ δ : PositiveRational, cutoffSingularSet c U r (δ.val : ℝ) :=
+      (mem_insert_iff.mp hw).resolve_left hw₀
+    obtain ⟨δ, hwδ⟩ := mem_iUnion.mp hwunion
+    apply Metric.mem_closure_iff.mpr
+    intro ε hε
+    obtain ⟨R, hR, hRε, hR₀, hdisj⟩ := exists_small_disk_avoiding_sphere
+      (hcut δ) hw₀ hε
+    obtain ⟨j, p, hp, _, _, _, s, _, _, _, ρ, L, C, hρ, _, _, _, H, hH, hHp, hconv, hmap⟩ :=
+      boundary c μ Γ 0 U r δ w R hregime hΓ hr hR hR₀
+        ⟨w, mem_ball_self hR, hwδ⟩ hdisj
+    have hpreg : p ∉ regularLocus U r μ := by
+      rw [← hHp]
+      exact fun hp' => hzero ((regularity_at_univalent_limit_center
+        hregime hr hρ hH hconv).mpr hp')
+    exact ⟨p, ⟨hpreg, fun ha => hHp ▸ accPt_image_of_univalent hρ hH hmap ha⟩,
+      (mem_ball'.mp hp.1).trans hRε⟩
+  have hB : closedSingularSet c U r ⊆ closure A := closure_minimal hS isClosed_closure
+  have hreg : IsOpen (regularLocus U r μ) := isOpen_regularLocus U r μ
+  have hcomp : closure A ⊆ (regularLocus U r μ)ᶜ :=
+    closure_minimal (fun _ hz => hz.1) hreg.isClosed_compl
+  refine ⟨Set.disjoint_left.mpr (fun z hz hzB => hcomp (hB hzB) hz), ?_⟩
+  intro hacc z hz
+  apply accPt_iff_nhds.mpr
+  intro W hW
+  obtain ⟨p, hpW, hpA⟩ := mem_closure_iff_nhds.mp (hB hz) W hW
+  by_cases hpz : p = z
+  · subst p
+    obtain ⟨q, hq, hne⟩ := accPt_iff_nhds.mp (hpA.2 hacc) W hW
+    exact ⟨q, ⟨hq.1, subset_closure hq.2⟩, hne⟩
+  · exact ⟨p, ⟨hpW, mem_closure_iff_clusterPt.mpr (hpA.2 hacc).clusterPt⟩, hpz⟩
+
 private theorem regular_boundary_of_cutoffs
     (exclude : M143.no_scaled_continuous_limit_type ∨ MNoConstantLimit.no_constant_limit_type)
     (boundary : MBoundaryGerm.boundaryGerm_type)
@@ -135,46 +183,10 @@ private theorem regular_boundary_of_cutoffs
         (cutoffSingularSet c U r (δ.1 : ℝ)).Countable) :
     Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type := by
   intro c μ Γ U r hregime hΓ hr
-  let S := singularCandidateSet c U r
-  let A := {z : ℂ | z ∉ regularLocus U r μ ∧ AccPt z (𝓟 S)}
-  have hzero := zero_notMem_regularLocus exclude hregime hΓ hr
   obtain ⟨_, hunbounded, hacc⟩ := accumulation c μ U r hregime hr
-  have hS : S ⊆ closure A := by
-    intro w hw
-    by_cases hw₀ : w = 0
-    · subst w
-      exact subset_closure (show (0 : ℂ) ∈ A from ⟨hzero, hacc⟩)
-    have hwunion : w ∈ ⋃ δ : PositiveRational, cutoffSingularSet c U r (δ.val : ℝ) :=
-      (mem_insert_iff.mp hw).resolve_left hw₀
-    obtain ⟨δ, hwδ⟩ := mem_iUnion.mp hwunion
-    apply Metric.mem_closure_iff.mpr
-    intro ε hε
-    obtain ⟨R, hR, hRε, hR₀, hdisj⟩ := exists_small_disk_avoiding_sphere
-      (hcut c μ Γ U r hregime hΓ hr δ) hw₀ hε
-    obtain ⟨j, p, hp, _, _, _, s, _, _, _, ρ, L, C, hρ, _, _, _, H, hH, hHp, hconv, hmap⟩ :=
-      boundary c μ Γ 0 U r δ w R hregime hΓ hr hR hR₀
-        ⟨w, mem_ball_self hR, hwδ⟩ hdisj
-    have hpreg : p ∉ regularLocus U r μ := by
-      rw [← hHp]
-      exact fun hp' => hzero ((regularity_at_univalent_limit_center
-        hregime hr hρ hH hconv).mpr hp')
-    have hpacc : AccPt p (𝓟 S) := hHp ▸ accPt_image_of_univalent hρ hH hmap hacc
-    exact ⟨p, ⟨hpreg, hpacc⟩, (mem_ball'.mp hp.1).trans hRε⟩
-  have hB : closedSingularSet c U r ⊆ closure A := closure_minimal hS isClosed_closure
-  have hreg : IsOpen (regularLocus U r μ) := isOpen_regularLocus U r μ
-  have hcomp : closure A ⊆ (regularLocus U r μ)ᶜ :=
-    closure_minimal (fun _ hz => hz.1) hreg.isClosed_compl
-  refine ⟨Set.disjoint_left.mpr (fun z hz hzB => hcomp (hB hzB) hz),
-    fun hb => hunbounded (hb.subset subset_closure), ?_⟩
-  intro z hz
-  apply accPt_iff_nhds.mpr
-  intro W hW
-  obtain ⟨p, hpW, hpA⟩ := mem_closure_iff_nhds.mp (hB hz) W hW
-  by_cases hpz : p = z
-  · subst p
-    obtain ⟨q, hq, hne⟩ := accPt_iff_nhds.mp hpA.2 W hW
-    exact ⟨q, ⟨hq.1, subset_closure hq.2⟩, hne⟩
-  · exact ⟨p, ⟨hpW, mem_closure_iff_clusterPt.mpr hpA.2.clusterPt⟩, hpz⟩
+  obtain ⟨hdis, hprop⟩ := separation_at_scale exclude boundary hregime hΓ hr
+    (hcut c μ Γ U r hregime hΓ hr)
+  exact ⟨hdis, fun hb => hunbounded (hb.subset subset_closure), hprop hacc⟩
 
 theorem regularLocus_disjoint_closedSingularSet_conditional
     (exclude : M143.no_scaled_continuous_limit_type)

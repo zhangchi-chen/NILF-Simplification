@@ -85,20 +85,17 @@ private theorem secondWidth_affineLift {c : ℂ} {Γ : Set ℂ} {x : ℂ} {q m :
 
 open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 open private effective_width_limit from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
-open private EffectiveWidthRows width_rows_at_entry from
-  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
-open private width_rows_of_infimum from
-  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
+open private lower_at_marked_lag from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
 
 private theorem secondWidth_of_rows
     (hB : L231.entrySupport_subset_closedSingularSet_type ∨ LOutsideWidth.outsideWidth_type)
-    (rows : EffectiveWidthRows)
+    (input : LInfimum.markedWidthInfimum_type ∨ LCutoffWidth.cutoffWidth_spec)
     (hLift : LLiftImage.liftImage_regular_type) :
     Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type := by
   intro c Γ E μ U V r α ν hreg hΓ hr hE hα hν m w x hx T
     l L Q e hT he q x' d hx' hd a hnear hlow
   let W p := relativeWidth c Γ (x' p) (q p) m (q p)
-  obtain ⟨lower, upper⟩ := rows hreg hΓ hr hE hα hν m hx
+  have lower := lower_at_marked_lag input hreg hΓ hr hE hα hν m hx
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
   have hw0 : w ≠ 0 := norm_pos_iff.mp
     (hαpos.trans_eq ((entrySupportCircle hΓ.1 hE hr hα hν).2.2.2 hx.1).symm)
@@ -112,12 +109,14 @@ private theorem secondWidth_of_rows
       outside c μ Γ U r x Q m w hreg hΓ hr hLeb (Or.inr hunif)
         (horbit.mono fun _ h => h.1) hw0 hx.2.2
         ⟨α, hαpos, horbit.mono fun _ h => h.2.2⟩ hout
-    obtain ⟨i, hi, hu⟩ := upper (ε / 2) (half_pos hε)
+    let : NeBot (freeFilter V) := V.1.neBot
+    obtain ⟨k, hsmall⟩ := (eventually_curry_iff.mp
+      (he.eventually_lt_const (half_pos hε))).exists
     obtain ⟨v, hv, ht⟩ := effective_width_limit (U := U) (c := c) (Γ := Γ)
-      (x := x) (q := Q) (m := m) (i := i) hε
-      (hb i hi (hu.mono fun _ h => ⟨h.1, h.2.1⟩)).2
+      (x := x) (q := Q) (m := m) (i := fun n => T (k, n)) hε
+      (hb _ (hT k).1 (hT k).2).2
     have hv' : v ≤ ((ε / 2 : ℝ) : EReal) := le_of_tendsto ht
-      (hu.mono fun _ h => EReal.coe_le_coe_iff.mpr h.2.2.le)
+      (hsmall.mono fun _ h => EReal.coe_le_coe_iff.mpr h.le)
     exact (half_lt_self hε).not_ge (EReal.coe_le_coe_iff.mp (hv.trans hv'))
   have ha : Tendsto a L (𝓝 w) := by
     have h := hnear.trans_tendsto he
@@ -235,13 +234,12 @@ theorem secondHistoryWidth_conditional
     (hWidths : L232.positiveWidthsZeroInfimum_type)
     (hLift : LLiftImage.liftImage_regular_type) :
     Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type := by
-  refine secondWidth_of_rows (.inl hSupport) (width_rows_of_infimum ?_) hLift
+  refine secondWidth_of_rows (.inl hSupport) (.inl ?_) hLift
   intro c Γ E μ U r α ν reg boundary scale source radius law m w x mark
   obtain ⟨hz, hp, hi, hlast⟩ := hWidths reg boundary scale source radius law m mark
   exact ⟨hz, hp, hi, fun i he => (hlast i he).1⟩
 
 theorem _root_.«YeChenExp».«secondHistoryWidth» : _root_.«Specs».«YeChenExp».«LSecondWidth».«secondHistoryWidth_type» :=
-  secondWidth_of_rows (.inr outsideWidth)
-    (width_rows_at_entry source_matching_pair) liftImage_regular
+  secondWidth_of_rows (.inr outsideWidth) (.inr cutoffWidth) liftImage_regular
 
 end YeChenExp

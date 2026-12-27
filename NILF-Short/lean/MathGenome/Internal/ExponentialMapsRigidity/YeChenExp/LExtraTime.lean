@@ -12,74 +12,29 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 
-private theorem tendsto_of_near_compact (U : FreeUltrafilter) {W : Set ℂ}
-    (hWne : W.Nonempty) (hWcompact : IsCompact W) (z : ℕ → ℂ) (err : ℕ → ℝ)
-    (herr : Tendsto err (freeFilter U) (𝓝 0))
-    (hNear : ∀ᶠ n in freeFilter U, Metric.infDist (z n) W ≤ err n) :
-    ∃ w ∈ W, Tendsto z (freeFilter U) (𝓝 w) := by
-  -- Compare the entries to their nearest points in the compact support.
-  choose y hy hyDist using fun n => hWcompact.exists_infDist_eq_dist hWne (z n)
-  obtain ⟨w, hw, hwlim⟩ := hWcompact.ultrafilter_le_nhds' (U.1.map y)
-    (by exact Ultrafilter.mem_map.mpr (Eventually.of_forall hy))
-  have hyLim : Tendsto y (freeFilter U) (𝓝 w) := hwlim
-  have hDist : Tendsto (fun n => dist (z n) (y n)) (freeFilter U) (𝓝 0) := by
-    refine squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) ?_ herr
-    filter_upwards [hNear] with n hn
-    rwa [← hyDist n]
-  exact ⟨w, hw, (tendsto_iff_of_dist hDist).mpr hyLim⟩
+open private choose_small_errors from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntrySupport
 
-private theorem diagonal_membership (U : FreeUltrafilter) (A : ℕ → Set ℕ)
-    (hA : ∀ j, 0 < j → A j ∈ freeFilter U) :
-    ∃ d : ℕ → ℕ, Tendsto d (freeFilter U) atTop ∧ ∀ᶠ n in freeFilter U, n ∈ A (d n) := by
-  have hd := tendsto_diagonalIndex U A hA
-  refine ⟨diagonalIndex A, hd, ?_⟩
-  exact ((tendsto_atTop.mp hd) 1).mono fun n hn =>
-    (diagonalIndex_greatest A n).1.2 (diagonalIndex A n) hn le_rfl
-
-/-- Arbitrarily close violations admit a marked history with a limit in the support. -/
-private theorem convergentViolatingEntries (U : FreeUltrafilter) {E W : Set ℂ}
-    (a : ℕ → ℂ → ℂ) (Bad : ℕ → ℂ → Prop)
-    (hWne : W.Nonempty) (hWcompact : IsCompact W)
-    (hBad : ∀ δ : ℝ, 0 < δ →
-      ∀ᶠ n in freeFilter U, ∃ x ∈ E, Metric.infDist (a n x) W < δ ∧ Bad n x) :
-    ∃ w ∈ W, ∃ x : ℕ → ℂ, (∀ n, x n ∈ E) ∧
-      Tendsto (fun n => a n (x n)) (freeFilter U) (𝓝 w) ∧
-      ∀ᶠ n in freeFilter U, Bad n (x n) := by
+private theorem window_of_marked_minimum
+    {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : Limits.FreeUltrafilter}
+    {r : ℕ → ℝ} {α : ℝ} {ν : MeasureTheory.ProbabilityMeasure ℂ}
+    (hc : c ≠ 0) (hr : Scales.IsScale U r) (hE : LEntries.FirstEntrySource c Γ μ E)
+    (hα : LEntries.IsEntryRadius c U r α) (hν : LEntries.IsEntryDistributionLimit c U r α E ν)
+    (i : ℕ → ℕ) (ε : ℝ) (hε : 0 < ε)
+    (hmin : ∀ {w : ℂ} {x : ℕ → ℂ},
+      LMarkedBranches.IsMarkedEntrySequence c U r α E ν w x →
+        α ≤ (freeFilter U).liminf (fun n =>
+          L232.forwardMinimum c r n (i n) (rescaledFirstEntry c r α n (x n)))) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, ∀ x ∈ E,
+      Metric.infDist (rescaledFirstEntry c r α n x) (entrySupport ν) < δ →
+      ∀ k ≤ orbitFirstEntryTime c r α n x + i n, α - ε ≤ ‖(Exp.f c)^[k] x‖ / r n := by
   classical
-  let : NeBot (freeFilter U) := inferInstanceAs (NeBot U.1.toFilter)
-  -- Use the largest available diagonal test, with one source in E as a fallback.
-  let δ (j : ℕ) : ℝ := 1 / ((j : ℝ) + 1)
-  have hδ (j : ℕ) : 0 < δ j := Nat.one_div_pos_of_nat
-  let A : ℕ → Set ℕ := fun j => {n | ∃ x ∈ E, Metric.infDist (a n x) W < δ j ∧ Bad n x}
-  obtain ⟨d, hd, hAvailable⟩ := diagonal_membership U A (fun j _ => hBad (δ j) (hδ j))
-  obtain ⟨_, x₀, hx₀, _, _⟩ := (hBad (δ 1) (hδ 1)).exists
-  have hChoose (n : ℕ) : ∃ x ∈ E, n ∈ A (d n) →
-      Metric.infDist (a n x) W < δ (d n) ∧ Bad n x := by
-    by_cases hn : n ∈ A (d n)
-    · obtain ⟨x, hx, hClose, hViolates⟩ := hn
-      exact ⟨x, hx, fun _ => ⟨hClose, hViolates⟩⟩
-    · exact ⟨x₀, hx₀, fun h => (hn h).elim⟩
-  choose x hx hxGood using hChoose
-  have hxBad := hAvailable.mono hxGood
-  have hδlim : Tendsto (fun n => δ (d n)) (freeFilter U) (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat.comp hd
-  obtain ⟨w, hw, haLim⟩ :=
-    tendsto_of_near_compact U hWne hWcompact (fun n => a n (x n)) (fun n => δ (d n)) hδlim
-      (hxBad.mono fun _ hn => hn.1.le)
-  exact ⟨w, hw, x, hx, haLim, hxBad.mono fun _ hn => hn.2⟩
-
-theorem firstEntryExtraTime_conditional
-    (widths : L232.positiveWidthsZeroInfimum_type) :
-    LExtraTime.firstEntryExtraTime_type := by
-  classical
-  intro c Γ E μ U r α ν hRegime hPuzzle hr hE hα hν i hi ε hε
   let : NeBot (freeFilter U) := inferInstanceAs (NeBot U.1.toFilter)
   let W := entrySupport ν
   let a := rescaledFirstEntry c r α
   let Q := orbitFirstEntryTime c r α
   let Bad (n : ℕ) (x : ℂ) :=
     ∃ k ≤ Q n x + i n, ‖(Exp.f c)^[k] x‖ / r n < α - ε
-  have hc : c ≠ 0 := hRegime.1.1
+
   obtain ⟨hWne, hWcompact, _, _⟩ := entrySupportCircle hc hE hr hα hν
   by_contra hUniform
   have hBad (δ : ℝ) (hδ : 0 < δ) :
@@ -91,11 +46,18 @@ theorem firstEntryExtraTime_conditional
     filter_upwards [hn] with n hn
     push Not at hn
     exact hn
-  obtain ⟨w, hw, x, hx, haLim, hxBad⟩ :=
-    convergentViolatingEntries U a Bad hWne hWcompact hBad
+  obtain ⟨x, hx, hdist, hxBad⟩ := choose_small_errors (fun n z => Metric.infDist (a n z) W)
+    Bad (fun _ _ => Metric.infDist_nonneg) hBad
+  choose y hy hd using fun n => hWcompact.exists_infDist_eq_dist hWne (a n (x n))
+  obtain ⟨w, hw, hyw⟩ := hWcompact.ultrafilter_le_nhds' (U.1.map y)
+    (by exact Ultrafilter.mem_map.mpr (Eventually.of_forall hy))
+  have hd0 : Tendsto (fun n => dist (a n (x n)) (y n)) (freeFilter U) (𝓝 0) :=
+    hdist.congr' (Eventually.of_forall hd)
+  have haLim : Tendsto (fun n => a n (x n)) (freeFilter U) (𝓝 w) :=
+    (tendsto_iff_of_dist hd0).mpr (show Tendsto y (freeFilter U) (𝓝 w) from hyw)
   have hMarked : LMarkedBranches.IsMarkedEntrySequence c U r α E ν w x :=
     ⟨hw, hx, haLim⟩
-  have hForward := ((widths hRegime hPuzzle hr hE hα hν 0 hMarked).2.2.2 i hi).2.2.1
+  have hForward := hmin hMarked
   have hForwardBounded : (freeFilter U).IsBoundedUnder (· ≥ ·)
       (fun n => L232.forwardMinimum c r n (i n) (a n (x n))) :=
     isBoundedUnder_of_eventually_ge (a := 0) <| Eventually.of_forall fun n =>
@@ -128,6 +90,13 @@ theorem firstEntryExtraTime_conditional
       exact hBadk.not_ge ((hForwardN.trans_le hMin).le.trans (le_of_eq hNormEq))
   obtain ⟨_, hn, hNotBad⟩ := (hxBad.and hAll).exists
   exact hNotBad hn
+
+theorem firstEntryExtraTime_conditional
+    (widths : L232.positiveWidthsZeroInfimum_type) :
+    LExtraTime.firstEntryExtraTime_type := by
+  intro c Γ E μ U r α ν hRegime hPuzzle hr hE hα hν i hi ε hε
+  exact window_of_marked_minimum hRegime.1.1 hr hE hα hν i ε hε
+    (fun {w x} hm => ((widths hRegime hPuzzle hr hE hα hν 0 hm).2.2.2 i hi).2.2.1)
 
 end YeChenExp
 

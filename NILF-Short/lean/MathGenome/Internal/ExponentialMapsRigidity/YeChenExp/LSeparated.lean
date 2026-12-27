@@ -22,8 +22,7 @@ open private freeFilter_neBot from MathGenome.Internal.ExponentialMapsRigidity.Y
 open private ball_domain from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Koebe
 open private tendsto_at_moving_point from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.KoebeLimit
 
-open private univalent_of_affine_limit rescaled_differentiable prefix_univalent
-  univalent_mono rescaledIterate_apply_lag rescaled_nonzero from
+open private return_prefix_at_mark univalent_mono rescaledIterate_apply_lag rescaled_nonzero from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L232
 open private effectiveTime_of_eventually_le from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
@@ -61,25 +60,9 @@ private theorem no_effective_coincidence
     · obtain ⟨hbefore, ⟨R, hR, hu⟩, _⟩ :=
         (widths regime puzzle scale source radius law m mark).2.2.2 j jeff
       exact ⟨R, hR, (hbefore.and hu).mono fun n hn => ⟨hn.1.le, hn.2 (j n) le_rfl⟩⟩
-    obtain ⟨η, hanti, hη, hlim⟩ := exists_seq_strictAnti_tendsto (0 : ℝ)
-    obtain ⟨_, D, _, d, hd, hrow, _, _, hf, hpass⟩ :=
-      returns regime puzzle scale source radius law m mark U η hη hanti.antitone hlim
-    have hu := univalent_of_affine_limit (l := l.curry l) (a := fun p => a p.2)
-      (η := fun p => η p.1) hd (fun p => hη p.1)
-      (fun p => rescaled_differentiable c r (D p.1) p.2) hf
-    obtain ⟨h, hh⟩ := (Filter.eventually_curry_iff.mp (hu.and (hpass j jeff))).exists
-    let R := (d / 2 * η h) / 2
-    have hR : 0 < R := half_pos (mul_pos (half_pos hd) (hη h))
-    refine ⟨R, hR, ?_⟩
-    filter_upwards [hh, (hrow h).2.2, Metric.tendsto_nhds.mp ha R hR] with n hn hr han
-    have hjD : j n ≤ D h n := hn.2.le
-    have hsub : disk w R ⊆ disk (a n) (d / 2 * η h) := by
-      apply ball_subset_ball'
-      rw [dist_comm]
-      dsimp only [R] at han ⊢
-      linarith
-    exact ⟨hjD.trans (hr.2.1.trans hr.2.2.1), univalent_mono
-      (prefix_univalent (r := r) (n := n) (scale.1 n) hjD hn.1) hsub⟩
+    obtain ⟨hbefore, ⟨R, hR, hu⟩, _⟩ :=
+      return_prefix_at_mark returns regime puzzle scale source radius law m mark j jeff
+    exact ⟨R, hR, (hbefore.and hu).mono fun n hn => ⟨hn.1.le, hn.2 (j n) le_rfl⟩⟩
   obtain ⟨R, hR, hwin⟩ := hwindow
   have hFu := hwin.mono fun _ hn => hn.2
   have hFa : Tendsto (fun n => F n (b n)) l (𝓝 w) := by

@@ -303,13 +303,60 @@ open LimitSpec (freeFilter)
 open RtTranslationsSpec (TwoTranslationLimits)
 open DiskSpec (disk PlaneSphereUnivalentOn)
 
-/-- The angle estimate of Lemma 11.3, conditional on Proposition 9.1. -/
-theorem oppositeStepDirection_conditional :
-    LatIndependentSpec.limitingTranslationsDependent_type →
-      OpDirectionSpec.oppositeStepDirection_type := by
-  intro hind deg hd f μ F r P c p q U V d t e ν
+open DiskSpec (S)
+open RatdefsSpec (Rat ratIterate)
+open LimitSpec (FreeUltrafilter ScaleIsBigO)
+open CoefficientSpec (SphereCoefficient CoefficientTendstoLocallyL1 planeSphereBeltramiPull)
+open FieldsSpec (NormalizedJuliaField)
+
+private theorem angle_from_local_returns
+    (source : OpDirectionSpec.oppositeStepDirection_type ∨
+      LatIndependentSpec.limitingTranslationsDependent_type) :
+  ∀ {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg} {μ : SphereCoefficient univ}
+    (F : FreeUltrafilter) (r : ℝ) (P : ℕ → ℂ → S) (center : ℕ → ℂ)
+    (p q : ℕ → ℕ) (U V : ℕ → ℂ → ℂ) (d : ℕ → ℂ) (t e : ℕ → ℝ) (ν : ℂ),
+    let l := freeFilter F
+    let L := fun n => max ‖d n‖ |t n|
+    let Y := fun n z => P n (center n + (L n : ℂ) * z)
+    NormalizedJuliaField hd f μ → 0 < r →
+    (∀ n, PlaneSphereUnivalentOn (disk (center n) r) (P n) ∧
+      0 < p n ∧ 0 < q n ∧ d n ≠ 0 ∧ t n ≠ 0 ∧ 0 < e n ∧ t n * (d n).re ≤ 0) →
+    Tendsto e l (𝓝 0) → Tendsto L l (𝓝 0) →
+    (∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ n in l, ∀ z ∈ disk (center n) (r / 2),
+      ratIterate f (p n) (P n z) = P n (U n z) ∧
+      ratIterate f (q n) (P n z) = P n (V n z) ∧
+      ‖U n z - (z + d n)‖ ≤ C * e n * ‖d n‖ ∧
+      ‖V n z - (z + (t n : ℂ))‖ ≤ C * e n * |t n|) →
+    ν ≠ 0 →
+    CoefficientTendstoLocallyL1 l (fun n => disk 0 (r / L n))
+      (fun n => planeSphereBeltramiPull (Y n) μ) univ (fun _ => ν) →
+    ScaleIsBigO l (fun n => |(d n).im| / ‖d n‖) e := by
+  intro deg hd f μ F r P c p q U V d t e ν
   dsimp only
   intro hfield hr hdata he hLzero hsteps hν hcoeff
+  rcases source with dir | hind
+  · refine dir F r P c p q U V d t e ν hfield hr hdata he hLzero ?_ hν hcoeff
+    obtain ⟨C, hC, hsteps⟩ := hsteps
+    refine ⟨C, hC, ?_⟩
+    have he' : ∀ᶠ n in freeFilter F, C * e n < 1 :=
+      (he.const_mul C).eventually_lt_const (by simp)
+    filter_upwards [hsteps, he', hLzero.eventually_lt_const
+      (show 0 < r / 4 by positivity)] with n hn hCe hL z hz
+    obtain ⟨hu, hv, hdu, hdv⟩ := hn z hz
+    have keep (w u : ℂ) (hb : ‖u‖ ≤ max ‖d n‖ |t n|)
+        (hw : ‖w - (z + u)‖ ≤ C * e n * ‖u‖) : w ∈ disk (c n) r := by
+      have hb' := hw.trans (mul_le_of_le_one_left (norm_nonneg u) hCe.le)
+      have h₁ := dist_triangle w (z + u) (c n)
+      have h₂ := dist_triangle (z + u) z (c n)
+      rw [dist_eq_norm w (z + u)] at h₁
+      rw [dist_eq_norm (z + u) z, add_sub_cancel_left] at h₂
+      change dist z (c n) < r / 2 at hz
+      change dist w (c n) < r
+      linarith only [h₁, h₂, hb, hb', hL, hz]
+    refine ⟨keep (U n z) (d n) (le_max_left ..) hdu,
+      keep (V n z) (t n : ℂ) ?_ ?_, hu, hv, hdu, hdv⟩
+    · simpa only [Complex.norm_real, Real.norm_eq_abs] using le_max_right ‖d n‖ |t n|
+    · simpa only [Complex.norm_real, Real.norm_eq_abs] using hdv
   by_contra hfail
   let l := freeFilter F
   let : l.NeBot := F.val.neBot
@@ -421,10 +468,10 @@ theorem oppositeStepDirection_conditional :
       linarith [(hL n).le]
     have hU : ∀ z ∈ disk (c n) (r / 2),
         (f.val^[p n]) (P n z) = P n (U n z) ∧ ‖U n z - (z + d n)‖ ≤ C * e n * ‖d n‖ :=
-      fun z hz => ⟨(hn z hz).2.2.1, (hn z hz).2.2.2.2.1⟩
+      fun z hz => ⟨(hn z hz).1, (hn z hz).2.2.1⟩
     have hV : ∀ z ∈ disk (c n) (r / 2),
         (f.val^[q n]) (P n z) = P n (V n z) ∧ ‖V n z - (z + (t n : ℂ))‖ ≤ C * e n * |t n| :=
-      fun z hz => ⟨(hn z hz).2.2.2.1, (hn z hz).2.2.2.2.2⟩
+      fun z hz => ⟨(hn z hz).2.1, (hn z hz).2.2.2⟩
     have hce : 0 ≤ C * e n := mul_nonneg hC (hep n).le
     refine ⟨(affine_disk (hL n)).1 hxbase, ?_⟩
     intro u hu
@@ -456,6 +503,18 @@ theorem oppositeStepDirection_conditional :
     · intro K hK
       exact (hlocal K hK).mono fun n hn z hz => ⟨(hn z hz).1, (hn z hz).2 (k n) le_rfl⟩
   exact hind F htwo (prefix_independent hAlow hBlow)
+
+/-- The angle estimate of Lemma 11.3, conditional on Proposition 9.1. -/
+theorem oppositeStepDirection_conditional :
+    LatIndependentSpec.limitingTranslationsDependent_type →
+      OpDirectionSpec.oppositeStepDirection_type := by
+  intro hind deg hd f μ F r P c p q U V d t e ν
+  dsimp only
+  intro hfield hr hdata he hLzero hsteps hν hcoeff
+  refine angle_from_local_returns (.inr hind) F r P c p q U V d t e ν
+    hfield hr hdata he hLzero ?_ hν hcoeff
+  obtain ⟨C, hC, hsteps⟩ := hsteps
+  exact ⟨C, hC, hsteps.mono fun _ hn z hz => (hn z hz).2.2⟩
 
 end YeChenII
 

@@ -373,8 +373,11 @@ open CoefficientSpec (SphereCoefficient CoefficientTendstoLocallyL1 planeSphereB
 open LimitSpec (FreeUltrafilter freeFilter ScaleIsBigO)
 open FieldsSpec (NormalizedJuliaField)
 
+open private angle_from_local_returns from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.OpDirection
+
 private theorem direction_eventually {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg}
-    {μ : SphereCoefficient univ} (direction : OpDirectionSpec.oppositeStepDirection_type)
+    {μ : SphereCoefficient univ} (direction : OpDirectionSpec.oppositeStepDirection_type ∨
+      LatIndependentSpec.limitingTranslationsDependent_type)
     (F : FreeUltrafilter) [NeBot (freeFilter F)] {r : ℝ} {P : ℕ → ℂ → S} {center : ℕ → ℂ}
     {p q : ℕ → ℕ} {U V : ℕ → ℂ → ℂ} {d : ℕ → ℂ} {t e : ℕ → ℝ} {ν : ℂ}
     (hf : NormalizedJuliaField hd f μ) (hr : 0 < r)
@@ -383,14 +386,12 @@ private theorem direction_eventually {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg}
     (he : Tendsto e (freeFilter F) (𝓝 0))
     (hL : Tendsto (fun n => max ‖d n‖ |t n|) (freeFilter F) (𝓝 0))
     (herr : ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ n in freeFilter F, ∀ z ∈ disk (center n) (r / 2),
-      U n z ∈ disk (center n) r ∧ V n z ∈ disk (center n) r ∧
       RatdefsSpec.ratIterate f (p n) (P n z) = P n (U n z) ∧
       RatdefsSpec.ratIterate f (q n) (P n z) = P n (V n z) ∧
       ‖U n z - (z + d n)‖ ≤ C * e n * ‖d n‖ ∧
       ‖V n z - (z + (t n : ℂ))‖ ≤ C * e n * |t n|)
     (hν : ν ≠ 0)
-    (hconv : CoefficientTendstoLocallyL1 (freeFilter F)
-      (fun n => disk 0 (r / max ‖d n‖ |t n|))
+    {Ω : ℕ → Set ℂ} (hconv : CoefficientTendstoLocallyL1 (freeFilter F) Ω
       (fun n => planeSphereBeltramiPull
         (fun z => P n (center n + (max ‖d n‖ |t n| : ℝ) * z)) μ) univ (fun _ => ν)) :
     ScaleIsBigO (freeFilter F) (fun n => |(d n).im| / ‖d n‖) e := by
@@ -405,19 +406,26 @@ private theorem direction_eventually {deg : ℕ} {hd : 2 ≤ deg} {f : Rat deg}
   have equal {X : Type} (g : ℕ → X) : g ∘ idx =ᶠ[freeFilter F] g :=
     hidx.mono fun n hn => congrArg g hn
   obtain ⟨C, hC, herr⟩ := herr
-  have hf' := direction F r (P ∘ idx) (center ∘ idx) (p ∘ idx) (q ∘ idx)
+  have hf' := angle_from_local_returns direction F r (P ∘ idx) (center ∘ idx) (p ∘ idx) (q ∘ idx)
     (U ∘ idx) (V ∘ idx) (d ∘ idx) (t ∘ idx) (e ∘ idx) ν hf hr hi
     (he.congr' (equal e).symm) (hL.congr' (equal _).symm)
-  have hf'' := hf' ⟨C, hC, by filter_upwards [herr, hidx] with n hn hi; simpa [hi] using hn⟩ hν
+  have hf'' := hf' ⟨C, hC, by filter_upwards [herr, hidx] with n hn hi; simpa [hi] using! hn⟩ hν
   have hc : CoefficientTendstoLocallyL1 (freeFilter F)
       ((fun n => disk 0 (r / max ‖d n‖ |t n|)) ∘ idx)
       ((fun n => planeSphereBeltramiPull
         (fun z => P n (center n + (max ‖d n‖ |t n| : ℝ) * z)) μ) ∘ idx)
       univ (fun _ => ν) := by
     constructor
-    · intro K hK hKu
-      filter_upwards [hconv.1 K hK hKu, hidx] with n hn hi
-      simpa [hi] using hn
+    · intro K hK _
+      obtain ⟨M, hM, hKM⟩ := hK.isBounded.subset_ball_lt 0 (0 : ℂ)
+      filter_upwards [hgood, hidx, hL.eventually_lt_const
+        (show 0 < r / M by positivity)] with n hn hi hs z hz
+      have hp : 0 < max ‖d n‖ |t n| :=
+        (norm_pos_iff.mpr hn.2.2.2.1).trans_le (le_max_left ..)
+      simp only [Function.comp_apply, hi]
+      change dist z 0 < r / max ‖d n‖ |t n|
+      exact (show dist z 0 < M from hKM hz).trans ((lt_div_iff₀ hp).2
+        (by simpa [mul_comm] using (lt_div_iff₀ hM).1 hs))
     · intro K hK hKu
       obtain ⟨hint, hevent, htend⟩ := hconv.2 K hK hKu
       refine ⟨hint, ?_, htend.congr' (equal _).symm⟩
@@ -489,9 +497,9 @@ open BalanceProof
 open CoefficientSpec (CoefficientTendstoLocallyL1 planeSphereBeltramiPull)
 open LimitSpec (freeFilter)
 
-/-- Balancing of the opposite powers conditional on the direction estimate. -/
-theorem balanceOppositeSteps_conditional
-    (direction : OpDirectionSpec.oppositeStepDirection_type) :
+private theorem balance_from_local_returns
+    (direction : OpDirectionSpec.oppositeStepDirection_type ∨
+      LatIndependentSpec.limitingTranslationsDependent_type) :
     RtBalanceSpec.balanceOppositeSteps_type := by
   classical
   intro deg hd f μ F ν I A hI hA
@@ -587,22 +595,11 @@ theorem balanceOppositeSteps_conditional
       exact ⟨hl.1, by norm_num, hc.2.1.trans (rectangle_subset (by
         linarith [Real.sqrt_nonneg (a n), hp.2])), hc.2.2⟩)
     hL (by simpa using hL.div_const (1 / 4))
-  have hconv : CoefficientTendstoLocallyL1 l (fun n => disk 0 ((1 / 8) / L n))
-      (fun n => planeSphereBeltramiPull (fun z => P n (center n + (L n : ℂ) * z)) μ)
-      univ (fun _ => (ν : ℂ)) := by
-    refine ⟨?_, hzoom.2⟩
-    intro K hK _
-    obtain ⟨M, hM, hKM⟩ := hK.isBounded.subset_ball_lt 0 (0 : ℂ)
-    filter_upwards [hbounds, hL.eventually (gt_mem_nhds
-      (show (0 : ℝ) < (1 / 8) / M by positivity))] with n hn hln z hz
-    change dist z 0 < (1 / 8) / L n
-    have hmz : dist z 0 < M := hKM hz
-    exact hmz.trans ((lt_div_iff₀ hn.1).2 (by simpa [mul_comm] using (lt_div_iff₀ hM).1 hln))
   have hdir := direction_eventually (r := 1 / 8) (P := P) (center := center)
     (p := fun n => (A n).oppositeTime) (q := fun n => (A n).exactTime)
     (U := B) (V := T) (d := d) (t := t) (e := ε) (ν := (ν : ℂ)) direction F hI.2.1 (by norm_num)
   have hbig : LimitSpec.ScaleIsBigO l (fun n => |(d n).im| / ‖d n‖) ε := by
-    apply hdir _ hexp.1 hL _ (fun heq => by simpa [heq] using ν.property) hconv
+    apply hdir _ hexp.1 hL _ (fun heq => by simpa [heq] using ν.property) hzoom
     · filter_upwards [hsmall, hcenter, hbounds] with n hn hc hbn
       obtain ⟨hAn, hIn, -, -, -⟩ := hn
       have hT : ChartPowerOn f (A n).exactTime (D n) (P n) (V n) (T n) := by
@@ -617,9 +614,8 @@ theorem balanceOppositeSteps_conditional
         hAn.2.2.2.2.2.2.1, hAn.2.2.2.2.2.1, hbn.2.2.2.1, hbn.2.2.2.2.1,
         Real.exp_pos _, hbn.2.2.2.2.2⟩
     · refine ⟨8, by norm_num, ?_⟩
-      filter_upwards [hsmall, hBd, hcenter, hbounds, hb.eventually
-        (gt_mem_nhds (show (0 : ℝ) < 1 / 32 by norm_num))] with n hn hdn hc hbn hbs z hz
-      obtain ⟨hAn, -, ⟨han, hbpos⟩, -, hη⟩ := hn
+      filter_upwards [hsmall, hBd, hcenter, hbounds] with n hn hdn hc hbn z hz
+      obtain ⟨hAn, -, ⟨-, hbpos⟩, -, -⟩ := hn
       have hzR := hc.2.1 (show dist z (center n) < 1 / 4 from
         (show dist z (center n) < (1 / 8) / 2 from hz).trans (by norm_num))
       have ⟨hzW, hzlo, hzhi⟩ := into_vertical_trim hzR hbpos.le (by
@@ -628,25 +624,9 @@ theorem balanceOppositeSteps_conditional
       have hT : ChartPowerOn f (A n).exactTime (D n) (P n) (V n) (T n) := by
         obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hT, _⟩ := hAn
         exact hT
-      have hβ := hdn.2.2.1 z hzV
-      have hβ' : ‖B n z - z‖ ≤ 5 * b n / 4 := by
-        have he := norm_sub_le (B n z - z + (σ n * b n : ℝ)) ((σ n * b n : ℝ) : ℂ)
-        rw [add_sub_cancel_right, norm_signed hAn.2.2.2.2.1, abs_of_pos hbpos] at he
-        linarith [mul_le_mul_of_nonneg_right hη.le hbpos.le]
-      have ht' : ‖T n z - z‖ = a n := by
-        change ‖z + (σ n * a n : ℝ) - z‖ = a n
-        rw [add_sub_cancel_left, norm_signed hAn.2.2.2.2.1, abs_of_pos han]
-      have image_disk (w : ℂ) (hw : ‖w - z‖ ≤ 5 * b n / 4) :
-          w ∈ disk (center n) (1 / 8) := by
-        change dist w (center n) < 1 / 8
-        have hz' : dist z (center n) < (1 / 8) / 2 := hz
-        have hh := dist_triangle w z (center n)
-        rw [dist_eq_norm w z] at hh
-        linarith
       have hdec := hdn.2.2.2.2.2.2 z hzW hzlo hzhi
       have heq : B n z - (z + d n) = B n z - z - d n := by abel
-      exact ⟨image_disk _ hβ', image_disk _ (ht'.trans_le (by linarith [hAn.2.2.1])),
-        hdn.1.2.2 z hzV, hT.2.2 z hzV,
+      exact ⟨hdn.1.2.2 z hzV, hT.2.2 z hzV,
         by rw [heq]; exact hdec.trans (by nlinarith [hbn.2.2.1, Real.exp_pos (-(2 * Real.pi) / r n)]),
         by simp only [T, t, sub_self, norm_zero]; exact
           mul_nonneg (mul_nonneg (by norm_num) (Real.exp_pos _).le) (abs_nonneg _)⟩
@@ -688,7 +668,13 @@ theorem balanceOppositeSteps_conditional
     hdn.2.2.2.2.1, hdn.2.2.2.2.2.1, fun z hz => hdn.2.2.2.2.2.2 z hz.1 hz.2.1 hz.2.2,
     him, hN, hb₁, hbl, hbu, hpre, hlast⟩
 
-end YeChenII
+/-- Balancing of the opposite powers conditional on the direction estimate. -/
+theorem balanceOppositeSteps_conditional
+    (direction : OpDirectionSpec.oppositeStepDirection_type) :
+    RtBalanceSpec.balanceOppositeSteps_type :=
+  balance_from_local_returns (.inl direction)
 
 theorem _root_.«YeChenII».«balanceOppositeSteps» : _root_.«YeChenII».«RtBalanceSpec».«balanceOppositeSteps_type» :=
-  @_root_.«YeChenII».«balanceOppositeSteps_conditional» (@_root_.«YeChenII».«oppositeStepDirection»)
+  balance_from_local_returns (.inr limitingTranslationsDependent)
+
+end YeChenII

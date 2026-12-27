@@ -33,26 +33,8 @@ private theorem criticalCoordinates {d : ℕ} {f : Rat d} (hd : 2 ≤ d) :
   choose M hM using hex
   exact ⟨M, hM⟩
 
-private theorem movingClearance {d : ℕ} {f : Rat d} {u : FreeUltrafilter}
-    {h : HiRescaledSpec.RescaledHistory f u} {data : HiRadialDataSpec.RadialData h}
-    {C : HistoryCriticalPoint f → S → S} {M : S → S → S}
-    (hM : ∀ c : HistoryCriticalPoint f, M c.val = C c) {θ : ℝ}
-    (hc : ∃ ε : ℝ, 0 < ε ∧ ∀ t ∈ Ico (0 : ℝ) 1, ∀ Z : ℕ → ℂ,
-      Tendsto Z (freeFilter u) (𝓝 (data.sourcePoint θ t)) →
-      ∃ m : ℝ, ε ≤ m ∧
-        Tendsto (fun n => radialPrefixMinimum h C n (Z n)) (freeFilter u) (𝓝 m)) :
-    HasMovingRadialClearance data θ M := by
-  obtain ⟨ε, hε, hclear⟩ := hc
-  refine ⟨ε / 2, half_pos hε, fun t ht Z hZ => ?_⟩
-  obtain ⟨m, hm, hconv⟩ := hclear t ht Z hZ
-  filter_upwards [hconv.eventually (eventually_gt_nhds (by linarith : ε / 2 < m))] with n hn
-  intro l hl hN c
-  rw [hM c]
-  refine hn.le.trans (csInf_le ?_ (Or.inr ⟨l, c, hl, hN, rfl⟩))
-  refine ⟨0, ?_⟩
-  rintro r (hr | ⟨l', c', _, _, rfl⟩)
-  · exact zero_le_one.trans hr.ge
-  · exact le_min zero_le_one (norm_nonneg _)
+open private radial_profile_clearance moving_prefix_lower from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Histories.TrRadialClear
 
 private theorem dyadicSize_eq (g : ℂ → ℂ) (m : ℕ) (θ : ℝ) :
     dyadicDerivative g m θ = radialSize g θ m := by
@@ -175,7 +157,7 @@ theorem radialBoundaryTest_conditional
   obtain ⟨σ, hσ, hsep⟩ := hgap.2
   obtain ⟨A, hA, hrelation⟩ := rayPrefixRelation
   obtain ⟨ε₀, hε₀, hrelation⟩ := hrelation c hc
-  filter_upwards [radialClearance data Ccrit hcase hCcrit hgap, hGest, huest,
+  filter_upwards [radial_profile_clearance data Ccrit hcase hCcrit hgap, hGest, huest,
     radial_parametrization_bounded data.parametrization_univalent] with θ hclear hG hu hbounded
   intro hbad
   obtain ⟨⟨BG, _, hBG⟩, hGtail⟩ := hG
@@ -187,8 +169,16 @@ theorem radialBoundaryTest_conditional
     intro b
     obtain ⟨m, hm, htail⟩ := hGtail b
     exact ⟨m, hm, targetTail data htail⟩
+  obtain ⟨e, he, he1, hlimits⟩ := hclear
+  have hmove : HasMovingRadialClearance data θ M := by
+    refine ⟨e / 2, half_pos he, ?_⟩
+    intro t ht Z hZ
+    filter_upwards [moving_prefix_lower data Ccrit hcase hCcrit he he1 hlimits t ht Z hZ]
+      with n hn l hl hN c
+    rw [hM c]
+    exact hn l hl hN c
   obtain ⟨κ, K, hκ, hK, hbands⟩ :=
-    returningBands data α θ hcase hα hbad M hMcrit (movingClearance hM hclear)
+    returningBands data α θ hcase hα hbad M hMcrit hmove
       C c hC hc (dyadicSize_decay hBG) hgood
   have hKpos : 0 < K := by
     by_contra! hn

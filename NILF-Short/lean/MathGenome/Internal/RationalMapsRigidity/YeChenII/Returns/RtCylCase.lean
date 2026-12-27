@@ -3,6 +3,7 @@ import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.CylPrimit
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.LatNearest
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtLargest
 import Mathlib.Analysis.Calculus.MeanValue
+import Batteries.Tactic.OpenPrivate
 
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.CylPrimitive
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.LatNearest
@@ -159,35 +160,6 @@ private theorem microscopicCylinder (f : AffineReturnMap) (l : Filter ℕ)
       simpa only [hc.2.1, zero_add, hc.2.2.2.1] using hb 0 hc.1 a ha
     · exact hz
     · exact hw'
-  have hU : TendstoLocallyUniformlyOn l dist
-      (fun n => {a | σ n * a ∈ (C n).windowDomain ∧ ℓ n ≠ 0}) U univ id := by
-    constructor
-    · intro K hK _
-      filter_upwards [compact_mul_small hσ hK (by norm_num : (0 : ℝ) < 1), hcentral, hNZ]
-        with n hb hc hn a ha
-      exact ⟨hc.2.2.2.2 (mem_closedBall_zero_iff.mpr ((hb a ha).le.trans (by norm_num))), hn.2.1⟩
-    · intro K hK _ ε hε
-      obtain ⟨M, hM, hB⟩ := hK.isBounded.subset_closedBall_lt 0 (0 : ℂ)
-      filter_upwards [compact_mul_small hσ hK (by norm_num : (0 : ℝ) < 1),
-        hcentral, hNZ, hsec (ε / (2 * M)) (by positivity)] with n hb hc hn he a ha
-      have hs' := he 0 (mem_closedBall_self (by norm_num)) (σ n * a)
-        (mem_closedBall_zero_iff.mpr ((hb a ha).le.trans (by norm_num)))
-      rw [hc.2.2.1, sub_zero] at hs'
-      have heq : ((C n).W (σ n * a) - x n) / d n - σ n * a = σ n * (U n a - a) := by
-        dsimp [σ, U]
-        field_simp [hn.1, hn.2.1]
-      rw [heq, norm_mul, norm_mul] at hs'
-      have hbound : ‖U n a - a‖ ≤ ε / (2 * M) * ‖a‖ := by
-        apply le_of_mul_le_mul_left _ (norm_pos_iff.mpr hn.2.2.1)
-        simpa only [mul_left_comm] using hs'
-      have hMa : ‖a‖ ≤ M := by simpa using mem_closedBall.mp (hB ha)
-      rw [dist_eq_norm]
-      exact hbound.trans_lt (by
-        calc
-          _ ≤ ε / (2 * M) * M := mul_le_mul_of_nonneg_left hMa (by positivity)
-          _ = ε / 2 := by field_simp [hM.ne']
-          _ < ε := half_lt_self hε)
-  refine ⟨hv, hNZ.mono (fun _ hn => ⟨hn.2.1, hn.2.2.1⟩), hσ, hU, ?_⟩
   have hlocal (K : Set ℂ) (hK : IsCompact K) : ∀ᶠ n in l, ∀ a ∈ K,
       σ n * a ∈ (C n).heights.strip 4 ∧
       σ n * a ∈ closedBall (0 : ℂ) 8 ∧ (C n).lift (σ n * a) ∈ closedBall (0 : ℂ) 8 ∧
@@ -205,6 +177,33 @@ private theorem microscopicCylinder (f : AffineReturnMap) (l : Filter ℕ)
     apply mem_closedBall_zero_iff.mpr
     change ‖σ n * a + (C n).Δ (σ n * a)‖ ≤ 8
     exact (norm_add_le _ _).trans (by linarith [hb a ha])
+  have hU : TendstoLocallyUniformlyOn l dist
+      (fun n => {a | σ n * a ∈ (C n).windowDomain ∧ ℓ n ≠ 0}) U univ id := by
+    constructor
+    · intro K hK _
+      filter_upwards [hlocal K hK, hcentral, hNZ] with n hl hc hn a ha
+      exact ⟨hc.2.2.2.2 (hl a ha).2.1, hn.2.1⟩
+    · intro K hK _ ε hε
+      obtain ⟨M, hM, hB⟩ := hK.isBounded.subset_closedBall_lt 0 (0 : ℂ)
+      filter_upwards [hlocal K hK, hcentral, hNZ, hsec (ε / (2 * M)) (by positivity)]
+        with n hl hc hn he a ha
+      have hs' := he 0 (mem_closedBall_self (by norm_num)) (σ n * a) (hl a ha).2.1
+      rw [hc.2.2.1, sub_zero] at hs'
+      have heq : ((C n).W (σ n * a) - x n) / d n - σ n * a = σ n * (U n a - a) := by
+        dsimp [σ, U]
+        field_simp [hn.1, hn.2.1]
+      rw [heq, norm_mul, norm_mul] at hs'
+      have hbound : ‖U n a - a‖ ≤ ε / (2 * M) * ‖a‖ := by
+        apply le_of_mul_le_mul_left _ (norm_pos_iff.mpr hn.2.2.1)
+        simpa only [mul_left_comm] using hs'
+      have hMa : ‖a‖ ≤ M := by simpa using mem_closedBall.mp (hB ha)
+      rw [dist_eq_norm]
+      exact hbound.trans_lt (by
+        calc
+          _ ≤ ε / (2 * M) * M := mul_le_mul_of_nonneg_left hMa (by positivity)
+          _ = ε / 2 := by field_simp [hM.ne']
+          _ < ε := half_lt_self hε)
+  refine ⟨hv, hNZ.mono (fun _ hn => ⟨hn.2.1, hn.2.2.1⟩), hσ, hU, ?_⟩
   constructor
   · intro K hK _
     filter_upwards [hlocal K hK, hNZ] with n hl hn a ha
@@ -263,11 +262,11 @@ private theorem microscopicCylinder (f : AffineReturnMap) (l : Filter ℕ)
     rw [dist_eq_norm]
     exact (scaledSecantError hv he₁ hAV hA).trans_le he₂
 
-/-- The fixed-map identity branch, conditional on the nearest-return and
-primitive-cylinder theorems. -/
-theorem rtCylCase_conditional
+open private complete_window from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.CylPrimitive
+
+private theorem rtCylCase_from_windows
     (nearest : LatNearestSpec.latNearest_type)
-    (primitive : CylPrimitiveSpec.cylPrimitiveFixed_type) : rtCylCase_type := by
+    (windows : RtCylWindowsSpec.rtCylWindowsFixed_type) : rtCylCase_type := by
   classical
   intro f u x ℓ h η v hh l R hs hsep hid
   have htime : Tendsto h l atTop :=
@@ -351,20 +350,37 @@ theorem rtCylCase_conditional
     htime.congr' (hmatch.mono fun _ hn => hn.symm)
   have hη := Eventually.of_forall hs.2.2.2.2.1 (f := l)
   have hηlim := hs.2.2.2.2.2.1
-  obtain ⟨mStar, C, hC, _, _⟩ :=
-    primitive f u r η (fun _ => rfl) hfixed hin hη hηlim
+  obtain ⟨α, _, mStar, C, hone, himproved, hstop, hcap⟩ :=
+    windows f u r η (fun _ => rfl) hfixed hin hη hηlim
   have hscale' : ScaleIsLittleO l ℓ (fun n => ‖(r n).displacement (r n).p‖) := by
     refine ⟨?_, hscale.2.congr' EventuallyEq.rfl (hdisp.mono fun _ hn => congrArg norm hn.symm)⟩
     filter_upwards [hscale.1, hdisp] with n hn he
     simpa only [he] using hn
-  refine ⟨r, C, mStar, ⟨fun _ => rfl, hfixed, hin, ⟨hη, hηlim⟩, hC⟩, ?_,
-    hscale', ⟨hsmall.1, hsmall.2.congr' (hdisp.mono fun _ hn => hn.symm) EventuallyEq.rfl⟩, ?_⟩
-  · filter_upwards [hmatch, hlongpos] with n hn hp
-    exact ⟨hn, rfl, hp, fun a ha ha' => hkmin n a ha (hn.symm ▸ ha')⟩
-  · apply microscopicCylinder f l x ℓ h η v r C hs ?_ hC.1 hscale'
-    exact hmatch.mono fun _ hn => ⟨rfl, hn, rfl⟩
+  have hm := microscopicCylinder f l x ℓ h η v r C hs
+    (hmatch.mono fun _ hn => ⟨rfl, hn, rfl⟩) hone hscale'
+  obtain ⟨e, htwo⟩ := complete_window (α := α) (mStar := mStar) hone himproved
+    (hstop.mono fun _ h => h.2.2) hcap
+    (cylinderZerosFixed f u r C (fun _ => rfl) hfixed hone)
+  refine ⟨r, fun i => { C i with endPoint := e i }, mStar,
+    ⟨fun _ => rfl, hfixed, hin, ⟨hη, hηlim⟩, hone, htwo⟩, ?_,
+    hscale', ⟨hsmall.1, hsmall.2.congr' (hdisp.mono fun _ hn => hn.symm) EventuallyEq.rfl⟩, hm⟩
+  filter_upwards [hmatch, hlongpos] with n hn hp
+  exact ⟨hn, rfl, hp, fun a ha ha' => hkmin n a ha (hn.symm ▸ ha')⟩
 
-end YeChenII
+/-- The fixed-map identity branch, conditional on the nearest-return and
+primitive-cylinder theorems. -/
+theorem rtCylCase_conditional
+    (nearest : LatNearestSpec.latNearest_type)
+    (primitive : CylPrimitiveSpec.cylPrimitiveFixed_type) : rtCylCase_type := by
+  refine rtCylCase_from_windows nearest ?_
+  intro f u r θ hmap hsetup hin hpos hlim
+  obtain ⟨mStar, C, ⟨hone, htwo⟩, himproved, α, hα, hstop⟩ :=
+    primitive f u r θ hmap hsetup hin hpos hlim
+  refine ⟨α, hα, mStar, C, hone, himproved, ?_, htwo.2⟩
+  filter_upwards [hstop, htwo.1] with i hi hc
+  exact ⟨hi.1, hi.2.1, hi.2.2, hc.2.1⟩
 
 theorem _root_.«YeChenII».«rtCylCase» : _root_.«YeChenII».«RtCylCaseSpec».«rtCylCase_type» :=
-  @_root_.«YeChenII».«rtCylCase_conditional» (@_root_.«YeChenII».«latNearest») (@_root_.«YeChenII».«cylPrimitiveFixed»)
+  rtCylCase_from_windows latNearest rtCylWindowsFixed
+
+end YeChenII

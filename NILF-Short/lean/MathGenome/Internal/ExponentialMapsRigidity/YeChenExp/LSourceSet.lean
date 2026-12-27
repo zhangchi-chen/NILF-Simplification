@@ -15,20 +15,17 @@ open Specs.YeChenExp
 
 namespace YeChenExp
 
+open private record_gap_upper priorOrbitMin_attained priorOrbitMin_le from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L192
+
 private theorem priorOrbitMin_eq_inf (c x : ℂ) {k : ℕ} (hk : 0 < k) :
     L192.priorOrbitMin c x k =
       (Finset.range k).inf' ⟨0, Finset.mem_range.mpr hk⟩
         (fun j => ‖(Exp.f c)^[j] x‖) := by
-  unfold L192.priorOrbitMin
-  rw [dite_eq_left hk]
+  obtain ⟨i, hi, hv⟩ := priorOrbitMin_attained c x hk
   apply le_antisymm
-  · apply Finset.le_inf'
-    intro j hj
-    exact Finset.min'_le _ _ (Finset.mem_image_of_mem _ hj)
-  · apply Finset.le_min'
-    intro a ha
-    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp ha
-    exact Finset.inf'_le _ hj
+  · exact Finset.le_inf' _ _ fun j hj => priorOrbitMin_le c x (Finset.mem_range.mp hj)
+  · exact (Finset.inf'_le _ (Finset.mem_range.mpr hi)).trans hv.le
 
 private theorem entry_gap_measurable (c : ℂ) (k : ℕ) :
     Measurable (fun x => LEntries.entryRecordGap c x k) := by
@@ -50,33 +47,24 @@ private theorem entry_gap_nonneg (c x : ℂ) (k : ℕ) :
   · exact le_rfl
 
 private theorem entry_gap_limit {c x : ℂ} (hc : c ≠ 0)
-    (h : Tendsto (fun k => Real.log (L192.priorOrbitMin c x k / ‖(Exp.f c)^[k] x‖))
-      (atTop ⊓ 𝓟 (L192.orbitStrictRecords c x)) (𝓝 0)) :
+    (h : ∀ b : ℝ, 0 < b → ∀ᶠ k in (atTop ⊓ 𝓟 (L192.orbitStrictRecords c x)),
+      Real.log (L192.priorOrbitMin c x k / ‖(Exp.f c)^[k] x‖) < b) :
     Tendsto (LEntries.entryRecordGap c x) atTop (𝓝 0) := by
-  apply Metric.tendsto_nhds.mpr
-  intro ε hε
-  have hrecord := (Metric.tendsto_nhds.mp ((tendsto_const_nhds (x := (0 : ℝ))).max h)) ε hε
-  rw [eventually_inf_principal] at hrecord
-  filter_upwards [hrecord] with k hk
-  by_cases hp : 0 < k
-  · rw [LEntries.entryRecordGap, dite_eq_left hp]
-    by_cases hs : k ∈ L192.orbitStrictRecords c x
-    · simpa only [priorOrbitMin_eq_inf c x hp, max_self] using hk hs
-    · have hfail : ∃ j < k, ‖(Exp.f c)^[j] x‖ ≤ ‖(Exp.f c)^[k] x‖ := by
-        simpa [L192.orbitStrictRecords, hp, not_lt] using hs
-      obtain ⟨j, hj, hle⟩ := hfail
-      have hden : 0 < ‖(Exp.f c)^[k] x‖ := by
-        obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hp.ne'
-        rw [iterate_succ_apply', Exp.f]
-        exact norm_pos_iff.mpr (mul_ne_zero hc (Complex.exp_ne_zero _))
-      have hmin : 0 ≤ (Finset.range k).inf' ⟨0, Finset.mem_range.mpr hp⟩
-          (fun j => ‖(Exp.f c)^[j] x‖) :=
-        Finset.le_inf' _ _ fun i _ => norm_nonneg _
-      rw [max_eq_left (Real.log_nonpos (div_nonneg hmin hden.le)
-        ((div_le_one hden).mpr ((Finset.inf'_le _ (Finset.mem_range.mpr hj)).trans hle))),
-        dist_self]
-      exact hε
-  · simpa [LEntries.entryRecordGap, hp] using hε
+  apply tendsto_order.mpr
+  refine ⟨fun a ha => Eventually.of_forall fun k => ha.trans_le (entry_gap_nonneg c x k), ?_⟩
+  intro b hb
+  filter_upwards [eventually_gt_atTop 0, eventually_inf_principal.mp (h b hb)] with k hk hrec
+  rw [LEntries.entryRecordGap, dite_eq_left hk, ← priorOrbitMin_eq_inf c x hk, max_lt_iff]
+  refine ⟨hb, ?_⟩
+  by_contra! hbad
+  refine (hrec ?_).not_ge hbad
+  refine ⟨hk, fun j hj => ?_⟩
+  by_contra! hle
+  obtain ⟨i, _, hi⟩ := priorOrbitMin_attained c x hk
+  have hm : 0 ≤ L192.priorOrbitMin c x k := (norm_nonneg _).trans hi.le
+  have hr := norm_pos_iff.mpr (iterate_ne_zero hc hk x)
+  exact (hb.trans_le hbad).not_ge (Real.log_nonpos (div_nonneg hm hr.le)
+    ((div_le_one hr).mpr ((priorOrbitMin_le c x hj).trans hle)))
 
 private theorem uniform_sup_limit {ι : Type*} {l : Filter ι} {E : Set ℂ}
     {g : ι → ℂ → ℝ} (hE : E.Nonempty) (hn : ∀ i x, 0 ≤ g i x)
@@ -97,7 +85,7 @@ private theorem uniform_sup_limit {ι : Type*} {l : Filter ι} {E : Set ℂ}
   linarith
 
 private theorem source_pool :
-    L192.successiveMinimaLogRatio_type →
+    (L192.successiveMinimaLogRatio_type ∨ L191.commonInverseRadius_type) →
     M121.accumulation_at_zero_type →
     ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ),
       MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ →
@@ -164,8 +152,11 @@ private theorem source_pool :
       Tendsto (LEntries.entryRecordGap c x) atTop (𝓝 0) := by
     obtain ⟨hu, h0, hva, ha⟩ := hgood x (hDK hx)
     apply entry_gap_limit hc
-    exact hratio c μ Γ x hreg hΓ (by simp [hJulia]) h0 (hleb x hx)
-      (fun he => by simp [he] at hu) hva ha
+    rcases hratio with ratio | radius
+    · have h := ratio c μ Γ x hreg hΓ (by simp [hJulia]) h0 (hleb x hx)
+        (fun he => by simp [he] at hu) hva ha
+      exact fun _ hb => h.eventually_lt_const hb
+    exact record_gap_upper radius hreg hΓ (hleb x hx) hu hva ha
   -- D has finite area. Remove an Egorov exceptional set of strictly smaller area.
   obtain ⟨δ, hδ, hδD⟩ := exists_between hDpos
   obtain ⟨T, hTD, hT, hTδ, hU⟩ := tendstoUniformlyOn_of_ae_tendsto
@@ -204,7 +195,7 @@ theorem exists_compact_first_entry_source_conditional :
     M121.accumulation_at_zero_type →
     Specs.YeChenExp.LSourceSet.exists_compact_first_entry_source_type := by
   intro ratio acc c μ Γ regime boundary
-  obtain ⟨B, hB, hpos, good⟩ := source_pool ratio acc c μ Γ regime boundary
+  obtain ⟨B, hB, hpos, good⟩ := source_pool (.inl ratio) acc c μ Γ regime boundary
   obtain ⟨E, hsub, hE, hEpos⟩ := hB.exists_lt_isCompact hpos
   exact ⟨E, hE, good E hsub hE.measurableSet hEpos⟩
 

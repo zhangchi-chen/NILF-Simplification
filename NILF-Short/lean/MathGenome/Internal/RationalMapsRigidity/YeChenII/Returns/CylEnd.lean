@@ -1,6 +1,6 @@
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.CylEnd
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEndSign
-import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtEndChart
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtInfinite
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.Carry
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.Complex.RealDeriv
@@ -102,40 +102,7 @@ private theorem displacement_sign {s : CylinderEnd} {m q : ℕ} {A γ lam : ℂ}
   apply nonpos_of_mul_nonpos_right _ hci
   cases s <;> simpa [endDirection, neg_mul, mul_neg, mul_comm] using hneg'
 
-private theorem end_halfPlane (C : CylinderData) (s : CylinderEnd)
-    (h0 : 0 ∈ C.heights.interior) (hs : C.heights.infinite s) :
-    RtEndChartSpec.strip (upperEnd s) 0 none ⊆ C.heights.strip 4 := by
-  intro z hz
-  change C.heights.lower < ((z.im + 4 : ℝ) : EReal) ∧
-    ((z.im - 4 : ℝ) : EReal) < C.heights.upper
-  cases s with
-  | lower =>
-    change C.heights.lower = ⊥ at hs
-    have h : 0 < -z.im := hz.1
-    exact ⟨hs ▸ EReal.bot_lt_coe _, (EReal.coe_lt_coe_iff.mpr (by linarith : z.im - 4 < 0)).trans h0.2⟩
-  | upper =>
-    change C.heights.upper = ⊤ at hs
-    have h : 0 < z.im := hz.1
-    exact ⟨h0.1.trans (EReal.coe_lt_coe_iff.mpr (by linarith : 0 < z.im + 4)), hs ▸ EReal.coe_lt_top _⟩
-
-private theorem displacement_limit (C : CylinderData) (s : CylinderEnd)
-    (h0 : 0 ∈ C.heights.interior) (hs : C.heights.infinite s)
-    (hl : CylinderLiftOnStrip C) :
-    ∃ A : ℂ, Tendsto C.Δ (comap (RtEndChartSpec.height (upperEnd s)) atTop) (𝓝 A) := by
-  have hsub := end_halfPlane C s h0 hs
-  obtain ⟨g, -, -, ht, -⟩ := periodicEndRemovable (upperEnd s) 0 C.Δ
-    (by
-      intro z hz
-      have h := (hl.1.2 z (hsub hz)).sub (differentiableAt_id (𝕜 := ℂ) (x := z))
-      have heq : C.lift - id = C.Δ := by
-        ext w
-        change w + C.Δ w - w = C.Δ w
-        ring
-      rw [heq] at h
-      exact h.differentiableWithinAt)
-    (fun z hz => hl.2.1 z (hsub hz))
-    ⟨2 * C.τ, fun z hz => hl.2.2 z (hsub hz)⟩
-  exact ⟨g 0, ht⟩
+open private displacement_end_limit from MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtInfinite
 
 
 private theorem segment_integral {B P : ℂ → ℂ} {x d : ℂ}
@@ -322,8 +289,9 @@ private theorem end_log_identity (r : CylinderReturn) (C : CylinderData) (s : Cy
     (heq : CylinderLiftEquations r C)
     (hγ : ‖endGamma r C s‖ < 1 / 40) (hLam : ‖endLambda r C s - 1‖ < 1)
     (hτ : 2 * C.τ < 1)
-    {A : ℂ} (hA : Tendsto C.Δ (comap (RtEndChartSpec.height (upperEnd s)) atTop) (𝓝 A)) :
-    ‖A‖ ≤ 2 * C.τ ∧ log (endLambda r C s) = A * log (1 + endGamma r C s) := by
+    {A : ℂ} (hA : Tendsto C.Δ (comap (RtEndChartSpec.height (upperEnd s)) atTop) (𝓝 A))
+    (hAbd : ‖A‖ ≤ 2 * C.τ) :
+    log (endLambda r C s) = A * log (1 + endGamma r C s) := by
   let p := C.endPoint s
   let l := C.heights.atInfiniteEnd s
   let K := closedBall (0 : ℂ) 2
@@ -365,8 +333,6 @@ private theorem end_log_identity (r : CylinderReturn) (C : CylinderData) (s : Cy
     apply eventually_prod_principal_iff.mpr
     filter_upwards [hgood] with y hy u hu
     exact hl.2.2 _ (heq.2 y hy.1 _ (hgraphDist y u hu)).1
-  have hAbd : ‖A‖ ≤ 2 * C.τ := le_of_tendsto hD.norm hDbd
-  refine ⟨hAbd, ?_⟩
   have hshift {d u : ℂ} (hu : u ∈ K) (hd : ‖d‖ ≤ 1) : u + d ∈ ball (0 : ℂ) 5 := by
     apply mem_ball_zero_iff.mpr
     have := (norm_add_le u d).trans (add_le_add (mem_closedBall_zero_iff.mp hu) hd)
@@ -517,9 +483,9 @@ private theorem infinite_end_displacement {ι : Type*} {l : Filter ι}
   have hLamsmall : ‖endLambda (r i) (C i) s - 1‖ < 1 := by
     have h := mul_le_of_le_one_right hτpos.le (show ‖endGamma (r i) (C i) s‖ ≤ 1 by linarith)
     linarith
-  obtain ⟨A, hA⟩ := displacement_limit (C i) s hg.2.1 hs hl
-  obtain ⟨hAbd, hlog⟩ :=
-    end_log_identity (r i) (C i) s hg he hs hw hv hd hl heq hgsmall hLamsmall (by linarith) hA
+  obtain ⟨A, hAbd, hA, _⟩ := displacement_end_limit (C i) s hg.2.1 hs hl
+  have hlog :=
+    end_log_identity (r i) (C i) s hg he hs hw hv hd hl heq hgsmall hLamsmall (by linarith) hA hAbd
   refine ⟨A, hA, hlog, ?_⟩
   have hmpos : 0 < returnNumerator (r i).h (r i).k := by
     by_contra! hh

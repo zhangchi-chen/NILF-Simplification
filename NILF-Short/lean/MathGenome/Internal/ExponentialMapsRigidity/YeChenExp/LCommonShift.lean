@@ -24,20 +24,16 @@ private theorem eventually_rows {U V : FreeUltrafilter} {P : ℕ × ℕ → Prop
     ∀ᶠ p in jointFilter (freeFilter V) (freeFilter U), P p :=
   eventually_curry_iff.mpr (Eventually.of_forall h)
 
-/-- Positive extended-real row limits give a lower bound on each row.
-The bound need not be uniform in the outer index. -/
+open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private lower_at_marked_lag from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
+
 private theorem row_width_bounds {U V : FreeUltrafilter} {e : ℕ × ℕ → ℝ}
-    (h : ∀ k, ∃ u : EReal, 0 < u ∧
-      Tendsto (fun n => (e (k, n) : EReal)) (freeFilter U) (𝓝 u)) :
+    (lower : ∀ k, ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (k, n)) :
     (∀ᶠ p in jointFilter (freeFilter V) (freeFilter U), 0 < e p) ∧
     ∀ {A : Type*} [SeminormedAddCommGroup A] {g : ℕ × ℕ → A},
       (∀ k, Tendsto (fun n => g (k, n)) (freeFilter U) (𝓝 0)) →
       g =o[jointFilter (freeFilter V) (freeFilter U)] e := by
-  have lower (k : ℕ) : ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n in freeFilter U, δ < e (k, n) := by
-    obtain ⟨u, hu, hlim⟩ := h k
-    obtain ⟨δ, hδ, hδu⟩ := EReal.exists_between_coe_real hu
-    exact ⟨δ, EReal.coe_pos.mp hδ,
-      (hlim.eventually (eventually_gt_nhds hδu)).mono fun n hn => EReal.coe_lt_coe_iff.mp hn⟩
   refine ⟨eventually_rows fun k => ?_, ?_⟩
   · obtain ⟨δ, hδ, hk⟩ := lower k
     exact hk.mono fun _ hn => hδ.trans hn
@@ -72,7 +68,7 @@ private theorem marked_lag_floor {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ}
 
 /-- Both terminal widths are negligible on the effective marked width scale. -/
 private theorem terminal_width_bounds
-    (hInf : Specs.YeChenExp.LInfimum.markedWidthInfimum_type)
+    (hInf : LInfimum.markedWidthInfimum_type ∨ LCutoffWidth.cutoffWidth_spec)
     (hSecond : Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type)
     {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U V : FreeUltrafilter}
     {r : ℕ → ℝ} {α : ℝ} {ν : ProbabilityMeasure ℂ}
@@ -99,10 +95,19 @@ private theorem terminal_width_bounds
     Tendsto q F atTop := by
   dsimp only
   intro hT he ha' hav
-  obtain ⟨hQ, hL, _, _⟩ := hInf hReg hΓ hr hE hα hν m hx
+  let : NeBot (freeFilter V) := V.1.neBot
+  let Q n := orbitFirstEntryTime c r α n (x n)
+  let W n := relativeWidth c Γ (x n) (Q n) m
+  have lower := lower_at_marked_lag hInf hReg hΓ hr hE hα hν m hx
   obtain ⟨hpos, hrow⟩ := row_width_bounds (U := U) (V := V)
-    (e := fun p => relativeWidth c Γ (x p.2) (orbitFirstEntryTime c r α p.2 (x p.2)) m (T p)) (fun k =>
-    ⟨_, hL (fun n => T (k, n)) (hT k)⟩)
+    (e := fun p => W p.2 (T p)) (fun k => lower (fun n => T (k, n)) (hT k))
+  have hQ : Tendsto (fun n => W n (Q n)) (freeFilter U) (𝓝 0) := by
+    refine tendsto_order.mpr ⟨fun a ha => ?_, fun b hb => ?_⟩
+    · exact Eventually.of_forall fun n => ha.trans_le
+        (relativeWidth_nonneg c Γ (x n) (Q n) m (Q n))
+    obtain ⟨k, hk⟩ := (eventually_curry_iff.mp (he.eventually_lt_const hb)).exists
+    exact (hk.and (hT k).2).mono fun n hn =>
+      (relative_width_antitone c Γ (x n) (Q n) m hn.2.2).trans_lt hn.1
   have ha : Tendsto (fun n =>
       rescaledLagPoint c (x n) (r n) (orbitFirstEntryTime c r α n (x n)) 0 - w)
       (freeFilter U) (𝓝 0) := by
@@ -547,7 +552,7 @@ private theorem uniform_to_terminal_chart {F : Filter (ℕ × ℕ)} {r e : (ℕ 
 /-- Obtain both crossings with the same positive orbit floor and the same
 width scale. -/
 private theorem prepare_crossings
-    (hInf : Specs.YeChenExp.LInfimum.markedWidthInfimum_type)
+    (hInf : LInfimum.markedWidthInfimum_type ∨ LCutoffWidth.cutoffWidth_spec)
     (hSecond : Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type)
     (hSmall : Specs.YeChenExp.LSmallCrossing.smallCrossing_type) :
   ∀ {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U V : FreeUltrafilter}
@@ -639,31 +644,7 @@ private theorem uniform_of_compact_smaller {ι : Type*} {F : Filter ι} {G : ι 
   (h (isCompact_closedBall _ _) (fun _ hz => Metric.mem_ball.mpr
     ((Metric.mem_closedBall.mp hz).trans_lt hρ))).2
 
-private theorem eventual_displacement {F : Filter (ℕ × ℕ)} {w : ℂ}
-    {e : (ℕ × ℕ) → ℝ} {G : (ℕ × ℕ) → ℂ → ℂ} {R ε : ℝ}
-    (he : ∀ᶠ p in F, 0 < e p) (hε : 0 < ε)
-    (h : TendstoUniformlyOn (widthChartMap w e G) id F (Metric.closedBall 0 R)) :
-    ∀ᶠ p in F, ∀ z ∈ disk w (R * e p), ‖G p z - z‖ ≤ ε * e p := by
-  filter_upwards [he, Metric.tendstoUniformlyOn_iff.mp h ε hε] with p hep hp z hz
-  let t := (z - w) / (e p : ℂ)
-  have hmem : t ∈ Metric.closedBall 0 R := by
-    apply mem_closedBall_zero_iff.mpr
-    change ‖(z - w) / (e p : ℂ)‖ ≤ R
-    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hep]
-    exact (div_le_iff₀ hep).mpr (by
-      simpa only [Base.disk, Metric.mem_ball, dist_eq_norm] using (Metric.mem_ball.mp hz).le)
-  have hE : (e p : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hep.ne'
-  have ht : w + (e p : ℂ) * t = z := by
-    change w + (e p : ℂ) * ((z - w) / (e p : ℂ)) = z
-    rw [mul_div_cancel₀ _ hE]
-    ring
-  have hD := hp t hmem
-  rw [dist_comm, dist_eq_norm, id_eq, widthChartMap, ht] at hD
-  change ‖(G p z - w) / (e p : ℂ) - (z - w) / (e p : ℂ)‖ < ε at hD
-  rw [← sub_div] at hD
-  have hEq : G p z - w - (z - w) = G p z - z := by ring
-  rw [hEq, norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hep] at hD
-  exact ((div_lt_iff₀ hep).mp hD).le
+open private affine_displacement from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L232
 
 private theorem common_inverse_agrees {F : Filter (ℕ × ℕ)} {w : ℂ}
     {e : (ℕ × ℕ) → ℝ} {G₁ G₂ A : (ℕ × ℕ) → ℂ → ℂ} {R : ℝ}
@@ -674,8 +655,8 @@ private theorem common_inverse_agrees {F : Filter (ℕ × ℕ)} {w : ℂ}
       UnivalentOn B (G₁ p) ∧ EqOn (A p ∘ G₁ p) id B ∧ EqOn (A p ∘ G₂ p) id B) :
     ∀ᶠ p in F, EqOn (G₁ p) (G₂ p) (disk w ((R / 4) * e p)) := by
   have hε : 0 < R / 100 := by positivity
-  filter_upwards [he, hdata, eventual_displacement he hε hG₁,
-    eventual_displacement he hε hG₂] with p hep hp h₁ h₂
+  filter_upwards [he, hdata, affine_displacement (w := fun _ => w) (R := R) (G := G₁) he hε hG₁,
+    affine_displacement (w := fun _ => w) (R := R) (G := G₂) he hε hG₂] with p hep hp h₁ h₂
   have han : AnalyticOnNhd ℂ (G₁ p) (disk w (R * e p)) :=
     DifferentiableOn.analyticOnNhd (fun z hz => (hp.1.1.2 z hz).differentiableWithinAt)
       Metric.isOpen_ball
@@ -950,8 +931,8 @@ open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRig
 
 open CommonShiftProof Specs.YeChenExp Specs.YeChenExp.LCommonShift
 
-theorem commonShift_conditional
-    (hInf : Specs.YeChenExp.LInfimum.markedWidthInfimum_type)
+private theorem common_shift_at_mark
+    (hInf : LInfimum.markedWidthInfimum_type ∨ LCutoffWidth.cutoffWidth_spec)
     (hSecond : Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type)
     (hSmall : Specs.YeChenExp.LSmallCrossing.smallCrossing_type) :
     Specs.YeChenExp.LCommonShift.commonShift_type := by
@@ -1074,7 +1055,15 @@ theorem commonShift_conditional
       (Metric.ball_subset_ball (mul_le_mul_of_nonneg_right (hsr.trans (min_le_right _ _)) hep.le) hz)
     exact hsh.trans (congrArg (γ₂ p j) heq.symm)
 
+theorem commonShift_conditional
+    (hInf : Specs.YeChenExp.LInfimum.markedWidthInfimum_type)
+    (hSecond : Specs.YeChenExp.LSecondWidth.secondHistoryWidth_type)
+    (hSmall : Specs.YeChenExp.LSmallCrossing.smallCrossing_type) :
+    Specs.YeChenExp.LCommonShift.commonShift_type := by
+  exact common_shift_at_mark (.inl hInf) hSecond hSmall
+
 end YeChenExp
 
 theorem _root_.«YeChenExp».«commonShift» : _root_.«Specs».«YeChenExp».«LCommonShift».«commonShift_type» :=
-  @_root_.«YeChenExp».«commonShift_conditional» (@_root_.«YeChenExp».«markedWidthInfimum») (@_root_.«YeChenExp».«secondHistoryWidth») (@_root_.«YeChenExp».«smallCrossing»)
+  YeChenExp.common_shift_at_mark (.inr YeChenExp.cutoffWidth)
+    YeChenExp.secondHistoryWidth YeChenExp.smallCrossing

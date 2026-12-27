@@ -17,30 +17,12 @@ open Specs.YeChenExp.Base (disk planeArea unitDisk)
 open Specs.YeChenExp.LCompetition Specs.YeChenExp.Limits Specs.YeChenExp.L213
 open Specs.YeChenExp.CLiftDef
 
-open private stretchDomain from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LRecoverLabels
+open private stretchExhaustion stretchExhaustion_data from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSelectedStretch
 open private logLift_equations from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L213
 
-private theorem measurable_entry_fiber {M : ℕ} {S : Set ℂ} {f : ℂ → ℂ}
-    {D : Fin M → Set ℂ} {T : Fin M → ℕ} (hS : MeasurableSet S)
-    (hf : Continuous f) (hD : ∀ i, IsOpen (D i)) (a : ℕ × Fin M) :
-    MeasurableSet {x ∈ S | selectCompetitionEntry f D T x = some a} := by
-  classical
-  let hit (b : ℕ × Fin M) := (f^[b.1]) ⁻¹' (D b.2)
-  have hm (b : ℕ × Fin M) : MeasurableSet (hit b) :=
-    ((hD b.2).preimage (hf.iterate b.1)).measurableSet
-  -- Only strictly earlier labels can exclude a point from this fiber.
-  let earlier := {b : ℕ × Fin M // competitionEntryKey T b < competitionEntryKey T a}
-  convert (hS.inter (hm a)).diff (MeasurableSet.iUnion (fun b : earlier => hm b.val)) using 1
-  ext x
-  change (x ∈ S ∧ selectCompetitionEntry f D T x = some a) ↔ _
-  rw [YeChenExp.selectCompetitionEntry_eq_some, Set.mem_sdiff]
-  constructor
-  · rintro ⟨hx, ha, hmin⟩
-    refine ⟨⟨hx, ha⟩, fun h => ?_⟩
-    obtain ⟨b, hb⟩ := Set.mem_iUnion.mp h
-    exact b.property.not_ge (hmin b.val hb)
-  · rintro ⟨⟨hx, ha⟩, hno⟩
-    exact ⟨hx, ha, fun b hb => le_of_not_gt fun hlt => hno (Set.mem_iUnion.mpr ⟨⟨b, hlt⟩, hb⟩)⟩
+open private measurable_competitionLabel_fiber from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LOrder
 
 /-- The logarithmic lift has positive depth parameter. A zero parameter
 would make the entry constant on the segment, hence also the return. -/
@@ -136,8 +118,8 @@ private theorem sample_area {M : ℕ} {N B : ℝ} {S H : Set ℂ} {f : ℂ → �
       measurable_A := hS.nullMeasurableSet
       label := a
       measurable_fiber := fun b => by
-        have hm := measurable_entry_fiber (T := T)
-          hS hf.continuous (fun i => (hpair i).1.1) b
+        have hm := measurable_competitionLabel_fiber (T := T) (D := D)
+          hf.continuous (fun i => (hpair i).1.1.measurableSet) hS b
         apply MeasurableSet.nullMeasurableSet
         convert hm using 1
         ext x
@@ -191,7 +173,8 @@ theorem _root_.YeChenExp.competitionAreaBound_conditional
       ‖X j x‖ = ‖(X j x - x) + x‖ := by rw [sub_add_cancel]
       _ ≤ ‖X j x - x‖ + ‖x‖ := norm_add_le _ _
       _ < R + 1 := by linarith [(hj x hx).1]
-  obtain ⟨H, hH, _, hseg⟩ := stretchDomain hN
+  let H := stretchExhaustion N 0
+  obtain ⟨hH, _, hseg⟩ := stretchExhaustion_data hN 0
   have hf : Differentiable ℂ f := by
     change Differentiable ℂ (fun z => c * Complex.exp z)
     fun_prop
@@ -216,23 +199,20 @@ theorem _root_.YeChenExp.competitionAreaBound_conditional
     exact ⟨hMeas, (mul_le_mul_right hjcover.1 _).trans hLower,
       (measure_mono hjinside).trans (disk_area_le _)⟩
   refine ⟨hinside, hbounds, ?_⟩
-  have hreal : Tendsto (fun ε : ℝ => N - ε) (𝓝[>] 0) (𝓝 N) := by
-    have hc : Continuous (fun ε : ℝ => N - ε) := by fun_prop
-    simpa only [sub_zero] using (hc.continuousAt (x := 0)).tendsto.mono_left
-      (nhdsWithin_le_nhds : 𝓝[>] (0 : ℝ) ≤ 𝓝 0)
-  have hlim := ENNReal.Tendsto.mul_const (ENNReal.tendsto_ofReal hreal)
-    (b := planeArea E / 2) (Or.inl ((ENNReal.ofReal_pos.mpr (zero_lt_one.trans hN)).ne'))
-  refine le_of_tendsto hlim ?_
-  filter_upwards [self_mem_nhdsWithin] with ε (hε : 0 < ε)
-  have hj : ∀ᶠ j in l, ENNReal.ofReal (N - ε) * (planeArea E / 2) ≤
-      ENNReal.ofReal (Real.pi * (R + 1) ^ 2) :=
-    (hbounds ε hε).mono fun _ hj => hj.2.1.trans hj.2.2
-  have : NeBot (freeFilter V) := V.val.neBot
-  have : NeBot (freeFilter U) := U.val.neBot
-  have hiter := Filter.eventually_curry_iff.mp hj
-  obtain ⟨_, hinner⟩ := hiter.exists
-  obtain ⟨_, hbound⟩ := hinner.exists
-  exact hbound
+  by_cases hz : planeArea E / 2 = 0
+  · simp [hz]
+  have hfin : planeArea E / 2 ≠ ∞ :=
+    ENNReal.div_ne_top (hE.1.measure_lt_top (μ := planeArea)).ne (by norm_num)
+  rw [← ENNReal.le_div_iff_mul_le (Or.inl hz) (Or.inl hfin),
+    ENNReal.ofReal_le_iff_le_toReal (ENNReal.div_ne_top ENNReal.ofReal_ne_top hz)]
+  by_contra! h
+  obtain ⟨t, ht, htN⟩ := exists_between h
+  have : NeBot l := (jointUltrafilter V.1 U.1).neBot
+  obtain ⟨_, hj⟩ := (hbounds (N - t) (sub_pos.mpr htN)).exists
+  apply ht.not_ge
+  rw [← ENNReal.ofReal_le_iff_le_toReal (ENNReal.div_ne_top ENNReal.ofReal_ne_top hz),
+    ENNReal.le_div_iff_mul_le (Or.inl hz) (Or.inl hfin)]
+  simpa only [sub_sub_cancel] using hj.2.1.trans hj.2.2
 
 end YeChenExp.LAreaBound
 
