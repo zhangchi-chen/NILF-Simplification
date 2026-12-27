@@ -22,28 +22,7 @@ open private lagPoint_truncate relativeWidth_truncate from MathGenome.Internal.E
 
 open private relative_width_antitone uniform_source from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 open private marked_entry_excludes_component from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
-open LEntries Limits Scales CPuzzleDef in
-private theorem first_entry_history
-    {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ} {U : FreeUltrafilter}
-    {r : ℕ → ℝ} {α : ℝ} {x : ℕ → ℂ}
-    (hc : c ≠ 0) (hE : FirstEntrySource c Γ μ E) (hr : IsScale U r)
-    (hα : IsEntryRadius c U r α) (m : ℕ) (hx : ∀ n, x n ∈ E) :
-    let Q n := orbitFirstEntryTime c r α n (x n)
-    ∀ᶠ n in freeFilter U, 1 ≤ Q n ∧ PuzzleAdmissible c Γ (x n) (Q n) m ∧
-      ∀ j, 1 ≤ j → j ≤ Q n → α * r n ≤ ‖lagPoint c (x n) (Q n) j‖ := by
-  intro Q
-  obtain ⟨d, hd, hrecord⟩ := firstEntryRecordBounds hc hE hα 1 zero_lt_one
-  filter_upwards [hr.2.eventually_lt_const hd] with n hn
-  have hq : 1 ≤ Q n := (firstEntryTime hE hr hα n (x n) (hx n)).1
-  refine ⟨hq, ?_, ?_⟩
-  · intro j _
-    change (Exp.f c)^[m + j] ((Exp.f c)^[Q n - j] (x n)) ∉ Γ
-    rw [← Function.iterate_add_apply]
-    exact (hE.2.2.2.2.1 _ (hx n)).2.2.1 _
-  · intro j hj _
-    exact ((hrecord n (hr.1 n) hn (x n) (hx n)).1 (Q n - j) (show Q n - j < Q n by omega)).le
-
-open private source_liftLebesgueSet from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
 
 open CWidthDef LEntries Limits LMarkedBranches Scales in
@@ -96,27 +75,9 @@ private theorem width_rows_of_obstruction
   have hterminal : Tendsto (fun n => CPuzzleDef.lagPoint c (x n) (Q n) 0 / (r n : ℂ))
       l (𝓝 w) := by
     exact hentry
-  have horbit := first_entry_history hΓ.1 hE hr hα m hx
+  obtain ⟨hLeb, huniform, horbit⟩ := first_entry_estimates hΓ.1 hE hr hα m hx
   have hQ := horbit.mono fun _ h => h.1
   have hlags := horbit.mono fun _ h => h.2.2
-  have hLeb (n : ℕ) : Field.IsLebesguePoint μ (x n) ∧ ‖μ (x n)‖ = 1 := by
-    obtain ⟨hunit, hpoint, _, _⟩ := hE.2.2.2.2.1 (x n) (hx n)
-    exact ⟨hpoint, hunit⟩
-  have huniform : ∃ a b : ℝ, 0 < a ∧ (∀ n, a ≤ ‖x n‖ ∧ ‖x n‖ ≤ b) ∧
-      ∀ ε : ℝ, 0 < ε → ∃ d : ℝ, 0 < d ∧
-        ∀ n s, 0 < s → s < d → |Field.meanNormError μ (x n) s| < ε := by
-    obtain ⟨a, ha, haball⟩ := Metric.isOpen_iff.mp isClosed_closure.isOpen_compl (0 : ℂ)
-      hE.2.2.2.1
-    obtain ⟨b, hb⟩ := (Metric.isBounded_iff_subset_closedBall (0 : ℂ)).mp hE.1
-    refine ⟨a, b, ha, fun n => ⟨?_, ?_⟩, ?_⟩
-    · apply le_of_not_gt
-      intro hn
-      exact haball (by simpa only [Metric.mem_ball, dist_zero_right] using hn)
-        (subset_closure (hx n))
-    · simpa only [Metric.mem_closedBall, dist_zero_right] using hb (hx n)
-    · intro ε hε
-      obtain ⟨d, hd, hds⟩ := (source_liftLebesgueSet hE).2.2 ε hε
-      exact ⟨d, hd, fun n s hs hsd => hds s ⟨hs, hsd⟩ _ (hx n)⟩
   have hnoCommon := block hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     hQ hw₀ hterminal ⟨α, hαpos, hlags⟩
   constructor
@@ -199,24 +160,25 @@ theorem markedWidthInfimum_conditional
     (Or.inr huniform) hQ hw₀ hterm haway
   exact (htest.1.mpr hbound) ((hsupport hreg hΓ hE hr hα hν).1 hw)
 
-private theorem width_rows_at_entry (returns : LWidthReturn.width_return_type) :
+open private positive_return_of_width from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LWidthReturn
+
+private theorem width_rows_at_entry (pair : MMatchPair.source_matching_pair_type) :
     EffectiveWidthRows := by
   refine width_rows_of_obstruction cutoffWidth ?_
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hw hx hLeb huniform
     l Q y W hQ hw₀ hterm haway hbound
   have hsource := uniform_source hLeb (Or.inr huniform)
     ⟨0, fun h => hE.2.2.2.1 (h ▸ subset_closure (hx 0))⟩
-  obtain ⟨D, s, hs, hD, _, hlim, _, hsep, _⟩ :=
-    returns c μ Γ U r x Q m w hreg hΓ hr hsource hQ hw₀ hterm haway hbound
-  have hwD : w ∈ LReturns.identityConvergenceSet c U r D :=
-    mem_sUnion.mpr ⟨Metric.ball w s, ⟨w, s, hs, rfl, hlim⟩, Metric.mem_ball_self hs⟩
+  obtain ⟨D, hD, hwD, hsep⟩ :=
+    positive_return_of_width pair c μ Γ U r x Q m w hreg hΓ hr hsource hQ hw₀ hterm haway hbound
   obtain ⟨d, _, _, hwd, _, _, _, _, _, _, _, _, _, hdata⟩ :=
-    returnDomain_component hreg hΓ hr hw₀ (hD.mono fun _ hn => hn.1) hwD hsep
+    returnDomain_component hreg hΓ hr hw₀ hD hwD hsep
   exact marked_entry_excludes_component exclusion_of_rotations
-    limiting_automorphisms_parabolic fixed_disk_vanishing_area hΓ hE hr hα hν
+    limiting_automorphisms_parabolic (Or.inr ⟨fixed_disk_first_entry_lift, fixed_disk_same_entry⟩)
+    hΓ hE hr hα hν
     hw hx hterm hdata (mem_connectedComponentIn hwd)
 
 theorem markedWidthInfimum : LInfimum.markedWidthInfimum_type :=
-  infimum_of_width_rows (width_rows_at_entry width_return)
+  infimum_of_width_rows (width_rows_at_entry source_matching_pair)
 
 end YeChenExp

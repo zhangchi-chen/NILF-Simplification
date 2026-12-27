@@ -235,9 +235,18 @@ private theorem small_width_controls_return
     linarith [show A = 5 from rfl]
   exact hbsmall
 
+open private centralRadius_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
+open private radius_upper radius_lower_of_adjacent strictRecord_iterate_bound
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusCompare
+
 theorem small_width_radius_uniform : MSmallRadius.small_width_radius_uniform_type := by
   intro c μ Γ m c₁ c₂ Z hreg hb hc₁ hc₂
-  obtain ⟨L, B, hL, hB, hrad⟩ := radius_compare c μ Γ hreg hb
+  have hanti := centralRadius_antitone hb (centralOrbitAvoids_of_recurs c Γ hb hreg.2)
+  obtain ⟨k, hk, hf⟩ := strictRecord_iterate_bound record_normal hb.1 hreg
+  obtain ⟨A, hA, ha⟩ := adjacent_return_bound c μ hreg
+  obtain ⟨L, hL, hloAll⟩ := radius_lower_of_adjacent hreg.2 hb hanti hk hf hA
+    (fun p hp _ _ => ha p hp)
+  obtain ⟨B, hB, hhiAll⟩ := radius_upper record_height_bound hreg hb hanti
   obtain ⟨D, _, _, hD, _, _, hdouble⟩ := closest_return_doubling c μ hreg
   let K := (max 0 Z + 1) * Real.exp 5
   have hK : 0 < K := by unfold K; positivity
@@ -272,7 +281,8 @@ theorem small_width_radius_uniform : MSmallRadius.small_width_radius_uniform_typ
     exact (hbqr.trans (hdouble (q n) hqn).2.1).trans
       (mul_le_mul_of_nonneg_left (ENNReal.toReal_mono (b_finite c hmi).ne
         (b_antitone c (show m + i ≤ 2 * q n by omega))) hD.le)
-  obtain ⟨hloR, hhiR⟩ := hrad (m + i) hmi
+  have hloR := hloAll (m + i) hmi
+  have hhiR := hhiAll (m + i) hmi
   constructor
   · calc
       L * c₂ / D * r n = L * (c₂ * r n / D) := by ring

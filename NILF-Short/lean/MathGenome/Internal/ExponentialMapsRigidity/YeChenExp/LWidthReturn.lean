@@ -8,7 +8,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MWidthTail
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CPuzzle
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Green
 import Batteries.Tactic.OpenPrivate
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M144
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M172
@@ -26,6 +26,10 @@ open Specs.YeChenExp.CHeightDef (IsLagRiemannPair)
 open private rescaled_entire from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitial
 open private iterate_lagPoint from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeightDef
 open private real_deriv_log_norm from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Koebe
+open private relativeWidth_nonneg lagPoint_mem lagComponent from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
+open private b_ratio_tendsto_zero_of_not_effective from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 
 private theorem widthReturn_uniform_error {c μ x} (hreg : MRegime c μ)
     (hx : UniformUnitLebesgueSource μ x) : Specs.YeChenExp.M131.UniformDiskError μ x := by
@@ -240,27 +244,31 @@ private theorem widthReturn_singular_minimum
       Eventually.of_forall (fun n => ⟨isOpen_ball, fun z _ => rescaled_entire c r D n z⟩),
       fun K hK hsub => ⟨Eventually.of_forall (fun _ => hsub),
         (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hF K hsub hK⟩⟩
-  apply ENNReal.tendsto_nhds_zero.mpr
-  intro ε hε
-  obtain ⟨δ, hδ, hδε⟩ : ∃ δ : ℝ, 0 < δ ∧ ENNReal.ofReal δ ≤ ε := by
-    by_cases h : ε = ⊤
-    · exact ⟨1, zero_lt_one, h ▸ le_top⟩
-    · exact ⟨ε.toReal, ENNReal.toReal_pos hε.ne' h, (ENNReal.ofReal_toReal h).le⟩
-  have hfail : ¬ ∀ᶠ n in freeFilter U, ENNReal.ofReal (δ * r n) ≤ b c (D n) :=
-    fun hh => hne ⟨δ, hδ, hh⟩
-  filter_upwards [U.1.eventually_not.mpr hfail] with n hn
-  apply le_trans _ hδε
-  have hrn : ENNReal.ofReal (r n) ≠ 0 := (ENNReal.ofReal_pos.mpr (hr.1 n)).ne'
-  apply (ENNReal.div_le_iff hrn ENNReal.ofReal_ne_top).2
-  rw [← ENNReal.ofReal_mul hδ.le]
-  exact le_of_lt (lt_of_not_ge hn)
+  exact b_ratio_tendsto_zero_of_not_effective hr hne
 
-/-- The width criterion yields a marked return along the given histories. -/
-theorem width_return_conditional
-    (width : Specs.YeChenExp.M144.width_at_source_type)
-    (exclusion : Specs.YeChenExp.M153.countability_and_exclusion_of_identity_limits_type)
-    (matching : Specs.YeChenExp.M172.matching_at_prescribed_endpoint_type) :
-    width_return_type := by
+open private matched_row_disk from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M172
+
+private theorem width_cases
+    (width : Specs.YeChenExp.M144.width_at_source_type) :
+  ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter)
+    (r : ℕ → ℝ) (x : ℕ → ℂ) (q : ℕ → ℕ) (m : ℕ) (w : ℂ),
+    MRegime c μ → PuzzleBoundary c Γ → IsScale U r →
+    UniformUnitLebesgueSource μ x →
+    let l := freeFilter U
+    let y n i := lagPoint c (x n) (q n) i
+    let W n i := Specs.YeChenExp.CWidthDef.relativeWidth c Γ (x n) (q n) m i
+    (∀ᶠ n in l, 1 ≤ q n) →
+    w ≠ 0 → Tendsto (fun n => y n 0 / (r n : ℂ)) l (𝓝 w) →
+    (∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in l, ∀ i, 1 ≤ i → i ≤ q n → κ * r n ≤ ‖y n i‖) →
+    (∃ γ : ℝ, 0 < γ ∧ ∀ i ∈ effectiveTimes c U r,
+      (∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ q n) →
+      ∃ L : EReal, (γ : EReal) ≤ L ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 L)) →
+    (∃ (D : ℕ → ℕ) (s : ℝ), 0 < s ∧
+      (∀ᶠ n in l, 1 ≤ D n ∧ D n ≤ q n) ∧
+      Tendsto (fun n => y n (D n) / (r n : ℂ)) l (𝓝 w) ∧
+      TendstoLocallyUniformlyOn (rescaledIterate c r D) id l (ball w s)) ∨
+    ∃ H : Specs.YeChenExp.MImages.SourceDiskData, H.x = x ∧ H.q = q ∧
+      Specs.YeChenExp.MMatchData.MatchingHypotheses c μ Γ U r m H w := by
   classical
   intro c μ Γ U r x q m w hreg hΓ hr hx
   dsimp only
@@ -311,117 +319,189 @@ theorem width_return_conditional
       obtain ⟨A, _, hA, hxA⟩ := hx.1
       exact fun h => hA (h ▸ hxA n)
     exact (hheight (x n) (q n) m i hn hi hiq (.inl hxn) (hc i hi hiq)).2
-  have hWnonneg (n : ℕ) : 0 ≤ W n (q n) := by
-    change 0 ≤ Specs.YeChenExp.CWidthDef.relativeWidth c Γ (x n) (q n) m (q n)
-    unfold Specs.YeChenExp.CWidthDef.relativeWidth
-    apply mul_nonneg ENNReal.toReal_nonneg
-    apply Finset.prod_nonneg
-    intro i _
-    unfold Specs.YeChenExp.CLossDef.B
-    split_ifs with h
-    · exact zero_le_one
-    · exact div_nonneg ENNReal.toReal_nonneg (Real.sinh_nonneg_iff.mpr ENNReal.toReal_nonneg)
-  have hreturn : ∃ (D : ℕ → ℕ) (s : ℝ), 0 < s ∧
-      (∀ᶠ n in l, 1 ≤ D n ∧ D n ≤ q n) ∧
-      Tendsto (fun n => y n (D n) / (r n : ℂ)) l (𝓝 w) ∧
-      TendstoLocallyUniformlyOn (rescaledIterate c r D) id l (ball w s) := by
-    by_cases hcase : (∃ a : ℝ, 0 < a ∧ ∀ᶠ n in l, a ≤ W n (q n)) ∧
-        WidthTailStable U c Γ true x q (fun _ => m) r
-    · obtain ⟨⟨a, ha, haev⟩, htail⟩ := hcase
-      have exists_marked_chart (n i : ℕ)
-          (hd : PuzzleAdmissible c Γ (x n) (q n) m) (hi : i ≤ q n) :
-          ∃ χ ψ, IsLagRiemannPair c Γ (x n) (q n) m i χ ψ := by
-        let z := lagPoint c (x n) (q n) i
-        let V := lagPiece c Γ (x n) (q n) m i
-        have hz : z ∈ V := mem_connectedComponentIn (hd i hi)
-        obtain ⟨hdom, hsc, hproper⟩ := puzzlePiece_domain hΓ (hd i hi)
-        have hp := normalized_riemann_pair (isRiemannComponent_of_domain hdom.2.1 hsc hproper hz)
-        have hV : connectedComponentIn V z = V :=
-          hsc.isPathConnected.isConnected.isPreconnected.connectedComponentIn hz
-        exact ⟨_, _, hV ▸ hp.2.1, hp.2.2.1⟩
-      let charts (n i : ℕ) : (ℂ → ℂ) × (ℂ → ℂ) :=
-        if h : PuzzleAdmissible c Γ (x n) (q n) m ∧ i ≤ q n then
-          let H := exists_marked_chart n i h.1 h.2
-          (H.choose, H.choose_spec.choose)
-        else (id, id)
-      have hcharts : ∀ᶠ n in l, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) m ∧
-          ∀ i ≤ q n, IsLagRiemannPair c Γ (x n) (q n) m i (charts n i).1 (charts n i).2 := by
-        filter_upwards [hq, hadm] with n hn hd
-        refine ⟨hn, hd, fun i hi => ?_⟩
-        simpa only [charts, dite_eq_left (show PuzzleAdmissible c Γ (x n) (q n) m ∧ i ≤ q n from ⟨hd, hi⟩)]
-          using (exists_marked_chart n i hd hi).choose_spec.choose_spec
-      let H : Specs.YeChenExp.MImages.SourceDiskData :=
-        ⟨x, q, fun n i => (charts n i).1, fun n i => (charts n i).2⟩
-      have hyscale : Asymp l (fun n => ‖y n 0‖) r := by
-        have hwpos : 0 < ‖w‖ := norm_pos_iff.mpr hw
-        refine ⟨⟨L, hL, hLv.mono fun n hn => ?_⟩, 2 / ‖w‖, by positivity, ?_⟩
-        · change ‖y n 0‖ ≤ L * r n
-          rw [hmul]
-          exact mul_le_mul_of_nonneg_right hn (hr.1 n).le
-        · filter_upwards [hvnorm.eventually_const_lt (half_lt_self hwpos)] with n hn
-          rw [hmul, ← mul_assoc]
-          apply le_mul_of_one_le_left (hr.1 n).le
-          rw [div_mul_eq_mul_div, le_div_iff₀ hwpos, one_mul]
-          linarith
-      have hWa : Asymp l (fun n => W n (q n)) (fun _ => 1) := by
-        refine ⟨⟨C, hC, hCev.mono fun n hn => by simpa using hn⟩, 1 / a,
-          one_div_pos.mpr ha, haev.mono fun n hn => ?_⟩
-        rw [one_div_mul_eq_div, le_div_iff₀ ha, one_mul]
-        exact hn
-      exact matching c μ Γ U r m H w
-        ⟨⟨hreg, hΓ, hr, hcharts, hyscale, ⟨κ, hκ, hκev⟩, hWa⟩, htail, hw, hy, hx⟩
-    · -- If the tail is stable, failure of an eventual positive lower bound
-      -- forces the nonnegative widths to converge to zero along the ultrafilter.
-      have hdrop : Tendsto (fun n => W n (q n)) l (𝓝 0) ∨
-          ¬ WidthTailStable U c Γ true x q (fun _ => m) r := by
-        by_cases ht : WidthTailStable U c Γ true x q (fun _ => m) r
-        · left
-          apply Metric.tendsto_nhds.mpr
-          intro ε hε
-          have hnot : ¬ ∀ᶠ n in l, ε ≤ W n (q n) := fun hn => hcase ⟨⟨ε, hε, hn⟩, ht⟩
-          exact (U.1.eventually_not.mpr hnot).mono fun n hn => by
-            simpa [Real.dist_eq, abs_of_nonneg (hWnonneg n)] using lt_of_not_ge hn
-        · exact Or.inr ht
-      have hbig : Asymptotics.IsBigO l (fun n => W n (q n)) (fun _ => (1 : ℝ)) :=
-        Asymptotics.IsBigO.of_bound C (hCev.mono fun n hn => by
-          simpa [Real.norm_eq_abs, abs_of_nonneg (hWnonneg n)] using hn)
-      obtain ⟨D, hD, hret⟩ := width_drop_return c μ Γ U r (fun _ => 1) x q (fun _ => m) true
-        hreg hΓ hr (hq.and hadm) M κ 1 hM.le hκ zero_lt_one
-        ((hheights.and hκev).mono fun n ⟨hM, hK⟩ =>
-          ⟨fun i hi => hM i (Finset.mem_Ico.mp hi).1 (Finset.mem_Ico.mp hi).2.le,
-           fun i hi => hK i (Finset.mem_Ico.mp hi).1 (Finset.mem_Ico.mp hi).2.le, zero_lt_one, le_rfl⟩)
-        hu hbig (by simpa only [div_one, Specs.YeChenExp.MWidthTail.terminalWidth] using heff)
-        (by simpa only [div_one, Specs.YeChenExp.MWidthTail.terminalWidth] using hdrop)
-      obtain ⟨hyD, s, hs, hF⟩ := hret rfl (Eventually.of_forall fun _ => rfl) w hw hy
-      exact ⟨D, s, hs, hD.2.1.mono (fun _ hn => ⟨hn.1, hn.2.le⟩), hyD,
-        (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mpr
-          (fun K hsub hK => (hF hK hsub).2)⟩
-  obtain ⟨D, s, hs, hD, hyD, hF⟩ := hreturn
-  have hratio := widthReturn_modulus hΓ hr hs hD hyD hF
-  refine ⟨D, s, hs, hD, hyD, hF, hratio, ?_,
-    widthReturn_singular_minimum exclusion hreg hr hs (hD.mono fun _ hn => hn.1) hF⟩
+  have hWnonneg (n : ℕ) : 0 ≤ W n (q n) :=
+    relativeWidth_nonneg c Γ (x n) (q n) m (q n)
+  by_cases hcase : (∃ a : ℝ, 0 < a ∧ ∀ᶠ n in l, a ≤ W n (q n)) ∧
+      WidthTailStable U c Γ true x q (fun _ => m) r
+  · obtain ⟨⟨a, ha, haev⟩, htail⟩ := hcase
+    let charts (n i : ℕ) :=
+      normalizedRiemannPair (lagPiece c Γ (x n) (q n) m i) (lagPoint c (x n) (q n) i)
+    have hcharts : ∀ᶠ n in l, 1 ≤ q n ∧ PuzzleAdmissible c Γ (x n) (q n) m ∧
+        ∀ i ≤ q n, IsLagRiemannPair c Γ (x n) (q n) m i (charts n i).1 (charts n i).2 := by
+      filter_upwards [hq, hadm] with n hn hd
+      refine ⟨hn, hd, fun i hi => ?_⟩
+      obtain ⟨hR, hV⟩ := lagComponent hΓ hd hi (lagPoint_mem hd hi)
+      have hp := normalized_riemann_pair hR
+      have hpair := hp.2.1
+      rw [hV] at hpair
+      exact ⟨hpair, hp.2.2.1⟩
+    let H : Specs.YeChenExp.MImages.SourceDiskData :=
+      ⟨x, q, fun n i => (charts n i).1, fun n i => (charts n i).2⟩
+    have hyscale : Asymp l (fun n => ‖y n 0‖) r := by
+      have hwpos : 0 < ‖w‖ := norm_pos_iff.mpr hw
+      refine ⟨⟨L, hL, hLv.mono fun n hn => ?_⟩, 2 / ‖w‖, by positivity, ?_⟩
+      · change ‖y n 0‖ ≤ L * r n
+        rw [hmul]
+        exact mul_le_mul_of_nonneg_right hn (hr.1 n).le
+      · filter_upwards [hvnorm.eventually_const_lt (half_lt_self hwpos)] with n hn
+        rw [hmul, ← mul_assoc]
+        apply le_mul_of_one_le_left (hr.1 n).le
+        rw [div_mul_eq_mul_div, le_div_iff₀ hwpos, one_mul]
+        linarith
+    have hWa : Asymp l (fun n => W n (q n)) (fun _ => 1) := by
+      refine ⟨⟨C, hC, hCev.mono fun n hn => by simpa using hn⟩, 1 / a,
+        one_div_pos.mpr ha, haev.mono fun n hn => ?_⟩
+      rw [one_div_mul_eq_div, le_div_iff₀ ha, one_mul]
+      exact hn
+    exact Or.inr ⟨H, rfl, rfl,
+      ⟨⟨hreg, hΓ, hr, hcharts, hyscale, ⟨κ, hκ, hκev⟩, hWa⟩, htail, hw, hy, hx⟩⟩
+  · -- If the tail is stable, failure of an eventual positive lower bound
+    -- forces the nonnegative widths to converge to zero along the ultrafilter.
+    have hdrop : Tendsto (fun n => W n (q n)) l (𝓝 0) ∨
+        ¬ WidthTailStable U c Γ true x q (fun _ => m) r := by
+      by_cases ht : WidthTailStable U c Γ true x q (fun _ => m) r
+      · left
+        apply Metric.tendsto_nhds.mpr
+        intro ε hε
+        have hnot : ¬ ∀ᶠ n in l, ε ≤ W n (q n) := fun hn => hcase ⟨⟨ε, hε, hn⟩, ht⟩
+        exact (U.1.eventually_not.mpr hnot).mono fun n hn => by
+          simpa [Real.dist_eq, abs_of_nonneg (hWnonneg n)] using lt_of_not_ge hn
+      · exact Or.inr ht
+    have hbig : Asymptotics.IsBigO l (fun n => W n (q n)) (fun _ => (1 : ℝ)) :=
+      Asymptotics.IsBigO.of_bound C (hCev.mono fun n hn => by
+        simpa [Real.norm_eq_abs, abs_of_nonneg (hWnonneg n)] using hn)
+    obtain ⟨D, hD, hret⟩ := width_drop_return c μ Γ U r (fun _ => 1) x q (fun _ => m) true
+      hreg hΓ hr (hq.and hadm) M κ 1 hM.le hκ zero_lt_one
+      ((hheights.and hκev).mono fun n ⟨hM, hK⟩ =>
+        ⟨fun i hi => hM i (Finset.mem_Ico.mp hi).1 (Finset.mem_Ico.mp hi).2.le,
+         fun i hi => hK i (Finset.mem_Ico.mp hi).1 (Finset.mem_Ico.mp hi).2.le, zero_lt_one, le_rfl⟩)
+      hu hbig (by simpa only [div_one, Specs.YeChenExp.MWidthTail.terminalWidth] using! heff)
+      (by simpa only [div_one, Specs.YeChenExp.MWidthTail.terminalWidth] using hdrop)
+    obtain ⟨hyD, s, hs, hF⟩ := hret rfl (Eventually.of_forall fun _ => rfl) w hw hy
+    exact Or.inl ⟨D, s, hs, hD.2.1.mono (fun _ hn => ⟨hn.1, hn.2.le⟩), hyD,
+      (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mpr
+        (fun K hsub hK => (hF hK hsub).2)⟩
+
+private theorem segment_floor {c U r} {x : ℕ → ℂ} {q q' D : ℕ → ℕ} {w : ℂ}
+    (hr : IsScale U r) (hw : w ≠ 0)
+    (hy : Tendsto (fun n => lagPoint c (x n) (q n) 0 / (r n : ℂ)) (freeFilter U) (𝓝 w))
+    (hlow : ∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in freeFilter U, ∀ i, 1 ≤ i → i ≤ q n →
+      κ * r n ≤ ‖lagPoint c (x n) (q n) i‖)
+    (hq' : ∀ᶠ n in freeFilter U, q' n ≤ q n)
+    (hD : ∀ᶠ n in freeFilter U, 1 ≤ D n ∧ D n ≤ q' n)
+    (hratio : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in freeFilter U, ∀ j ≤ D n,
+      |‖rescaledIterate c r (fun _ => j) n w‖ /
+        (‖lagPoint c (x n) (q' n) (D n - j)‖ / r n) - 1| < ε) :
+    ∃ η : ℝ, 0 < η ∧ ∀ᶠ n in freeFilter U, ∀ j ≤ D n,
+      η ≤ ‖rescaledIterate c r (fun _ => j) n w‖ := by
+  let l := freeFilter U
+  let y n i := lagPoint c (x n) (q n) i
+  let v n := y n 0 / (r n : ℂ)
+  change Tendsto v l (𝓝 w) at hy
+  have hvnorm := hy.norm
+  have hnorm (n : ℕ) : ‖v n‖ = ‖y n 0‖ / r n := by
+    simp [v, abs_of_pos (hr.1 n)]
+  obtain ⟨κ, hκ, hκev⟩ := hlow
   have hterm : ∀ᶠ n in l, ‖w‖ / 2 ≤ ‖y n 0‖ / r n :=
     (hvnorm.eventually_const_lt (half_lt_self (norm_pos_iff.mpr hw))).mono fun n hn =>
       (hnorm n) ▸ hn.le
   let B := min κ (‖w‖ / 2)
   have hB : 0 < B := lt_min hκ (half_pos (norm_pos_iff.mpr hw))
   refine ⟨B / 2, half_pos hB, ?_⟩
-  filter_upwards [hD, hterm, hκev, hratio (1 / 2) (by norm_num)] with n hd ht hk hh j hj
-  have hden : B ≤ ‖y n (D n - j)‖ / r n := by
-    by_cases hz : D n - j = 0
+  filter_upwards [hD, hterm, hκev, hq', hratio (1 / 2) (by norm_num)]
+    with n hd ht hk hq'n hh j hj
+  let i := q n - q' n + (D n - j)
+  have he : lagPoint c (x n) (q' n) (D n - j) = y n i := by
+    have hsub : q n - i = q' n - (D n - j) := by unfold i; omega
+    simp only [y, lagPoint, Specs.YeChenExp.CPuzzleDef.lagPoint, hsub]
+  have hden : B ≤ ‖y n i‖ / r n := by
+    by_cases hz : i = 0
     · rw [hz]
       exact (min_le_right _ _).trans ht
     · exact (min_le_left _ _).trans ((le_div_iff₀ (hr.1 n)).mpr
-        (hk (D n - j) (Nat.pos_of_ne_zero hz) ((Nat.sub_le _ _).trans hd.2)))
+        (hk i (Nat.pos_of_ne_zero hz) (by unfold i; omega)))
+  have ht' := hh j hj
+  rw [he] at ht'
   have hp := hB.trans_le hden
-  have hhalf : 1 / 2 ≤ ‖rescaledIterate c r (fun _ => j) n w‖ / (‖y n (D n - j)‖ / r n) := by
-    linarith [(abs_lt.mp (hh j hj)).1]
+  have hhalf : 1 / 2 ≤ ‖rescaledIterate c r (fun _ => j) n w‖ / (‖y n i‖ / r n) := by
+    linarith [(abs_lt.mp ht').1]
   have hv := (le_div_iff₀ hp).mp hhalf
   change B / 2 ≤ ‖rescaledIterate c r (fun _ => j) n w‖
   calc
-    B / 2 ≤ (‖y n (D n - j)‖ / r n) / 2 :=
+    B / 2 ≤ (‖y n i‖ / r n) / 2 :=
       div_le_div_of_nonneg_right hden (by norm_num)
     _ ≤ _ := by linarith only [hv]
+
+private theorem positive_return_of_width
+    (matching : Specs.YeChenExp.MMatchPair.source_matching_pair_type) :
+  ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter)
+    (r : ℕ → ℝ) (x : ℕ → ℂ) (q : ℕ → ℕ) (m : ℕ) (w : ℂ),
+    MRegime c μ → PuzzleBoundary c Γ → IsScale U r →
+    UniformUnitLebesgueSource μ x →
+    let l := freeFilter U
+    let y n i := lagPoint c (x n) (q n) i
+    let W n i := Specs.YeChenExp.CWidthDef.relativeWidth c Γ (x n) (q n) m i
+    (∀ᶠ n in l, 1 ≤ q n) →
+    w ≠ 0 → Tendsto (fun n => y n 0 / (r n : ℂ)) l (𝓝 w) →
+    (∃ κ : ℝ, 0 < κ ∧ ∀ᶠ n in l, ∀ i, 1 ≤ i → i ≤ q n → κ * r n ≤ ‖y n i‖) →
+    (∃ γ : ℝ, 0 < γ ∧ ∀ i ∈ effectiveTimes c U r,
+      (∀ᶠ n in l, 1 ≤ i n ∧ i n ≤ q n) →
+      ∃ L : EReal, (γ : EReal) ≤ L ∧ Tendsto (fun n => (W n (i n) : EReal)) l (𝓝 L)) →
+    ∃ D : ℕ → ℕ, Specs.YeChenExp.LReturns.PositiveTime U D ∧ w ∈ identityConvergenceSet c U r D ∧
+      ∃ η : ℝ, 0 < η ∧ ∀ᶠ n in l, ∀ j ≤ D n,
+        η ≤ ‖rescaledIterate c r (fun _ => j) n w‖ := by
+  intro c μ Γ U r x q m w hreg hΓ hr hx l y W hq hw hy hlow heff
+  have hseg : ∃ (q' D : ℕ → ℕ) (s : ℝ), 0 < s ∧
+      (∀ᶠ n in l, q' n ≤ q n) ∧ (∀ᶠ n in l, 1 ≤ D n ∧ D n ≤ q' n) ∧
+      Tendsto (fun n => lagPoint c (x n) (q' n) (D n) / (r n : ℂ)) l (𝓝 w) ∧
+      TendstoLocallyUniformlyOn (rescaledIterate c r D) id l (ball w s) := by
+    rcases width_cases width_at_source c μ Γ U r x q m w hreg hΓ hr hx hq hw hy hlow heff
+        with ⟨D, s, hs, hD, hmark, hF⟩ | ⟨H, hx', hq', h⟩
+    · exact ⟨q, D, s, hs, Eventually.of_forall fun _ => le_rfl, hD, hmark, hF⟩
+    · obtain ⟨G₀, a, b, ρ, u, _, _, hab, hρ, hρ1, _, hG, hinj, hGw, ha, hb⟩ :=
+        matching c μ Γ U r m H w h
+      obtain ⟨s, hs, hmark, hF⟩ := matched_row_disk h hab hρ hρ1 hG hinj hGw ha hb
+      rw [hx', hq'] at hmark
+      rw [hq'] at hab
+      refine ⟨fun n => q n - a n, fun n => b n - a n, s, hs,
+        Eventually.of_forall fun _ => Nat.sub_le _ _, hab.mono (fun n hn => ?_), hmark, hF⟩
+      change 1 ≤ b n - a n ∧ b n - a n ≤ q n - a n
+      omega
+  obtain ⟨q', D, s, hs, hq', hD, hmark, hF⟩ := hseg
+  exact ⟨D, hD.mono (fun _ hn => hn.1),
+    mem_sUnion_of_mem (mem_ball_self hs) ⟨w, s, hs, rfl, hF⟩,
+    segment_floor (q := q) (x := x) hr hw hy hlow hq' hD
+      (widthReturn_modulus hΓ hr hs hD hmark hF)⟩
+
+/-- The width criterion yields a marked return along the given histories. -/
+theorem width_return_conditional
+    (width : Specs.YeChenExp.M144.width_at_source_type)
+    (exclusion : Specs.YeChenExp.M153.countability_and_exclusion_of_identity_limits_type)
+    (matching : Specs.YeChenExp.M172.matching_at_prescribed_endpoint_type) :
+    width_return_type := by
+  classical
+  intro c μ Γ U r x q m w hreg hΓ hr hx
+  dsimp only
+  intro hq hw hy hlow heff
+  let l := freeFilter U
+  let : NeBot l := inferInstanceAs (NeBot (U.1 : Filter ℕ))
+  let y n i := lagPoint c (x n) (q n) i
+  have hreturn : ∃ (D : ℕ → ℕ) (s : ℝ), 0 < s ∧
+      (∀ᶠ n in l, 1 ≤ D n ∧ D n ≤ q n) ∧
+      Tendsto (fun n => y n (D n) / (r n : ℂ)) l (𝓝 w) ∧
+      TendstoLocallyUniformlyOn (rescaledIterate c r D) id l (ball w s) := by
+    rcases width_cases width c μ Γ U r x q m w hreg hΓ hr hx hq hw hy hlow heff with
+      h | ⟨H, hx', hq', h⟩
+    · exact h
+    · have hret := matching c μ Γ U r m H w h
+      rw [hx', hq'] at hret
+      exact hret
+  obtain ⟨D, s, hs, hD, hyD, hF⟩ := hreturn
+  have hratio := widthReturn_modulus hΓ hr hs hD hyD hF
+  refine ⟨D, s, hs, hD, hyD, hF, hratio, ?_,
+    widthReturn_singular_minimum exclusion hreg hr hs (hD.mono fun _ hn => hn.1) hF⟩
+  exact segment_floor (q := q) (q' := q) (x := x) hr hw hy hlow
+    (Eventually.of_forall fun _ => le_rfl) hD hratio
 
 end YeChenExp
 

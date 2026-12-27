@@ -3,7 +3,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LBranchBounds
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntryBounds
 import Batteries.Tactic.OpenPrivate
 import Mathlib.Analysis.Asymptotics.Lemmas
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftDerivative
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L232
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftImage
@@ -18,33 +18,8 @@ open Specs.YeChenExp
 open Base (disk UnivalentOn planeArea)
 open CPuzzleDef CWidthDef LEntries Limits LMarkedBranches Scales LBranchBounds
 
-private theorem secondWidth_uniformError {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ}
-    (hE : FirstEntrySource c Γ μ E) (hreg : MRegime.MRegime c μ)
-    {x : ℕ → ℂ} (hx : ∀ n, x n ∈ E) : M131.UniformDiskError μ x := by
-  intro ε hε
-  have he := hE.2.2.2.2.2.1.1.and
-    (hE.2.2.2.2.2.1.2.eventually (gt_mem_nhds hε))
-  obtain ⟨δ, hδ, hsub⟩ := Metric.mem_nhds_iff.mp (eventually_nhdsWithin_iff.mp he)
-  refine ⟨δ, hδ, fun n t ht htδ => ?_⟩
-  have htball : t ∈ Metric.ball (0 : ℝ) δ := by
-    simpa [Metric.mem_ball, Real.dist_eq, abs_of_pos ht] using htδ
-  obtain ⟨hb, hs⟩ := hsub htball ht
-  have hmean := (le_csSup hb ⟨x n, hx n, rfl⟩).trans_lt hs
-  change (∫ z in disk (x n) t, ‖μ z - μ (x n)‖ ∂planeArea) / (Real.pi * t ^ 2) < ε
-    at hmean
-  obtain ⟨hmeas, A, _, _, hA⟩ := hreg.1.2.2.2.1
-  have hnorm : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := hA.2.mono fun z hz => by
-    change ‖μ z‖ = _ at hz
-    rw [hz]
-    by_cases hzA : z ∈ A <;> simp [hzA]
-  have hi : IntegrableOn μ (disk (x n) t) planeArea :=
-    (integrableOn_const (C := (1 : ℝ)) (measure_ball_lt_top (μ := planeArea)).ne).mono'
-      (hmeas.restrict.aestronglyMeasurable) (ae_restrict_of_ae hnorm)
-  have hj : IntegrableOn (fun z => μ z - μ (x n)) (disk (x n) t) planeArea := hi.sub (integrableOn_const (C := μ (x n))
-    (measure_ball_lt_top (μ := planeArea)).ne)
-  rw [← ofReal_integral_norm_eq_lintegral_enorm hj]
-  exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2
-    (by simpa [mul_comm] using (div_lt_iff₀ (by positivity : 0 < Real.pi * t ^ 2)).mp hmean)
+open private source_liftLebesgueSet from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open private lift_uniform_disk_error from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
 
 open private initialOrbit_separated from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LEntryBounds
 
@@ -108,109 +83,6 @@ private theorem secondWidth_affineLift {c : ℂ} {Γ : Set ℂ} {x : ℂ} {q m :
   · intro z hz
     exact hinv (hmap hz)
 
-private theorem secondWidth_rowLimitBound
-    (hLift : LLiftImage.liftImage_regular_type)
-    {c : ℂ} {μ : ℂ → ℂ} {Γ E : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    (hreg : MRegime.MRegime c μ) (hΓ : PuzzleBoundary c Γ) (hr : IsScale U r)
-    (hE : FirstEntrySource c Γ μ E) {w : ℂ}
-    (hw : w ∈ MSingularSet.closedSingularSet c U r)
-    {x a : ℕ → ℂ} {q : ℕ → ℕ} {t : ℕ → ℝ} {a₀ : ℂ} {t₀ : ℝ}
-    (hx : ∀ n, x n ∈ E)
-    (hJ : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ 0 < t n ∧
-      ∃ J : ℂ → ℂ, J 1 = x n ∧ UnivalentOn (disk 1 1) J ∧
-        EqOn (fun z => (Exp.f c)^[q n] (J z) / (r n : ℂ))
-          (secondWidthAffine (a n) (t n)) (disk 1 1))
-    (ha : Tendsto a (freeFilter U) (𝓝 a₀))
-    (ht : Tendsto t (freeFilter U) (𝓝 t₀)) : t₀ ≤ ‖a₀ - w‖ := by
-  by_contra! hbad
-  -- A radius larger than the distance to the mark would put it in the lift image.
-  have htpos : 0 < t₀ := (norm_nonneg _).trans_lt hbad
-  let V : Set ℂ := disk 1 1
-  let P (n : ℕ) (J : ℂ → ℂ) : Prop := J 1 = x n ∧ UnivalentOn V J ∧
-    EqOn (fun z => (Exp.f c)^[q n] (J z) / (r n : ℂ)) (secondWidthAffine (a n) (t n)) V
-  classical
-  let J (n : ℕ) : ℂ → ℂ := if h : ∃ J, P n J then h.choose else fun _ => x n
-  have hJP : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ 0 < t n ∧ P n (J n) :=
-    hJ.mono fun n ⟨hq, ht, h⟩ => by
-      change ∃ J, P n J at h
-      exact ⟨hq, ht, by simpa only [J, dite_eq_left h] using h.choose_spec⟩
-  have hcenter (n : ℕ) : J n 1 = x n := by
-    by_cases h : ∃ J, P n J
-    · simpa only [J, dite_eq_left h] using h.choose_spec.1
-    · simp [J, h]
-  let B (n : ℕ) (z : ℂ) := (Exp.f c)^[q n] (J n z) / (r n : ℂ)
-  have h1 : (1 : ℂ) ∈ V := Metric.mem_ball_self zero_lt_one
-  have hdomain : D12Complex.IsDomain V :=
-    ⟨⟨1, h1⟩, Metric.isOpen_ball, (convex_ball (1 : ℂ) 1).isPreconnected⟩
-  have hbounded : ∃ R : ℝ, ∀ᶠ n in freeFilter U, ‖J n 1‖ ≤ R := by
-    obtain ⟨R, hR⟩ := isBounded_iff_forall_norm_le.mp hE.1
-    exact ⟨R, Eventually.of_forall fun n => hcenter n ▸ hR _ (hx n)⟩
-  have hunit (n : ℕ) : ‖μ (J n 1)‖ = 1 := by
-    rw [hcenter]
-    exact (hE.2.2.2.2.1 _ (hx n)).1
-  have herr : M131.UniformDiskError μ (fun n => J n 1) := by
-    simpa only [hcenter] using secondWidth_uniformError hE hreg hx
-  have huni : ∀ᶠ n in freeFilter U, 1 ≤ q n ∧ UnivalentOn V (J n) ∧ UnivalentOn V (B n) := by
-    filter_upwards [hJP] with n ⟨hq, htn, _, hJuni, heq⟩
-    refine ⟨hq, hJuni, ⟨Metric.isOpen_ball, ?_⟩, ?_⟩
-    · intro z hz
-      exact (secondWidthAffine_differentiable (a n) (t n) z).congr_of_eventuallyEq
-        (heq.eventuallyEq_of_mem (Metric.isOpen_ball.mem_nhds hz))
-    · intro z hz v hv h
-      exact secondWidthAffine_injective (a n) htn ((heq hz).symm.trans (h.trans (heq hv)))
-  have hconv : CompactConvergesOn (freeFilter U) (fun _ => V) V B
-      (secondWidthAffine a₀ t₀) := by
-    intro K _ hKV
-    refine ⟨Eventually.of_forall fun _ => hKV, Metric.tendstoUniformlyOn_iff.mpr ?_⟩
-    intro ε hε
-    have hε2 : 0 < ε / 2 := half_pos hε
-    have ha' := (Metric.tendsto_nhds.mp ha) (ε / 2) hε2
-    have ht' := (Metric.tendsto_nhds.mp ht) (ε / 2) hε2
-    filter_upwards [hJP, ha', ht'] with n ⟨_, _, _, _, heq⟩ han htn z hz
-    have hzV := hKV hz
-    have hz1 : ‖z - 1‖ ≤ 1 := by simpa only [dist_eq_norm] using (show dist z 1 < 1 from hzV).le
-    have hzEq : B n z = secondWidthAffine (a n) (t n) z := heq hzV
-    rw [dist_comm, hzEq, dist_eq_norm, secondWidthAffine, secondWidthAffine]
-    have he : a n + (t n : ℂ) * (z - 1) - (a₀ + (t₀ : ℂ) * (z - 1)) =
-        (a n - a₀) + (((t n - t₀ : ℝ) : ℂ) * (z - 1)) := by push_cast; ring
-    rw [he]
-    have hmul : ‖((t n - t₀ : ℝ) : ℂ) * (z - 1)‖ ≤ |t n - t₀| := by
-      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
-      exact mul_le_of_le_one_right (abs_nonneg _) hz1
-    rw [dist_eq_norm] at han
-    rw [Real.dist_eq] at htn
-    exact (norm_add_le _ _).trans_lt (by linarith)
-  have htC : (t₀ : ℂ) ≠ 0 := by exact_mod_cast htpos.ne'
-  let v : ℂ := 1 + (w - a₀) / (t₀ : ℂ)
-  have hv : v ∈ V := by
-    change dist (1 + (w - a₀) / (t₀ : ℂ)) 1 < 1
-    rw [dist_eq_norm, add_sub_cancel_left, norm_div, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_pos htpos, div_lt_one htpos, norm_sub_rev]
-    exact hbad
-  have hvw : secondWidthAffine a₀ t₀ v = w := by
-    dsimp [secondWidthAffine, v]
-    rw [add_sub_cancel_left, mul_div_cancel₀ _ htC, add_sub_cancel]
-  have hB1 : secondWidthAffine a₀ t₀ 1 = a₀ := by simp [secondWidthAffine]
-  have hnotconst : ∃ z ∈ V, ∃ z' ∈ V,
-      secondWidthAffine a₀ t₀ z ≠ secondWidthAffine a₀ t₀ z' := by
-    refine ⟨1, h1, 1 + (1 / 2 : ℂ), ?_, ?_⟩
-    · change dist (1 + (1 / 2 : ℂ)) 1 < 1
-      rw [dist_eq_norm, add_sub_cancel_left, norm_div]
-      norm_num
-    · rw [hB1, secondWidthAffine, add_sub_cancel_left]
-      intro he
-      exact (mul_ne_zero htC (by norm_num : (1 / 2 : ℂ) ≠ 0)) (by linear_combination -he)
-  obtain ⟨himage, hdisj⟩ := hLift c μ Γ U r (fun _ => V) V J q (secondWidthAffine a₀ t₀)
-    hreg hΓ hr hdomain h1 hbounded hunit herr huni hconv hnotconst
-  exact (hdisj (himage ⟨v, hv, hvw⟩)) hw
-
-private theorem secondWidth_compactLimit {X : Type} [TopologicalSpace X]
-    {U : FreeUltrafilter} {f : ℕ → X} {K : Set X} (hK : IsCompact K)
-    (h : ∀ᶠ n in freeFilter U, f n ∈ K) :
-    ∃ z ∈ K, Tendsto f (freeFilter U) (𝓝 z) := by
-  obtain ⟨z, hz, hlim⟩ := hK.ultrafilter_le_nhds' (U.1.map f) (Ultrafilter.mem_map.mpr h)
-  exact ⟨z, hz, hlim⟩
-
 theorem secondHistoryWidth_conditional
     (hSupport : L231.entrySupport_subset_closedSingularSet_type)
     (hWidths : L232.positiveWidthsZeroInfimum_type)
@@ -261,36 +133,66 @@ theorem secondHistoryWidth_conditional
       (EReal.coe_lt_coe_iff.mp hn).le
   have hab : ∀ᶠ p in L, a p ∈ Metric.closedBall w 1 :=
     ha.eventually (Metric.closedBall_mem_nhds _ zero_lt_one)
-  have htb : ∀ᶠ p in L, t p ∈ Icc 0 c₀ :=
-    hlift.mono fun p hp => ⟨hp.2.1.le,
-      mul_le_of_le_one_right hc₀.le (min_le_left _ _)⟩
   have ht_small : t =o[L] e := by
-    refine Asymptotics.IsLittleO.of_bound fun ε hε => eventually_curry_iff.mpr ?_
-    have hclose := hnear.bound (half_pos hε)
-    filter_upwards [eventually_curry_iff.mp hlift, eventually_curry_iff.mp hab,
-      eventually_curry_iff.mp htb, eventually_curry_iff.mp hclose] with h hl haK htK hclose
-    obtain ⟨δ, hδ, hδev⟩ := hepos h
-    obtain ⟨a₀, _, ha₀⟩ := secondWidth_compactLimit (isCompact_closedBall w 1) haK
-    obtain ⟨t₀, _, ht₀⟩ := secondWidth_compactLimit isCompact_Icc htK
-    have hlimit := secondWidth_rowLimitBound hLift hreg hΓ hr hE hwB.1
-      (fun n => hx' (h, n)) hl ha₀ ht₀
-    -- Use the row's lower bound for e to turn a failed ratio bound into
-    -- a strictly positive gap that persists in the inner limit.
-    have hrow : ∀ᶠ n in l, t (h, n) ≤ ε * e (h, n) := by
-      by_contra hcontra
-      have hlarge := U.1.eventually_not.mpr hcontra
-      have hgap : ∀ᶠ n in l, ε / 2 * δ ≤ t (h, n) - ‖a (h, n) - w‖ := by
-        filter_upwards [hlarge, hclose, hδev] with n hn hc hd'
-        rw [Real.norm_eq_abs, abs_of_pos (hδ.trans_le hd')] at hc
-        have hm := mul_le_mul_of_nonneg_left hd' (half_pos hε).le
-        linarith [lt_of_not_ge hn]
-      have hlim : Tendsto (fun n => t (h, n) - ‖a (h, n) - w‖) l
-          (𝓝 (t₀ - ‖a₀ - w‖)) := ht₀.sub ((ha₀.sub tendsto_const_nhds).norm)
-      have : NeBot l := U.1.neBot
-      have := le_of_tendsto_of_tendsto tendsto_const_nhds hlim hgap
-      linarith [mul_pos (half_pos hε) hδ]
-    filter_upwards [hrow, htK, hδev] with n hn htn hen
-    simpa only [Real.norm_eq_abs, abs_of_nonneg htn.1, abs_of_pos (hδ.trans_le hen)] using hn
+    classical
+    let D := disk (1 : ℂ) 1
+    have h1 : (1 : ℂ) ∈ D := Metric.mem_ball_self zero_lt_one
+    have hdom : D12Complex.IsDomain D :=
+      ⟨⟨1, h1⟩, Metric.isOpen_ball, (convex_ball (1 : ℂ) 1).isPreconnected⟩
+    let P (p : ℕ × ℕ) (J : ℂ → ℂ) : Prop := J 1 = x' p ∧ UnivalentOn D J ∧
+      EqOn (fun z => (Exp.f c)^[q p] (J z) / (r p.2 : ℂ)) (secondWidthAffine (a p) (t p)) D
+    let J (p : ℕ × ℕ) : ℂ → ℂ := if h : ∃ j, P p j then h.choose else fun _ => x' p
+    let B p := fun z => (Exp.f c)^[q p] (J p z) / (r p.2 : ℂ)
+    have hJE (p : ℕ × ℕ) : J p 1 ∈ E := by
+      have he : J p 1 = x' p := by
+        by_cases hj : ∃ j, P p j
+        · simpa only [J, dite_eq_left hj] using hj.choose_spec.1
+        · simp [J, hj]
+      rw [he]
+      exact hx' p
+    have hdata : ∀ᶠ p in L, (1 ≤ q p ∧ UnivalentOn D (J p) ∧ UnivalentOn D (B p)) ∧
+        B p 1 = a p ∧ ‖deriv (B p) 1‖ = t p := by
+      filter_upwards [hlift] with p hp
+      obtain ⟨hq', ht, hj⟩ := hp
+      change ∃ j, P p j at hj
+      have hpj : P p (J p) := by simpa only [J, dite_eq_left hj] using hj.choose_spec
+      have he : EqOn (B p) (secondWidthAffine (a p) (t p)) D := hpj.2.2
+      have hd (z : ℂ) (hz : z ∈ D) : HasDerivAt (B p) (t p : ℂ) z := by
+        have hf : HasDerivAt (secondWidthAffine (a p) (t p)) (t p : ℂ) z := by
+          simpa only [mul_one] using!
+            (((hasDerivAt_id z).sub_const (1 : ℂ)).const_mul (t p : ℂ)).const_add (a p)
+        exact hf.congr_of_eventuallyEq (he.eventuallyEq_of_mem (Metric.isOpen_ball.mem_nhds hz))
+      refine ⟨⟨hq', hpj.2.1, ⟨Metric.isOpen_ball, fun z hz => (hd z hz).differentiableAt⟩,
+        fun z hz v hv h => secondWidthAffine_injective (a p) ht
+          ((he hz).symm.trans (h.trans (he hv)))⟩, ?_, ?_⟩
+      · simp only [he h1, secondWidthAffine, sub_self, mul_zero, add_zero]
+      · rw [(hd 1 h1).deriv, Complex.norm_real, Real.norm_eq_abs, abs_of_pos ht]
+    obtain ⟨R, hR⟩ := hE.1.exists_norm_le
+    have hrows := liftDerivative_product_conditional hLift c μ Γ V U r
+      (fun _ => D) (fun _ _ => D) (fun h n => J (h,n)) (fun h n => q (h,n))
+      (fun _ _ => 1) (fun _ _ => w) 1 (fun h n => e (h,n)) zero_lt_one
+    have hder : (fun p => ‖deriv (B p) 1‖) =o[L] e := by
+      refine (hrows ?_).1 ?_
+      · filter_upwards [eventually_curry_iff.mp hdata, eventually_curry_iff.mp hab] with h hd ha'
+        refine ⟨⟨hreg, hΓ, hr, hdom, h1, ⟨R, Eventually.of_forall fun n => hR _ (hJE (h,n))⟩,
+          fun n => (hE.2.2.2.2.1 _ (hJE (h,n))).1,
+          lift_uniform_disk_error hreg.1.2.2.2.1 (source_liftLebesgueSet hE)
+            (fun n => hJE (h,n)), fun _ _ hK => Eventually.of_forall fun _ => hK,
+          hd.mono fun _ hn => hn.1⟩, ⟨⟨{1}, isCompact_singleton, singleton_subset_iff.mpr h1,
+          Eventually.of_forall fun _ => mem_singleton _⟩, Eventually.of_forall fun _ => subset_rfl,
+          ⟨1 + ‖w‖, ?_⟩, hepos h⟩, Eventually.of_forall fun _ => hwB.1⟩
+        filter_upwards [hd, ha'] with n hn hn'
+        change ‖B (h,n) 1‖ ≤ _
+        rw [hn.2.1]
+        calc
+          ‖a (h,n)‖ = dist (a (h,n)) 0 := (dist_zero_right _).symm
+          _ ≤ _ := dist_triangle (a (h,n)) w 0
+          _ ≤ 1 + ‖w‖ := add_le_add (Metric.mem_closedBall.mp hn') (dist_zero_right w).le
+      · refine Asymptotics.IsLittleO.of_bound fun ε hε => ?_
+        filter_upwards [hdata, hnear.bound hε] with p hp h
+        change ‖‖B p 1 - w‖‖ ≤ ε * ‖e p‖
+        rwa [hp.2.1, Real.norm_of_nonneg (norm_nonneg _)]
+    exact hder.congr' (hdata.mono fun _ hp => hp.2.2) EventuallyEq.rfl
   have ht0 := ht_small.trans_tendsto he
   have htW : ∀ᶠ p in L, t p = c₀ * W p := by
     filter_upwards [ht0.eventually (gt_mem_nhds hc₀)] with p hp

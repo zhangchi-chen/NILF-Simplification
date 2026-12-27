@@ -1088,73 +1088,44 @@ private theorem erasedParameter_one (s t : I) : erasedParameter s t 1 = 1 := by
   simp
   ring
 
-private theorem eraseReturn_subpath_left {X : Type*} [TopologicalSpace X] {x y : X}
+private theorem eraseReturn_subpath_half {X : Type*} [TopologicalSpace X] {x y : X}
     (α : Path x y) {s t : I} (h : α s = α t)
-    {a b : I} (ha : a ≤ midpoint) (hb : b ≤ midpoint) :
-    (eraseReturn α h).subpath a b =
-      (α.subpath (erasedParameter s t a) (erasedParameter s t b)).cast
-        (eraseReturn_apply α h a) (eraseReturn_apply α h b) := by
-  apply Path.ext
-  funext r
-  change eraseReturn α h (Icc.convexComb a b r) =
-    α (Icc.convexComb (erasedParameter s t a) (erasedParameter s t b) r)
-  rw [eraseReturn_apply]
-  congr 1
-  apply Subtype.ext
-  have hc : Icc.convexComb a b r ≤ midpoint := by
-    change (1 - (r : ℝ)) * (a : ℝ) + (r : ℝ) * (b : ℝ) ≤ 1 / 2
-    change (a : ℝ) ≤ 1 / 2 at ha
-    change (b : ℝ) ≤ 1 / 2 at hb
-    nlinarith [mul_nonneg (sub_nonneg.mpr r.property.2) (sub_nonneg.mpr ha),
-      mul_nonneg r.property.1 (sub_nonneg.mpr hb)]
-  rw [erasedParameter_left hc, Icc.coe_convexComb, Icc.coe_convexComb,
-    erasedParameter_left ha, erasedParameter_left hb]
-  ring
-
-private theorem eraseReturn_subpath_right {X : Type*} [TopologicalSpace X] {x y : X}
-    (α : Path x y) {s t : I} (h : α s = α t)
-    {a b : I} (ha : midpoint < a) (hab : a ≤ b) :
-    (eraseReturn α h).subpath a b =
-      (α.subpath (erasedParameter s t a) (erasedParameter s t b)).cast
-        (eraseReturn_apply α h a) (eraseReturn_apply α h b) := by
-  apply Path.ext
-  funext r
-  change eraseReturn α h (Icc.convexComb a b r) =
-    α (Icc.convexComb (erasedParameter s t a) (erasedParameter s t b) r)
-  rw [eraseReturn_apply]
-  congr 1
-  apply Subtype.ext
-  have hc : midpoint < Icc.convexComb a b r := ha.trans_le (Icc.le_convexComb hab r)
-  rw [erasedParameter_right hc, Icc.coe_convexComb, Icc.coe_convexComb,
-    erasedParameter_right ha, erasedParameter_right (ha.trans_le hab)]
-  ring
-
-private theorem eraseReturn_subpath_midpoint_right {X : Type*} [TopologicalSpace X] {x y : X}
-    (α : Path x y) {s t : I} (h : α s = α t) {b : I} (hb : midpoint < b) :
-    (eraseReturn α h).subpath midpoint b =
-      (α.subpath t (erasedParameter s t b)).cast
-        ((eraseReturn_apply α h midpoint).trans ((congrArg α (erasedParameter_midpoint s t)).trans h))
-        (eraseReturn_apply α h b) := by
+    {a b p q : I} (he : eraseReturn α h a = α p) (hf : eraseReturn α h b = α q)
+    (hq : q = erasedParameter s t b)
+    (hs : (a ≤ midpoint ∧ b ≤ midpoint ∧ p = erasedParameter s t a) ∨
+      (midpoint ≤ a ∧ midpoint < b ∧ (p : ℝ) = (t : ℝ) + (2 * (a : ℝ) - 1) * (1 - (t : ℝ)))) :
+    (eraseReturn α h).subpath a b = (α.subpath p q).cast he hf := by
+  subst q
   apply Path.ext
   funext r
   by_cases h0 : r = 0
   · subst r
     simp only [Path.source]
-  change eraseReturn α h (Icc.convexComb midpoint b r) =
-    α (Icc.convexComb t (erasedParameter s t b) r)
+  change eraseReturn α h (Icc.convexComb a b r) =
+    α (Icc.convexComb p (erasedParameter s t b) r)
   rw [eraseReturn_apply]
   congr 1
   apply Subtype.ext
-  have hb' : 1 / 2 < (b : ℝ) := hb
-  have hr : 0 < (r : ℝ) := lt_of_le_of_ne r.property.1 (fun h => h0 (Subtype.ext h.symm))
-  have hc : midpoint < Icc.convexComb midpoint b r := by
-    change 1 / 2 < (1 - (r : ℝ)) * (1 / 2) + (r : ℝ) * (b : ℝ)
-    nlinarith [mul_pos hr (sub_pos.mpr hb')]
-  rw [erasedParameter_right hc, Icc.coe_convexComb, Icc.coe_convexComb,
-    erasedParameter_right hb]
-  change (t : ℝ) + (2 * ((1 - (r : ℝ)) * (1 / 2) + (r : ℝ) * (b : ℝ)) - 1) *
-    (1 - (t : ℝ)) = _
-  ring
+  rcases hs with ⟨ha, hb, rfl⟩ | ⟨ha, hb, hp⟩
+  · change (a : ℝ) ≤ 1 / 2 at ha
+    change (b : ℝ) ≤ 1 / 2 at hb
+    have hc : Icc.convexComb a b r ≤ midpoint := by
+      change (1 - (r : ℝ)) * (a : ℝ) + (r : ℝ) * (b : ℝ) ≤ 1 / 2
+      nlinarith [mul_nonneg (sub_nonneg.mpr r.property.2) (sub_nonneg.mpr ha),
+        mul_nonneg r.property.1 (sub_nonneg.mpr hb)]
+    rw [erasedParameter_left hc, Icc.coe_convexComb, Icc.coe_convexComb,
+      erasedParameter_left ha, erasedParameter_left hb]
+    ring
+  · change 1 / 2 ≤ (a : ℝ) at ha
+    change 1 / 2 < (b : ℝ) at hb
+    have hr : 0 < (r : ℝ) := lt_of_le_of_ne r.property.1 (fun h => h0 (Subtype.ext h.symm))
+    have hc : midpoint < Icc.convexComb a b r := by
+      change 1 / 2 < (1 - (r : ℝ)) * (a : ℝ) + (r : ℝ) * (b : ℝ)
+      nlinarith [mul_pos hr (sub_pos.mpr hb),
+        mul_nonneg (sub_nonneg.mpr r.property.2) (sub_nonneg.mpr ha)]
+    rw [erasedParameter_right hc, Icc.coe_convexComb, Icc.coe_convexComb, hp,
+      erasedParameter_right hb]
+    ring
 
 private theorem eraseReturn_subpath {X : Type*} [TopologicalSpace X] {x y : X}
     (α : Path x y) {s t : I} (h : α s = α t)
@@ -1163,22 +1134,24 @@ private theorem eraseReturn_subpath {X : Type*} [TopologicalSpace X] {x y : X}
       ((α.subpath (erasedParameter s t a) (erasedParameter s t b)).cast
         (eraseReturn_apply α h a) (eraseReturn_apply α h b)) := by
   by_cases hl : b ≤ midpoint
-  · rw [eraseReturn_subpath_left α h (hab.trans hl) hl]
+  · rw [eraseReturn_subpath_half α h (eraseReturn_apply α h a) (eraseReturn_apply α h b)
+      rfl (.inl ⟨hab.trans hl, hl, rfl⟩)]
   · have hb : midpoint < b := lt_of_not_ge hl
     by_cases hr : midpoint < a
-    · rw [eraseReturn_subpath_right α h hr hab]
+    · rw [eraseReturn_subpath_half α h (eraseReturn_apply α h a) (eraseReturn_apply α h b)
+        rfl (.inr ⟨hr.le, hb, erasedParameter_right hr⟩)]
     · have ha : a ≤ midpoint := le_of_not_gt hr
       refine (Path.Homotopic.subpath_trans_subpath (eraseReturn α h) a midpoint b).symm.trans ?_
-      rw [eraseReturn_subpath_left α h ha le_rfl, eraseReturn_subpath_midpoint_right α h hb]
+      have hm : eraseReturn α h midpoint = α s :=
+        (eraseReturn_apply α h midpoint).trans (congrArg α (erasedParameter_midpoint s t))
+      rw [eraseReturn_subpath_half α h (eraseReturn_apply α h a) hm
+            (erasedParameter_midpoint s t).symm (.inl ⟨ha, le_rfl, rfl⟩),
+        eraseReturn_subpath_half α h (hm.trans h) (eraseReturn_apply α h b)
+            rfl (.inr ⟨le_rfl, hb, by norm_num [midpoint]⟩)]
       have hex := erase_null_return α (erasedParameter s t a) (erasedParameter s t b) h hn
       have hc := hex.pathCast (eraseReturn_apply α h a) (eraseReturn_apply α h b)
-      rw [Path.cast_trans _ _ _ (show eraseReturn α h midpoint = α s from
-        (eraseReturn_apply α h midpoint).trans (congrArg α (erasedParameter_midpoint s t)))] at hc
-      convert hc using 1
-      apply Path.ext
-      funext r
-      rw [Path.trans_apply, Path.trans_apply]
-      split_ifs <;> first | rfl | (simp only [Path.cast_coe, Path.subpath, erasedParameter_midpoint]; rfl)
+      rw [Path.cast_trans _ _ _ hm] at hc
+      exact hc
 
 end ErasedSubpaths
 

@@ -2,7 +2,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.TermReverse
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtSecants
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.BaseTransport
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.JuliaExist
-import Mathlib.Topology.UniformSpace.HeineCantor
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.TermNoidentity
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.OpOpposite
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.RtEarlier
@@ -345,215 +345,10 @@ private theorem transferSmallStep {l : Filter ℕ} {A B : ℕ → Set ℂ}
     fun K hk _ e he => (compactStep K hk e he).mono fun _ hn z hz => (hn z hz).2⟩
 
 open GermSpec (Holomorphic ComponentwiseNonconstant)
-open D12Complex.Mobius in
-private def mobiusCoordinates (A : Coefficients) (hA : Regular A) : S ≃ₜ S where
-  toFun := mobiusMap A
-  invFun := mobiusMap (inverseCoefficients A)
-  left_inv := (mobiusMap_inverse A hA).1
-  right_inv := (mobiusMap_inverse A hA).2
-  continuous_toFun := continuous_iff_continuousAt.2 fun x =>
-    ((mobiusMap_holomorphic A hA).2 x (mem_univ x)).1
-  continuous_invFun := continuous_iff_continuousAt.2 fun x =>
-    ((mobiusMap_holomorphic _ (regular_inverseCoefficients A hA)).2 x (mem_univ x)).1
-
-private theorem sphereNonconstant {F : S → S} (hF : ¬ ∃ c, F = fun _ => c) :
-    ComponentwiseNonconstant (univ : Set S) F :=
-  fun x _ h => hF ⟨F x, funext fun y => h (by simp [connectedComponentIn_univ])⟩
-
-private theorem sphereEquivNonconstant (e : S ≃ₜ S) :
-    ComponentwiseNonconstant (univ : Set S) e := by
-  refine sphereNonconstant ?_
-  rintro ⟨c, h⟩
-  exact OnePoint.coe_ne_infty (0 : ℂ) (e.injective ((congrFun h _).trans (congrFun h _).symm))
-
-private theorem conjugacyIterates {d k : ℕ} {f : Rat d} {g : Rat k} (e : S ≃ₜ S)
-    (he : ∀ x, g.val (e x) = e (f.val x)) (j : ℕ) (x : S) :
-    ratIterate g j (e x) = e (ratIterate f j x) := by
-  change g.val^[j] (e x) = e (f.val^[j] x)
-  induction j with
-  | zero => rfl
-  | succ j ih => rw [Function.iterate_succ_apply', Function.iterate_succ_apply', ih, he]
-
-/-- Normality of the family of iterates is preserved by the coordinate change. -/
-private theorem fatou_conjugacy {d k : ℕ} {f : Rat d} {g : Rat k} (e : S ≃ₜ S)
-    (he : ∀ x, g.val (e x) = e (f.val x)) : e ⁻¹' DynSpec.fatouSet g = DynSpec.fatouSet f := by
-  have forward {d k : ℕ} {f : Rat d} {g : Rat k} (e : S ≃ₜ S)
-      (he : ∀ x, g.val (e x) = e (f.val x)) (x : S) :
-      x ∈ DynSpec.fatouSet f → e x ∈ DynSpec.fatouSet g := by
-    rintro ⟨W, hW, hx⟩
-    change NormalSpec.NormalOn W (DynSpec.iterateFamily f) at hW
-    refine ⟨e.symm ⁻¹' W, ⟨hW.1.preimage e.symm.continuous, ?_⟩, by simpa⟩
-    intro G hG
-    choose j hj using hG
-    obtain ⟨σ, F, hσ, hF, hlim⟩ := hW.2 (fun n => ratIterate f (j n))
-      (fun n => ⟨j n, rfl⟩)
-    have hcont : ContinuousOn (e ∘ F ∘ e.symm) (e.symm ⁻¹' W) :=
-      e.continuous.comp_continuousOn (hF.comp e.symm.continuous.continuousOn fun _ hz => hz)
-    refine ⟨σ, e ∘ F ∘ e.symm, hσ, hcont, fun K hK hKW => Eventually.of_forall fun _ => hKW,
-      fun K hK hKW ε hε => ?_⟩
-    have hU (e : S ≃ₜ S) (ε : ℝ) (hε : 0 < ε) :
-        ∃ δ > 0, ∀ a b, sphericalDist a b < δ → sphericalDist (e a) (e b) < ε := by
-      let m := sphericalMetric.choose.replaceTopology sphericalMetric.choose_spec.1.symm
-      have hdist (a b : S) : @dist S m.toDist a b = sphericalDist a b :=
-        sphericalMetric.choose_spec.2.1 a b
-      let _ : MetricSpace S := m
-      have hc : Continuous e := e.continuous
-      have hu := Metric.uniformContinuous_iff.mp (CompactSpace.uniformContinuous_of_continuous hc) ε hε
-      simpa only [hdist] using hu
-    obtain ⟨δ, hδ, hu⟩ := hU e ε hε
-    have hsub : e.symm '' K ⊆ W := by rintro _ ⟨z, hz, rfl⟩; exact hKW hz
-    filter_upwards [hlim.2 _ (hK.image e.symm.continuous) hsub δ hδ] with n hn z hz
-    have h := hu _ _ (hn (e.symm z) (mem_image_of_mem _ hz))
-    change sphericalDist (G (σ n) z) (e (F (e.symm z))) < ε
-    have hval : ratIterate g (j (σ n)) z = e (ratIterate f (j (σ n)) (e.symm z)) := by
-      simpa only [e.apply_symm_apply] using conjugacyIterates e he (j (σ n)) (e.symm z)
-    have hval' : G (σ n) z = e (ratIterate f (j (σ n)) (e.symm z)) :=
-      (congrFun (hj (σ n)).symm z).trans hval
-    exact hval'.symm ▸ h
-  ext x
-  constructor
-  · intro hx
-    have he' (y : S) : f.val (e.symm y) = e.symm (g.val y) := by
-      apply e.injective
-      simpa using (he (e.symm y)).symm
-    simpa using forward e.symm he' (e x) hx
-  · exact forward e he x
-
-private theorem transportRatDegree {m n : ℕ} (h : m = n) (f : Rat m) :
-    ∃ g : Rat n, g.val = f.val := by
-  subst n
-  exact ⟨f, rfl⟩
-
-open D12Complex.Mobius in
-private theorem mobiusConjugateMap {d : ℕ} (f : Rat d) (A : Coefficients) (hA : Regular A) :
-    ∃ g : Rat d, ∀ x, g.val (mobiusCoordinates A hA x) = mobiusCoordinates A hA (f.val x) := by
-  obtain ⟨p, hp⟩ := (degree_one_iff_mobius (mobiusMap A)).mpr ⟨A, hA, rfl⟩
-  obtain ⟨q, hq⟩ := (degree_one_iff_mobius _).mpr
-    ⟨inverseCoefficients A, regular_inverseCoefficients A hA, rfl⟩
-  obtain ⟨r₀, hr₀⟩ := rat_comp p f
-  obtain ⟨r, hr⟩ := transportRatDegree (one_mul d) r₀
-  obtain ⟨g₀, hg₀⟩ := rat_comp r q
-  obtain ⟨g, hg⟩ := transportRatDegree (mul_one d) g₀
-  refine ⟨g, fun x => ?_⟩
-  rw [hg, hg₀, hr, hr₀, hp, hq]
-  change mobiusMap A (f.val (mobiusMap (inverseCoefficients A) (mobiusMap A x))) = _
-  rw [(mobiusMap_inverse A hA).1 x]
-  rfl
-
 open CoefficientLawsSpec
-
-/-- Pullback by the inverse coordinate change gives a normalized Julia
-field for the conjugated map. -/
-private theorem conjugateJuliaField {d : ℕ} {hd : 2 ≤ d} {f g : Rat d}
-    {μ : SphereCoefficient univ} (hμ : NormalizedJuliaField hd f μ)
-    (e : S ≃ₜ S) (he : ∀ x, g.val (e x) = e (f.val x))
-    (hh : Holomorphic (M := .sphere) (N := .sphere) univ e.symm) :
-    ∃ β : SphereCoefficient univ, NormalizedJuliaField hd g β ∧
-      (β : S → ℂ) =ᵐ[sphericalArea] coefficientPull (M := .sphere) (N := .sphere) e.symm μ := by
-  let inv : S → S := e.symm
-  let ψ := coefficientPull (M := .sphere) (N := .sphere) inv μ
-  have hnc : ComponentwiseNonconstant univ inv := sphereEquivNonconstant e.symm
-  have hquasi : QuasiMeasurePreserving inv sphericalArea sphericalArea := by
-    simpa [ChangeSpec.area] using Null.pullback_area hh hnc sphereInfty
-  obtain ⟨hm, ha⟩ := coefficientPull_measurable hh
-  have hmψ : AEMeasurable ψ (sphericalArea.restrict univ) :=
-    (μ.measurable.comp_aemeasurable hm).mul (by
-      simpa only [CoefficientSpec.beltramiPullValue, one_mul] using ha)
-  let β : SphereCoefficient univ := AEEqFun.mk ψ hmψ.aestronglyMeasurable
-  have hβ : (β : S → ℂ) =ᵐ[sphericalArea] ψ := by
-    simpa using AEEqFun.coeFn_mk ψ hmψ.aestronglyMeasurable
-  have hnorm := (coefficientPull_norm (U := univ) (V := univ) (μ : S → ℂ)
-    hh hnc isOpen_univ (mapsTo_univ _ _)).1
-  have hnorm' : ∀ᵐ x ∂sphericalArea, ‖β x‖ = ‖μ (inv x)‖ := by
-    filter_upwards [hβ, (by simpa [ChangeSpec.area] using hnorm :
-      ∀ᵐ x ∂sphericalArea, ‖ψ x‖ = ‖μ (inv x)‖)] with x hx hy
-    exact (congrArg norm hx).trans hy
-  have hμnorm : ∀ᵐ x ∂sphericalArea, ‖μ x‖ = 0 ∨ ‖μ x‖ = 1 := by
-    have hm := hμ.2
-    change ∀ᵐ x ∂sphericalArea.restrict univ, ‖μ x‖ = 0 ∨ ‖μ x‖ = 1 at hm
-    exact ((ae_restrict_iff' MeasurableSet.univ).mp hm).mono fun _ h => h (mem_univ _)
-  refine ⟨β, (normalizedJuliaField_iff hd g β).2 ⟨?_, ?_, ?_⟩, hβ⟩
-  · have hf : ∀ᵐ x ∂sphericalArea, ‖β x‖ = 0 ∨ ‖β x‖ = 1 := by
-      filter_upwards [hnorm', hquasi.ae hμnorm] with x hx hy
-      rwa [hx]
-    change ∀ᵐ x ∂sphericalArea.restrict univ, ‖β x‖ = 0 ∨ ‖β x‖ = 1
-    exact ae_restrict_of_ae hf
-  · have hg := rat_holomorphic g
-    have hng := sphereNonconstant (rat_nonconstant g)
-    have hleft := coefficientPull_comp (M := .sphere) (N := .sphere) (P := .sphere)
-      (μ : S → ℂ) hg hng hh (mapsTo_univ _ _)
-    have hright := coefficientPull_comp (M := .sphere) (N := .sphere) (P := .sphere)
-      (μ : S → ℂ) hh hnc (rat_holomorphic f) (mapsTo_univ _ _)
-    have hsemi : inv ∘ g.val = f.val ∘ inv := by
-      funext z
-      apply e.injective
-      change e (e.symm (g.val z)) = e (f.val (e.symm z))
-      rw [e.apply_symm_apply, ← he, e.apply_symm_apply]
-    rw [hsemi] at hleft
-    have hFinv : CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) f.val μ =ᵐ[sphericalArea.restrict univ] μ := by
-      rw [coefficientPull_coordinates.2.2]
-      exact hμ.1.2.1
-    have hB : (β : S → ℂ) =ᵐ[sphericalArea.restrict univ] ψ := by simpa using hβ
-    have h1 := coefficientPull_ae (M := .sphere) (N := .sphere)
-      (V := univ) hg hng isOpen_univ (mapsTo_univ _ _) hB
-    have h2 := coefficientPull_ae (M := .sphere) (N := .sphere)
-      (V := univ) hh hnc isOpen_univ (mapsTo_univ _ _) hFinv
-    have ht := h1.trans (hleft.symm.trans (hright.trans (h2.trans hB.symm)))
-    rw [coefficientPull_coordinates.2.2] at ht
-    exact ht
-  · have hzero := (ae_restrict_iff' (fatouSet_open f).measurableSet).1 hμ.1.2.2
-    have hZG : e.symm ⁻¹' DynSpec.fatouSet f = DynSpec.fatouSet g := by
-      have he' (x : S) : f.val (e.symm x) = e.symm (g.val x) := by
-        apply e.injective
-        simpa only [e.apply_symm_apply] using (he (e.symm x)).symm
-      exact fatou_conjugacy e.symm he'
-    apply (ae_restrict_iff' (fatouSet_open g).measurableSet).2
-    filter_upwards [hnorm', hquasi.ae hzero] with x hx hy hmem
-    have hz : inv x ∈ DynSpec.fatouSet f := by
-      change x ∈ e.symm ⁻¹' DynSpec.fatouSet f
-      simpa only [hZG] using hmem
-    apply norm_eq_zero.mp
-    rw [hx, hy hz, norm_zero]
-
-open D12Complex.Mobius in
-private theorem criticalMobiusConjugate {d : ℕ} {f g : Rat d}
-    {A : Coefficients} (hA : Regular A)
-    (he : ∀ x, g.val (mobiusCoordinates A hA x) = mobiusCoordinates A hA (f.val x))
-    {p : S} (hp : p ∈ DegreeDefsSpec.criticalSet univ f.val) :
-    mobiusCoordinates A hA p ∈ DegreeDefsSpec.criticalSet univ g.val := by
-  let e := mobiusCoordinates A hA
-  have hcomp : g.val ∘ e = e ∘ f.val := funext he
-  have hh := mobiusMap_holomorphic A hA
-  have hne := sphereEquivNonconstant e
-  have h₁ := Germs.degree_comp (M := .sphere) (N := .sphere) (P := .sphere)
-    (x := p) hh (rat_holomorphic g) (mapsTo_univ _ _)
-    hne (sphereNonconstant (rat_nonconstant g)) (mem_univ p)
-  have h₂ := Germs.degree_comp (M := .sphere) (N := .sphere) (P := .sphere)
-    (x := p) (rat_holomorphic f) hh (mapsTo_univ _ _)
-    (sphereNonconstant (rat_nonconstant f)) hne (mem_univ p)
-  change GermSpec.degree (M := .sphere) (N := .sphere) (g.val ∘ e) p = _ at h₁
-  rw [hcomp] at h₁
-  have he₁ (x : S) : GermSpec.degree (M := .sphere) (N := .sphere) e x = 1 := by
-    obtain ⟨E, hE⟩ := (degree_one_iff_mobius (mobiusMap A)).2 ⟨A, hA, rfl⟩
-    have hle := rat_localDegree_le E x
-    rw [hE] at hle
-    have hle' : GermSpec.degree (M := .sphere) (N := .sphere) e x ≤ 1 := hle
-    obtain ⟨r, W, φ, ψ, hr, hpos, _⟩ := Germs.power_normal_form
-      (GermSpec.chosenChart .sphere x) (GermSpec.chosenChart .sphere (e x))
-      hh hne (mem_univ x) (Germs.chart_valid .sphere x) (Germs.chart_valid .sphere (e x))
-    exact Nat.le_antisymm hle' hpos
-  change _ = GermSpec.degree (M := .sphere) (N := .sphere) e p *
-    GermSpec.degree (M := .sphere) (N := .sphere) g.val (e p) at h₁
-  change _ = GermSpec.degree (M := .sphere) (N := .sphere) f.val p *
-    GermSpec.degree (M := .sphere) (N := .sphere) e (f.val p) at h₂
-  have hEq : GermSpec.degree (M := .sphere) (N := .sphere) g.val (e p) =
-      GermSpec.degree (M := .sphere) (N := .sphere) f.val p := by
-    simpa only [he₁, one_mul, mul_one] using h₁.symm.trans h₂
-  refine ⟨mem_univ _, ?_⟩
-  change 1 < GermSpec.degree (M := .sphere) (N := .sphere) g.val (e p)
-  rw [hEq]
-  exact hp.2
-
+open private mobiusHomeomorph from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
+open private mobius_conjugate_rat criticalUnderConjugacy conjugateJuliaField from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtOrder
 open CompactConvergenceSpec
 open LimitSpec (chartInverse)
 
@@ -857,17 +652,22 @@ private theorem markedAffineConfiguration
           (fun n => planeSphereBeltramiPull (fun z => sphereFinite (x n + ell n * (w * z))) β)
           univ (fun _ => (τ : ℂ)) := by
   classical
-  let e := mobiusCoordinates s.coord s.coord_regular
+  let e := mobiusHomeomorph s.coord s.coord_regular
   have he : Holomorphic (M := .sphere) (N := .sphere) univ e :=
     D12Complex.Mobius.mobiusMap_holomorphic _ s.coord_regular
   have he' : Holomorphic (M := .sphere) (N := .sphere) univ e.symm :=
     D12Complex.Mobius.mobiusMap_holomorphic _
       (D12Complex.Mobius.regular_inverseCoefficients _ s.coord_regular)
-  obtain ⟨g, hg⟩ := mobiusConjugateMap s.f s.coord s.coord_regular
-  obtain ⟨β, hβ, hβeq⟩ := conjugateJuliaField hμ e hg he'
+  obtain ⟨g, hg⟩ := mobius_conjugate_rat s.f s.coord_regular
+  have hconj : Function.Semiconj e s.f.val g.val := by
+    intro x
+    change mobiusMap s.coord (s.f.val x) = g.val (mobiusMap s.coord x)
+    rw [hg, Function.comp_apply, Function.comp_apply,
+      (D12Complex.Mobius.mobiusMap_inverse s.coord s.coord_regular).1 x]
+  obtain ⟨β, hβ, hβeq⟩ := conjugateJuliaField s.coord_regular hμ hg
+  simp only [Measure.restrict_univ] at hβeq
   have hcrit : sphereInfty ∈ DegreeDefsSpec.criticalSet univ g.val := by
-    have hc := criticalMobiusConjugate s.coord_regular hg s.pole_critical
-    change mobiusMap s.coord s.pole ∈ _ at hc
+    have hc := (criticalUnderConjugacy s.coord_regular hg s.pole).2 s.pole_critical
     rwa [s.coord_pole] at hc
   let R := s.radius / 2
   have hR : 0 < R := half_pos s.radius_pos
@@ -995,7 +795,7 @@ private theorem markedAffineConfiguration
           dsimp only [Z, M]
           rw [mul_comm, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr hn.1.ne')]
           ring
-        have hpow := conjugacyIterates e hg (s.p n) (Q n z)
+        have hpow := (hconj.iterate_right (s.p n) (Q n z)).symm
         have hQeq : ratIterate s.f (s.p n) (Q n z) = Q n (M n z) :=
           (return_eq s n (s.p n) hz.2).symm.trans (congrArg (s.Y n) hZM.symm)
         have heq : ratIterate g (p n) (sphereFinite (x n + ell n * T n z)) =
@@ -1077,7 +877,7 @@ private theorem markedAffineConfiguration
     have hT0 : T n 0 = 0 := by simp [T, x, Z]
     have hq0 : e (s.Y n (s.z₀ n)) = sphereFinite (x n) := by
       simpa [Q, Z, hT0] using hb 0 hzA
-    have hsem := conjugacyIterates e hg j (s.Y n (s.z₀ n))
+    have hsem := (hconj.iterate_right j (s.Y n (s.z₀ n))).symm
     have hval : sphereFinite y = e (Q n w) := by
       calc
         _ = sphereFinite (x n + ell n * T n w) := by rw [hw, huEq]

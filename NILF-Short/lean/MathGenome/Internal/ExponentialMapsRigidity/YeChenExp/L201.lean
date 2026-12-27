@@ -1,7 +1,7 @@
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L201
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLatticeRay
 import Mathlib.Order.Filter.Ultrafilter.Basic
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LIntermediate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LAllTimesRank
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparateTimes
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MTimeSum
@@ -18,21 +18,15 @@ open Specs.YeChenExp.LBoundedTimeRank
 open Specs.YeChenExp.LComponentData
 open Specs.YeChenExp.L201
 local notation "EffectiveTimes" => Specs.YeChenExp.Scales.effectiveTimes
-
+open private forwardReturn_of_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparateTimes
+open private effectiveTime_lt_return from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LIntermediate
 private theorem mem_positive_of_pos {c U r A} {T : AddSubgroup (SignedTime U)}
     (hT : (T : Set (SignedTime U)) = signedReturnTimes c U r A)
     {t : T} (ht : 0 < (t : SignedTime U)) :
     (t : SignedTime U) ∈ positiveReturnTimes c U r A := by
   have hm : (t : SignedTime U) ∈ (T : Set (SignedTime U)) := t.property
   rw [hT] at hm
-  rcases hm with (⟨s, ⟨H, i, hi, hpos, _⟩, hs⟩ | hz) | hp
-  · have hsi : 0 < s := by
-      rw [← hi]
-      exact Germ.coe_pos.mpr (hpos.mono fun n hn => Int.natCast_pos.mpr hn)
-    rw [← hs] at ht
-    exact (not_lt_of_ge (neg_nonpos.mpr hsi.le) ht).elim
-  · exact (ne_of_gt ht (mem_singleton_iff.mp hz)).elim
-  · exact hp
+  exact ⟨_, forwardReturn_of_pos hm ht⟩
 
 private theorem ratio_limit_of_representatives {U : FreeUltrafilter} {p u : ℕ → ℕ} {x : ℝ}
     (h : (timeRatio (signedOfNat U p) (signedOfNat U u)).Tendsto (𝓝 x)) :
@@ -205,17 +199,9 @@ private theorem discrete_of_separated {U : FreeUltrafilter}
 private theorem not_effective_return_index {c μ U r d a}
     (h : LComponentData c μ U r d a) : d ∉ EffectiveTimes c U r := by
   let : NeBot (freeFilter U) := inferInstanceAs (NeBot (U.1 : Filter ℕ))
-  rintro ⟨δ, hδ, hbound⟩
-  have hδ' : (0 : ℝ≥0∞) < ENNReal.ofReal δ := ENNReal.ofReal_pos.mpr hδ
-  have he := h.2.2.2.2.2.1.eventually_lt_const hδ'
-  obtain ⟨i, hi, hlt⟩ := (hbound.and he).exists
-  have hr := h.2.1.1 i
-  have hdiv : ENNReal.ofReal δ ≤
-      Specs.YeChenExp.Exp.b c (d i) / ENNReal.ofReal (r i) := by
-    refine (ENNReal.le_div_iff_mul_le (Or.inl (ENNReal.ofReal_pos.mpr hr).ne')
-      (Or.inl ENNReal.ofReal_ne_top)).2 ?_
-    rwa [← ENNReal.ofReal_mul hδ.le]
-  exact (not_lt_of_ge hdiv) hlt
+  intro heff
+  obtain ⟨n, hn⟩ := (effectiveTime_lt_return h.2.1 h.2.2.2.2.2.1 heff).exists
+  exact lt_irrefl _ hn
 
 private theorem littleO_of_not_bigO {U : FreeUltrafilter} {s d : ℕ → ℕ}
     (h : ¬ (fun n => (d n : ℝ)) =O[freeFilter U] (fun n => (s n : ℝ))) :

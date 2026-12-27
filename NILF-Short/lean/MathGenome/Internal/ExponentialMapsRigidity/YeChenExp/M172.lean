@@ -38,6 +38,76 @@ private theorem fixedDomain_holomorphic_limit {l : Filter ℕ} {A : Set ℂ}
   exact ⟨Eventually.of_forall fun _ => hKA,
     (tendstoLocallyUniformlyOn_iff_forall_isCompact hF.1).1 h K hKA hK⟩
 
+private theorem matched_row_disk {c μ Γ U r m H w}
+    (h : MMatchData.MatchingHypotheses c μ Γ U r m H w)
+    {a b : ℕ → ℕ} {ρ : ℝ} {G : ℂ → ℂ}
+    (hab : ∀ᶠ n in Limits.freeFilter U, a n < b n ∧ b n < H.q n)
+    (hρ : 0 < ρ) (hρ1 : ρ < 1)
+    (hG : D12Complex.HolomorphicOn (ball 0 ρ) G)
+    (hinj : InjOn G (ball 0 ρ)) (hGw : G 0 = w)
+    (ha : TendstoLocallyUniformlyOn (fun n => sourceImage c r H n (a n)) G
+      (Limits.freeFilter U) (ball 0 ρ))
+    (hb : TendstoLocallyUniformlyOn (fun n => sourceImage c r H n (b n)) G
+      (Limits.freeFilter U) (ball 0 ρ)) :
+    ∃ s : ℝ, 0 < s ∧
+      Tendsto (fun n => CPuzzleDef.lagPoint c (H.x n) (H.q n - a n) (b n - a n) / (r n : ℂ))
+        (Limits.freeFilter U) (𝓝 w) ∧
+      TendstoLocallyUniformlyOn (Scales.rescaledIterate c r (fun n => b n - a n)) id
+        (Limits.freeFilter U) (ball w s) := by
+  let l := Limits.freeFilter U
+  let : l.NeBot := inferInstanceAs (NeBot U.1.toFilter)
+  let A := ball (0 : ℂ) ρ
+  let g (i : ℕ → ℕ) n := sourceImage c r H n (i n)
+  let D n := b n - a n
+  have hA : A ⊆ Base.unitDisk := ball_subset_ball hρ1.le
+  have hzero : (0 : ℂ) ∈ A := mem_ball_self hρ
+  have hscale : Scales.IsScale U r := h.1.2.2.1
+  have hcharts : ∀ᶠ n in l, CHeightDef.IsLagRiemannPair c Γ (H.x n) (H.q n) m (H.q n)
+      (H.chart n (H.q n)) (H.invChart n (H.q n)) :=
+    h.1.2.2.2.1.mono fun n hn => hn.2.2 _ le_rfl
+  have hhol (i : ℕ → ℕ) : ∀ᶠ n in l, D12Complex.HolomorphicOn Base.unitDisk (g i n) :=
+    hcharts.mono fun n hn => sourceImage_holomorphic c r H n (i n) hn.1.1
+  have hconv (i : ℕ → ℕ) (hi : TendstoLocallyUniformlyOn (g i) G l A) :
+      Limits.HolomorphicConvergesOn l (fun _ => A) A (g i) G :=
+    fixedDomain_holomorphic_limit hG
+      ((hhol i).mono fun _ hi => ⟨isOpen_ball, fun z hz => hi.2 z (hA hz)⟩) hi
+  have hderiv : deriv G 0 ≠ 0 := deriv_ne_zero_of_univalent ⟨hG, hinj⟩ hzero
+  obtain ⟨t, s, ht, hs, htA, _, B, _, _, _, _, hB, _, _⟩ :=
+    regularInverseGermConvergence l (fun _ => A) A (g b) G 0 A
+      (hconv b hb) hzero hderiv isOpen_ball hzero
+  rw [hGw] at hB
+  have hK : closedBall (0 : ℂ) t ⊆ A := htA.trans inter_subset_left
+  have hUa := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp ha
+    _ hK (isCompact_closedBall _ _)
+  have hUb := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hb
+    _ hK (isCompact_closedBall _ _)
+  refine ⟨s, hs, ?_, ?_⟩
+  · have ht : Tendsto (fun n => sourceImage c r H n (b n) 0) l (𝓝 (G 0)) := hb.tendsto_at hzero
+    rw [hGw] at ht
+    refine ht.congr' ?_
+    filter_upwards [hcharts, hab] with n hchart hn
+    have hcenter : H.chart n (H.q n) 0 = H.x n := by
+      simpa [CPuzzleDef.lagPoint] using hchart.2
+    have hsub : H.q n - a n - (b n - a n) = H.q n - b n := by omega
+    simp only [MImages.sourceImage, CPuzzleDef.lagPoint, hcenter, hsub]
+  · -- On the fixed target disk, both maps are close at the same lifted point.
+    apply TendstoUniformlyOn.tendstoLocallyUniformlyOn
+    refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε => ?_
+    filter_upwards [hB, hab, Metric.tendstoUniformlyOn_iff.mp hUa (ε / 2) (half_pos hε),
+      Metric.tendstoUniformlyOn_iff.mp hUb (ε / 2) (half_pos hε)] with n hBn horder han hbn
+    intro z hz
+    have hmem := ball_subset_closedBall (hBn.2.2.1 hz)
+    have hright : g b n (B n z) = z := hBn.2.2.2 hz
+    have hshift : Scales.rescaledIterate c r D n z = g a n (B n z) := by
+      exact (congrArg (Scales.rescaledIterate c r D n) hright.symm).trans
+        (sourceImage_shift c r H n (a n) (b n) (hscale.1 n).ne' horder.1.le horder.2.le _)
+    change dist z (Scales.rescaledIterate c r D n z) < ε
+    calc
+      _ = dist (g b n (B n z)) (g a n (B n z)) := congrArg₂ dist hright.symm hshift
+      _ ≤ dist (G (B n z)) (g b n (B n z)) + dist (G (B n z)) (g a n (B n z)) :=
+        dist_triangle_left _ _ _
+      _ < ε := by linarith [han _ hmem, hbn _ hmem]
+
 theorem matching_at_prescribed_endpoint_conditional :
     MMatchPair.source_matching_pair_type →
       Specs.YeChenExp.M172.matching_at_prescribed_endpoint_type := by
@@ -63,16 +133,8 @@ theorem matching_at_prescribed_endpoint_conditional :
     fixedDomain_holomorphic_limit hG
       ((hhol i).mono fun _ hi => ⟨isOpen_ball, fun z hz => hi.2 z (hA hz)⟩) hi
   have hderiv : deriv G 0 ≠ 0 := deriv_ne_zero_of_univalent ⟨hG, hinj⟩ hzero
-  obtain ⟨t, s, ht, hs, htA, _, B, _, _, _, _, hB, _, _⟩ :=
-    regularInverseGermConvergence l (fun _ => A) A (g b) G 0 A
-      (hconv b hb) hzero hderiv isOpen_ball hzero
-  rw [show G 0 = w from hGw] at hB
-  have hK : closedBall (0 : ℂ) t ⊆ A := htA.trans inter_subset_left
-  have hUa := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp ha
-    _ hK (isCompact_closedBall _ _)
-  have hUb := (tendstoLocallyUniformlyOn_iff_forall_isCompact isOpen_ball).mp hb
-    _ hK (isCompact_closedBall _ _)
-  refine ⟨D, s, hs, hab.mono (fun n hn => ?_), ?_, ?_⟩
+  obtain ⟨s, hs, _, hF⟩ := matched_row_disk h hab hρ hρ1 hG hinj hGw ha hb
+  refine ⟨D, s, hs, hab.mono (fun n hn => ?_), ?_, hF⟩
   · change 1 ≤ b n - a n ∧ b n - a n ≤ H.q n
     omega
   · -- The inverse of the earlier-lag map lifts the center value of the later-lag map.
@@ -111,23 +173,6 @@ theorem matching_at_prescribed_endpoint_conditional :
         have hcenter : H.chart n (H.q n) 0 = H.x n := by
           simpa [CPuzzleDef.lagPoint] using hchart.2
         simp only [MImages.sourceImage, CPuzzleDef.lagPoint, hcenter]
-  · -- On the fixed target disk, both maps are close at the same lifted point.
-    apply TendstoUniformlyOn.tendstoLocallyUniformlyOn
-    refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε => ?_
-    filter_upwards [hB, hab, Metric.tendstoUniformlyOn_iff.mp hUa (ε / 2) (half_pos hε),
-      Metric.tendstoUniformlyOn_iff.mp hUb (ε / 2) (half_pos hε)] with n hBn horder han hbn
-    intro z hz
-    have hmem := ball_subset_closedBall (hBn.2.2.1 hz)
-    have hright : g b n (B n z) = z := hBn.2.2.2 hz
-    have hshift : Scales.rescaledIterate c r D n z = g a n (B n z) := by
-      exact (congrArg (Scales.rescaledIterate c r D n) hright.symm).trans
-        (sourceImage_shift c r H n (a n) (b n) (hscale.1 n).ne' horder.1.le horder.2.le _)
-    change dist z (Scales.rescaledIterate c r D n z) < ε
-    calc
-      _ = dist (g b n (B n z)) (g a n (B n z)) := congrArg₂ dist hright.symm hshift
-      _ ≤ dist (G (B n z)) (g b n (B n z)) + dist (G (B n z)) (g a n (B n z)) :=
-        dist_triangle_left _ _ _
-      _ < ε := by linarith [han _ hmem, hbn _ hmem]
 
 end YeChenExp
 

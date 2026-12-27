@@ -1,5 +1,5 @@
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LAllTimesRank
-
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LBoundedTimeRank
 noncomputable section
 
@@ -10,20 +10,7 @@ open scoped BigOperators
 
 namespace YeChenExp
 
-private theorem positiveReturnTime_pos {c U r A} {t : SignedTime U}
-    (ht : t ∈ positiveReturnTimes c U r A) : 0 < t := by
-  obtain ⟨H, s, rfl, hs, _, _⟩ := ht
-  change 0 < (Germ.ofFun fun n => (s n : ℤ) : SignedTime U)
-  rw [Germ.coe_pos]
-  exact hs.mono fun _ hn => Int.natCast_pos.mpr hn
-
-private theorem pos_of_signedReturn {c U r A} {t : SignedTime U}
-    (ht : t ∈ signedReturnTimes c U r A) (hpos : 0 < t) :
-    t ∈ positiveReturnTimes c U r A := by
-  rcases ht with (⟨s, hs, rfl⟩ | hzero) | h
-  · exact (hpos.not_ge (neg_nonpos.mpr (positiveReturnTime_pos hs).le)).elim
-  · exact (hpos.ne' (mem_singleton_iff.mp hzero)).elim
-  · exact h
+open private forwardReturn_of_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparateTimes
 
 private theorem mem_bounded_of_abs_le {U} {T : AddSubgroup (SignedTime U)} {u t : T}
     (h : |(t : SignedTime U)| ≤ (u : SignedTime U)) :
@@ -85,10 +72,10 @@ theorem all_times_rank_conditional (bounded : bounded_time_rank_type) :
   let A := returnComponent c U r d a
   have lattice := bounded hdata T hT S P Q β hS hPQ hβ hconj
   have positive {v : T} (hv : 0 < (v : SignedTime U)) :
-      (v : SignedTime U) ∈ positiveReturnTimes c U r A :=
-    pos_of_signedReturn
-      (Eq.mp (congrArg (fun s : Set (SignedTime U) => (v : SignedTime U) ∈ s) hT)
-        v.property) hv
+      (v : SignedTime U) ∈ positiveReturnTimes c U r A := by
+    have hm : (v : SignedTime U) ∈ (T : Set (SignedTime U)) := v.property
+    rw [hT] at hm
+    exact ⟨_, forwardReturn_of_pos hm hv⟩
   have hnonzero : ∃ v : T, (v : SignedTime U) ≠ 0 := by
     by_contra! hn
     apply hnd

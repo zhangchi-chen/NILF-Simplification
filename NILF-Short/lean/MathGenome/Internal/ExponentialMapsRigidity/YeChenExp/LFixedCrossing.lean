@@ -6,7 +6,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CReturnTimes
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.InverseLimit
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.ExpLaws
 import Batteries.Tactic.OpenPrivate
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftImage
 noncomputable section
 
@@ -293,32 +293,7 @@ private theorem stretch_domains (l : Filter ℕ) (J G : ℕ → ℂ → ℂ) (x 
     have hzK : z ∈ K k := ⟨⟨z, hLS hz⟩, hk hz, rfl⟩
     exact mem_iUnion.mpr ⟨k, mem_iUnion.mpr ⟨hn, hstep _ (hm (by omega) hzK)⟩⟩
 
-private theorem lift_uniformDiskError {μ : ℂ → ℂ} {E : Set ℂ}
-    (hE : LiftLebesgueSet μ E) {x : ℕ → ℂ} (hx : ∀ n, x n ∈ E)
-    (hμ : AEMeasurable μ planeArea) (hbound : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1) :
-    UniformDiskError μ x := by
-  intro ε hε
-  obtain ⟨δ, hδ, h⟩ := hE.2.2 ε hε
-  refine ⟨δ, hδ, ?_⟩
-  intro n t ht htδ
-  have hint : IntegrableOn (fun z => μ z - μ (x n)) (disk (x n) t) planeArea := by
-    let : IsFiniteMeasure (planeArea.restrict (disk (x n) t)) :=
-      ⟨by
-        rw [Measure.restrict_apply_univ]
-        exact (measure_mono (μ := planeArea) (t := Metric.closedBall (x n) t)
-          Metric.ball_subset_closedBall).trans_lt
-          ((isCompact_closedBall (x n) t).measure_lt_top (μ := planeArea))⟩
-    change Integrable _ (planeArea.restrict (disk (x n) t))
-    apply Integrable.of_bound ((hμ.mono_measure Measure.restrict_le_self).aestronglyMeasurable.sub
-      aestronglyMeasurable_const) 2
-    filter_upwards [ae_mono Measure.restrict_le_self hbound] with z hz
-    have hnorm := (hE.2.1 _ (hx n)).1
-    change ‖μ z - μ (x n)‖ ≤ 2
-    linarith [norm_sub_le (μ z) (μ (x n))]
-  rw [← ofReal_integral_norm_eq_lintegral_enorm hint]
-  apply ENNReal.ofReal_lt_ofReal_iff (by positivity : 0 < Real.pi * t ^ 2 * ε) |>.2
-  have he := (abs_lt.mp (h t ⟨ht, htδ⟩ _ (hx n))).2
-  exact (div_lt_iff₀ (by positivity : 0 < Real.pi * t ^ 2)).mp he |>.trans_eq (mul_comm _ _)
+open private lift_uniform_disk_error from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
 
 
 private theorem graph_covers_circle_coordinate {H : ℝ} (hH : 0 < H)
@@ -706,12 +681,6 @@ private theorem crossing_image_regular
     dsimp [J']
     split_ifs with hn <;> assumption
   obtain ⟨R, hR⟩ := (Metric.isBounded_iff_subset_closedBall (0 : ℂ)).mp hE.1
-  have hline := hregime.1.2.2.2.1
-  obtain ⟨F, _, _, _, hF⟩ := hline.2
-  have hbound : ∀ᵐ z ∂planeArea, ‖μ z‖ ≤ 1 := by
-    filter_upwards [hF] with z hz
-    rw [hz]
-    by_cases hmem : z ∈ F <;> simp [hmem]
   have hm' : ∀ᶠ n in freeFilter U, 1 ≤ m n ∧ UnivalentOn (O n) (J' n) ∧
       UnivalentOn (O n) (fun z => (Specs.YeChenExp.Exp.f c)^[m n] (J' n z) / (r n : ℂ)) := by
     filter_upwards [hm, hJ'] with n hn he
@@ -732,7 +701,7 @@ private theorem crossing_image_regular
   obtain ⟨hreg, hdis⟩ := hregular c μ Γ U r O depthHalfPlane J' m B₀ hregime hΓ hr
     halfPlane_domain one_mem_halfPlane ⟨R, Eventually.of_forall fun n => by
       simpa only [Metric.mem_closedBall, dist_zero_right] using hR (hx' n)⟩
-    (fun n => (hE.2.1 _ (hx' n)).1) (lift_uniformDiskError hE hx' hline.1 hbound)
+    (fun n => (hE.2.1 _ (hx' n)).1) (lift_uniform_disk_error hregime.1.2.2.2.1 hE hx')
     hm' hB' hncon
   exact mapsTo_iff_image_subset.mpr (hreg.trans hdis)
 

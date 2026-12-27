@@ -19,9 +19,10 @@ namespace YeChenExp
 open Specs.YeChenExp
 open Limits MRegular MSingularSet Scales
 open private continuousOn_chart holomorphic_rescaled from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRegularLaw
-
+open private positive_zoom constant_subsequence from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M143
+open private singular_set_from_puzzle from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
 private theorem zero_notMem_regularLocus
-    (exclude : M143.no_scaled_continuous_limit_type)
+    (exclude : M143.no_scaled_continuous_limit_type ∨ MNoConstantLimit.no_constant_limit_type)
     {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
     (hregime : MRegime.MRegime c μ) (hΓ : CPuzzleDef.PuzzleBoundary c Γ)
     (hr : IsScale U r) : (0 : ℂ) ∉ regularLocus U r μ := by
@@ -32,10 +33,7 @@ private theorem zero_notMem_regularLocus
   have hnorm := (regularField_properties U r μ).2.2 0 (⟨V, h0V, φ, ω, hchart⟩ :
     (0 : ℂ) ∈ regularLocus U r μ)
   rw [(regularField_properties U r μ).1 V φ ω hchart h0V] at hnorm
-  have hν₀ : ν 0 ≠ 0 := by
-    intro h
-    change ‖ν 0‖ = 1 at hnorm
-    simp [h] at hnorm
+  change ‖ν 0‖ = 1 at hnorm
   let s : ℕ → ℂ := fun n => (r n : ℂ)
   have hs (n : ℕ) : s n ≠ 0 := Complex.ofReal_ne_zero.mpr (hr.1 n).ne'
   have hs₀ : Tendsto s (freeFilter U) (𝓝 0) := by
@@ -45,11 +43,29 @@ private theorem zero_notMem_regularLocus
     have hne : (r n : ℂ) ≠ 0 := hs n
     simp [M143.scaledField, s, Specs.YeChenExp.MRegular.rescaledCoefficient, hne]
   let : (freeFilter U).NeBot := U.1.neBot
-  apply exclude c μ Γ hregime hΓ (freeFilter U) U.2 s hs hs₀ V ν hV hν hν₀
-  intro K hK hKV
-  obtain ⟨hint, hevent, hlim⟩ := hchart.2.2 hK hKV
-  rw [show (fun n => M143.scaledField μ (s n)) = rescaledCoefficient μ r from funext heq]
-  exact ⟨hint, hevent.mono (fun _ hn => ⟨hKV, hn.2⟩), hlim⟩
+  have hlocal : Field.LocallyL1ConvergesOn (freeFilter U) (fun _ => V) V
+      (fun n => M143.scaledField μ (s n)) ν := by
+    intro K hK hKV
+    obtain ⟨hint, hevent, hlim⟩ := hchart.2.2 hK hKV
+    rw [show (fun n => M143.scaledField μ (s n)) = rescaledCoefficient μ r from funext heq]
+    exact ⟨hint, hevent.mono (fun _ hn => ⟨hKV, hn.2⟩), hlim⟩
+  rcases exclude with ha | hc
+  · exact ha c μ Γ hregime hΓ (freeFilter U) U.2 s hs hs₀ V ν hV hν
+      (norm_ne_zero_iff.mp (by simp [hnorm])) hlocal
+  obtain ⟨η, hpos, hη, _, _, hzoom⟩ := positive_zoom hregime s hs hs₀ hV hν hlocal
+  let a (n : ℕ) := r n * η n
+  have ha (n : ℕ) : 0 < a n := mul_pos (hr.1 n) (hpos n)
+  have ha₀ : Tendsto a (freeFilter U) (𝓝 0) := by simpa [a] using hr.2.mul hη
+  have hreal : (fun n => M143.scaledField μ (s n * (η n : ℂ))) =
+      (fun n z => μ ((a n : ℂ) * z)) := by
+    funext n z
+    have he : s n * (η n : ℂ) = (a n : ℂ) := (Complex.ofReal_mul _ _).symm
+    rw [he]
+    have hn : (a n : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ha n).ne'
+    simp [M143.scaledField, hn]
+  rw [hreal] at hzoom
+  obtain ⟨t, ht, hconv⟩ := constant_subsequence (U := U) ha₀ hzoom
+  exact hc c μ Γ hregime hΓ (a ∘ t) (ν 0) (fun n => ha (t n)) ht hnorm hconv
 
 private theorem exists_small_disk_avoiding_sphere {S : Set ℂ} (hS : S.Countable)
     {w : ℂ} (hw : w ≠ 0) {ε : ℝ} (hε : 0 < ε) :
@@ -111,11 +127,11 @@ private theorem regularity_at_univalent_limit_center
 /-- Conditional proof of (17.1) using the continuous-limit exclusion, the
 boundary-germ construction, and the countability and accumulation results. -/
 private theorem regular_boundary_of_cutoffs
-    (exclude : M143.no_scaled_continuous_limit_type)
+    (exclude : M143.no_scaled_continuous_limit_type ∨ MNoConstantLimit.no_constant_limit_type)
     (boundary : MBoundaryGerm.boundaryGerm_type)
     (accumulation : MStarAccumulation.singularCandidateSet_accumulation_type)
-    (hcut : ∀ (c : ℂ) (μ : ℂ → ℂ) (U : FreeUltrafilter) (r : ℕ → ℝ),
-      MRegime.MRegime c μ → IsScale U r → ∀ δ : PositiveRational,
+    (hcut : ∀ (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter) (r : ℕ → ℝ),
+      MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → IsScale U r → ∀ δ : PositiveRational,
         (cutoffSingularSet c U r (δ.1 : ℝ)).Countable) :
     Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type := by
   intro c μ Γ U r hregime hΓ hr
@@ -134,7 +150,7 @@ private theorem regular_boundary_of_cutoffs
     apply Metric.mem_closure_iff.mpr
     intro ε hε
     obtain ⟨R, hR, hRε, hR₀, hdisj⟩ := exists_small_disk_avoiding_sphere
-      (hcut c μ U r hregime hr δ) hw₀ hε
+      (hcut c μ Γ U r hregime hΓ hr δ) hw₀ hε
     obtain ⟨j, p, hp, _, _, _, s, _, _, _, ρ, L, C, hρ, _, _, _, H, hH, hHp, hconv, hmap⟩ :=
       boundary c μ Γ 0 U r δ w R hregime hΓ hr hR hR₀
         ⟨w, mem_ball_self hR, hwδ⟩ hdisj
@@ -166,16 +182,18 @@ theorem regularLocus_disjoint_closedSingularSet_conditional
     (accumulation : MStarAccumulation.singularCandidateSet_accumulation_type)
     (countable : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
     Specs.YeChenExp.MRegularBoundary.regularLocus_disjoint_closedSingularSet_type := by
-  refine regular_boundary_of_cutoffs exclude boundary accumulation ?_
-  intro c μ U r hreg hr δ
+  refine regular_boundary_of_cutoffs (Or.inl exclude) boundary accumulation ?_
+  intro c μ _ U r hreg _ hr δ
   exact ((countable c μ hreg).1 U r hr).mono
     (fun _ hz => mem_insert_of_mem _ (mem_iUnion.mpr ⟨δ, hz⟩))
 
-end YeChenExp
+theorem _root_.«YeChenExp».«regularLocus_disjoint_closedSingularSet» : _root_.«Specs».«YeChenExp».«MRegularBoundary».«regularLocus_disjoint_closedSingularSet_type» := by
+  refine regular_boundary_of_cutoffs (Or.inr no_constant_limit) boundaryGerm
+    singularCandidateSet_accumulation ?_
+  intro c μ Γ U r hreg hΓ hr δ
+  exact (singular_set_from_puzzle boundary_representative_estimates finite_boundary_large_derivative
+    small_derivative_boundary_countable hreg hΓ hr (δ.1 : ℝ)
+    (Specs.YeChenExp.MRescale.cutoffTime c r (δ.1 : ℝ)) (Rat.cast_pos.mpr δ.2)
+    (Eventually.of_forall fun _ => le_rfl)).1
 
-theorem _root_.«YeChenExp».«regularLocus_disjoint_closedSingularSet» : _root_.«Specs».«YeChenExp».«MRegularBoundary».«regularLocus_disjoint_closedSingularSet_type» :=
-  YeChenExp.regular_boundary_of_cutoffs YeChenExp.no_scaled_continuous_limit
-    YeChenExp.boundaryGerm YeChenExp.singularCandidateSet_accumulation
-    (fun c μ U r hreg hr δ =>
-      (YeChenExp.countability_and_exclusion_of_identity_limits c μ U r hreg hr).2.1
-        (δ.1 : ℝ) (Rat.cast_pos.mpr δ.2))
+end YeChenExp

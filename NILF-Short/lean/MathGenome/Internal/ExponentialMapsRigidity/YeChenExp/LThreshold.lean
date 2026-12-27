@@ -22,7 +22,7 @@ open Specs.YeChenExp.LInfimum Specs.YeChenExp.LSmallCrossing Specs.YeChenExp.LSm
 open Specs.YeChenExp.CPuzzleDef Specs.YeChenExp.CWidthDef Specs.YeChenExp.CHeightDef
 open Specs.YeChenExp.CInverse Specs.YeChenExp.LEntries Specs.YeChenExp.Limits
 open Specs.YeChenExp.LMarkedBranches Specs.YeChenExp.Scales
-open private first_entry_history from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 open private no_effective_coincidence from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSeparated
 open private return_pair_lim return_diagonal width_rows_of_infimum from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LSmallReturns
@@ -193,7 +193,7 @@ private theorem threshold_of_small_returns
     exact hadd
   have hα : 0 < α := zero_lt_one.trans radius.1.1
   have hentry := firstEntryTime (U := U) source scale radius
-  have hpre := first_entry_history boundary.1 source scale radius m marked.2.1
+  have hpre := (first_entry_estimates boundary.1 source scale radius m marked.2.1).2.2
   let fpair : ℕ × ℕ → ℕ := Nat.pairEquiv
   let q (k : ℕ) := l (Nat.unpair k)
   let z (k : ℕ) := CPuzzleDef.lagPoint c (x (Nat.unpair k).2) (Q (Nat.unpair k).2) (q k)

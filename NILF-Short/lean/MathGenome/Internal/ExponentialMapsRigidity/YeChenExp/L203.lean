@@ -2,7 +2,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.L203
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LIntermediate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CReturnDef
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitial
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LTimeGroup
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L201
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LIntermediate
 noncomputable section
@@ -283,10 +283,11 @@ private theorem return_limit_moves_marks {c : ℂ} {U : FreeUltrafilter} {r : �
     (fun w hw => ((Aut.biholomorphicPair hPQ.2.1.1 H).1.2 w hw).continuousAt.continuousWithinAt)
     hLoc htendsto
 
-/-- Lemma 20.3, conditional on the return-time basis theorem and the
-intermediate-iterate limit criterion. -/
-theorem return_chart_overlap_conditional
-    (returnBasis : Specs.YeChenExp.L201.return_time_basis_type)
+open private signedOfNat_add from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LTimeGroup
+open private mem_positive_of_pos from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L201
+open private effectiveTime_lt_return from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LIntermediate
+
+private theorem overlap_of_signed_returns
     (intermediate : intermediateIterate_returnLimit_type) : return_chart_overlap_type := by
   classical
   intro c μ U r d a hdata A T hT J P Q β hJcases hPQ hβinj hβdense htrans
@@ -317,20 +318,15 @@ theorem return_chart_overlap_conditional
   have hqRet := positiveReturnLimit_iff.mp (hqg.symm ▸ hHq)
   have hppos := hpRet.1
   have hqpos := hqRet.1
-  have hS : returnStrip J = {z : ℂ | 0 < z.re ∧ z.re < Real.pi} ∨
-      returnStrip J = {z : ℂ | 0 < z.re} := by
-    rcases hJcases with h | h
-    · left
-      exact congrArg returnStrip h
-    · right
-      exact congrArg returnStrip h
-  obtain ⟨_, p₀, q₀, _, _, _, _, _, _, _, _, _, heff, hsmall₀⟩ :=
-    returnBasis hdata T hT (returnStrip J) P Q β hS hPQ hβinj hβdense htrans
-  have htotalO : (fun n => (total n : ℝ)) =O[freeFilter U]
-      (fun n => ((p₀ n + q₀ n : ℕ) : ℝ)) :=
-    (((heff p).mp hpRet.2.1).add ((heff q).mp hqRet.2.1)).congr_left
-      (fun n => (Nat.cast_add (p n) (q n)).symm)
-  have hsmall := htotalO.trans_isLittleO hsmall₀
+  let τ := basis 0 + basis 1
+  have hτ : signedOfNat U total = (τ : SignedTime U) :=
+    (signedOfNat_add U p q).trans
+      (congrArg₂ (fun x y : SignedTime U => x + y) hpg hqg)
+  have htotalPos : PositiveTime U total := hppos.mono fun n hn => Nat.add_pos_left hn _
+  have hτpos := (signedOfNat_pos_iff.mpr htotalPos).trans_eq hτ
+  obtain ⟨Hτ, hHτ⟩ := mem_positive_of_pos hT (t := τ) hτpos
+  have htotal : total ∈ effectiveTimes c U r :=
+    (positiveReturnLimit_iff.mp (hτ.symm ▸ hHτ)).2.1
   have hPcont : ContinuousOn P (returnStrip J) :=
     fun x hx => (hPQ.1.2 x hx).continuousAt.continuousWithinAt
   have hchartInj (n : ℕ) : InjOn (chart n) (returnStrip J) := fun _ hz _ hw h =>
@@ -358,32 +354,8 @@ theorem return_chart_overlap_conditional
   have hPK : IsCompact (P '' K) := hK.image_of_continuousOn (hPcont.mono hKS)
   obtain ⟨_, _, hinit⟩ := initialIterates_compact_bounds hc hr hdpos had hPK
     (image_subset_iff.mpr fun x hx => hPQ.2.2.1 (hKS hx))
-  have hdt : ∀ᶠ n in freeFilter U, total n ≤ d n := by
-    filter_upwards [hsmall.def (c := 1) zero_lt_one] with n hn
-    change ‖(total n : ℝ)‖ ≤ 1 * ‖(d n : ℝ)‖ at hn
-    rw [one_mul, Real.norm_of_nonneg (Nat.cast_nonneg _),
-      Real.norm_of_nonneg (Nat.cast_nonneg _)] at hn
-    exact_mod_cast hn
-  have htMove {z : ℕ → ℂ} {x : ℂ} (hx : x ∈ returnStrip J)
-      (hz : Tendsto z (freeFilter U) (𝓝 x)) :
-      Tendsto (fun n => rescaledIterate c r total n (P (z n))) (freeFilter U)
-        (𝓝 (P (vertical γ (vertical α x)))) := by
-    have h₁ := hpMove hx hz
-    have h₃ := moving_iterate_limit hPQ.2.1.1 (hPQ.2.2.1 (vertical_mem hx α))
-      (fun w hw => ((Aut.biholomorphicPair hPQ.2.1.1 Hq).1.2 w hw).continuousAt.continuousWithinAt)
-      (positiveReturnLimit_iff.mp (hqg.symm ▸ hHq)).2.2 h₁
-    have hAu := (returnAutomorphism_spec.mp (Or.inl hHq)).2
-    have he : EqOn (Q ∘ Aut.toPlaneMap (returnAutomorphism c U r A ↑(basis 1)) ∘ P)
-        (vertical γ) (returnStrip J) := htrans (basis 1)
-    rw [hAu] at he
-    have he' := chart_limit_eq hPQ he (vertical_mem hx α)
-    simp only [Function.comp_apply] at he'
-    rw [he'] at h₃
-    refine h₃.congr' (Eventually.of_forall fun n => ?_)
-    have hcomp := rescaledIterate_add c r q p n (hr.1 n).ne'
-    have hcomm : (fun n => q n + p n) = total := funext fun n => Nat.add_comm _ _
-    rw [hcomm] at hcomp
-    exact (congrFun hcomp (P (z n))).symm
+  have hdt : ∀ᶠ n in freeFilter U, total n ≤ d n :=
+    (effectiveTime_lt_return hr hdata.2.2.2.2.2.1 htotal).mono fun _ h => h.le
   have hbnd : ∃ M : ℝ, 0 ≤ M ∧ ∀ z ∈ K, ‖z‖ ≤ M := by
     obtain ⟨M, hM⟩ := hK.isBounded.exists_norm_le
     exact ⟨max M 0, le_max_right _ _, fun z hz => (hM z hz).trans (le_max_left _ _)⟩
@@ -406,15 +378,14 @@ theorem return_chart_overlap_conditional
       let j n := v n - u n
       obtain ⟨X, hX, hZ⟩ := compact_mark_limit hK (hs.mono fun _ h => h.2.2.1)
       obtain ⟨Y, hY, hW⟩ := compact_mark_limit hK (hs.mono fun _ h => h.2.2.2.1)
-      have hXt := htMove (hKS hX) hZ
-      have hYt := htMove (hKS hY) hW
+      have hXt := move hτ hHτ (hKS hX) hZ
+      have hYt := move hτ hHτ (hKS hY) hW
+      have hYi := vertical_mem (hKS hY) (β τ)
+      have hXi := vertical_mem (hKS hX) (β τ)
       have hjpos : PositiveTime U j := hs.mono fun n h => Nat.sub_pos_of_lt h.1
-      have hjO : (fun n => (j n : ℝ)) =O[freeFilter U] (fun n => (total n : ℝ)) := by
-        refine (Asymptotics.isBigOWith_iff (c := 1)).mpr ?_ |>.isBigO
-        filter_upwards [hs] with n hn
-        rw [one_mul, Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (Nat.cast_nonneg _)]
-        exact_mod_cast (show j n ≤ total n from (Nat.sub_le ..).trans hn.2.1.le)
-      have hj : j ∈ effectiveTimes c U r := (heff j).mpr (hjO.trans htotalO)
+      have hj : j ∈ effectiveTimes c U r :=
+        YeChenExp.mem_effectiveTimes_of_le c U r j total
+          (hs.mono fun _ hn => (Nat.sub_le ..).trans hn.2.1.le) htotal
       -- Advance the meeting by total minus the earlier time.
       have hmeet :
           (fun n => rescaledIterate c r j n (rescaledIterate c r total n (P (W n))))
@@ -427,9 +398,7 @@ theorem return_chart_overlap_conditional
         rw [mul_div_cancel₀ _ (hr₀ n)]
         exact congrArg (fun z : ℂ => z / (r n : ℂ)) he.symm
       have hhit := hXt.congr' hmeet.symm
-      obtain ⟨H, hH⟩ := intermediate hdata hj
-        (hPQ.2.2.1 (vertical_mem (vertical_mem (hKS hY) α) γ))
-        (hPQ.2.2.1 (vertical_mem (vertical_mem (hKS hX) α) γ)) hYt hhit
+      obtain ⟨H, hH⟩ := intermediate hdata hj (hPQ.2.2.1 hYi) (hPQ.2.2.1 hXi) hYt hhit
       have hret : PositiveReturnLimit c U r A (signedOfNat U j) (H : Aut A) :=
         positiveReturnLimit_iff.mpr ⟨hjpos, hj, hH⟩
       have hmem : signedOfNat U j ∈ T := by
@@ -443,8 +412,6 @@ theorem return_chart_overlap_conditional
       change EqOn (Q ∘ Aut.toPlaneMap (returnAutomorphism c U r A (signedOfNat U j)) ∘ P)
         (vertical (β t)) (returnStrip J) at he
       rw [hAut] at he
-      have hYi := vertical_mem (vertical_mem (hKS hY) α) γ
-      have hXi := vertical_mem (vertical_mem (hKS hX) α) γ
       have hy' := moving_iterate_limit hPQ.2.1.1 (hPQ.2.2.1 hYi)
         (fun w hw => ((Aut.biholomorphicPair hPQ.2.1.1 (H : Aut A)).1.2 w hw).continuousAt.continuousWithinAt)
         hH hYt
@@ -498,7 +465,14 @@ theorem return_chart_overlap_conditional
           ring
         _ < ε := (norm_neg _).trans_lt herr
 
+theorem return_chart_overlap_conditional
+    (returnBasis : Specs.YeChenExp.L201.return_time_basis_type)
+    (intermediate : intermediateIterate_returnLimit_type) : return_chart_overlap_type := by
+  -- The given signed times already supply the basis for this overlap.
+  exact Function.const Specs.YeChenExp.L201.return_time_basis_type
+    (overlap_of_signed_returns intermediate) returnBasis
+
 end YeChenExp
 
 theorem _root_.«YeChenExp».«return_chart_overlap» : _root_.«Specs».«YeChenExp».«L203».«return_chart_overlap_type» :=
-  @_root_.«YeChenExp».«return_chart_overlap_conditional» (@_root_.«YeChenExp».«return_time_basis») (@_root_.«YeChenExp».«intermediateIterate_returnLimit»)
+  YeChenExp.overlap_of_signed_returns YeChenExp.intermediateIterate_returnLimit

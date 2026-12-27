@@ -3,7 +3,9 @@ import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Returns.TermRever
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtCoincidence
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.RtChooseBasis
 import Batteries.Tactic.OpenPrivate
-
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
+import Mathlib.Topology.UniformSpace.HeineCantor
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Returns.TermReverse
 open Filter Set Function Metric
 open scoped Topology
@@ -1173,43 +1175,11 @@ private theorem reverse_in_critical_infinity_coordinate (reverse : TermReverseSp
       hz (hv.2.2.2.1 (hbig (hb 30 (by norm_num) hz')))⟩⟩
 
 open D12Complex.Mobius (Coefficients Regular mobiusMap inverseCoefficients)
-open D12Complex.Chordal (chordal chartRotation reciprocal chartRotation_chordal reciprocal_chordal)
-
-private theorem mobius_at_critical (p : S) :
-    ∃ M : Coefficients, Regular M ∧ mobiusMap M p = sphereInfty ∧
-      ∀ x y, DiskSpec.sphericalDist (mobiusMap M x) (mobiusMap M y) =
-        DiskSpec.sphericalDist x y := by
-  rcases D12Complex.sphere_eq_infty_or_finite p with rfl | ⟨b, rfl⟩
-  · refine ⟨1, by simp [Regular], ?_, ?_⟩ <;> simp [D12Complex.Mobius.mobiusMap_one]
-  · let A : Coefficients := !![1, -b; star b, 1]
-    let B : Coefficients := !![0, 1; 1, 0]
-    have ha : Regular A := by
-      intro h
-      have he := congrArg Complex.re h
-      simp [A, Matrix.det_fin_two, Complex.mul_re] at he
-      nlinarith [sq_nonneg b.re, sq_nonneg b.im]
-    have hb : Regular B := by simp [B, Regular, Matrix.det_fin_two]
-    have hm := D12Complex.Mobius.regular_mul B A hb ha
-    have he : mobiusMap (B * A) = reciprocal ∘ chartRotation b :=
-      D12Complex.Mobius.mobiusMap_mul B A hb ha
-    refine ⟨B * A, hm, ?_, ?_⟩
-    · rw [he]
-      change reciprocal (chartRotation b (D12Complex.sphereFinite b)) = _
-      rw [← D12Complex.Mobius.spherePair_self b,
-        D12Complex.Chordal.chartRotation_pair _ _ _ (Or.inr one_ne_zero)]
-      rw [reciprocal, D12Complex.Mobius.mobiusMap_pair _ _ _
-        (D12Complex.Chordal.rotation_pair_nonzero b b 1 (Or.inr one_ne_zero))]
-      simp [D12Complex.Mobius.spherePair]
-    · intro x y
-      rw [he]
-      change Real.arcsin (chordal (reciprocal (chartRotation b x))
-        (reciprocal (chartRotation b y))) = Real.arcsin (chordal x y)
-      rw [reciprocal_chordal, chartRotation_chordal]
-
+open private sphericalSpace sphericalSpace_dist from
+  MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Normal
 private theorem fatou_preimage_of_conjugation {d : ℕ} {f g : RatdefsSpec.Rat d}
     {T V : S → S} (hT : Continuous T) (hV : Continuous V)
     (hTV : LeftInverse V T) (hVT : RightInverse V T)
-    (hiso : ∀ x y, DiskSpec.sphericalDist (V x) (V y) = DiskSpec.sphericalDist x y)
     (hsemi : Semiconj T f.val g.val) :
     MapsTo V (DynSpec.fatouSet g) (DynSpec.fatouSet f) := by
   intro x hx
@@ -1231,7 +1201,10 @@ private theorem fatou_preimage_of_conjugation {d : ℕ} {f g : RatdefsSpec.Rat d
     have hTK : T '' K ⊆ W := by
       rintro _ ⟨z, hz, rfl⟩
       exact hKU hz
-    filter_upwards [hlim.2 _ (hK.image hT) hTK ε hε] with n hn z hz
+    let := sphericalSpace
+    obtain ⟨δ, hδ, hu⟩ := Metric.uniformContinuous_iff.mp
+      (CompactSpace.uniformContinuous_of_continuous hV) ε hε
+    filter_upwards [hlim.2 _ (hK.image hT) hTK δ hδ] with n hn z hz
     have hs' := hsemi.iterate_right (m (s n)) z
     have heq : (F ∘ s) n z = V (G (s n) (T z)) := by
       change F (s n) z = V (RatdefsSpec.ratIterate g (m (s n)) (T z))
@@ -1239,7 +1212,9 @@ private theorem fatou_preimage_of_conjugation {d : ℕ} {f g : RatdefsSpec.Rat d
       change f.val^[m (s n)] z = V (g.val^[m (s n)] (T z))
       rw [← hs', hTV]
     rw [heq]
-    exact (hiso ..).symm ▸ hn _ (mem_image_of_mem _ hz)
+    change DiskSpec.sphericalDist (V (G (s n) (T z))) (V (H (T z))) < ε
+    simp only [sphericalSpace_dist] at hu
+    exact hu (hn (T z) (mem_image_of_mem _ hz))
   exact mem_sUnion.mpr ⟨U, hn, hxU⟩
 
 open GermSpec (Model Holomorphic ComponentwiseNonconstant)
@@ -1306,9 +1281,7 @@ private theorem criticalUnderConjugacy {d : ℕ} {f g : Rat d}
 private theorem conjugateJuliaField {d : ℕ} {f g : Rat d} {hd : 2 ≤ d}
     {M : Coefficients} (hM : Regular M) {μ : SphereCoefficient univ}
     (hf : NormalizedJuliaField hd f μ)
-    (hg : g.val = mobiusMap M ∘ f.val ∘ mobiusMap (inverseCoefficients M))
-    (hiso : ∀ z w, DiskSpec.sphericalDist (mobiusMap M z) (mobiusMap M w) =
-      DiskSpec.sphericalDist z w) :
+    (hg : g.val = mobiusMap M ∘ f.val ∘ mobiusMap (inverseCoefficients M)) :
     ∃ ν : SphereCoefficient univ, NormalizedJuliaField hd g ν ∧
       (ν : S → ℂ) =ᵐ[DiskSpec.sphericalArea.restrict univ]
         CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) (mobiusMap (inverseCoefficients M)) μ := by
@@ -1321,13 +1294,10 @@ private theorem conjugateJuliaField {d : ℕ} {f g : Rat d} {hd : 2 ≤ d}
   have hc := mobius_comp_base hI
   have hTc : Continuous T := continuous_iff_continuousAt.mpr fun x => (ht.2 x trivial).1
   have hVc : Continuous V := continuous_iff_continuousAt.mpr fun x => (hv.2 x trivial).1
-  have hiV (z w : S) : DiskSpec.sphericalDist (V z) (V w) = DiskSpec.sphericalDist z w := by
-    have he := (hiso (V z) (V w)).symm
-    simpa [V, hVT z, hVT w] using he
   have hsem : Semiconj T f.val g.val := by
     intro x
     rw [hg, comp_apply, comp_apply, hTV x]
-  have hfat := fatou_preimage_of_conjugation hTc hVc hTV hVT hiV hsem
+  have hfat := fatou_preimage_of_conjugation hTc hVc hTV hVT hsem
   let m := DiskSpec.sphericalArea.restrict univ
   let w := CoefficientLawsSpec.coefficientPull (M := .sphere) (N := .sphere) V (⇑μ : S → ℂ)
   have hm := coefficientPull_measurable (M := .sphere) (N := .sphere) hv
@@ -1466,9 +1436,9 @@ private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_t
     by_cases he : c₁ = p
     · exact ⟨c₂, c₁, (fun h => hne (he.trans h.symm)), hne.symm, hc₂, hc₁⟩
     · exact ⟨c₁, c₂, he, hne, hc₁, hc₂⟩
-  obtain ⟨M, hM, hMc, hiso⟩ := mobius_at_critical c
+  obtain ⟨M, hM, hMc⟩ := exists_mobius_pole c
   obtain ⟨g, hg⟩ := mobius_conjugate_rat f hM
-  obtain ⟨ν, hνg, hν⟩ := conjugateJuliaField hM hf hg hiso
+  obtain ⟨ν, hνg, hν⟩ := conjugateJuliaField hM hf hg
   let T := mobiusMap M
   have hi := (D12Complex.Mobius.mobiusMap_bijective M hM).1
   have ht := D12Complex.Mobius.mobiusMap_holomorphic M hM
@@ -1477,7 +1447,10 @@ private theorem reverse_in_sphere_chart (reverse : TermReverseSpec.termReverse_t
     intro x
     rw [hg, comp_apply, comp_apply, (D12Complex.Mobius.mobiusMap_inverse M hM).1 x]
   have hcrit := criticalUnderConjugacy hM hg
-  have hinfty : sphereInfty ∈ DegreeDefsSpec.criticalSet univ g.val := by rwa [← hMc, hcrit]
+  have hinfty : sphereInfty ∈ DegreeDefsSpec.criticalSet univ g.val := by
+    change DiskSpec.sphereInfty ∈ DegreeDefsSpec.criticalSet univ g.val
+    rw [← hMc]
+    exact (hcrit c).2 hc
   have hq' : T q ≠ sphereInfty := fun he => hcq (hi (hMc.trans he.symm))
   obtain ⟨q', hqf⟩ := OnePoint.ne_infty_iff_exists.mp hq'
   have hgq : sphereFinite q' ∈ DegreeDefsSpec.criticalSet univ g.val := by

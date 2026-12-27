@@ -118,6 +118,27 @@ private theorem eq_frontier_of_countable_component_frontier {S : Set ℂ}
       exact hΩsub (hsub hz') hz) hFS
   exact ⟨heq, hfront.trans (congrArg (fun (t : Set ℂ) => tᶜ) heq.symm)⟩
 
+private theorem singular_set_from_puzzle
+    (hestimates : boundary_representative_estimates_type)
+    (hfinite : finite_boundary_large_derivative_type)
+    (hsmall : small_derivative_boundary_countable_type)
+    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
+    (hc : Specs.YeChenExp.MRegime.MRegime c μ)
+    (hΓ : Specs.YeChenExp.CPuzzleDef.PuzzleBoundary c Γ) (hr : IsScale U r)
+    (δ : ℝ) (n : ℕ → ℕ) (hδ : 0 < δ)
+    (hn : ∀ᶠ k in freeFilter U, n k ≤ cutoffTime c r δ k) :
+    (singularSet c U r n).Countable ∧
+      singularSet c U r n = frontier (singularComplementComponent c U r n) ∧
+      singularComplementComponent c U r n = (singularSet c U r n)ᶜ := by
+  have hcount := countable_singular_frontier hestimates hfinite hsmall
+    c μ _ U r δ n hc hΓ hr hδ hn
+  have h0 : (0 : ℂ) ∈ (singularSet c U r n)ᶜ := fun hz =>
+    disjoint_left.mp (singularSet_disjoint_ball c U r n δ hc.2 hr hδ hn) hz
+      (mem_ball_self hδ)
+  obtain ⟨heq, hcomp⟩ := eq_frontier_of_countable_component_frontier
+    (isClosed_singularSet c U r n) h0 hcount
+  exact ⟨by rw [heq]; exact hcount, heq, hcomp⟩
+
 theorem countability_and_exclusion_of_identity_limits_conditional
     (hestimates : boundary_representative_estimates_type)
     (hfinite : finite_boundary_large_derivative_type)
@@ -126,19 +147,7 @@ theorem countability_and_exclusion_of_identity_limits_conditional
   intro c μ U r hc hr
   obtain ⟨_, _, _, _, _, _, _, _, hΓ, _, _⟩ :=
     two_bands hc.1.1 (∅ : Set ℂ) isCompact_empty
-  have hcut (δ : ℝ) (n : ℕ → ℕ) (hδ : 0 < δ)
-      (hn : ∀ᶠ k in freeFilter U, n k ≤ cutoffTime c r δ k) :
-      (singularSet c U r n).Countable ∧
-        singularSet c U r n = frontier (singularComplementComponent c U r n) ∧
-        singularComplementComponent c U r n = (singularSet c U r n)ᶜ := by
-    have hcount := countable_singular_frontier hestimates hfinite hsmall
-      c μ _ U r δ n hc hΓ hr hδ hn
-    have h0 : (0 : ℂ) ∈ (singularSet c U r n)ᶜ := fun hz =>
-      disjoint_left.mp (singularSet_disjoint_ball c U r n δ hc.2 hr hδ hn) hz
-        (mem_ball_self hδ)
-    obtain ⟨heq, hcomp⟩ := eq_frontier_of_countable_component_frontier
-      (isClosed_singularSet c U r n) h0 hcount
-    exact ⟨by rw [heq]; exact hcount, heq, hcomp⟩
+  have hcut := singular_set_from_puzzle hestimates hfinite hsmall hc hΓ hr
   refine ⟨fun δ n hδ hn => ⟨(hcut δ n hδ hn).1, (hcut δ n hδ hn).2.1⟩,
     fun δ hδ => (hcut δ _ hδ (Eventually.of_forall fun _ => le_rfl)).1, ?_⟩
   intro l z ρ hl hlpos hρ

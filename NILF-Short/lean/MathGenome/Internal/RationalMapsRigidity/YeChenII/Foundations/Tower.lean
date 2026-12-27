@@ -15,7 +15,7 @@ open P202Specs.Topology
 open P202.Topology.SubgroupCoverConstruction
 
 open private semilocal locally_path_connected disk_small disk_coverNeighborhood
-  mem_chart_target trivial_subgroup plane_domain countable_loop_classes
+  mem_chart_target plane_domain countable_loop_classes
   from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.PathSpace
 open private holomorphic_id from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Lift
 
@@ -91,81 +91,64 @@ private theorem PointedCover.project_comp {U : Set S} {u : U} (P : PointedCover 
     (P.comp R).project hU = P.project hU ∘ R.project P.isOpen_domain :=
   rfl
 
-private theorem liftTower_composite {U V : Set S} {α : C(I, U)} {β : C(I, V)}
-    (h : LiftTower U α V β) (hU : IsOpen U) (hC : IsConnected U) (hO : OmitsThree U) :
-    ∃ p : S → S, FiniteComposite V U p ∧ IsOpen V ∧ IsConnected V ∧ OmitsThree V ∧
-      ∀ t, p (β t).val = (α t).val := by
-  induction h with
-  | refl => exact ⟨id, .id _, hU, hC, hO, fun _ => rfl⟩
-  | step hstep _ ih =>
-    obtain ⟨hC', hO', r, hr, hα⟩ := hstep
-    obtain ⟨p, hp, hW, hCW, hOW, hβ⟩ := ih hr.1.1 hC' hO'
-    exact ⟨r ∘ p, composite_comp hp (show FiniteComposite _ _ (id ∘ r) from .step hC' hO' hr (.id _)), hW, hCW, hOW,
-      fun t => (congrArg r (hβ t)).trans (hα t)⟩
+open private InGeneralPosition realLift_polygonal closedPath coincidencePairs_subset
+  inGeneralPosition_of_closed_lift regular_return_in_general_position
+  chart_return_of_regular_representative cover_step_of_odd_return
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.LoopSeparation
 
-open D12Complex.Mobius
-open private mobiusHomeomorph from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.LoopSeparation
+private theorem minimal_lift {U : Set S} {u : U} (hU : IsOpen U)
+    (hC : IsConnected U) (hO : OmitsThree U) (a : Path u u)
+    (hf : (coincidencePairs a).Finite) (hg : InGeneralPosition U a.toContinuousMap) :
+    ∃ (R : PointedCover u) (γ : C(I, R.domain)), R.project hU ∘ γ = a ∧ γ 0 = R.point ∧
+      (γ 0 = γ 1 → (coincidencePairs γ).Finite ∧ InGeneralPosition R.domain γ ∧
+        ∀ (W : Set S) (η : C(I, W)), CoverStep R.domain γ W η →
+          sphereInfty ∉ W → ¬ coincidencePairs η ⊂ coincidencePairs γ) := by
+  classical
+  let good (n : ℕ) := ∃ (R : PointedCover u) (γ : C(I, R.domain)),
+    R.project hU ∘ γ = a ∧ γ 0 = R.point ∧ (γ 0 = γ 1 → InGeneralPosition R.domain γ) ∧
+    (coincidencePairs γ).ncard = n
+  have ex : ∃ n, good n :=
+    ⟨(coincidencePairs a).ncard, .identity u hU hC hO, a.toContinuousMap, rfl, a.source,
+      fun _ => hg, rfl⟩
+  obtain ⟨R, γ, hγ, h₀, hr, hn⟩ := Nat.find_spec ex
+  have hfin := hf.subset (coincidencePairs_subset (p := R.project hU) (α := a) (β := γ)
+    (fun t => congrFun hγ t))
+  refine ⟨R, γ, hγ, h₀, fun hc => ⟨hfin, hr hc, ?_⟩⟩
+  intro W η step hW hlt
+  have he := inGeneralPosition_of_closed_lift _ _ _ _ step hW (hr hc)
+  obtain ⟨hcW, hoW, p, hp, hpη⟩ := step
+  let Q : PointedCover u :=
+    ⟨W, hp.1.1, hcW, hoW, η 0, R.map ∘ p, .step hcW hoW hp R.composite,
+      (congrArg R.map ((hpη 0).trans (congrArg Subtype.val h₀))).trans R.map_point⟩
+  have hq : Q.project hU ∘ η = a := funext fun t => Subtype.ext
+    ((congrArg R.map (hpη t)).trans (congrArg Subtype.val (congrFun hγ t)))
+  exact Nat.find_min ex ((Set.ncard_lt_ncard hlt hfin).trans_eq hn)
+    ⟨Q, η, hq, rfl, he, rfl⟩
 
-/-- Find an open lift of a polygonal representative, then use homotopy lifting
-to recover the endpoint of the original loop. -/
-private theorem exists_open_lift {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) {u : U} (a : Path u u) (ha : ¬ a.Homotopic (Path.refl u)) :
-    ∃ (P : PointedCover u) (β : C(I, P.domain)),
-      P.project hU ∘ β = a ∧ β 0 = P.point ∧ β 0 ≠ β 1 := by
-  obtain ⟨x, _, y, _, z, hz, hxy, hxz, hyz⟩ := (show OmitsThree U from hO)
-  let M := normalizedCoefficients x y z
-  have hM : Regular M := normalizedCoefficients_regular x y z hxy hxz hyz
-  let e₀ := mobiusHomeomorph M hM
-  let e := e₀.symm
-  have he₀ : e₀ z = sphereInfty := (crossRatio_normalizes x y z hxy hxz hyz).2.2
-  have heZ : e sphereInfty = z := e₀.symm_apply_eq.mpr he₀.symm
-  let f : ℂ → S := e ∘ sphereFinite
-  have hf : IsOpenEmbedding f := e.isOpenEmbedding.comp OnePoint.isOpenEmbedding_coe
-  have hr : U ⊆ range f := by
-    intro w hw
-    have hfin : e₀ w ≠ sphereInfty := fun he => hz (e₀.injective (he₀.trans he.symm) ▸ hw)
-    obtain ⟨s, hs⟩ := OnePoint.ne_infty_iff_exists.mp hfin
-    exact ⟨s, (congrArg e hs).trans (e₀.symm_apply_apply w)⟩
-  let T := f ⁻¹' U
-  let H : T ≃ₜ U := hf.isEmbedding.homeomorphOfSubsetRange hr
-  let z₀ := H.symm u
-  let a₀ : Path z₀ z₀ := a.map H.symm.continuous
-  let : ConnectedSpace U := isConnected_iff_connectedSpace.mp hC
-  let : ConnectedSpace T := H.connectedSpace_iff.mpr inferInstance
-  have hT : IsConnected T := isConnected_iff_connectedSpace.mpr inferInstance
-  obtain ⟨q, n, v, hqhom, hpoly, hgen, _, hfin⟩ :=
-    polygonalRepresentative T ⟨hT.1, hU.preimage hf.continuous, hT.2⟩ z₀ a₀
-  let b : Path u u := (q.map H.continuous).cast (H.apply_symm_apply u).symm
-    (H.apply_symm_apply u).symm
-  have hab : a.Homotopic b := by
-    have hh := (hqhom.some.map ⟨H, H.continuous⟩).pathCast
-      (H.apply_symm_apply u).symm (H.apply_symm_apply u).symm
-    have he : ((a₀.map H.continuous).cast (H.apply_symm_apply u).symm
-        (H.apply_symm_apply u).symm) = a :=
-      Path.ext (funext fun t => H.apply_symm_apply (a t))
-    rw [he] at hh
-    exact ⟨hh⟩
-  have hb : ¬ b.Homotopic (Path.refl u) := fun h => ha (hab.trans h)
-  obtain ⟨V, γ, hγ, hopen⟩ := separatePolygonalLoop U hU hC hO u b hb
-    e (inverseCoefficients M) (regular_inverseCoefficients M hM) rfl
-    (heZ ▸ hz) z₀ q n v hpoly hgen hfin (fun _ => rfl)
-  obtain ⟨p, hp, hV, hCV, hOV, hpg⟩ := liftTower_composite hγ hU hC hO
-  let P : PointedCover u :=
-    ⟨V, hV, hCV, hOV, γ 0, p, hp, (hpg 0).trans (congrArg Subtype.val b.source)⟩
-  let cov := (P.topCover hU).2
-  have hzero (r : Path u u) : r 0 = P.project hU P.point :=
-    r.source.trans (P.project_point hU).symm
-  let β := cov.liftPath a.toContinuousMap P.point (hzero a)
-  have hγ' : P.project hU ∘ γ = b := funext fun t => Subtype.ext (hpg t)
-  have heγ : γ = cov.liftPath b.toContinuousMap P.point (hzero b) :=
-    (cov.eq_liftPath_iff' (hzero b)).mpr ⟨hγ', rfl⟩
-  have hβ₁ : β 1 = γ 1 := by
-    rw [heγ]
-    exact cov.liftPath_apply_one_eq_of_homotopicRel hab P.point (hzero a) (hzero b)
-  refine ⟨P, β, cov.liftPath_lifts a.toContinuousMap P.point (hzero a),
-    cov.liftPath_zero a.toContinuousMap P.point (hzero a), ?_⟩
-  rw [cov.liftPath_zero, hβ₁]
-  exact hopen
+private theorem regular_representative {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
+    (hO : OmitsThree U) {u : U} (a : Path u u) :
+    ∃ b : Path u u, a.Homotopic b ∧ (coincidencePairs b).Finite ∧
+      InGeneralPosition U b.toContinuousMap := by
+  obtain ⟨x, _, y, _, z, hz, hxy, hxz, hyz⟩ := hO
+  obtain ⟨T, hT, H, e, E, hE, he, hi, hH⟩ := plane_domain hU hC hz hxy hxz hyz
+  let v := H.symm u
+  let a₀ : Path v v := a.map H.symm.continuous
+  obtain ⟨q, n, p, hq, hp, hg, _, hf⟩ := polygonalRepresentative T hT v a₀
+  let h := (H.apply_symm_apply u).symm
+  let b : Path u u := (q.map H.continuous).cast h h
+  have hab := (hq.some.map ⟨H, H.continuous⟩).pathCast h h
+  have hround : ((a₀.map H.continuous).cast h h) = a :=
+    Path.ext (funext fun t => H.apply_symm_apply (a t))
+  rw [hround] at hab
+  obtain ⟨c, hc, hcp⟩ := realLift_polygonal hp hg hf
+  refine ⟨b, ⟨hab⟩, hf.subset ?_, ?_⟩
+  · rintro ⟨s, t⟩ ⟨hst, hst'⟩
+    exact ⟨hst, H.injective (show H (q s) = H (q t) from hst')⟩
+  · refine ⟨e, E, c, hE, he, ?_, hc, ?_⟩
+    · rwa [hi]
+    · intro t
+      rw [hcp]
+      exact hH (q t)
 
 private theorem local_surface {U : Set S} (hU : IsOpen U) (hC : IsConnected U) (u : U) :
     LocallyPathConnectedSpace (Surface u) := by
@@ -174,33 +157,31 @@ private theorem local_surface {U : Set S} (hU : IsOpen U) (hC : IsConnected U) (
   let : PathConnectedSpace U := PathConnectedSpace.of_locallyPathConnectedSpace
   exact P202.Topology.SubgroupCoverConstruction.locallyPathConnected U (semilocal hU) u ⊥
 
-private theorem surface_omissions {U : Set S} (hO : OmitsThree U) :
-    ∃ a b c : S, a ∉ U ∧ b ∉ U ∧ c ∉ U ∧ a ≠ b ∧ a ≠ c ∧ b ≠ c := by
-  obtain ⟨a, ha, b, hb, c, hc, hab, hac, hbc⟩ := hO
-  exact ⟨a, b, c, ha, hb, hc, hab, hac, hbc⟩
-
 private theorem endpoint_exists {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) (P : PointedCover u) :
-    ∃ q : C(Surface u, P.domain), q (basepoint u) = P.point ∧ P.project hU ∘ q = projection := by
-  have hs := PathSpace.surface hU hC (surface_omissions hO) u
-  let : SimplyConnectedSpace (Surface u) := hs.2.2.2.1
+    (P : PointedCover u) :
+    ∃! q : C(Surface u, P.domain), q (basepoint u) = P.point ∧ P.project hU ∘ q = projection := by
+  let : LocallyPathConnectedSpace U := locally_path_connected hU
+  let : ConnectedSpace U := isConnected_iff_connectedSpace.mp hC
+  let : PathConnectedSpace U := PathConnectedSpace.of_locallyPathConnectedSpace
+  have hsemi := semilocal hU
+  let : SimplyConnectedSpace (Surface u) := simplyConnected U hsemi u
   let : LocallyPathConnectedSpace (Surface u) := local_surface hU hC u
-  exact (Lift.pointed_lift (P.topCover hU) ⟨projection, hs.1.2.continuous⟩
-    (basepoint u) P.point (P.project_point hU)).exists
+  let p : C(Surface u, U) := ⟨projection, endpoint_continuous ⊥ hsemi⟩
+  exact Lift.pointed_lift (P.topCover hU) p (basepoint u) P.point (P.project_point hU)
 
 private def endpoint {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) (P : PointedCover u) : C(Surface u, P.domain) :=
-  (endpoint_exists hU hC hO P).choose
+    (P : PointedCover u) : C(Surface u, P.domain) :=
+  (endpoint_exists hU hC P).exists.choose
 
 private theorem endpoint_point {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) (P : PointedCover u) :
-    endpoint hU hC hO P (basepoint u) = P.point :=
-  (endpoint_exists hU hC hO P).choose_spec.1
+    (P : PointedCover u) :
+    endpoint hU hC P (basepoint u) = P.point :=
+  (endpoint_exists hU hC P).exists.choose_spec.1
 
 private theorem endpoint_over {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) (P : PointedCover u) :
-    P.project hU ∘ endpoint hU hC hO P = projection :=
-  (endpoint_exists hU hC hO P).choose_spec.2
+    (P : PointedCover u) :
+    P.project hU ∘ endpoint hU hC P = projection :=
+  (endpoint_exists hU hC P).exists.choose_spec.2
 
 private theorem endpoint_path {U : Set S} {u y : U} (hU : IsOpen U)
     {P : PointedCover u} {q : C(Surface u, P.domain)}
@@ -214,64 +195,88 @@ private theorem endpoint_path {U : Set S} {u y : U} (hU : IsOpen U)
   · exact (congrArg q (prefixClasses_zero H a)).trans hq₀
   · exact congrArg q (prefixClasses_one H a)
 
-private theorem endpoint_comp {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
-    (hO : OmitsThree U) (P : PointedCover u) (R : PointedCover P.point) :
-    R.project P.isOpen_domain ∘ endpoint hU hC hO (P.comp R) = endpoint hU hC hO P := by
-  let : PathConnectedSpace (Surface u) := (PathSpace.surface hU hC (surface_omissions hO) u).2.2.1
-  apply (P.topCover hU).2.eq_of_comp_eq
-    ((R.topCover P.isOpen_domain).2.continuous.comp (endpoint hU hC hO (P.comp R)).continuous)
-    (endpoint hU hC hO P).continuous _ (basepoint u)
-  · exact (congrArg (R.project P.isOpen_domain) (endpoint_point hU hC hO (P.comp R))).trans
-      ((R.project_point P.isOpen_domain).trans (endpoint_point hU hC hO P).symm)
+private theorem endpoint_monodromy {U : Set S} {u y : U} (hU : IsOpen U)
+    {P : PointedCover u} {q : C(Surface u, P.domain)}
+    (hq₀ : q (basepoint u) = P.point) (hq : P.project hU ∘ q = projection) (a : Path u y) :
+    ((P.topCover hU).2.monodromy (.mk a) ⟨P.point, P.project_point hU⟩).val = q (classOf a) := by
+  obtain ⟨γ, hγ, hγ₀, hγ₁⟩ := endpoint_path (P := P) hU hq₀ hq a
+  exact ((P.topCover hU).2.monodromy_eq_apply_one
+    (e := ⟨P.point, P.project_point hU⟩) hγ hγ₀).trans hγ₁
 
-  · rw [← comp_assoc, ← P.project_comp R hU, endpoint_over, endpoint_over]
+private theorem endpoint_comp {U : Set S} {u : U} (hU : IsOpen U) (hC : IsConnected U)
+    (P : PointedCover u) (R : PointedCover P.point) :
+    R.project P.isOpen_domain ∘ endpoint hU hC (P.comp R) = endpoint hU hC P := by
+  let q : C(Surface u, P.domain) :=
+    ⟨_, (R.topCover P.isOpen_domain).2.continuous.comp (endpoint hU hC (P.comp R)).continuous⟩
+  have hq : q (basepoint u) = P.point :=
+    (congrArg (R.project P.isOpen_domain) (endpoint_point hU hC (P.comp R))).trans
+      (R.project_point P.isOpen_domain)
+  have hp : P.project hU ∘ q = projection := endpoint_over hU hC (P.comp R)
+  have he : q = endpoint hU hC P := (endpoint_exists hU hC P).unique
+    ⟨hq, hp⟩ ⟨endpoint_point hU hC P, endpoint_over hU hC P⟩
+  exact congrArg (fun F : C(Surface u, P.domain) => (F : Surface u → P.domain)) he
 
 /-- A closed lift of a non-null loop is still non-null in the current domain.
 A loop that is already open requires only the identity refinement. -/
 private theorem refine_for_loop {U : Set S} {u : U} (hU : IsOpen U)
-    (hC : IsConnected U) (hO : OmitsThree U) (P : PointedCover u) (a : Path u u) :
+    (hC : IsConnected U) (P : PointedCover u) (a : Path u u) :
     ∃ R : PointedCover P.point, ¬ a.Homotopic (Path.refl u) →
-      endpoint hU hC hO (P.comp R) (classOf a) ≠ (P.comp R).point := by
+      endpoint hU hC (P.comp R) (classOf a) ≠ (P.comp R).point := by
   classical
-  by_cases he : endpoint hU hC hO P (classOf a) = P.point
-  · by_cases ha : a.Homotopic (Path.refl u)
-    · exact ⟨.identity P.point P.isOpen_domain P.isConnected_domain P.omitsThree_domain,
-        fun hn => (hn ha).elim⟩
-    obtain ⟨β, hβ, hβ₀, hβ₁⟩ := endpoint_path (P := P) hU
-      (endpoint_point hU hC hO P) (endpoint_over hU hC hO P) a
-    let b : Path P.point P.point := ⟨β, hβ₀, hβ₁.trans he⟩
-    have hb : ¬ b.Homotopic (Path.refl P.point) := by
-      intro h
-      apply ha
-      have hmap : ((b.map (P.topCover hU).2.continuous).cast
-          (P.project_point hU).symm (P.project_point hU).symm) = a :=
-        Path.ext hβ
-      have hid : (((Path.refl P.point).map (P.topCover hU).2.continuous).cast
-          (P.project_point hU).symm (P.project_point hU).symm) = Path.refl u :=
-        Path.ext (funext fun _ => P.project_point hU)
-      rw [← hmap, ← hid]
-      exact ⟨(h.some.map ⟨P.project hU, (P.topCover hU).2.continuous⟩).pathCast _ _⟩
-    obtain ⟨R, γ, hγ, hγ₀, hγne⟩ :=
-      exists_open_lift P.isOpen_domain P.isConnected_domain P.omitsThree_domain b hb
-    refine ⟨R, fun _ h => hγne ?_⟩
-    obtain ⟨δ, hδ, hδ₀, hδ₁⟩ := endpoint_path (P := P.comp R) hU
-      (endpoint_point hU hC hO _) (endpoint_over hU hC hO _) a
-    have hγδ : γ = δ := by
-      apply DFunLike.coe_injective
-      apply ((P.comp R).topCover hU).2.eq_of_comp_eq γ.continuous δ.continuous _ 0
-      · exact hγ₀.trans hδ₀.symm
-      · rw [hδ, P.project_comp, comp_assoc, hγ]
-        exact hβ
-    exact hγ₀.trans ((hδ₁.trans h).symm.trans (congrArg (fun f : C(I, R.domain) => f 1) hγδ).symm)
-  · refine ⟨.identity P.point P.isOpen_domain P.isConnected_domain P.omitsThree_domain, fun _ h => he ?_⟩
-    let R := PointedCover.identity P.point P.isOpen_domain P.isConnected_domain P.omitsThree_domain
-    have hh := congrFun (endpoint_comp hU hC hO P R) (classOf a)
-    exact hh.symm.trans ((congrArg (R.project P.isOpen_domain) h).trans (R.project_point _))
+  by_cases ht : ¬ a.Homotopic (Path.refl u) ∧ endpoint hU hC P (classOf a) = P.point
+  case neg =>
+    exact ⟨.identity P.point P.isOpen_domain P.isConnected_domain P.omitsThree_domain,
+      fun ha he => ht ⟨ha, he⟩⟩
+  obtain ⟨β, hβ, hβ₀, hβ₁⟩ := endpoint_path (P := P) hU
+    (endpoint_point hU hC P) (endpoint_over hU hC P) a
+  let b : Path P.point P.point := ⟨β, hβ₀, hβ₁.trans ht.2⟩
+  obtain ⟨b', hbb', hf, hg⟩ :=
+    regular_representative P.isOpen_domain P.isConnected_domain P.omitsThree_domain b
+  let f : C(P.domain, U) := ⟨P.project hU, (P.topCover hU).2.continuous⟩
+  let h := (P.project_point hU).symm
+  let c := (b'.map f.continuous).cast h h
+  have hmap : (b.map f.continuous).cast h h = a := Path.ext hβ
+  have hac : a.Homotopic c := by
+    rw [← hmap]
+    exact ⟨(hbb'.some.map f).pathCast h h⟩
+  obtain ⟨R, γ, hRγ, h₀, hmin⟩ :=
+    minimal_lift P.isOpen_domain P.isConnected_domain P.omitsThree_domain b' hf hg
+  have hproj : (P.comp R).project hU ∘ γ = c := by
+    rw [P.project_comp, comp_assoc]
+    exact congrArg (fun g : I → P.domain => P.project hU ∘ g) hRγ
+  refine ⟨R, fun _ he => ?_⟩
+  have hm := endpoint_monodromy (P := P.comp R) hU (endpoint_point hU hC (P.comp R))
+    (endpoint_over hU hC (P.comp R)) c
+  rw [(PathSpace.quotient_eq a c).mpr hac] at he
+  have hc : γ 0 = γ 1 := h₀.trans ((hm.trans he).symm.trans
+    (((P.comp R).topCover hU).2.monodromy_eq_apply_one
+      (e := ⟨(P.comp R).point, (P.comp R).project_point hU⟩) hproj h₀))
+  have hn : ¬ (closedPath γ hc).Homotopic (Path.refl _) := by
+    rintro ⟨H⟩
+    let g : C(R.domain, U) := ⟨(P.comp R).project hU, ((P.comp R).topCover hU).2.continuous⟩
+    have hbase : u = g (γ 0) := c.source.symm.trans (congrFun hproj 0).symm
+    have hγ : ((closedPath γ hc).map g.continuous).cast hbase hbase = c := Path.ext hproj
+    have hi : ((Path.refl (γ 0)).map g.continuous).cast hbase hbase = Path.refl u :=
+      Path.ext (funext fun _ => hbase.symm)
+    apply ht.1
+    refine hac.trans ?_
+    rw [← hγ, ← hi]
+    exact ⟨(H.map g).pathCast hbase hbase⟩
+  obtain ⟨hfin, hreg, hstop⟩ := hmin hc
+  obtain ⟨s, t, hst, hret, δ, hb, chart, M, d, hr, hh, hM, hchart, hd⟩ :=
+    regular_return_in_general_position _ R.isOpen_domain _ (closedPath γ hc) hn hfin hreg
+  obtain ⟨e, E, hE, he', hz, hi, θ, hθ, htθ, hw⟩ :=
+    chart_return_of_regular_representative R.isOpen_domain (α := closedPath γ hc)
+      hret hr δ hb hh chart M hM hchart d hd
+  obtain ⟨W, η, step, hW, hlt⟩ :=
+    cover_step_of_odd_return R.isOpen_domain R.isConnected_domain R.omitsThree_domain
+      γ hst hret e E hE he' hz hi θ hθ htθ hw
+  exact hstop W η step hW hlt
 
 private theorem loops_countable {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
     (hO : OmitsThree U) (u : U) : Countable (Path.Homotopic.Quotient u u) := by
   obtain ⟨a, _, b, _, c, hc, hab, hac, hbc⟩ := hO
-  obtain ⟨V, hV, ⟨e⟩⟩ := plane_domain hU hC hc hab hac hbc
+  obtain ⟨V, hV, e, _⟩ := plane_domain hU hC hc hab hac hbc
   exact countable_loop_classes e.symm u (YeChenII.countableBasedLoops V hV (e.symm u))
 
 private theorem same_endpoint_opens_difference {U : Set S} {u y : U} (hU : IsOpen U)
@@ -281,17 +286,15 @@ private theorem same_endpoint_opens_difference {U : Set S} {u y : U} (hU : IsOpe
     q (classOf (a.trans b.symm)) = P.point := by
   let cov := (P.topCover hU).2
   let e : P.project hU ⁻¹' {u} := ⟨P.point, P.project_point hU⟩
-  have hm {z : U} (c : Path u z) : (cov.monodromy (.mk c) e).val = q (classOf c) := by
-    obtain ⟨γ, hγ, hγ₀, hγ₁⟩ := endpoint_path hU hq₀ hq c
-    exact (cov.monodromy_eq_apply_one hγ hγ₀).trans hγ₁
   have hab : cov.monodromy (.mk a) e = cov.monodromy (.mk b) e :=
-    Subtype.ext ((hm a).trans (he.trans (hm b).symm))
-  rw [← hm]
+    Subtype.ext ((endpoint_monodromy (P := P) hU hq₀ hq a).trans
+      (he.trans (endpoint_monodromy (P := P) hU hq₀ hq b).symm))
+  rw [← endpoint_monodromy (P := P) hU hq₀ hq (a.trans b.symm)]
   change (cov.monodromy ((Path.Homotopic.Quotient.mk a).trans
     (Path.Homotopic.Quotient.mk b).symm) e).val = P.point
   rw [cov.monodromy_trans_apply, hab, ← cov.monodromy_trans_apply,
-    Path.Homotopic.Quotient.trans_symm, cov.monodromy_refl]
-  rfl
+    Path.Homotopic.Quotient.trans_symm]
+  exact congrArg Subtype.val (congrFun cov.monodromy_refl e)
 
 private theorem endpoint_injOn {U : Set S} {u y : U} (hU : IsOpen U)
     {P : PointedCover u} {q : C(Surface u, P.domain)} (hq : P.project hU ∘ q = projection)
@@ -301,47 +304,34 @@ private theorem endpoint_injOn {U : Set S} {u y : U} (hU : IsOpen U)
   exact (sheet_bijOn (⊥ : Subgroup (Pi1 U u)) a (disk_coverNeighborhood D) hy).2.1 hx hz
     ((congrFun hq x).symm.trans ((congrArg (P.project hU) h).trans (congrFun hq z)))
 
-/-- On one base disk, an intersection of the images would make the two lifts
-from that disk equal by uniqueness. -/
 private theorem sheets_apart {U : Set S} {u y : U} (hU : IsOpen U)
-    {P : PointedCover u} {q : C(Surface u, P.domain)} (hq : P.project hU ∘ q = projection)
+    {P : PointedCover u} {q : C(Surface u, P.domain)}
+    (hq₀ : q (basepoint u) = P.point) (hq : P.project hU ∘ q = projection)
     (D : CoordinateDisk U) (hy : y ∈ D.carrier) (a b : Path u y)
     (hne : q (classOf a) ≠ q (classOf b)) :
     Disjoint (q '' sheet (.mk a) D.carrier) (q '' sheet (.mk b) D.carrier) := by
-  let : LocallyPathConnectedSpace U := locally_path_connected hU
-  have hD := disk_coverNeighborhood D
-  obtain ⟨ea, hea⟩ := sheetHomeomorph U (semilocal hU) u y ⊥ (.mk a) D.carrier hD hy
-  obtain ⟨eb, heb⟩ := sheetHomeomorph U (semilocal hU) u y ⊥ (.mk b) D.carrier hD hy
-  let s := q ∘ Subtype.val ∘ ea.symm
-  let t := q ∘ Subtype.val ∘ eb.symm
-  have hsa (z : D.carrier) : P.project hU (s z) = z.val := by
-    rw [show P.project hU (s z) = projection (ea.symm z).val from congrFun hq _]
-    exact (hea (ea.symm z)).symm.trans (congrArg Subtype.val (ea.apply_symm_apply z))
-  have hsb (z : D.carrier) : P.project hU (t z) = z.val := by
-    rw [show P.project hU (t z) = projection (eb.symm z).val from congrFun hq _]
-    exact (heb (eb.symm z)).symm.trans (congrArg Subtype.val (eb.apply_symm_apply z))
-  have ha : classOf a ∈ SubgroupCover.sheet ⊥ (.mk a) D.carrier := center_mem_sheet ⊥ _ hy
-  have hb : classOf b ∈ SubgroupCover.sheet ⊥ (.mk b) D.carrier := center_mem_sheet ⊥ _ hy
-  have hya : ea ⟨classOf a, ha⟩ = ⟨y, hy⟩ := Subtype.ext (hea _)
-  have hyb : eb ⟨classOf b, hb⟩ = ⟨y, hy⟩ := Subtype.ext (heb _)
   rw [disjoint_left]
   rintro _ ⟨x, hx, rfl⟩ ⟨w, hw, he⟩
-  let z := ea ⟨x, hx⟩
-  have hz : z = eb ⟨w, hw⟩ := Subtype.ext ((hea _).trans
-    ((congrFun hq x).symm.trans ((congrArg (P.project hU) he.symm).trans
-      ((congrFun hq w).trans (heb ⟨w, hw⟩).symm))))
-  have hsz : s z = q x := congrArg (q ∘ Subtype.val) (ea.symm_apply_apply ⟨x, hx⟩)
-  have htz : t z = q w := by rw [hz]; exact congrArg (q ∘ Subtype.val) (eb.symm_apply_apply ⟨w, hw⟩)
-  let : PathConnectedSpace D.carrier := isPathConnected_iff_pathConnectedSpace.mp hD.2.1
-  have hst := (P.topCover hU).2.eq_of_comp_eq (q.continuous.comp
-    (continuous_subtype_val.comp ea.symm.continuous)) (q.continuous.comp
-    (continuous_subtype_val.comp eb.symm.continuous))
-    (funext fun z => (hsa z).trans (hsb z).symm) z (hsz.trans (he.symm.trans htz.symm))
-  have h := congrFun hst ⟨y, hy⟩
-  change q (ea.symm ⟨y, hy⟩).val = q (eb.symm ⟨y, hy⟩).val at h
-  have ha' := ea.symm_apply_eq.mpr hya.symm
-  have hb' := eb.symm_apply_eq.mpr hyb.symm
-  exact hne ((congrArg (q ∘ Subtype.val) ha').symm.trans (h.trans (congrArg (q ∘ Subtype.val) hb')))
+  obtain ⟨η, hη, hxa⟩ := hx
+  have hx' : classOf (a.trans η) = x := hxa
+  have hw' : classOf (b.trans η) = w := by
+    have hmem : classOf (b.trans η) ∈ sheet (.mk b) D.carrier := ⟨η, hη, rfl⟩
+    apply (sheet_bijOn (⊥ : Subgroup (Pi1 U u)) (.mk b)
+      (disk_coverNeighborhood D) hy).2.1 hmem hw
+    exact (congrFun hq x).symm.trans ((congrArg (P.project hU) he.symm).trans (congrFun hq w))
+  have he' : q (classOf (a.trans η)) = q (classOf (b.trans η)) := by
+    rw [hx', hw']
+    exact he.symm
+  let cov := (P.topCover hU).2
+  let e : P.project hU ⁻¹' {u} := ⟨P.point, P.project_point hU⟩
+  have hab : cov.monodromy (.mk a) e = cov.monodromy (.mk b) e := by
+    apply (cov.monodromy_bijective (.mk η)).1
+    rw [← cov.monodromy_trans_apply, ← cov.monodromy_trans_apply]
+    exact Subtype.ext ((endpoint_monodromy (P := P) hU hq₀ hq (a.trans η)).trans
+      (he'.trans (endpoint_monodromy (P := P) hU hq₀ hq (b.trans η)).symm))
+  apply hne
+  exact (endpoint_monodromy (P := P) hU hq₀ hq a).symm.trans
+    ((congrArg Subtype.val hab).trans (endpoint_monodromy (P := P) hU hq₀ hq b))
 
 private theorem endpoint_holomorphic {U : Set S} {u : U} (hU : IsOpen U)
     {P : PointedCover u} {q : C(Surface u, P.domain)} (hq : P.project hU ∘ q = projection) :
@@ -386,15 +376,15 @@ private theorem endpoint_holomorphic {U : Set S} {u : U} (hU : IsOpen U)
 
 
 private theorem sequence_separates {U : Set S} {u : U} (hU : IsOpen U)
-    (hC : IsConnected U) (hO : OmitsThree U) (P : ℕ → PointedCover u)
-    (hs : ∀ x : Surface u, projection x = u → x ≠ basepoint u →
-      ∃ N, ∀ n ≥ N, endpoint hU hC hO (P n) x ≠ (P n).point)
+    (hC : IsConnected U) (P : ℕ → PointedCover u)
+    (hs : ∀ a : Path u u, ¬ a.Homotopic (Path.refl u) →
+      ∃ N, ∀ n ≥ N, endpoint hU hC (P n) (classOf a) ≠ (P n).point)
     (x y : Surface u) (hxy : x ≠ y) :
     ∃ (D E : CoordinateDisk U) (v w : U) (a : Path.Homotopic.Quotient u v)
       (b : Path.Homotopic.Quotient u w) (N : ℕ),
       v ∈ D.carrier ∧ w ∈ E.carrier ∧ x ∈ sheet a D.carrier ∧ y ∈ sheet b E.carrier ∧
-      ∀ n ≥ N, Disjoint (endpoint hU hC hO (P n) '' sheet a D.carrier)
-        (endpoint hU hC hO (P n) '' sheet b E.carrier) := by
+      ∀ n ≥ N, Disjoint (endpoint hU hC (P n) '' sheet a D.carrier)
+        (endpoint hU hC (P n) '' sheet b E.carrier) := by
   classical
   obtain ⟨v, a, rfl⟩ : ∃ (v : U) (a : Path u v), classOf a = x := by
     obtain ⟨a, ha⟩ := representatives U u (⊥ : Subgroup (Pi1 U u)) x
@@ -405,23 +395,25 @@ private theorem sequence_separates {U : Set S} {u : U} (hU : IsOpen U)
   by_cases hvw : v = w
   · subst w
     let α := a.trans b.symm
-    have hα : classOf α ≠ basepoint u := by
+    have hα : ¬ α.Homotopic (Path.refl u) := by
       intro h
-      apply hxy
-      have hclass := (trivial_subgroup (.mk α) (.refl u)).mp h
-      change (Path.Homotopic.Quotient.mk a).trans (Path.Homotopic.Quotient.mk b).symm = _ at hclass
+      have hclass := Path.Homotopic.Quotient.eq.mpr h
+      change (Path.Homotopic.Quotient.mk a).trans
+        (Path.Homotopic.Quotient.mk b).symm = .refl u at hclass
       have he := congrArg (fun k => k.trans (.mk b)) hclass
+      apply hxy
       apply congrArg (SubgroupCover.mkClass (⊥ : Subgroup (Pi1 U u)))
-      simpa only [α, Path.Homotopic.Quotient.trans_assoc, Path.Homotopic.Quotient.symm_trans,
+      simpa only [Path.Homotopic.Quotient.trans_assoc, Path.Homotopic.Quotient.symm_trans,
         Path.Homotopic.Quotient.trans_refl, Path.Homotopic.Quotient.refl_trans] using he
-    obtain ⟨N, hN⟩ := hs (classOf α) rfl hα
+    obtain ⟨N, hN⟩ := hs α hα
     obtain ⟨D, hv, _⟩ := disk_small hU isOpen_univ (mem_univ v)
     refine ⟨D, D, v, v, .mk a, .mk b, N, hv, hv, center_mem_sheet ⊥ _ hv,
       center_mem_sheet ⊥ _ hv, fun n hn => ?_⟩
-    apply sheets_apart hU (endpoint_over hU hC hO _) D hv a b
+    apply sheets_apart (P := P n) hU (endpoint_point hU hC (P n))
+      (endpoint_over hU hC (P n)) D hv a b
     intro he
-    exact hN n hn (same_endpoint_opens_difference hU
-      (endpoint_point hU hC hO _) (endpoint_over hU hC hO _) a b he)
+    exact hN n hn (same_endpoint_opens_difference (P := P n) hU
+      (endpoint_point hU hC (P n)) (endpoint_over hU hC (P n)) a b he)
   · let : T2Space U := inferInstance
     obtain ⟨G, H, hG, hH, hv, hw, hGH⟩ := t2_separation hvw
     obtain ⟨D, hvD, hDG⟩ := disk_small hU hG hv
@@ -429,7 +421,7 @@ private theorem sequence_separates {U : Set S} {u : U} (hU : IsOpen U)
     refine ⟨D, E, v, w, .mk a, .mk b, 0, hvD, hwE, center_mem_sheet ⊥ _ hvD,
       center_mem_sheet ⊥ _ hwE, fun n _ => disjoint_left.mpr ?_⟩
     rintro z ⟨x, hx, rfl⟩ ⟨y, hy, he⟩
-    have h := endpoint_over hU hC hO (P n)
+    have h := endpoint_over hU hC (P n)
     have he' := (congrFun h y).symm.trans
       ((congrArg ((P n).project hU) he).trans (congrFun h x))
     have hyH : projection y ∈ H := hEH (sheet_endpoint_mem ⊥ _ hy)
@@ -453,13 +445,13 @@ theorem tower_with_compatible_endpoints {U : Set S} (hU : IsOpen U)
   let a (n : ℕ) : Path u u := Quotient.out (f n)
   have ha (n : ℕ) : Path.Homotopic.Quotient.mk (a n) = f n := Quotient.out_eq _
   let R (n : ℕ) (P : PointedCover u) : PointedCover P.point :=
-    (refine_for_loop hU hC hO P (a n)).choose
+    (refine_for_loop hU hC P (a n)).choose
   let P : ℕ → PointedCover u :=
     Nat.rec (.identity u hU hC hO) (fun n prev => prev.comp (R n prev))
-  let q := fun n => endpoint hU hC hO (P n)
+  let q := fun n => endpoint hU hC (P n)
   have hr (n : ℕ) :
       (R n (P n)).project (P n).isOpen_domain ∘ q (n + 1) = q n :=
-    endpoint_comp hU hC hO (P n) (R n (P n))
+    endpoint_comp hU hC (P n) (R n (P n))
   refine ⟨{
     domain := fun n => (P n).domain
     initial := rfl
@@ -476,27 +468,19 @@ theorem tower_with_compatible_endpoints {U : Set S} (hU : IsOpen U)
     bonding_point := fun n => (R n (P n)).project_point _
     bonding_over_base := fun _ => rfl
     endpoint := q
-    endpoint_over_base := fun n => endpoint_over hU hC hO (P n)
+    endpoint_over_base := fun n => endpoint_over hU hC (P n)
     endpoint_lift := fun n _ a => endpoint_path hU
-      (endpoint_point hU hC hO (P n)) (endpoint_over hU hC hO (P n)) a
-    endpoint_holomorphic := fun n => endpoint_holomorphic hU (endpoint_over hU hC hO (P n))
-    endpoint_injOn_sheet := fun n _ D a hy => endpoint_injOn hU (endpoint_over hU hC hO (P n)) D a hy
-    endpoint_separates := sequence_separates hU hC hO P ?_
+      (endpoint_point hU hC (P n)) (endpoint_over hU hC (P n)) a
+    endpoint_holomorphic := fun n => endpoint_holomorphic hU (endpoint_over hU hC (P n))
+    endpoint_injOn_sheet := fun n _ D a hy => endpoint_injOn hU (endpoint_over hU hC (P n)) D a hy
+    endpoint_separates := sequence_separates hU hC P ?_
   }, fun _ => rfl, hr⟩
-  intro x hx hne
-  obtain ⟨v, b, rfl⟩ : ∃ (v : U) (b : Path u v), classOf b = x := by
-    obtain ⟨b, hb⟩ := representatives U u (⊥ : Subgroup (Pi1 U u)) x
-    exact ⟨_, b, hb⟩
-  change v = u at hx
-  subst v
+  intro b hne
   obtain ⟨n, hn⟩ := hf (Path.Homotopic.Quotient.mk b)
   have hab : (a n).Homotopic b := Path.Homotopic.Quotient.eq.mp ((ha n).trans hn)
-  have hclass := (PathSpace.quotient_eq _ _).mpr hab
-  have hnon : ¬ (a n).Homotopic (Path.refl u) := by
-    intro h
-    exact hne (hclass.symm.trans ((PathSpace.quotient_eq _ _).mpr h))
+  have hnon : ¬ (a n).Homotopic (Path.refl u) := fun h => hne (hab.symm.trans h)
   have hopen : q (n + 1) (classOf b) ≠ (P (n + 1)).point :=
-    hclass ▸ (refine_for_loop hU hC hO (P n) (a n)).choose_spec hnon
+    (PathSpace.quotient_eq _ _).mpr hab ▸ (refine_for_loop hU hC (P n) (a n)).choose_spec hnon
   refine ⟨n + 1, fun k hk => ?_⟩
   induction k, hk using Nat.le_induction with
   | base => exact hopen

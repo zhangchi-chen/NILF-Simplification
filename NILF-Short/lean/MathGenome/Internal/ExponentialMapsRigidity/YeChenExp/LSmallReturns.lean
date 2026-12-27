@@ -23,9 +23,9 @@ open Specs.YeChenExp
 open CWidthDef LEntries LMarkedBranches LSmallCrossing Scales
 open private relative_width_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L191
 open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
-open private first_entry_history from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
+open private first_entry_estimates from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
 open private EffectiveWidthRows width_rows_at_entry from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInfimum
-
+open private entry_fixed_of_regular_inverse from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LCutoffWidth
 private theorem width_rows_of_infimum (infimum : LInfimum.markedWidthInfimum_type) :
     EffectiveWidthRows := by
   intro c Γ E μ U r α ν hreg hΓ hr hE hα hν m w x hx l Q W I
@@ -95,7 +95,7 @@ private theorem return_history_selection
   obtain ⟨_, upper⟩ := rows hreg hΓ hr hE hα hν m hx
   choose i hi using (fun h : ℕ => upper (η h) (hη h))
   have hαpos : 0 < α := zero_lt_one.trans hα.1.1
-  have horbit := first_entry_history hΓ.1 hE hr hα m hx.2.1
+  have horbit := (first_entry_estimates hΓ.1 hE hr hα m hx.2.1).2.2
   have hrows : ∀ᶠ p in L, 1 ≤ i p.1 p.2 ∧ i p.1 p.2 ≤ Q p.2 ∧
       W p.2 (i p.1 p.2) < η p.1 :=
     Filter.eventually_curry_iff.mpr (Eventually.of_forall fun h => (hi h).2)
@@ -317,11 +317,7 @@ private theorem return_diagonal {V U : FreeUltrafilter} {X : Type*} [PseudoMetri
 
 open private choose_eventually from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M162EscapingAdditive
 
-private theorem return_iterate_differentiable (c : ℂ) (r : ℕ → ℝ) (j : ℕ → ℕ) (n : ℕ) :
-    Differentiable ℂ (rescaledIterate c r j n) := by
-  have hf : Differentiable ℂ (Exp.f c) := fun z => (hasDerivAt_f c z).differentiableAt
-  have hscale : Differentiable ℂ (fun z : ℂ => (r n : ℂ) * z) := by fun_prop
-  exact ((hf.iterate (j n)).comp hscale).div_const _
+open private rescaled_entire from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M152
 
 set_option maxHeartbeats 1200000 in
 private theorem smallReturns_of_rows
@@ -428,7 +424,7 @@ private theorem smallReturns_of_rows
   have hmarks := return_normalization_limits (L := L) (a := fun p : ℕ × ℕ => a p.2)
     (η := fun p => η p.1) (γ := γ) (F := fun p => rescaledIterate c r (D p.1) p.2)
     hd' (fun p => hη p.1) hηL haL
-    (fun p => return_iterate_differentiable c r (D p.1) p.2) hnorm hfnorm
+    (fun p => rescaled_entire c r (D p.1) p.2) hnorm hfnorm
   obtain ⟨k, hk, hpair⟩ := return_diagonal (V := V) (U := U)
     ((hle.and hDL).and hbranch) (hmarks.1.prodMk_nhds hmarks.2)
   have hbk := hpair.fst_nhds
@@ -464,11 +460,9 @@ private theorem smallReturns_of_rows
   obtain ⟨J, hJgood⟩ := choose_eventually hJ
   let b n := γ (k n, n) (a n)
   have hdF : Tendsto (fun n => deriv (F n) (b n)) (freeFilter U) (𝓝 1) := hpair.snd_nhds
-  obtain ⟨d₀, G, hd₀, _, hGc, hGu, hGm, _⟩ :=
-    germ_of_uniform_inverse U F J a b w R hR ha hbk hdF
-      (hJgood.mono fun n hn => ⟨return_iterate_differentiable c r e n, hn⟩)
-  exact hα.2 ⟨w, Or.inl ⟨e, he, hepos, d₀, hd₀, G, hGu, hGm,
-    fun K hK hKV => ⟨Eventually.of_forall fun _ => subset_univ _, (hGc.2.2 hK hKV).2⟩⟩, hw⟩
+  have hfixed := entry_fixed_of_regular_inverse (J := J) he hepos hR ha hbk hdF
+    (hJgood.mono fun n hn => ⟨rescaled_entire c r e n, hn⟩)
+  exact hα.2 ⟨w, Or.inl hfixed, hw⟩
 
 theorem smallReturns_conditional
     (infimum : LInfimum.markedWidthInfimum_type) (crossing : smallCrossing_type) :
@@ -476,6 +470,6 @@ theorem smallReturns_conditional
   smallReturns_of_rows (width_rows_of_infimum infimum) crossing
 
 theorem _root_.«YeChenExp».«smallReturns» : _root_.«Specs».«YeChenExp».«LSmallReturns».«smallReturns_type» :=
-  smallReturns_of_rows (width_rows_at_entry width_return) smallCrossing
+  smallReturns_of_rows (width_rows_at_entry source_matching_pair) smallCrossing
 
 end YeChenExp

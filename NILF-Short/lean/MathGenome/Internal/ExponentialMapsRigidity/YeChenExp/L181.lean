@@ -4,7 +4,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LReturnCompon
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.LTimeGroup
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitial
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LComponentData
-
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LMaximal
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LNondiscrete
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LReturnComponent
@@ -17,10 +17,17 @@ namespace YeChenExp
 open Specs.YeChenExp
 
 /-- Combine the geometric and group conclusions on the same maximal return component. -/
-theorem returnDomain_component_conditional
+private theorem return_domain_of_joint_chart
     (maximalReturn : LMaximal.maximalReturn_type)
-    (maximalReturnComponent : LReturnComponent.maximalReturnComponent_type)
-    (returnGroup_nondiscrete : LNondiscrete.returnGroup_nondiscrete_type)
+    (joint :
+      ∀ {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : Limits.FreeUltrafilter}
+        {r : ℕ → ℝ} {d : ℕ → ℕ} {a : ℂ},
+        MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → Scales.IsScale U r → a ≠ 0 →
+        LRecoverWidth.RecoveryReturn c U r d a →
+        let A := returnComponent c U r d a
+        Disjoint A (MSingularSet.closedSingularSet c U r) →
+        A = connectedComponentIn (MSingularSet.closedSingularSet c U r)ᶜ a ∧
+        ¬ DiscreteTopology (returnGroup c U r A))
     (signedReturnTimes_group : LTimeGroup.signedReturnTimes_group_type)
     (positiveReturnLimit_ne_one : LTimeGroup.positiveReturnLimit_ne_one_type) :
     Specs.YeChenExp.L181.returnDomain_component_type := by
@@ -38,9 +45,7 @@ theorem returnDomain_component_conditional
   have hrecover : LRecoverWidth.RecoveryReturn c U r d a :=
     ⟨hcand.1, had, hshort, hcompact⟩
   have hA := returnComponent_isDomain had
-  obtain ⟨_, _, hcomponent⟩ := maximalReturnComponent 0 hreg hΓ hr ha hrecover hdisj
-  have hnondiscrete : ¬ DiscreteTopology G :=
-    returnGroup_nondiscrete hreg hΓ hr ha hrecover hdisj
+  obtain ⟨hcomponent, hnondiscrete⟩ := joint hreg hΓ hr ha hrecover hdisj
   obtain ⟨_, hcomm, hrealizes⟩ := signedReturnTimes_group hreg hr hA.2.1 hA.1
   have hnoid (t : SignedTime U) : ¬ PositiveReturnLimit c U r A t 1 :=
     fun h => positiveReturnLimit_ne_one hreg hr hA.2.1 hA.1 h rfl
@@ -58,7 +63,25 @@ theorem returnDomain_component_conditional
   exact ⟨d, hcand.1, hcand.2.1, had, hwidth, hcomponent, hsimply, homits,
     hcompact, hnondiscrete, hcomm, hrealizes, hnoid, hdata⟩
 
-end YeChenExp
+theorem returnDomain_component_conditional
+    (maximalReturn : LMaximal.maximalReturn_type)
+    (maximalReturnComponent : LReturnComponent.maximalReturnComponent_type)
+    (returnGroup_nondiscrete : LNondiscrete.returnGroup_nondiscrete_type)
+    (signedReturnTimes_group : LTimeGroup.signedReturnTimes_group_type)
+    (positiveReturnLimit_ne_one : LTimeGroup.positiveReturnLimit_ne_one_type) :
+    Specs.YeChenExp.L181.returnDomain_component_type := by
+  refine return_domain_of_joint_chart maximalReturn ?_ signedReturnTimes_group
+    positiveReturnLimit_ne_one
+  intro c μ Γ U r d a hreg hΓ hr ha hrec A hdis
+  exact ⟨(maximalReturnComponent 0 hreg hΓ hr ha hrec hdis).2.2,
+    returnGroup_nondiscrete hreg hΓ hr ha hrec hdis⟩
+
+open private component_and_nondiscrete from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LNondiscrete
 
 theorem _root_.«YeChenExp».«returnDomain_component» : _root_.«Specs».«YeChenExp».«L181».«returnDomain_component_type» :=
-  @_root_.«YeChenExp».«returnDomain_component_conditional» (@_root_.«YeChenExp».«maximalReturn») (@_root_.«YeChenExp».«maximalReturnComponent») (@_root_.«YeChenExp».«returnGroup_nondiscrete») (@_root_.«YeChenExp».«signedReturnTimes_group») (@_root_.«YeChenExp».«positiveReturnLimit_ne_one»)
+  return_domain_of_joint_chart maximalReturn
+    (component_and_nondiscrete maximalReturnComponent positiveReturnLimit_ne_one
+      signedReturnTimes_group source_no_forbidden_cap)
+    signedReturnTimes_group positiveReturnLimit_ne_one
+
+end YeChenExp

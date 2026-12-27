@@ -37,6 +37,9 @@ private theorem frontier_component_subset_singularSet (c : ℂ) (U : FreeUltrafi
   have hzΩ : z ∈ Ω := (hw''.trans hw'.symm) ▸ mem_connectedComponentIn hzS
   exact hz.2 (hopen.connectedComponentIn.interior_eq.symm ▸ hzΩ)
 
+open private terminalPiece_eq terminalHeight_tendsto relativeDerivative_norm
+  from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
+
 /-- The width estimate only needs the radius bound along the chosen representative. -/
 private theorem source_width_tendsto_zero
     (c : ℂ) (μ : ℂ → ℂ) (Γ : Set ℂ) (U : FreeUltrafilter)
@@ -46,16 +49,39 @@ private theorem source_width_tendsto_zero
     (hR : ∀ᶠ k in freeFilter U, centralRadius c Γ (j k) ≤ C * ‖a c (j k)‖)
     (hder : Tendsto (fun k => ‖D c (j k)‖) (freeFilter U) (𝓝 0)) :
     Tendsto (fun k => relativeWidth c Γ 0 (j k) 0 (j k)) (freeFilter U) (𝓝 0) := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hlocal, herror⟩ :=
-    small_relative_charts c μ Γ U r 0 (fun _ => 0) j ζ h
+  have hlocal := eventually_central_admissible c μ Γ U r 0 (fun _ => 0) j ζ h
+  have hr := h.2.2.1
+  have hq := h.2.2.2.2.1
+  have hrC : Tendsto (fun k => (r k : ℂ)) (freeFilter U) (𝓝 0) := by
+    simpa only [Function.comp_def, Complex.ofReal_zero] using
+      (Complex.continuous_ofReal.continuousAt (x := (0 : ℝ))).tendsto.comp hr.2
+  have hterminal : Tendsto (fun k => lagPoint c 0 (j k) 0) (freeFilter U) (𝓝 0) := by
+    have ht := h.2.2.2.2.2.1.mul hrC
+    rw [mul_zero] at ht
+    exact ht.congr fun k => div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (hr.1 k).ne')
+  have hu := terminalHeight_tendsto (m := 0) (x := fun _ => 0) (q := j) h.2.1
+    (centralOrbitAvoids_of_recurs c Γ h.2.1 h.1.2) hterminal (hlocal.mono fun _ hk => hk.1) hq
+  obtain ⟨E, hE, herror⟩ := relativeLagMap_deriv_error
+  have hdecay : Tendsto (fun k => Real.exp (-(lagHeight c Γ 0 (j k) 0 0).toReal))
+      (freeFilter U) (𝓝 0) :=
+    Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp hu)
   refine squeeze_zero' (g := fun k => C * ‖D c (j k)‖)
     (Eventually.of_forall fun k => relativeWidth_nonneg c Γ 0 (j k) 0 (j k)) ?_ ?_
-  · filter_upwards [h.2.2.2.2.1, hR, hlocal, herror (1/2) (by norm_num)]
-      with k hj hRk hk he
+  · filter_upwards [hq, hR, hlocal, hu.eventually_ge_atTop 1,
+      hdecay.eventually_lt_const (one_div_pos.mpr hE)] with k hj hRk hk ht he
     let q := j k
-    obtain ⟨χ, ψ, hp⟩ := exists_marked_chart h.2.1 hk.2.1 (le_refl q)
-    have hlog := ((hk.2.2.2 q hj le_rfl).2 χ ψ hp).1
-    have herr := (abs_le.mp (he q hj le_rfl χ ψ hp)).1
+    obtain ⟨χ, ψ, hp⟩ := exists_marked_chart h.2.1 hk.2 (le_refl q)
+    have hlog := relativeDerivative_norm h.2.1 hk.2 hj le_rfl hp
+    have herr0 := (abs_le.mp (herror h.2.1 hk.2 hj le_rfl hp (terminalPiece_eq hk.1) ht)).1
+    change -(E * Real.exp (-(lagHeight c Γ 0 q 0 0).toReal) * relativeWidth c Γ 0 q 0 q) ≤
+      ‖deriv (relativeLagMap c 0 q q χ) 0‖ - 2 * relativeWidth c Γ 0 q 0 q at herr0
+    have hc : E * Real.exp (-(lagHeight c Γ 0 q 0 0).toReal) ≤ 1 := by
+      rw [mul_comm]
+      exact ((lt_div_iff₀ hE).mp he).le
+    have heW := mul_le_mul_of_nonneg_right hc (relativeWidth_nonneg c Γ 0 q 0 q)
+    have herr : -(1 / 2 * relativeWidth c Γ 0 q 0 q) ≤
+        ‖deriv (relativeLagMap c 0 q q χ) 0‖ / 2 - relativeWidth c Γ 0 q 0 q := by
+      linarith only [herr0, heW]
     rw [← hlog] at herr
     have hy : lagPoint c 0 q q = 0 := by
       change (f c)^[q - q] 0 = 0

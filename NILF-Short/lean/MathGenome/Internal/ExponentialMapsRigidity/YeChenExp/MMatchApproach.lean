@@ -144,13 +144,6 @@ private theorem source_image_difference {c : ℂ} {r : ℕ → ℝ} {H : SourceD
 
 open private locallyUniformly_of_holomorphicConvergesOn locallyUniformly_comp from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitialIso
-private theorem effective_difference {c : ℂ} {U : Limits.FreeUltrafilter} {r : ℕ → ℝ}
-    (hr : Specs.YeChenExp.Scales.IsScale U r) {i j : ℕ → ℕ}
-    (hj : j ∈ effectiveTimes c U r) :
-    (fun n => j n - i n) ∈ effectiveTimes c U r := by
-  rw [YeChenExp.mem_effectiveTimes_iff c U r _ hr] at hj ⊢
-  obtain ⟨δ, hδ, hj⟩ := hj
-  exact ⟨δ, hδ, hj.mono fun n hn k hk hk' => hn k hk (hk'.trans (Nat.sub_le ..))⟩
 
 private theorem cover_matches {c μ U r} {H : SourceDiskData} {w G₀} {i j : ℕ → ℕ} {F G}
     (hr : Specs.YeChenExp.Scales.IsScale U r)
@@ -179,7 +172,8 @@ private theorem cover_matches {c μ U r} {H : SourceDiskData} {w G₀} {i j : �
     (connectedComponentIn_eq hGy).trans (connectedComponentIn_eq hFx).symm
   rw [hΩ] at hG
   obtain ⟨T, hT, he⟩ := cover_lift hsc hG hF hy hx hxy.symm
-  refine ⟨T, ⟨effective_difference (i := i) hr hj,
+  refine ⟨T, ⟨YeChenExp.mem_effectiveTimes_of_le c U r (fun n => j n - i n) j
+    (Eventually.of_forall fun n => Nat.sub_le _ _) hj,
     hjq.mono (fun n hn => (Nat.sub_le ..).trans_lt hn), ?_, ?_⟩, hT⟩
   · have hGc : ContinuousOn G 𝔻 := fun z hz =>
       ((plane_cover_holomorphic hG).2 z hz).continuousAt.continuousWithinAt
@@ -219,15 +213,20 @@ open private finite_source_limit from
   MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MImageField
 
 
-/-- The common-cap contradiction gives arbitrarily small displacements
-for nonidentity matching lifts. -/
-theorem source_matching_approach_conditional
+/-- The same terminal map witnesses both approach and rigidity at zero. -/
+private theorem source_approach_with_rigidity
     (hNoCap : M164.source_no_forbidden_cap_type)
     (hDeck : MDeck.source_deck_type)
     (hCover : MImageCover.source_image_cover_type)
     (hField : MImageField.source_image_field_type)
     (hLifts : MMatchLifts.source_matching_lifts_type) :
-    Specs.YeChenExp.MMatchApproach.source_matching_approach_type := by
+    ∀ c μ Γ U r m H w, MMatchData.MatchingHypotheses c μ Γ U r m H w →
+      ∃ G₀ : ℂ → ℂ,
+        TendstoLocallyUniformlyOn (fun n => MImages.sourceImage c r H n 0) G₀
+          (freeFilter U) 𝔻 ∧ G₀ 0 = w ∧
+        (¬ ∃ k T, IsMatchingLift c μ U r H w G₀ k T ∧ T ≠ 1 ∧ toPlaneMap T 0 = 0) ∧
+        ∀ ε : ℝ≥0∞, 0 < ε → ∃ k T, IsMatchingLift c μ U r H w G₀ k T ∧
+          T ≠ 1 ∧ Geometry.hyperbolicDistance 𝔻 (toPlaneMap T 0) 0 < ε := by
   classical
   intro c μ Γ U r m H w hH
   obtain ⟨G₀, hG₀, hG₀w, hcenter, hcomm, _, haxis⟩ := hLifts c μ Γ U r m H w hH
@@ -256,23 +255,16 @@ theorem source_matching_approach_conditional
     refine ⟨fun _ => 0, YeChenExp.zero_mem_effectiveTimes c U r, hzero, hG₀.congr_right he, ?_⟩
     have ht : G₀ (toPlaneMap T 0) = w := (he zero_mem_disk).symm.trans hG₀w
     exact congrArg (connectedComponentIn (MRegular.regularLocus U r μ)) ht
-  let displacement (T : Aut 𝔻) : ℝ≥0∞ :=
-    Geometry.hyperbolicDistance 𝔻 (toPlaneMap T 0) 0
-  let distances := displacement '' (S \ {1})
-  refine ⟨G₀, hG₀, hG₀w, ?_⟩
-  suffices hInf : sInf distances = 0 by
-    intro ε hε
-    have hlt : sInf distances < ε := hInf ▸ hε
-    obtain ⟨d, ⟨T, hT, rfl⟩, hd⟩ := sInf_lt_iff.mp hlt
-    obtain ⟨i, hi⟩ := hT.1
-    exact ⟨i, T, hi, fun he => hT.2 (Set.mem_singleton_iff.mpr he), hd⟩
-  by_contra hne
-  have hInfPos : 0 < sInf distances := bot_lt_iff_ne_bot.mpr hne
-  have hseps : ∀ T ∈ S, T ≠ 1 → sInf distances ≤ displacement T := by
-    intro T hT hTne
-    exact sInf_le (mem_image_of_mem displacement ⟨hT, fun he => hTne he⟩)
+  refine ⟨G₀, hG₀, hG₀w, ?_, ?_⟩
+  · rintro ⟨k, T, hM, hne, hz⟩
+    exact hne (hcenter k T hM hz).2
+  intro ε hε
+  by_contra hbad
+  have hsep : ∀ T ∈ S, T ≠ 1 → ε ≤ Geometry.hyperbolicDistance 𝔻 (toPlaneMap T 0) 0 := by
+    rintro T ⟨i, hi⟩ hne
+    exact le_of_not_gt fun hd => hbad ⟨i, T, hi, hne, hd⟩
   obtain ⟨ξ, hξ, s, hs, hs₁, hdisp⟩ :=
-    exists_displaced_cap ⟨sInf distances, hInfPos, hseps⟩
+    exists_displaced_cap ⟨ε, hε, hsep⟩
       (fun hd T ⟨i, hi⟩ D ⟨j, hj⟩ => hcomm hd i j T D hi hj)
       (fun p q a D hd hpq ha ha₁ he T ⟨i, hi⟩ => (haxis D p q a hd hpq ha ha₁ he i T hi).2)
       (by
@@ -322,12 +314,10 @@ theorem source_matching_approach_conditional
       have hn : T ≠ 1 := by
         intro ht
         have hk := (hcenter _ T hT (ht.symm ▸ Aut.one_apply zero_mem_disk)).1
-        have hb : ∀ᶠ n in freeFilter U, False := by
-          filter_upwards [hk, hij] with n hk hn
-          have hkn : j n - i n = 0 := hk
-          omega
         let : (freeFilter U).NeBot := U.1.neBot
-        exact (eventually_false_iff_eq_bot.mp hb |> NeBot.ne inferInstance)
+        have heq : ∀ᶠ n in freeFilter U, j n - i n = 0 := hk
+        obtain ⟨n, he, hlt⟩ := (heq.and hij).exists
+        exact (Nat.sub_pos_of_lt hlt).ne' he
       exact Set.disjoint_left.mp (hdisp T ⟨_, hT⟩ hn) ⟨y, hy, hTy⟩ hx
     intro i j F G hi hj hne
     have hn : ∀ᶠ n in freeFilter U, i n ≠ j n :=
@@ -337,6 +327,19 @@ theorem source_matching_approach_conditional
     · exact hordered i j F G hi hj hij
     · exact (hordered j i G F hj hi hji).symm
 
+/-- The common-cap contradiction gives arbitrarily small displacements
+for nonidentity matching lifts. -/
+theorem source_matching_approach_conditional
+    (hNoCap : M164.source_no_forbidden_cap_type)
+    (hDeck : MDeck.source_deck_type)
+    (hCover : MImageCover.source_image_cover_type)
+    (hField : MImageField.source_image_field_type)
+    (hLifts : MMatchLifts.source_matching_lifts_type) :
+    Specs.YeChenExp.MMatchApproach.source_matching_approach_type := by
+  intro c μ Γ U r m H w hH
+  obtain ⟨G₀, hlim, hw, _, hsmall⟩ :=
+    source_approach_with_rigidity hNoCap hDeck hCover hField hLifts c μ Γ U r m H w hH
+  exact ⟨G₀, hlim, hw, hsmall⟩
 end YeChenExp
 
 theorem _root_.«YeChenExp».«source_matching_approach» : _root_.«Specs».«YeChenExp».«MMatchApproach».«source_matching_approach_type» :=

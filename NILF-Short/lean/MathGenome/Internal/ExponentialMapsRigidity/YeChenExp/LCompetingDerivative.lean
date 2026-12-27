@@ -21,39 +21,8 @@ open Specs.YeChenExp.CAnnulusDef Specs.YeChenExp.CReturnDef
 open private crossSection_slice_point from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CRotation
 open private annulusTime_lt from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CSlices
 
-private theorem source_disk_error {c : ℂ} {Γ E : Set ℂ} {μ : ℂ → ℂ}
-    (hr : MRegime.MRegime c μ) (hE : _root_.«Specs».«YeChenExp».«LEntries».«FirstEntrySource» c Γ μ E)
-    {x : ℕ → ℂ} (hx : ∀ n, x n ∈ E) : M131.UniformDiskError μ x := by
-  obtain ⟨hμ, A, _, _, _, hnorm⟩ := hr.1.2.2.2.1
-  have hunit : ∀ᵐ z ∂Base.planeArea, ‖μ z‖ ≤ 1 := hnorm.mono fun z hz => by
-    change ‖μ z‖ = _ at hz
-    rw [hz]
-    classical
-    rw [Set.indicator_apply]
-    split <;> norm_num
-  intro ε hε
-  have h := hE.2.2.2.2.2.1.1.and
-    (hE.2.2.2.2.2.1.2.eventually (Iio_mem_nhds hε))
-  obtain ⟨d, hd, hsub⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp h
-  refine ⟨d, hd, fun n t ht htd => ?_⟩
-  obtain ⟨hb, he⟩ := hsub (show t ∈ Ioo 0 d from ⟨ht, htd⟩)
-  have herror := (le_csSup hb ⟨x n, hx n, rfl⟩).trans_lt he
-  let M := Base.planeArea.restrict (Base.disk (x n) t)
-  have : MeasureTheory.IsFiniteMeasure M := ⟨by
-    simp only [M, MeasureTheory.Measure.restrict_apply_univ]
-    exact MeasureTheory.measure_ball_lt_top⟩
-  have hInt : MeasureTheory.Integrable μ M :=
-    MeasureTheory.Integrable.of_bound
-      (hμ.aestronglyMeasurable.mono_measure MeasureTheory.Measure.restrict_le_self)
-      1 (MeasureTheory.ae_restrict_of_ae hunit)
-  have hDiff : MeasureTheory.Integrable (fun z => μ z - μ (x n)) M := hInt.sub (MeasureTheory.integrable_const (μ (x n)))
-  have harea : 0 < Real.pi * t ^ 2 := by positivity
-  change (∫ z in Base.disk (x n) t, ‖μ z - μ (x n)‖ ∂Base.planeArea) /
-    (Real.pi * t ^ 2) < ε at herror
-  change (∫⁻ z, ‖μ z - μ (x n)‖ₑ ∂M) < _
-  rw [← MeasureTheory.ofReal_integral_norm_eq_lintegral_enorm hDiff]
-  exact (ENNReal.ofReal_lt_ofReal_iff (mul_pos harea hε)).2
-    (by simpa [mul_comm] using (div_lt_iff₀ harea).mp herror)
+open private source_liftLebesgueSet from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.L231
+open private lift_uniform_disk_error from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LLiftNormalization
 
 private theorem path_meets_cross_section {H : ℝ} {Φ : ℝ → AddCircle H → ℂ}
     {P : ℝ → ℂ} {N : ℝ} (hN : 1 ≤ N) (hP : ContinuousOn P (Icc 1 N))
@@ -159,7 +128,8 @@ private theorem row_derivative
   obtain ⟨C₀, hC₀⟩ := source.1.exists_norm_le
   have hset : LiftSetting c μ Γ U r R (fun _ => R) J' m' :=
     ⟨regime, boundary, scale, domain, hone, ⟨C₀, Eventually.of_forall fun n => hC₀ _ (hjE n)⟩,
-      fun n => (source.2.2.2.2.1 _ (hjE n)).1, source_disk_error regime source hjE,
+      fun n => (source.2.2.2.2.1 _ (hjE n)).1,
+      lift_uniform_disk_error regime.1.2.2.2.1 (source_liftLebesgueSet source) hjE,
       fun _ _ h => Eventually.of_forall fun _ => h,
       hgood.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
   have hmark : DerivativeMark U R B' v' ρ s' :=

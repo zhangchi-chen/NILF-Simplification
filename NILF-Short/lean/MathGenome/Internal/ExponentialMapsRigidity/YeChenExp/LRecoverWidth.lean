@@ -5,7 +5,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeight
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LInitial
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.KoebeLimit
 import Batteries.Tactic.OpenPrivate
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermInverseLimit
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M141
 noncomputable section
 
@@ -178,31 +178,8 @@ private theorem moving_evaluation {U : FreeUltrafilter} {O : ℕ → Set ℂ} {D
     (h.1.2 z hz).continuousAt.continuousWithinAt
     (tendsto_nhdsWithin_iff.mpr ⟨hw, hw (closedBall_mem_nhds _ ht)⟩)
 
-private theorem bounded_holomorphic_ultralimit (U : FreeUltrafilter) (O : ℕ → Set ℂ)
-    (D : Set ℂ) (g : ℕ → ℂ → ℂ) (hD : IsDomain D)
-    (hh : ∀ᶠ n in freeFilter U, HolomorphicOn (O n) (g n))
-    (hb : ∀ K : Set ℂ, IsCompact K → K ⊆ D → ∃ M : ℝ, 0 ≤ M ∧
-      ∀ᶠ n in freeFilter U, K ⊆ O n ∧ ∀ z ∈ K, ‖g n z‖ ≤ M) :
-    ∃ G, HolomorphicConvergesOn (freeFilter U) O D g G := by
-  let _ := freeFilter_neBot U
-  obtain ⟨S, hS⟩ := spherical_ultralimit_of_bounded U O D g hD hh
-    (fun K hK hKD => (hb K hK hKD).imp fun _ h => h.2)
-  have hfinite : ¬ EqOn S (fun _ => sphereInfty) D := by
-    intro h
-    obtain ⟨z, hz⟩ := hD.1
-    obtain ⟨M, hM, hbound⟩ := hb {z} isCompact_singleton (singleton_subset_iff.mpr hz)
-    have hpos : 0 < 1 / Real.sqrt (1 + M ^ 2) := by positivity
-    obtain ⟨n, hn, hc⟩ := (hbound.and
-      ((hS {z} isCompact_singleton (singleton_subset_iff.mpr hz)).2 _ hpos)).exists
-    have hcz := hc z (mem_singleton z)
-    change Chordal.chordal (S z) (sphereFinite (g n z)) < _ at hcz
-    rw [h hz, (Chordal.chordal_infty.2 (g n z)).2] at hcz
-    have hden : Real.sqrt (1 + ‖g n z‖ ^ 2) ≤ Real.sqrt (1 + M ^ 2) := by
-      apply Real.sqrt_le_sqrt
-      gcongr
-      exact hn.2 z (mem_singleton z)
-    exact (not_lt_of_ge (one_div_le_one_div_of_le (by positivity) hden)) hcz
-  exact ⟨_, ((finite_spherical_ultralimit U O D g S hD hh hS).resolve_right hfinite).2⟩
+open private bounded_holomorphic_ultralimit from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermInverseLimit
 
 private theorem chart_image_in_return {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
     {s : ℕ → ℕ} {a : ℂ} {Z : ℕ → ℂ → ℂ} {X H : ℂ → ℂ}

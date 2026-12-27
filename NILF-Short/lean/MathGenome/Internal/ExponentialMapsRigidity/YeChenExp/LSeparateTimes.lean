@@ -3,7 +3,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.M153
 import MathGenome.Internal.ExponentialMapsRigidity.Specs.YeChenExp.MTimeSum
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LReturns
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Ultra
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.LIntermediate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MTimeSum
 noncomputable section
@@ -56,92 +56,23 @@ private theorem forwardReturn_of_pos {c : ℂ} {U : FreeUltrafilter} {r : ℕ �
   · exact (ne_of_gt hpos hz).elim
   · exact (not_lt_of_ge (neg_pos.mp (PositiveReturnLimit.time_pos h)).le hpos).elim
 
-private theorem translation_uniformly_small {A S K : Set ℂ} {P Q : ℂ → ℂ}
-    (hS : S = {z : ℂ | 0 < z.re ∧ z.re < Real.pi} ∨ S = {z : ℂ | 0 < z.re})
-    (hp : D12Complex.BiholomorphicPair S A P Q)
-    (hK : IsCompact K) (hKA : K ⊆ A) :
-    ∀ ε > (0 : ℝ), ∃ δ > (0 : ℝ), ∀ (b : ℝ) (H : Aut A), |b| < δ →
-      EqOn (Q ∘ toPlaneMap H ∘ P) (fun z => z + (b : ℂ) * Complex.I) S →
-      ∀ z ∈ K, dist z (toPlaneMap H z) < ε := by
-  have hQS := hp.2.2.2.1
-  have hPQ := hp.2.2.2.2.2
-  have hP : ContinuousOn P S := fun z hz => (hp.1.2 z hz).continuousAt.continuousWithinAt
-  have hQ : ContinuousOn Q A := fun z hz => (hp.2.1.2 z hz).continuousAt.continuousWithinAt
-  have hshift (w : ℂ) (hw : w ∈ S) (b : ℝ) : w + (b : ℂ) * Complex.I ∈ S := by
-    rcases hS with rfl | rfl <;> simpa [Complex.add_re, Complex.mul_re] using hw
-  let shift : ℂ × ℝ → ℂ := fun p => p.1 + (p.2 : ℂ) * Complex.I
-  have hcont : Continuous shift := by fun_prop
-  let L := shift '' ((Q '' K) ×ˢ Icc (-1 : ℝ) 1)
-  have hL : IsCompact L := ((hK.image_of_continuousOn (hQ.mono hKA)).prod
-    isCompact_Icc).image hcont
-  have hLS : L ⊆ S := by
-    rintro _ ⟨⟨w, b⟩, ⟨⟨z, hz, rfl⟩, _⟩, rfl⟩
-    exact hshift _ (hQS (hKA hz)) _
-  intro ε hε
-  obtain ⟨δ, hδ, hδP⟩ :=
-    Metric.uniformContinuousOn_iff.mp (hL.uniformContinuousOn_of_continuous (hP.mono hLS)) ε hε
-  refine ⟨min 1 δ, lt_min zero_lt_one hδ, ?_⟩
-  intro b H hb hH z hz
-  have hzA := hKA hz
-  have hb1 := lt_of_lt_of_le hb (min_le_left _ _)
-  have hbδ := lt_of_lt_of_le hb (min_le_right _ _)
-  have hzL : Q z ∈ L := ⟨(Q z, 0), ⟨mem_image_of_mem Q hz, by norm_num⟩, by simp [shift]⟩
-  have hbL : Q z + (b : ℂ) * Complex.I ∈ L :=
-    ⟨(Q z, b), ⟨mem_image_of_mem Q hz, (abs_le.mp hb1.le)⟩, rfl⟩
-  have hdist : dist (Q z) (Q z + (b : ℂ) * Complex.I) = |b| := by
-    rw [dist_comm, dist_eq_norm, add_sub_cancel_left, norm_mul]
-    simp [Real.norm_eq_abs]
-  have hconj := hH (hQS hzA)
-  change Q (toPlaneMap H (P (Q z))) = Q z + (b : ℂ) * Complex.I at hconj
-  rw [hPQ hzA] at hconj
-  have hH' : P (Q z + (b : ℂ) * Complex.I) = toPlaneMap H z := by
-    rw [← hconj, hPQ (YeChenExp.Aut.mapsTo H hzA)]
-  simpa only [hPQ hzA, hH'] using hδP _ hzL _ hbL (hdist ▸ hbδ)
-
-private theorem diagonal_uniform_iterate {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {K : Set ℂ} {cap : ℕ → ℕ}
-    (hrows : ∀ ε > (0 : ℝ), ∃ l : ℕ → ℕ, ∀ᶠ n in freeFilter U,
-      (1 ≤ l n ∧ l n ≤ cap n) ∧ ∀ z ∈ K, dist z (Specs.YeChenExp.Scales.rescaledIterate c r l n z) < ε) :
-    ∃ l : ℕ → ℕ, (∀ᶠ n in freeFilter U, 1 ≤ l n ∧ l n ≤ cap n) ∧
-      TendstoUniformlyOn (Specs.YeChenExp.Scales.rescaledIterate c r l) id (freeFilter U) K := by
-  let tol (k : ℕ) : ℝ := 1 / (k + 1 : ℝ)
-  have htpos (k : ℕ) : 0 < tol k := by dsimp [tol]; positivity
-  choose row hrow using fun k : ℕ => hrows (tol k) (htpos k)
-  let B (k : ℕ) : Set ℕ := {n | (1 ≤ row k n ∧ row k n ≤ cap n) ∧
-    ∀ z ∈ K, dist z (Specs.YeChenExp.Scales.rescaledIterate c r (row k) n z) < tol k}
-  let j := diagonalIndex B
-  let l (n : ℕ) := row (j n) n
-  have hj : Tendsto j (freeFilter U) atTop :=
-    tendsto_diagonalIndex U B (fun k _ => hrow k)
-  have hB : ∀ᶠ n in freeFilter U, n ∈ B (j n) :=
-    (hj.eventually_ge_atTop 1).mono fun n hn =>
-      (diagonalIndex_greatest B n).1.2 (j n) hn le_rfl
-  refine ⟨l, hB.mono (fun n hn => hn.1), Metric.tendstoUniformlyOn_iff.mpr ?_⟩
-  intro ε hε
-  obtain ⟨k, hk⟩ := exists_nat_one_div_lt hε
-  filter_upwards [hB, hj.eventually_ge_atTop k] with n hn hn'
-  intro z hz
-  have htol : tol (j n) ≤ tol k := by
-    dsimp [tol]
-    exact one_div_le_one_div_of_le (by positivity) (by gcongr)
-  exact (hn.2 z hz).trans_le (htol.trans (le_of_lt hk))
-
-theorem return_displacements_separated_conditional :
-    Specs.YeChenExp.M153.countability_and_exclusion_of_identity_limits_type →
-    Specs.YeChenExp.MTimeSum.mem_effectiveTimes_of_le_type →
-    Specs.YeChenExp.MTimeSum.sum_mem_effectiveTimes_type →
+private theorem separation_at_mark
+    (intermediate : Specs.YeChenExp.LIntermediate.intermediateIterate_returnLimit_type)
+    (hdown : Specs.YeChenExp.MTimeSum.mem_effectiveTimes_of_le_type)
+    (hsum : Specs.YeChenExp.MTimeSum.sum_mem_effectiveTimes_type) :
     return_displacements_separated_type := by
-  intro hexclusion hdown hsum c μ U r d a hdata
+  classical
+  intro c μ U r d a hdata
   dsimp only
-  intro T hT S P Q β hS hp hchart u _hu hueff
+  intro T hT S P Q β _hS hp hchart u hu hueff
   let A := returnComponent c U r d a
+  let : (freeFilter U).NeBot := U.1.neBot
   have ha : a ∈ A := mem_connectedComponentIn hdata.2.2.2.2.1
-  obtain ⟨R, hR, hRA⟩ := Metric.isOpen_iff.mp hp.2.1.1 a ha
-  let ρ := R / 2
-  have hρ : 0 < ρ := half_pos hR
-  let K := closedBall a ρ
-  have hK : IsCompact K := isCompact_closedBall _ _
-  have hKA : K ⊆ A := (closedBall_subset_ball (half_lt_self hR)).trans hRA
+  have hshift (t : T) {z : ℂ} (hz : z ∈ A) :
+      Q (toPlaneMap (returnAutomorphism c U r A t) z) =
+        Q z + (β t : ℂ) * Complex.I := by
+    have h := hchart t (hp.2.2.2.1 hz)
+    simpa only [Function.comp_apply, hp.2.2.2.2.2 hz] using h
   let cap (n : ℕ) := u n + u n
   have hcap : cap ∈ Specs.YeChenExp.Scales.effectiveTimes c U r := by
     have h := hsum c μ U r hdata.1 hdata.2.1 2 (fun _ => u) (fun _ => hueff)
@@ -157,10 +88,19 @@ theorem return_displacements_separated_conditional :
       exact ⟨t - s, hpos, hle, by simpa [map_sub, abs_sub_comm (β t) (β s)] using hgap⟩
     · obtain ⟨hpos, hle⟩ := signedTime_sub_bounds (U := U) u t s hts hne'.symm ht₁ hs₂
       exact ⟨s - t, hpos, hle, by simpa [map_sub] using hgap⟩
-  have hrows : ∀ ε > (0 : ℝ), ∃ l : ℕ → ℕ, ∀ᶠ n in freeFilter U,
-      (1 ≤ l n ∧ l n ≤ cap n) ∧ ∀ z ∈ K, dist z (Specs.YeChenExp.Scales.rescaledIterate c r l n z) < ε := by
-    intro ε hε
-    obtain ⟨δ, hδ, hnear⟩ := translation_uniformly_small hS hp hK hKA (ε / 2) (half_pos hε)
+  let D (n k : ℕ) := dist (rescaledIterate c r (fun _ => k) n a) a
+  choose j hj hmin using fun n : ℕ =>
+    Set.exists_min_image (Icc 1 (max 1 (cap n))) (D n)
+      (Set.finite_Icc _ _) ⟨1, le_rfl, le_max_left _ _⟩
+  have hjpos : PositiveTime U j := Eventually.of_forall fun n => (hj n).1
+  have hjcap : ∀ᶠ n in freeFilter U, j n ≤ cap n := by
+    filter_upwards [hu] with n hn
+    exact (hj n).2.trans (max_le ((show 1 ≤ u n from hn).trans (Nat.le_add_right _ _)) le_rfl)
+  have heff := hdown c U r j cap hjcap hcap
+  have hja : Tendsto (fun n => rescaledIterate c r j n a) (freeFilter U) (𝓝 a) := by
+    refine Metric.tendsto_nhds.mpr fun ε hε => ?_
+    obtain ⟨δ, hδ, hnear⟩ := Metric.continuousAt_iff.mp
+      (hp.1.2 (Q a) (hp.2.2.2.1 ha)).continuousAt _ (half_pos hε)
     obtain ⟨t, htpos, htcap, htβ⟩ := hsmall δ hδ
     have htmem : (t : SignedTime U) ∈ signedReturnTimes c U r A := by
       change (t : SignedTime U) ∈ Specs.YeChenExp.LReturns.signedReturnTimes c U r
@@ -173,33 +113,53 @@ theorem return_displacements_separated_conditional :
       rw [← hl] at htcap
       have h := Germ.coe_le.mp htcap
       exact h.mono fun n hn => Int.ofNat_le.mp hn
-    have hu := (tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact hK).mp
-      (hlim.mono hKA)
-    refine ⟨l, ?_⟩
-    filter_upwards [hlpos, hlcap, Metric.tendstoUniformlyOn_iff.mp hu _ (half_pos hε)]
-      with n hpₙ hcₙ hclose
-    refine ⟨⟨hpₙ, hcₙ⟩, fun z hz => ?_⟩
+    have hqa : dist (Q (toPlaneMap H a)) (Q a) < δ := by
+      dsimp only [H]
+      rw [hshift t ha, dist_eq_norm, add_sub_cancel_left, norm_mul]
+      simpa [Real.norm_eq_abs] using htβ
+    have hHa := hnear hqa
+    rw [hp.2.2.2.2.2 (YeChenExp.Aut.mapsTo H ha), hp.2.2.2.2.2 ha] at hHa
+    filter_upwards [hlpos, hlcap, Metric.tendsto_nhds.mp (hlim.tendsto_at ha) _ (half_pos hε)]
+      with n hn hn' hclose
     calc
-      dist z (Specs.YeChenExp.Scales.rescaledIterate c r l n z) ≤
-        dist z (toPlaneMap H z) + dist (toPlaneMap H z) (Specs.YeChenExp.Scales.rescaledIterate c r l n z) :=
-          dist_triangle _ _ _
-      _ < ε / 2 + ε / 2 := add_lt_add (hnear (β t) H htβ (hchart t) z hz) (hclose z hz)
+      dist (rescaledIterate c r j n a) a ≤ D n (l n) :=
+        hmin n (l n) ⟨hn, hn'.trans (le_max_right _ _)⟩
+      _ ≤ dist (rescaledIterate c r l n a) (toPlaneMap H a) + dist (toPlaneMap H a) a :=
+        dist_triangle _ _ _
+      _ < ε / 2 + ε / 2 := add_lt_add hclose hHa
       _ = ε := add_halves ε
-  obtain ⟨l, hlbound, hlim⟩ := diagonal_uniform_iterate hrows
-  have heff := hdown c U r l cap (hlbound.mono fun _ h => h.2) hcap
-  apply (hexclusion c μ U r hdata.1 hdata.2.1).2.2 l a ρ heff
-    (hlbound.mono fun _ h => h.1) hρ
-  refine ⟨⟨isOpen_ball, fun _ _ => differentiableAt_id⟩, ?_, ?_⟩
-  · exact Eventually.of_forall fun n => ⟨isOpen_ball, fun z _ => by
-      have hf : Differentiable ℂ (Specs.YeChenExp.Exp.f c) := by
-        unfold Specs.YeChenExp.Exp.f
-        exact Complex.differentiable_exp.const_mul c
-      have hscale : Differentiable ℂ (fun w : ℂ => (r n : ℂ) * w) :=
-        differentiable_id.const_mul _
-      exact (((hf.iterate (l n)).comp hscale).div_const (r n : ℂ)).differentiableAt⟩
-  · exact fun _ _ hL => ⟨Eventually.of_forall fun _ => hL, hlim.mono (hL.trans ball_subset_closedBall)⟩
+  obtain ⟨H, hconv⟩ := intermediate hdata heff ha ha (tendsto_const_nhds (x := a)) hja
+  have hfix : toPlaneMap (H : Aut A) a = a :=
+    tendsto_nhds_unique (hconv.tendsto_at ha) hja
+  have hret : PositiveReturnLimit c U r A (signedOfNat U j) (H : Aut A) :=
+    positiveReturnLimit_iff.mpr ⟨hjpos, heff, hconv⟩
+  obtain ⟨hm, heq⟩ := returnAutomorphism_spec.mp (Or.inl hret)
+  have hm' : signedOfNat U j ∈ (T : Set (SignedTime U)) := by rw [hT]; exact hm
+  let t : T := ⟨signedOfNat U j, hm'⟩
+  have ht : returnAutomorphism c U r A t = (H : Aut A) := heq
+  have hzero := hshift t ha
+  rw [ht, hfix] at hzero
+  have hid : (H : Aut A) = 1 := by
+    apply (YeChenExp.Aut.ext_iff _ _).mpr
+    intro z hz
+    rw [YeChenExp.Aut.one_apply hz, ← ht]
+    apply hp.2.2.2.2.2.injOn (YeChenExp.Aut.mapsTo _ hz) hz
+    rw [hshift t hz]
+    linear_combination -hzero
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hnoid⟩ := hdata
+  rw [hid] at hret
+  exact hnoid _ hret
+
+theorem return_displacements_separated_conditional :
+    Specs.YeChenExp.M153.countability_and_exclusion_of_identity_limits_type →
+    Specs.YeChenExp.MTimeSum.mem_effectiveTimes_of_le_type →
+    Specs.YeChenExp.MTimeSum.sum_mem_effectiveTimes_type →
+    return_displacements_separated_type := by
+  intro _ hdown hsum
+  exact separation_at_mark intermediateIterate_returnLimit hdown hsum
 
 end YeChenExp
 
 theorem _root_.«YeChenExp».«return_displacements_separated» : _root_.«Specs».«YeChenExp».«LSeparateTimes».«return_displacements_separated_type» :=
-  @_root_.«YeChenExp».«return_displacements_separated_conditional» (@_root_.«YeChenExp».«countability_and_exclusion_of_identity_limits») (@_root_.«YeChenExp».«mem_effectiveTimes_of_le») (@_root_.«YeChenExp».«sum_mem_effectiveTimes»)
+  YeChenExp.separation_at_mark YeChenExp.intermediateIterate_returnLimit
+    YeChenExp.mem_effectiveTimes_of_le YeChenExp.sum_mem_effectiveTimes

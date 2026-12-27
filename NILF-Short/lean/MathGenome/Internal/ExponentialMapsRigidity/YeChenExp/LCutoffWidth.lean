@@ -17,9 +17,30 @@ open Specs.YeChenExp.Limits (freeFilter)
 
 open private relativeWidth_nonneg from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 
-/-- Derive the fixed-cutoff width estimate from the parabolic-germ theorem. -/
-theorem cutoffWidth_conditional
-    (parabolicGerm : M151.parabolic_germ_at_vanishing_width_type) :
+open private effectiveTime_of_eventually_le from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M151
+
+open Metric in
+private theorem entry_fixed_of_regular_inverse
+    {c : ℂ} {U : Limits.FreeUltrafilter} {r : ℕ → ℝ} {T : ℕ → ℕ} {w : ℂ}
+    {J : ℕ → ℂ → ℂ} {a b : ℕ → ℂ} {R : ℝ}
+    (he : T ∈ Scales.effectiveTimes c U r) (hp : ∀ᶠ n in freeFilter U, 1 ≤ T n)
+    (hR : 0 < R) (ha : Tendsto a (freeFilter U) (𝓝 w)) (hb : Tendsto b (freeFilter U) (𝓝 w))
+    (hd : Tendsto (fun n => deriv (Scales.rescaledIterate c r T n) (b n))
+      (freeFilter U) (𝓝 1))
+    (hj : ∀ᶠ n in freeFilter U,
+      Differentiable ℂ (Scales.rescaledIterate c r T n) ∧
+      Base.UnivalentOn (ball (a n) R) (J n) ∧
+      Set.RightInvOn (J n) (Scales.rescaledIterate c r T n) (ball (a n) R) ∧
+      J n (a n) = b n) :
+    w ∈ entryFixedPoints c U r := by
+  obtain ⟨η, G, hη, _, hG, hU, hfix, _⟩ :=
+    germ_of_uniform_inverse U (Scales.rescaledIterate c r T) J a b w R hR ha hb hd hj
+  exact ⟨T, he, hp, η, hη, G, hU, hfix,
+    fun K hK hsub => ⟨Eventually.of_forall fun _ => subset_univ _, (hG.2.2 hK hsub).2⟩⟩
+
+private theorem cutoff_of_fixed_point_obstruction
+    (fixed : ∀ c μ Γ U r m x q w, MVanishingData.VanishingWidthHistory c μ Γ U r m x q w →
+      w ∈ entryFixedPoints c U r) :
     LCutoffWidth.cutoffWidth_spec := by
   classical
   intro c μ Γ E U r α ν hreg hΓ hr hE hα hν w hw m a δ ha hδ
@@ -86,14 +107,27 @@ theorem cutoffWidth_conditional
       (show 0 ≤ CWidthDef.relativeWidth c Γ (x n) (q n) m (q n) from
         relativeWidth_nonneg c Γ (x n) (q n) m (q n))]
     exact hn.2.2.2.2.2.trans hsmall
+  exact hwNotFixed (fixed c μ Γ U r m x q w hvanish)
+
+/-- Derive the fixed-cutoff width estimate from the parabolic-germ theorem. -/
+theorem cutoffWidth_conditional
+    (parabolicGerm : M151.parabolic_germ_at_vanishing_width_type) :
+    LCutoffWidth.cutoffWidth_spec := by
+  apply cutoff_of_fixed_point_obstruction
+  intro c μ Γ U r m x q w hvanish
   obtain ⟨T, width, η, G, _, hη, htime, hEff, _, _, hconv, hUniv, hFixed, _, _⟩ :=
-    (parabolicGerm c U r hr).1 μ Γ m x q w hvanish
-  apply hwNotFixed
+    (parabolicGerm c U r hvanish.1.2.2.1).1 μ Γ m x q w hvanish
   refine ⟨T, hEff, htime.mono (fun _ h => h.1), η, hη, G, hUniv, hFixed, ?_⟩
   intro K hK hsub
   exact ⟨Eventually.of_forall fun _ => subset_univ K, (hconv.2.2 hK hsub).2⟩
 
-end YeChenExp
-
 theorem _root_.«YeChenExp».«cutoffWidth» : _root_.«Specs».«YeChenExp».«LCutoffWidth».«cutoffWidth_spec» :=
-  @_root_.«YeChenExp».«cutoffWidth_conditional» (@_root_.«YeChenExp».«parabolic_germ_at_vanishing_width»)
+  cutoff_of_fixed_point_obstruction fun c μ Γ U r m x q w hvanish => by
+    obtain ⟨T, _, R, J, _, hR, htime, ha, hb, hd, hj⟩ :=
+      vanishing_width_marked_inverse c μ Γ U r m x q w hvanish
+    obtain ⟨_, _, _, _, _, _, _, hq⟩ := hvanish.1
+    have he := effectiveTime_of_eventually_le (i := T) hq (htime.mono fun _ h => h.2.1.le)
+    exact entry_fixed_of_regular_inverse (J := J) he (htime.mono fun _ h => h.1)
+      hR ha hb hd hj
+
+end YeChenExp

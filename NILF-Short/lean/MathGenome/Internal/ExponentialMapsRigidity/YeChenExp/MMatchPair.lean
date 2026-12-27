@@ -1693,24 +1693,8 @@ theorem source_matching_pair_of_effective_time_laws
     obtain ⟨δ, hδ, hlimit⟩ := doubled_center_fixing_lag_converges_to_identity hh hlim hw hM hz
     exact ((hidentity c μ U r hreg hscale).2.2 _ w δ hdouble hpos hδ hlimit).elim
 
-private theorem complex_open_set_compl_frontier
-    {V : Set ℂ} (hV : IsOpen V) (hne : V.Nonempty) (hcount : (frontier V).Countable) :
-    (frontier V)ᶜ = V := by
-  have hpath : IsPathConnected (frontier V)ᶜ :=
-    hcount.isPathConnected_compl_of_one_lt_rank (by rw [Complex.rank_real_complex]; norm_num)
-  have hconn := hpath.isConnected.isPreconnected
-  have hcover : (frontier V)ᶜ ⊆ V ∪ (closure V)ᶜ := by
-    rw [compl_frontier_eq_union_interior, hV.interior_eq, interior_compl]
-  have hdis : (frontier V)ᶜ ∩ (V ∩ (closure V)ᶜ) = ∅ := by
-    exact Set.eq_empty_iff_forall_notMem.mpr fun _ hz => hz.2.2 (subset_closure hz.2.1)
-  have hnofrontier : V ⊆ (frontier V)ᶜ := fun z hz hfront =>
-    (hV.frontier_eq ▸ hfront).2 hz
-  refine Subset.antisymm ?_ hnofrontier
-  rcases isPreconnected_iff_subset_of_disjoint.mp hconn _ _ hV isClosed_closure.isOpen_compl
-    hcover hdis with h | h
-  · exact h
-  · obtain ⟨z, hz⟩ := hne
-    exact (h (hnofrontier hz) (subset_closure hz)).elim
+open private eq_frontier_of_countable_component_frontier from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
 
 /-- An effective time cannot converge to the identity near a point in
 the closure of its distinguished singular-complement component. -/
@@ -1741,12 +1725,14 @@ theorem no_identity_limit_of_countable_singular_frontier
       (ball w ρ) (Scales.rescaledIterate c r k) id := by
   obtain ⟨δ, hδ, hcut⟩ := (mem_effectiveTimes_iff_eventually_le_cutoffTime c U r k hrec hr).mp hk
   let Ω := MSingularSet.singularComplementComponent c U r k
-  have hΩ : IsOpen Ω := (isClosed_singularSet c U r k).isOpen_compl.connectedComponentIn
-  have h0 : (0 : ℂ) ∈ Ω := mem_connectedComponentIn fun h =>
+  have h0 : (0 : ℂ) ∈ (MSingularSet.singularSet c U r k)ᶜ := fun h =>
     (Set.disjoint_left.mp (singularSet_disjoint_ball c U r k δ hrec hr hδ hcut)
       h) (mem_ball_self hδ)
+  obtain ⟨heq, hcomp⟩ := eq_frontier_of_countable_component_frontier
+    (isClosed_singularSet c U r k) h0 hcount
+  have hfront : Ω = (frontier Ω)ᶜ := hcomp.trans (congrArg (fun S : Set ℂ => Sᶜ) heq)
   have hΩdense : Dense Ω := by
-    rw [← complex_open_set_compl_frontier hΩ ⟨0, h0⟩ hcount]
+    rw [hfront]
     exact hcount.dense_compl ℝ
   exact no_identity_limit_at_singular_complement_closure hc hrec hr hk hpos (hΩdense w) hρ
 
@@ -1930,7 +1916,17 @@ theorem source_matching_pair_conditional
     (happroach : source_matching_approach_type) : source_matching_pair_type :=
   source_matching_pair_of_center_rigidity happroach YeChenExp.source_matching_lifts
 
-end YeChenExp
+open private source_approach_with_rigidity from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MMatchApproach
 
-theorem _root_.«YeChenExp».«source_matching_pair» : _root_.«Specs».«YeChenExp».«MMatchPair».«source_matching_pair_type» :=
-  @_root_.«YeChenExp».«source_matching_pair_conditional» (@_root_.«YeChenExp».«source_matching_approach»)
+theorem _root_.«YeChenExp».«source_matching_pair» : _root_.«Specs».«YeChenExp».«MMatchPair».«source_matching_pair_type» := by
+  intro c μ Γ U r m H w hh
+  obtain ⟨G₀, hlim, hw, hrigid, hsmall⟩ :=
+    source_approach_with_rigidity source_no_forbidden_cap source_deck source_image_cover
+      source_image_field source_matching_lifts c μ Γ U r m H w hh
+  have hclose := (positive_center_approach_or_center_fixing hsmall).resolve_right hrigid
+  obtain ⟨a, b, ρ, u, hab, hρ, hρ1, hu, htail⟩ :=
+    matching_pair_of_positive_norm_approach hh hlim hw hclose
+  exact ⟨G₀, a, b, ρ, u, hlim, hw, hab, hρ, hρ1, hu, htail⟩
+
+end YeChenExp

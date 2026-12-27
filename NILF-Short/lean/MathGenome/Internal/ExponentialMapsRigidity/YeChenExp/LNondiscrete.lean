@@ -269,17 +269,25 @@ private theorem disjoint_source_cap_images {c μ U r d a} {H : SourceDiskData} {
 
 /-- Nondiscreteness from the maximal-return chart, the positive-time group
 statements, and the common-cap obstruction. -/
-theorem returnGroup_nondiscrete_conditional
+private theorem component_and_nondiscrete
     (hcomponent : Specs.YeChenExp.LReturnComponent.maximalReturnComponent_type)
     (hno : Specs.YeChenExp.LTimeGroup.positiveReturnLimit_ne_one_type)
     (hgroup : Specs.YeChenExp.LTimeGroup.signedReturnTimes_group_type)
     (hnocap : Specs.YeChenExp.M164.source_no_forbidden_cap_type) :
-    Specs.YeChenExp.LNondiscrete.returnGroup_nondiscrete_type := by
+    ∀ {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : Limits.FreeUltrafilter}
+      {r : ℕ → ℝ} {d : ℕ → ℕ} {a : ℂ},
+      MRegime.MRegime c μ → CPuzzleDef.PuzzleBoundary c Γ → Scales.IsScale U r → a ≠ 0 →
+      LRecoverWidth.RecoveryReturn c U r d a →
+      let A := returnComponent c U r d a
+      Disjoint A (MSingularSet.closedSingularSet c U r) →
+      A = connectedComponentIn (MSingularSet.closedSingularSet c U r)ᶜ a ∧
+      ¬ DiscreteTopology (returnGroup c U r A) := by
   classical
-  intro c μ Γ U r d a hreg hΓ hr ha hrec A hdis hdisk
+  intro c μ Γ U r d a hreg hΓ hr ha hrec A hdis
   have haA : a ∈ A := mem_connectedComponentIn hrec.2.1
-  obtain ⟨_, ⟨H, X, J, _, hq, hH, hX, _, hchart, hcap, _, _⟩, _⟩ :=
+  obtain ⟨_, ⟨H, X, J, _, hq, hH, hX, _, hchart, hcap, _, _⟩, hA⟩ :=
     hcomponent 0 hreg hΓ hr ha hrec hdis
+  refine ⟨hA, fun hdisk => ?_⟩
   have hcomm := (hgroup hreg hr hX.2.1.1 ⟨a, haA⟩).2.1
   obtain ⟨ξ, hξ, s, hs, hs', hdisp⟩ :=
     exists_displaced_chart_cap hX (returnGroup c U r A) hdisk hcomm
@@ -309,6 +317,15 @@ theorem returnGroup_nondiscrete_conditional
     rcases hlt with h | h
     · exact disjoint_source_cap_images hno hreg hr hrec.1 hrec.2.1 hq hX hchart hE hdisp hi hj h
     · exact (disjoint_source_cap_images hno hreg hr hrec.1 hrec.2.1 hq hX hchart hE hdisp hj hi h).symm
+
+theorem returnGroup_nondiscrete_conditional
+    (hcomponent : Specs.YeChenExp.LReturnComponent.maximalReturnComponent_type)
+    (hno : Specs.YeChenExp.LTimeGroup.positiveReturnLimit_ne_one_type)
+    (hgroup : Specs.YeChenExp.LTimeGroup.signedReturnTimes_group_type)
+    (hnocap : Specs.YeChenExp.M164.source_no_forbidden_cap_type) :
+    Specs.YeChenExp.LNondiscrete.returnGroup_nondiscrete_type := by
+  intro c μ Γ U r d a hreg hΓ hr ha hrec A hdis
+  exact (component_and_nondiscrete hcomponent hno hgroup hnocap hreg hΓ hr ha hrec hdis).2
 
 end YeChenExp
 

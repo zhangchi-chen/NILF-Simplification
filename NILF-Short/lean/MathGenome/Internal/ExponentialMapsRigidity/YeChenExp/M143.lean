@@ -345,9 +345,16 @@ private lemma eventually_dilate_inside {l : Filter ℕ} {η : ℕ → ℝ}
   exact (mul_le_mul_of_nonneg_left hzR (abs_nonneg _)).trans_lt
     ((lt_div_iff₀ hR').mp (by simpa [dist_zero_right, Real.norm_eq_abs] using hn))
 
-theorem no_scaled_continuous_limit_conditional
-    (hConstant : MNoConstantLimit.no_constant_limit_type) : no_scaled_continuous_limit_type := by
-  intro c μ Γ hμ hΓ l _ hl s hs hs0 V ν hV hν hν0 h
+private lemma positive_zoom {c : ℂ} {μ : ℂ → ℂ} (hμ : MRegime.MRegime c μ)
+    {l : Filter ℕ} [l.NeBot] (s : ℕ → ℂ) (hs : ∀ n, s n ≠ 0)
+    (hs0 : Tendsto s l (𝓝 0)) {V : Set ℂ} {ν : ℂ → ℂ}
+    (hV : V ∈ 𝓝 0) (hν : ContinuousAt ν 0)
+    (h : Field.LocallyL1ConvergesOn l (fun _ => V) V (fun n => scaledField μ (s n)) ν) :
+    ∃ η : ℕ → ℝ, (∀ n, 0 < η n) ∧ Tendsto η l (𝓝 0) ∧
+      (∀ n, s n * (η n : ℂ) ≠ 0) ∧
+      Tendsto (fun n => s n * (η n : ℂ)) l (𝓝 0) ∧
+      Field.LocallyL1ConvergesOn l (fun _ => univ) univ
+        (fun n => scaledField μ (s n * (η n : ℂ))) (fun _ => ν 0) := by
   obtain ⟨d,hd,hball⟩ := Metric.mem_nhds_iff.1 hV
   let L := Metric.closedBall (0 : ℂ) (d / 2)
   have hL : IsCompact L := isCompact_closedBall _ _
@@ -425,6 +432,13 @@ theorem no_scaled_continuous_limit_conditional
     exact hi.trans_lt (by
       have hsum := add_le_add hchange (show (volume.real K) • δ ≤ M * δ from le_rfl)
       linarith)
+  exact ⟨η, hηp, hη, ht, ht0, hnew⟩
+
+theorem no_scaled_continuous_limit_conditional
+    (hConstant : MNoConstantLimit.no_constant_limit_type) : no_scaled_continuous_limit_type := by
+  intro c μ Γ hμ hΓ l _ hl s hs hs0 V ν hV hν hν0 h
+  obtain ⟨η, _, _, ht, ht0, hnew⟩ := positive_zoom hμ s hs hs0 hV hν h
+  let t (n : ℕ) := s n * (η n : ℂ)
   exact no_scaled_constant_limit_conditional hConstant c μ Γ hμ hΓ l hl t ht ht0 (ν 0)
     (constant_limit_unit hμ ht hν0 hnew) hnew
 

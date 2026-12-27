@@ -2,6 +2,7 @@ import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 import MathGenome.Internal.RationalMapsRigidity.Specs.YeChenII.Foundations.Uniform
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Embedding
 import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Planar
+import MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch23.MeromorphicLittlePicard
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch15.CompatibleExhaustion
 import Batteries.Tactic.OpenPrivate
@@ -16,12 +17,10 @@ namespace Uniform
 
 open DiskSpec (S unitDisk)
 open PathSpaceSpec EmbeddingSpec LoopSeparationSpec CoverdefsSpec
-open D12Complex (sphereCoordinate HolomorphicGermAt)
-open P202Specs.Topology P202.Topology.SubgroupCoverConstruction
-
-open private coordinate_open coordinate_inverse_continuous coordinate_continuousAt from
-  MathGenome.Internal.ComplexAnalysis.D12Complex.Ch07.SphereHolomorphic
-open private mem_chart_target from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.PathSpace
+open private degree_one_of_injOn
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.CompactConvergence
+open private eqOn_holomorphic
+  from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Lift
 
 private def transported {U : Set S} {u : U} {Ω : Set ℂ}
     (h : Surface u ≃ₜ Ω) (z : ℂ) : S := by
@@ -35,11 +34,11 @@ private theorem transported_apply {U : Set S} {u : U} {Ω : Set ℂ}
 
 private theorem sheet_transport {U : Set S} {u y : U} {Ω : Set ℂ}
     (hU : IsOpen U) (hΩ : IsOpen Ω) (h : Surface u ≃ₜ Ω)
+    (T : TowerSpec.PointedTower u) (hT : ∀ x, (T.projectionToBase 0 x).val = x.val)
     (D : CoordinateDisk U) (a : Path.Homotopic.Quotient u y) (hy : y ∈ D.carrier)
     (e : sheet a D.carrier ≃ₜ Metric.ball D.center D.radius)
     (he : EndpointChart D (sheet a D.carrier) e)
     (f g : ℂ → ℂ) (hf : Represents e (fun x => (h x).val) f)
-    (hfhol : DiskSpec.HolomorphicOn (Metric.ball D.center D.radius) f)
     (hg : DifferentiableOn ℂ g (f '' Metric.ball D.center D.radius))
     (hgf : LeftInvOn g f (Metric.ball D.center D.radius))
     {t : ℂ} (ht : t ∈ Ω) (hts : h.symm ⟨t, ht⟩ ∈ sheet a D.carrier) :
@@ -50,81 +49,52 @@ private theorem sheet_transport {U : Set S} {u y : U} {Ω : Set ℂ}
       LeftInvOn k (transported h) W ∧ RightInvOn k (transported h) Z ∧
       DiskSpec.SpherePlaneHolomorphicOn Z k := by
   let B := Metric.ball D.center D.radius
-  let C := sphereCoordinate D.coord
-  let Z := U ∩ (C.source ∩ C ⁻¹' B)
+  obtain ⟨F, hF, hFE⟩ := T.endpoint_holomorphic 0 D a hy e he
+  have hproj (x : Surface u) : (projection x).val = (T.endpoint 0 x).val :=
+    (congrArg Subtype.val (congrFun (T.endpoint_over_base 0) x)).symm.trans (hT _)
   let W := Subtype.val '' (h.symm ⁻¹' sheet a D.carrier)
-  let k : S → ℂ := f ∘ C
-  have hW : IsOpen W :=
-    hΩ.isOpenMap_subtype_val _ ((YeChenII.PathSpace.sheet_chart hU D a hy).1.preimage
-      h.symm.continuous)
-  have hC : ContinuousOn C C.source :=
-    fun p hp => (coordinate_continuousAt D.coord p hp).continuousWithinAt
-  have hZ : IsOpen Z :=
-    hU.inter (hC.isOpen_inter_preimage (coordinate_open D.coord) Metric.isOpen_ball)
+  have hW : IsOpen W := hΩ.isOpenMap_subtype_val _
+    ((YeChenII.PathSpace.sheet_chart hU D a hy).1.preimage h.symm.continuous)
   have hWt : t ∈ W := ⟨⟨t, ht⟩, hts, rfl⟩
-  have hWΩ : W ⊆ Ω := by rintro _ ⟨v, _, rfl⟩; exact v.property
-  have hWcoord (v : Ω) (hv : h.symm v ∈ sheet a D.carrier) :
-      let z := e ⟨h.symm v, hv⟩
-      z.val = C (transported h v.val) ∧ f z.val = v.val := by
-    dsimp only
-    refine ⟨?_, ?_⟩
-    · rw [transported_apply]
-      exact he _
-    · rw [hf, e.symm_apply_apply]
-      exact congrArg Subtype.val (h.apply_symm_apply v)
-  have hmap : MapsTo (transported h) W Z := by
-    rintro _ ⟨v, hv, rfl⟩
-    have hs := sheet_endpoint_mem (⊥ : Subgroup (Pi1 U u)) a hv
-    rw [transported_apply]
-    exact ⟨(projection (h.symm v)).property, hs⟩
-  have hleft : LeftInvOn k (transported h) W := by
-    rintro _ ⟨v, hv, rfl⟩
-    exact (congrArg f (hWcoord v hv).1).symm.trans (hWcoord v hv).2
-  have hinv (p : S) (hp : p ∈ Z) :
-      k p ∈ W ∧ transported h (k p) = p := by
-    let z : B := ⟨C p, hp.2.2⟩
-    let x := e.symm z
-    have hval : k p = (h x.val).val := hf z
-    have hmem : h x.val ∈ h.symm ⁻¹' sheet a D.carrier := by
-      change h.symm (h x.val) ∈ sheet a D.carrier
-      rw [h.symm_apply_apply]
-      exact x.property
-    refine ⟨?_, ?_⟩
-    · rw [hval]
-      exact ⟨h x.val, hmem, rfl⟩
-    · rw [hval, transported_apply, h.symm_apply_apply]
-      have hs := sheet_endpoint_mem (⊥ : Subgroup (Pi1 U u)) a x.property
-      apply C.injOn hs.1 hp.2.1
-      exact (he x).symm.trans (congrArg Subtype.val (e.apply_symm_apply z))
-  have hGerm {F : ℂ → ℂ} {V : Set ℂ} {v : ℂ} (hV : IsOpen V)
-      (hv : v ∈ V) (hF : DifferentiableOn ℂ F V) : HolomorphicGermAt F v :=
-    ⟨V, hv, ⟨hV, fun w hw => (hF w hw).differentiableAt (hV.mem_nhds hw)⟩⟩
-  refine ⟨?_, ⟨W, Z, k, hW, hZ, hWt, hmap hWt, hWΩ, inter_subset_left,
-    hmap, fun p hp => (hinv p hp).1, hleft, fun p hp => (hinv p hp).2, ?_⟩⟩
-  · have hgerm : HolomorphicGermAt g t := by
-      apply hGerm (hW) hWt (hg.mono ?_)
-      rintro _ ⟨v, hv, rfl⟩
-      exact ⟨_, (e ⟨h.symm v, hv⟩).property, (hWcoord v hv).2⟩
-    refine ⟨?_, D.coord, (hmap hWt).2.1, hgerm.congr ?_⟩
-    · -- The transported projection agrees with the inverse chart applied to g.
-      have hc : Continuous C.symm := coordinate_inverse_continuous D.coord
-      apply (hc.continuousAt.comp hgerm.differentiableAt.continuousAt).congr_of_eventuallyEq
-      filter_upwards [hW.mem_nhds hWt] with v hv
-      have hgv : g v = C (transported h v) := by
-        exact (congrArg g (hleft hv)).symm.trans (hgf (hmap hv).2.2)
-      exact ((congrArg C.symm hgv).trans (C.left_inv (hmap hv).2.1)).symm
-    · filter_upwards [hW.mem_nhds hWt] with v hv
-      exact (congrArg g (hleft hv)).symm.trans (hgf (hmap hv).2.2)
-  · change D12Complex.SphereHolomorphicOn Z (D12Complex.sphereFinite ∘ k)
-    refine ⟨hZ, fun p hp => ⟨?_, D.coord, .finite, hp.2.1, OnePoint.coe_ne_infty _, ?_⟩⟩
-    · exact D12Complex.continuous_sphereFinite.continuousAt.comp
-        ((hfhol.2 _ hp.2.2).continuousAt.comp (coordinate_continuousAt D.coord p hp.2.1))
-    · refine (show HolomorphicGermAt f (C p) from ⟨B, hp.2.2, hfhol⟩).congr ?_
-      apply Eventually.of_forall
-      intro z
-      have hz : z ∈ C.target := mem_chart_target D.coord z
-      change f z = f (C (C.symm z))
-      rw [C.right_inv hz]
+  have hWΩ : W ⊆ Ω := by
+    rintro _ ⟨v, _, rfl⟩
+    exact v.property
+  have hc (v : ℂ) (hv : v ∈ W) :
+      v ∈ f '' B ∧ g v ∈ B ∧ transported h v = F (g v) := by
+    obtain ⟨x, hx, rfl⟩ := hv
+    let z : B := e ⟨h.symm x, hx⟩
+    have hfz : f z.val = x.val := by
+      rw [hf z]
+      dsimp only [z]
+      rw [e.symm_apply_apply, h.apply_symm_apply]
+    have hgz : g x.val = z.val := (congrArg g hfz.symm).trans (hgf z.property)
+    refine ⟨⟨z.val, z.property, hfz⟩, ?_⟩
+    rw [hgz, transported_apply, hproj, hFE z]
+    exact ⟨z.property, by simp only [z, Homeomorph.symm_apply_apply]⟩
+  have hgW : DiskSpec.HolomorphicOn W g := by
+    have hs : W ⊆ f '' B := fun v hv => (hc v hv).1
+    exact ⟨hW, fun v hv => (hg.mono hs v hv).differentiableAt (hW.mem_nhds hv)⟩
+  have hcomp := Germs.holomorphic_comp (M := .plane) (N := .plane) (P := .sphere)
+    (U := W) (V := B) (f := g) (g := F) hgW hF (fun v hv => (hc v hv).2.1)
+  have hq : DiskSpec.PlaneSphereHolomorphicOn W (transported h) :=
+    (Germs.holomorphic_iff (M := .plane) (N := .sphere) W (transported h)).mpr
+      ⟨hW, fun _ hv => eqOn_holomorphic (A := .plane) (E := .sphere) (g := transported h)
+        hcomp hW (fun v hv => (hc v hv).2.2) hv⟩
+  have hi : InjOn (transported h) W := by
+    rintro _ ⟨v, hv, rfl⟩ _ ⟨w, hw, rfl⟩ heq
+    rw [transported_apply, transported_apply, hproj, hproj] at heq
+    exact congrArg Subtype.val (h.symm.injective
+      (T.endpoint_injOn_sheet 0 D a hy hv hw (Subtype.ext heq)))
+  have hd := degree_one_of_injOn (M := .plane) (N := .sphere) hq hi hWt
+  obtain ⟨X, Z, k, htX, htZ, hXW, hX, hZ, hxz, hzx, hl, hr⟩ :=
+    Germs.local_inverse (M := .plane) (N := .sphere) hq hWt hd
+  refine ⟨hq.2 t hWt, X, Z, k, hX.1, hZ.1, htX, htZ, hXW.trans hWΩ, ?_,
+    hxz, hzx, hl, hr, hZ⟩
+  intro p hp
+  have hp' : k p ∈ Ω := hWΩ (hXW (hzx hp))
+  have heq : transported h (k p) = _ := transported_apply h ⟨k p, hp'⟩
+  rw [← hr hp, heq]
+  exact (projection (h.symm ⟨k p, hp'⟩)).property
 
 open private inverse_pair_cover from MathGenome.Internal.RationalMapsRigidity.YeChenII.Foundations.Radius
 
@@ -139,7 +109,7 @@ open private exists_other_mem_open from MathGenome.Internal.RationalMapsRigidity
 private theorem cover_domain {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
     (hO : OmitsThree U) (u : U) :
     ∃ p : ℂ → S, CoverdefsSpec.IsPlaneSphereHolomorphicCover unitDisk U p ∧ p 0 = u.val := by
-  obtain ⟨T⟩ := YeChenII.tower hU hC hO u
+  obtain ⟨T, hT, _⟩ := YeChenII.tower_with_compatible_endpoints hU hC hO u
   obtain ⟨_, _, _, _, _, _, Ω, h, _, _, _, _, _, _, hΩ, hsc, h0, _, hcharts⟩ :=
     YeChenII.embedding hU hC hO u T
   let q := transported h
@@ -150,10 +120,10 @@ private theorem cover_domain {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
         MapsTo q W Z ∧ MapsTo k Z W ∧ LeftInvOn k q W ∧ RightInvOn k q Z ∧
         DiskSpec.SpherePlaneHolomorphicOn Z k := by
     obtain ⟨c, hc⟩ := Embedding.Chart.exists_mem (u := u) hU (h.symm ⟨t, ht⟩)
-    obtain ⟨_, f, g, _, hf, hfh, hgh, hgf, _⟩ :=
+    obtain ⟨_, f, g, _, hf, _, hgh, hgf, _⟩ :=
       hcharts c.disk c.path c.mem_disk c.coord c.endpoint
-    exact sheet_transport hU hΩ.2.1 h c.disk c.path c.mem_disk c.coord c.endpoint
-      f g hf hfh.1 hgh hgf ht hc
+    exact sheet_transport hU hΩ.2.1 h T hT c.disk c.path c.mem_disk c.coord c.endpoint
+      f g hf hgh hgf ht hc
   have hO' : ∃ a b c : S, a ∉ U ∧ b ∉ U ∧ c ∉ U ∧ a ≠ b ∧ a ≠ c ∧ b ≠ c := by
     obtain ⟨a, ha, b, hb, c, hc, hab, hac, hbc⟩ := hO
     exact ⟨a, b, c, ha, hb, hc, hab, hac, hbc⟩
@@ -164,16 +134,12 @@ private theorem cover_domain {U : Set S} (hU : IsOpen U) (hC : IsConnected U)
     rw [transported_apply]
     exact (projection (h.symm ⟨z, hz⟩)).property
   have hcov : LiftSpec.HolomorphicCover (E := .plane) (B := .sphere) Ω U q := by
-    refine ⟨⟨hΩ.2.1, fun t ht => (hcharts' t ht).1⟩, hU, ⟨hm, ?_, ?_⟩,
+    have he : (fun z : Ω => (⟨q z, hm z.property⟩ : U)) = projection ∘ h.symm :=
+      funext fun z => Subtype.ext (transported_apply h z)
+    refine ⟨⟨hΩ.2.1, fun t ht => (hcharts' t ht).1⟩, hU, ⟨hm, ?_⟩,
       fun t ht => (hcharts' t ht).2⟩
-    · have he : (fun z : Ω => (⟨q z, hm z.property⟩ : U)) = projection ∘ h.symm :=
-        funext fun z => Subtype.ext (transported_apply h z)
-      rw [he]
-      exact hp.1.comp h.symm.surjective
-    · have he : (fun z : Ω => (⟨q z, hm z.property⟩ : U)) = projection ∘ h.symm :=
-        funext fun z => Subtype.ext (transported_apply h z)
-      rw [he]
-      exact hp.2.comp_homeomorph h.symm
+    rw [he]
+    exact ⟨hp.1.comp h.symm.surjective, hp.2.comp_homeomorph h.symm⟩
   have hzero : (0 : ℂ) ∈ Ω := h0 ▸ (h (basepoint u)).property
   have hq0 : q 0 = u.val := by
     have he : (⟨0, hzero⟩ : Ω) = h (basepoint u) := Subtype.ext h0.symm

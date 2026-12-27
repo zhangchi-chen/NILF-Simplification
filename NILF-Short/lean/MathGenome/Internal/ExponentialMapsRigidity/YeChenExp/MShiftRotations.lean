@@ -3,7 +3,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.NoTrapping
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.InverseLimit
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CLocalWidth
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MVanishingData
-
+import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermInverseLimit
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MShiftPair
 noncomputable section
 
@@ -30,7 +30,8 @@ private theorem compact_point_limit {l : Filter ℕ} {A : Set ℂ} {g : ℕ → 
     {z : ℂ} (hz : z ∈ A) : Tendsto (fun n => g n z) l (𝓝 (G z)) :=
   ((h isCompact_singleton (singleton_subset_iff.mpr hz)).2.tendsto_at
     (mem_singleton z))
-
+open private bounded_holomorphic_ultralimit from
+  MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MPreGermInverseLimit
 private theorem centered_disk_limit (U : FreeUltrafilter) (g : ℕ → ℂ → ℂ)
     (hh : ∀ᶠ n in freeFilter U, HolomorphicOn 𝔻 (g n))
     (hm : ∀ᶠ n in freeFilter U, MapsTo (g n) 𝔻 𝔻)
@@ -38,45 +39,26 @@ private theorem centered_disk_limit (U : FreeUltrafilter) (g : ℕ → ℂ → �
     ∃ G, Specs.YeChenExp.Limits.HolomorphicConvergesOn (freeFilter U) (fun _ => 𝔻) 𝔻 g G ∧
       MapsTo G 𝔻 𝔻 ∧ G 0 = 0 := by
   have : (freeFilter U).NeBot := U.1.neBot
-  obtain ⟨S, hS⟩ := spherical_ultralimit_of_bounded U (fun _ => 𝔻) 𝔻 g disk_domain hh
-    (fun K _ hK => ⟨1, hm.mono fun n hn =>
+  obtain ⟨H, hG⟩ := bounded_holomorphic_ultralimit U (fun _ => 𝔻) 𝔻 g disk_domain hh
+    (fun K _ hK => ⟨1, zero_le_one, hm.mono fun n hn =>
       ⟨hK, fun z hz => (mem_ball_zero_iff.mp (hn (hK hz))).le⟩⟩)
-  rcases finite_spherical_ultralimit U (fun _ => 𝔻) 𝔻 g S disk_domain hh hS with h | h
-  · obtain ⟨_, hG⟩ := h
-    let H := scalarFinitePart S
-    have hz₀ : H 0 = 0 := tendsto_nhds_unique (compact_point_limit hG.2.2 disk_zero) h₀
-    refine ⟨H, hG, ?_, hz₀⟩
-    intro z hz
-    have hgz := compact_point_limit hG.2.2 hz
-    have hden : Tendsto (fun n => 1 - star (g n 0) * g n z) (freeFilter U) (𝓝 1) := by
-      have hs : Tendsto (fun n => star (g n 0)) (freeFilter U) (𝓝 (star (0 : ℂ))) :=
-        continuous_star.continuousAt.tendsto.comp h₀
-      simpa using tendsto_const_nhds.sub (hs.mul hgz)
-    have hv : Tendsto (fun n => (g n z - g n 0) / (1 - star (g n 0) * g n z))
-        (freeFilter U) (𝓝 (H z)) := by
-      change Tendsto ((fun n => g n z - g n 0) / (fun n => 1 - star (g n 0) * g n z))
-        (freeFilter U) (𝓝 (H z))
-      simpa only [sub_zero, div_one] using (hgz.sub h₀).div hden one_ne_zero
-    have hle : ‖H z‖ ≤ ‖z‖ := le_of_tendsto hv.norm <| by
-      filter_upwards [hh, hm] with n hn hmn
-      simpa using SchwarzPick.value_le (g n) hn hmn 0 disk_zero z hz
-    exact mem_ball_zero_iff.mpr (hle.trans_lt (mem_ball_zero_iff.mp hz))
-  · have he := (hS {0} isCompact_singleton (singleton_subset_iff.mpr disk_zero)).2
-      (1 / 2) (by norm_num)
-    obtain ⟨n, hn, hmap⟩ := (he.and hm).exists
-    have hsmall := hn 0 (mem_singleton 0)
-    change Chordal.chordal (S 0) (sphereFinite (g n 0)) < 1 / 2 at hsmall
-    rw [h disk_zero, Chordal.chordal_comm] at hsmall
-    have hgn := mem_ball_zero_iff.mp (hmap disk_zero)
-    have hsq := Chordal.chordal_finite_infty_sq (g n 0)
-    rw [Complex.normSq_eq_norm_sq] at hsq
-    have hb : (1 : ℝ) / 2 ≤ 1 / (1 + ‖g n 0‖ ^ 2) := by
-      apply (le_div_iff₀ (by positivity)).2
-      nlinarith [norm_nonneg (g n 0)]
-    have hnn := Chordal.chordal_nonneg (sphereFinite (g n 0)) sphereInfty
-    exfalso
-    nlinarith [mul_nonneg hnn (le_of_lt (show 0 < 1 / 2 -
-      Chordal.chordal (sphereFinite (g n 0)) sphereInfty by linarith))]
+  have hz₀ : H 0 = 0 := tendsto_nhds_unique (compact_point_limit hG.2.2 disk_zero) h₀
+  refine ⟨H, hG, ?_, hz₀⟩
+  intro z hz
+  have hgz := compact_point_limit hG.2.2 hz
+  have hden : Tendsto (fun n => 1 - star (g n 0) * g n z) (freeFilter U) (𝓝 1) := by
+    have hs : Tendsto (fun n => star (g n 0)) (freeFilter U) (𝓝 (star (0 : ℂ))) :=
+      continuous_star.continuousAt.tendsto.comp h₀
+    simpa using tendsto_const_nhds.sub (hs.mul hgz)
+  have hv : Tendsto (fun n => (g n z - g n 0) / (1 - star (g n 0) * g n z))
+      (freeFilter U) (𝓝 (H z)) := by
+    change Tendsto ((fun n => g n z - g n 0) / (fun n => 1 - star (g n 0) * g n z))
+      (freeFilter U) (𝓝 (H z))
+    simpa only [sub_zero, div_one] using (hgz.sub h₀).div hden one_ne_zero
+  have hle : ‖H z‖ ≤ ‖z‖ := le_of_tendsto hv.norm <| by
+    filter_upwards [hh, hm] with n hn hmn
+    simpa using SchwarzPick.value_le (g n) hn hmn 0 disk_zero z hz
+  exact mem_ball_zero_iff.mpr (hle.trans_lt (mem_ball_zero_iff.mp hz))
 
 private theorem rotation_limit_of_deriv (U : FreeUltrafilter) {g : ℕ → ℂ → ℂ}
     (hh : ∀ᶠ n in freeFilter U, HolomorphicOn 𝔻 (g n))

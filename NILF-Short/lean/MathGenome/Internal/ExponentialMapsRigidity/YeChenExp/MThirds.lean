@@ -386,6 +386,8 @@ private theorem halfOpen_trim_eq_energy (c x : ℂ) (Γ : Set ℂ) (q m i j T : 
     simp [halfOpenEnergy, h₁, h₂]
 
 open private iterate_lagPoint from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.CHeightDef
+open private centralRadius_antitone from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MSmallCharts
+open private radius_upper from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MRadiusCompare
 
 /-- Comparing disk avoidance and the central radius at the same depth
 controls the Green height at every nonzero interior mark. -/
@@ -398,9 +400,8 @@ private theorem marked_height_bound {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
         ‖lagPoint c x q 0‖ ≤ K * ‖lagPoint c x q i‖) →
       ∀ i, 1 ≤ i → i < q → (lagHeight c Γ x q m i).toReal ≤ M := by
   obtain ⟨δ, hδ, hav⟩ := disk_avoidance c μ hreg
-  obtain ⟨_, R, _, hR, hr⟩ := radius_compare c μ Γ hreg hΓ
-  have hdef : ∀ k, PuzzlePieceDefined c Γ k 0 :=
-    centralOrbitAvoids_of_recurs c Γ hΓ hreg.2
+  have hdef := centralOrbitAvoids_of_recurs c Γ hΓ hreg.2
+  obtain ⟨R, hR, hr⟩ := radius_upper record_height_bound hreg hΓ (centralRadius_antitone hΓ hdef)
   refine ⟨Real.sqrt (R * (K / δ)) + 1, by positivity, ?_⟩
   intro x q ha hmarks i hi hiq
   obtain ⟨hy, hnorm⟩ := hmarks i hi hiq
@@ -416,7 +417,7 @@ private theorem marked_height_bound {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ}
         mul_le_mul_of_nonneg_right hK (norm_nonneg (lagPoint c x q i))) hnorm)
   have hratio : centralRadius c Γ (m + i) / ‖lagPoint c x q i‖ ≤ R * (K / δ) := by
     apply (div_le_iff₀ (norm_pos_iff.mpr hy)).mpr
-    refine (hr (m + i) (hi.trans (Nat.le_add_left i m))).2.trans ?_
+    refine (hr (m + i) (hi.trans (Nat.le_add_left i m))).trans ?_
     rw [mul_assoc R]
     apply mul_le_mul_of_nonneg_left _ hR.le
     rw [div_mul_eq_mul_div, le_div_iff₀ hδ, mul_comm _ δ]

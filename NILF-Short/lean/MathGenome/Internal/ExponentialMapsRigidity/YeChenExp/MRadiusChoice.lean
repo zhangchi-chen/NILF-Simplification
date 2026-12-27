@@ -5,7 +5,7 @@ import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.Quarter
 import MathGenome.Internal.ComplexAnalysis.D12Complex.Ch11.ChordalMetric
 import Mathlib.Analysis.SpecialFunctions.PolarCoord
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
-
+import Batteries.Tactic.OpenPrivate
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MCapEnergy
 import MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.MStarBound
 noncomputable section
@@ -17,7 +17,7 @@ namespace YeChenExp
 
 open Specs.YeChenExp
 open Base MCap MCapEnergy MImages MRadiusChoice MSingularSet
-
+open private singular_set_from_puzzle from MathGenome.Internal.ExponentialMapsRigidity.YeChenExp.M153
 private theorem continuous_direction : Continuous direction := by
   unfold direction
   fun_prop
@@ -437,11 +437,13 @@ private theorem radial_deriv_decay {ξ ξ₀ w : ℂ} {s : ℝ} {F : ℂ → ℂ
     ((show ∀ᶠ ρ : ℝ in 𝓝[<] 1, ρ < 1 from self_mem_nhdsWithin).mono
       fun ρ hρ => mul_nonneg (sub_nonneg.mpr hρ.le) (norm_nonneg _)) hbound
 
-private theorem radius_choice_of_countable
+private theorem radius_choice_of_trace
     (henergy : source_cap_energy_type) (hlower : source_cap_lower_bound_type)
     (hsingle : cap_single_energy_type)
-    (hcount : ∀ (c : ℂ) (μ : ℂ → ℂ), MRegime.MRegime c μ →
-      ∀ U r, Scales.IsScale U r → (singularCandidateSet c U r).Countable) :
+    (htrace : ∀ c μ Γ U r m H F, HasForbiddenCap c μ Γ U r m H F →
+      ∀ I : Set ℂ, IsClosedPositiveArc I →
+        {w ∈ singularCandidateSet c U r | ∃ θ ∈ arcAngles I,
+          Tendsto (fun ρ : ℝ => F (radialPoint ρ θ)) (𝓝[<] 1) (𝓝 w)}.Countable) :
     source_cap_radius_choice_type := by
   classical
   intro c μ Γ U r m H F hcap ξ₀ hξ₀ s hs hs'
@@ -475,14 +477,15 @@ private theorem radius_choice_of_countable
     rw [norm_inv, inv_eq_one_div, le_div_iff₀ hpos] at hle
     exact (le_div_iff₀ hb).mpr (by simpa [mul_comm] using hle)
   have hfinite := ae_all_iff.mpr (fun N : ℕ => ae_radial_deriv_on_bounded_image hsec hf N)
-  have haway : ∀ᵐ θ ∂(volume.restrict (arcAngles I)),
-      ∀ v ∈ singularCandidateSet c U r,
+  let Z := {w ∈ singularCandidateSet c U r | ∃ θ ∈ arcAngles I,
+    Tendsto (fun ρ : ℝ => F (radialPoint ρ θ)) (𝓝[<] 1) (𝓝 w)}
+  have haway : ∀ᵐ θ ∂(volume.restrict (arcAngles I)), ∀ v ∈ Z,
         ∃ b > 0, ∀ ρ ∈ Ico a 1, b ≤ ‖F (radialPoint ρ θ) - v‖ := by
-    apply (ae_ball_iff (hcount c μ hcap.1.1 U r hcap.1.2.2.1)).mpr
+    apply (ae_ball_iff (htrace c μ Γ U r m H F hcap I hsec.1)).mpr
     intro v hv
     refine ae_single_lower hsingle hsec
       ⟨⟨hf.1.1, fun z hz => (hf.1.2 z hz).sub_const v⟩, ?_⟩
-      (fun z hz => sub_ne_zero.mpr (havoid v hv z hz))
+      (fun z hz => sub_ne_zero.mpr (havoid v hv.1 z hz))
     intro z hz y hy h
     exact hf.2 hz hy (sub_left_inj.mp h)
   have hgood : ∀ᵐ θ ∂(volume.restrict (arcAngles I)),
@@ -495,7 +498,7 @@ private theorem radius_choice_of_countable
     obtain ⟨w, hw⟩ := tendsto_radial_of_integrable hsec hf hθ (hi N hN)
     refine ⟨hθ.2, hc, w, ?_, hw⟩
     intro hmem
-    obtain ⟨b, hb, h⟩ := hv w hmem
+    obtain ⟨b, hb, h⟩ := hv w ⟨hmem, θ, hθ, hw⟩
     have hnorm : Tendsto (fun ρ => ‖F (radialPoint ρ θ) - w‖) (𝓝[<] 1) (𝓝 0) := by
       simpa using (hw.sub (tendsto_const_nhds (x := w))).norm
     have hend : ∀ᶠ ρ : ℝ in 𝓝[<] (1 : ℝ), ρ ∈ Ico a 1 := by
@@ -515,17 +518,22 @@ theorem source_cap_radius_choice_conditional
     (hsingle : cap_single_energy_type)
     (hstar : MStarBound.singular_candidate_set_countable_and_cutoff_bound_type) :
     source_cap_radius_choice_type := by
-  exact radius_choice_of_countable henergy hlower hsingle (fun c μ hreg => (hstar c μ hreg).1)
-
-end YeChenExp
+  apply radius_choice_of_trace henergy hlower hsingle
+  intro c μ Γ U r m H F hcap I _
+  exact ((hstar c μ hcap.1.1).1 U r hcap.1.2.2.1).mono (fun _ hw => hw.1)
 
 theorem _root_.«YeChenExp».«source_cap_radius_choice» : _root_.«Specs».«YeChenExp».«MRadiusChoice».«source_cap_radius_choice_type» := by
-  refine YeChenExp.radius_choice_of_countable YeChenExp.source_cap_energy
-    YeChenExp.source_cap_lower_bound YeChenExp.cap_single_energy ?_
-  intro c μ hreg U r hr
-  unfold YeChenExp.singularCandidateSet Specs.YeChenExp.MSingularSet.singularCandidateSet
-  apply Set.Countable.insert
-  apply Set.countable_iUnion
-  intro δ
-  exact (YeChenExp.countability_and_exclusion_of_identity_limits c μ U r hreg hr).2.1
-    (δ.1 : ℝ) (Rat.cast_pos.mpr δ.2)
+  refine radius_choice_of_trace source_cap_energy source_cap_lower_bound cap_single_energy ?_
+  intro c μ Γ U r m H F hcap I _
+  have hS : (Specs.YeChenExp.MSingularSet.singularCandidateSet c U r).Countable := by
+    unfold Specs.YeChenExp.MSingularSet.singularCandidateSet
+    apply Set.Countable.insert
+    apply Set.countable_iUnion
+    intro δ
+    exact (singular_set_from_puzzle boundary_representative_estimates finite_boundary_large_derivative
+      small_derivative_boundary_countable hcap.1.1 hcap.1.2.1 hcap.1.2.2.1 (δ.1 : ℝ)
+      (Specs.YeChenExp.MRescale.cutoffTime c r (δ.1 : ℝ)) (Rat.cast_pos.mpr δ.2)
+      (Eventually.of_forall fun _ => le_rfl)).1
+  exact hS.mono (fun _ hw => hw.1)
+
+end YeChenExp

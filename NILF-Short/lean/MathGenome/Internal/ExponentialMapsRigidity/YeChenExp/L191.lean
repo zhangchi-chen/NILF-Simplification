@@ -62,6 +62,25 @@ private theorem uniform_source {μ : ℂ → ℂ} {x : ℕ → ℂ}
     · obtain ⟨δ, hδ, herr⟩ := h ε hε
       exact ⟨δ, hδ, fun t ht htδ n => (le_abs_self _).trans_lt (herr n t ht htδ)⟩
 
+open CWidthDef Limits in
+private theorem effective_width_limit {c Γ} {U : FreeUltrafilter} {x : ℕ → ℂ}
+    {q i : ℕ → ℕ} {m : ℕ} {e : ℝ} (he : 0 < e)
+    (h : ENNReal.ofReal e ≤ (U.1.map
+      (fun n => ENNReal.ofReal (relativeWidth c Γ (x n) (q n) m (i n)))).lim) :
+    ∃ L : EReal, (e : EReal) ≤ L ∧ Tendsto
+      (fun n => (relativeWidth c Γ (x n) (q n) m (i n) : EReal)) (freeFilter U) (𝓝 L) := by
+  let W n j := relativeWidth c Γ (x n) (q n) m j
+  let V := U.1.map (fun n => ENNReal.ofReal (W n (i n)))
+  refine ⟨(V.lim : EReal), ?_, ?_⟩
+  · have h := EReal.coe_ennreal_le_coe_ennreal_iff.mpr h
+    simpa only [EReal.coe_ennreal_ofReal, max_eq_left he.le]
+      using h
+  · have ht := continuous_coe_ennreal_ereal.continuousAt.tendsto.comp V.le_nhds_lim
+    change Tendsto (fun n => (ENNReal.ofReal (W n (i n)) : EReal)) (freeFilter U) (𝓝 (V.lim : EReal)) at ht
+    refine ht.congr fun n => ?_
+    rw [EReal.coe_ennreal_ofReal, max_eq_left]
+    exact relativeWidth_nonneg c Γ (x n) (q n) m (i n)
+
 theorem commonInverseRadius_conditional
     (hcomponent : Specs.YeChenExp.L181.returnDomain_component_type)
     (hwidthReturn : LWidthReturn.width_return_type) : L191.commonInverseRadius_type := by
@@ -81,16 +100,8 @@ theorem commonInverseRadius_conditional
     obtain ⟨δ, k, e, hδ, hk, he, hdis, hbound⟩ :=
       outsideWidth c μ Γ U r x q m w hreg hΓ hr hpoint hx hq hw hy haway hwB
     refine ⟨e, he, fun i hi hiq => ?_⟩
-    let V := U.1.map (fun n => ENNReal.ofReal (W n (i n)))
-    refine ⟨(V.lim : EReal), ?_, ?_⟩
-    · have h := EReal.coe_ennreal_le_coe_ennreal_iff.mpr (hbound i hi hiq).2
-      simpa only [EReal.coe_ennreal_ofReal, max_eq_left he.le]
-        using h
-    · have ht := continuous_coe_ennreal_ereal.continuousAt.tendsto.comp V.le_nhds_lim
-      change Tendsto (fun n => (ENNReal.ofReal (W n (i n)) : EReal)) l (𝓝 (V.lim : EReal)) at ht
-      refine ht.congr fun n => ?_
-      rw [EReal.coe_ennreal_ofReal, max_eq_left]
-      exact relativeWidth_nonneg c Γ (x n) (q n) m (i n)
+    exact effective_width_limit (U := U) (c := c) (Γ := Γ) (x := x)
+      (q := q) (m := m) (i := i) he (hbound i hi hiq).2
   · intro hbound
     obtain ⟨D, s, hs, hD, hmark, hconv, hratio, hsep, hb⟩ := getReturn hbound
     have hpositive : LReturns.PositiveTime U D := hD.mono fun _ hn => hn.1

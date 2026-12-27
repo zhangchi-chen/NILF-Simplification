@@ -211,7 +211,10 @@ theorem disk_sheets : PathSpaceSpec.disk_sheets_type := by
 /-- Moving one omitted point to infinity identifies the base with an open plane domain. -/
 private theorem plane_domain {U : Set DiskSpec.S} (hU : IsOpen U) (hC : IsConnected U)
     {a b c : DiskSpec.S} (hc : c ∉ U) (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) :
-    ∃ V : Set ℂ, DiskSpec.IsDomain V ∧ Nonempty (V ≃ₜ U) := by
+    ∃ V : Set ℂ, DiskSpec.IsDomain V ∧ ∃ H : V ≃ₜ U,
+      ∃ (e : DiskSpec.S ≃ₜ DiskSpec.S) (E : Mobius.Coefficients), Mobius.Regular E ∧
+        (e : DiskSpec.S → DiskSpec.S) = Mobius.mobiusMap E ∧ e sphereInfty = c ∧
+        ∀ t : V, (H t).val = e (sphereFinite t.val) := by
   let M := Mobius.normalizedCoefficients a b c
   have hM := Mobius.normalizedCoefficients_regular a b c hab hac hbc
   let e : DiskSpec.S ≃ₜ DiskSpec.S :=
@@ -238,7 +241,9 @@ private theorem plane_domain {U : Set DiskSpec.S} (hU : IsOpen U) (hC : IsConnec
     have : ConnectedSpace U := isConnected_iff_connectedSpace.mp hC
     have : ConnectedSpace (f ⁻¹' U) := H.connectedSpace_iff.mpr inferInstance
     exact isConnected_iff_connectedSpace.mpr inferInstance
-  exact ⟨f ⁻¹' U, ⟨hV.1, hU.preimage hf.continuous, hV.2⟩, ⟨H⟩⟩
+  exact ⟨f ⁻¹' U, ⟨hV.1, hU.preimage hf.continuous, hV.2⟩, H, e.symm,
+    Mobius.inverseCoefficients M, Mobius.regular_inverseCoefficients M hM, rfl,
+    e.symm_apply_eq.mpr hec.symm, fun _ => rfl⟩
 
 private theorem countable_loop_classes {X Y : Type*} [TopologicalSpace X] [TopologicalSpace Y]
     (e : X ≃ₜ Y) (x : X) (h : Countable (Path.Homotopic.Quotient (e x) (e x))) :
@@ -367,7 +372,7 @@ theorem surface : PathSpaceSpec.surface_type := by
   have hp := covering U hsemi u ⊥
   have htop := covering_to_library hp
   have hsc := simplyConnected U hsemi u
-  obtain ⟨V, hV, ⟨e⟩⟩ := plane_domain hU hC hc hab hac hbc
+  obtain ⟨V, hV, e, _⟩ := plane_domain hU hC hc hab hac hbc
   have hLoops := countable_loop_classes e.symm u (YeChenII.countableBasedLoops V hV (e.symm u))
   have hFib y := fiber_countable u y hLoops (PathConnectedSpace.somePath u y)
   refine ⟨⟨hp.1, htop⟩, surface_hausdorff hU u htop.continuous, ?_, hsc, hFib, ?_⟩

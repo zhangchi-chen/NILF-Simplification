@@ -31,16 +31,6 @@ private theorem cutoff_before_source {c : ℂ} {U : FreeUltrafilter} {r : ℕ �
       ⟨δ, hδ, h⟩)
   exact (U.1.eventually_not.2 hn).mono fun n h => lt_of_not_ge h
 
-private theorem source_cap_cutoff_before_source_conditional (hradial : source_cap_radial_decay_type)
-    {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {m : ℕ} {H : SourceDiskData} {G₀ : ℂ → ℂ} (hcap : HasForbiddenCap c μ Γ U r m H G₀)
-    {δ : ℝ} (hδ : 0 < δ) :
-    ∀ᶠ n in freeFilter U, cutoffTime c r δ n < H.q n := by
-  obtain ⟨ξ, hξ, s, hs, hs', _, hu, hdis⟩ := hcap.2.2
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hq⟩ :=
-    hradial c μ Γ U r m H G₀ hcap ξ hξ s hs hs' hu hdis
-  exact cutoff_before_source hcap.1.1.2 hcap.1.2.2.1 hq hδ
-
 private theorem sourceHyperbolicDeriv_zero_eq_width_ratio
     {c : ℂ} {Γ : Set ℂ} {m n i : ℕ} {H : SourceDiskData}
     (hb : PuzzleBoundary c Γ) (ha : PuzzleAdmissible c Γ (H.x n) (H.q n) m)
@@ -258,10 +248,16 @@ private theorem tendsto_cutoff_center_of_small_minima
 
 
 private theorem tendsto_cutoff_derivatives_of_small_minima
-    (hradial : source_cap_radial_decay_type)
     {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
     {m : ℕ} {H : SourceDiskData} {G₀ : ℂ → ℂ}
     (hcap : HasForbiddenCap c μ Γ U r m H G₀)
+    (hq : H.q ∉ effectiveTimes c U r)
+    (hform : ∀ t ∈ effectiveTimes c U r,
+      (∀ᶠ n in freeFilter U, 1 ≤ t n ∧ t n ≤ H.q n) →
+      ∃ ψ : ℂ → ℂ, D12Complex.HolomorphicOn unitDisk ψ ∧
+        MapsTo ψ unitDisk unitDisk ∧ ψ 0 = 0 ∧
+        ∀ z ∈ unitDisk, sourceHyperbolicDerivLimit c U H t z =
+          (1 - ‖z‖ ^ 2) * ‖deriv ψ z‖ / (1 - ‖ψ z‖ ^ 2))
     (hsmallCutoff : ∀ η : ℝ≥0∞, 0 < η → ∃ δ : ℚ, 0 < δ ∧
       ∀ᶠ n in freeFilter U, b c (cutoffTime c r (δ : ℝ) n) / ENNReal.ofReal (r n) < η) :
     TendstoLocallyUniformlyOn
@@ -274,39 +270,17 @@ private theorem tendsto_cutoff_derivatives_of_small_minima
     have hδ' : 0 < (δ : ℝ) := by exact_mod_cast hδ
     have hfirst := (tendsto_cutoffTime_atTop c U r (δ : ℝ) hcap.1.2.1.1 hrec hscale
       hδ').eventually_ge_atTop 1
-    filter_upwards [hfirst, source_cap_cutoff_before_source_conditional hradial hcap hδ']
+    filter_upwards [hfirst, cutoff_before_source hrec hscale hq hδ']
       with n hn hlt using ⟨hn, hlt.le⟩
   apply tendsto_hyperbolic_derivative_of_center ?_
     (tendsto_cutoff_center_of_small_minima hcap.1 hcap.2.1 hvalid hsmallCutoff)
-  obtain ⟨ξ, hξ, s, hs, hs', _, hu, hdis⟩ := hcap.2.2
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hr, _⟩ :=
-    hradial c μ Γ U r m H G₀ hcap ξ hξ s hs hs' hu hdis
   filter_upwards [self_mem_nhdsWithin (a := (0 : ℚ)) (s := Ioi 0)] with δ hδ
   have hδ' : 0 < (δ : ℝ) := by exact_mod_cast (show 0 < δ from hδ)
   have heff : cutoffTime c r (δ : ℝ) ∈ effectiveTimes c U r :=
     (mem_effectiveTimes_iff_eventually_le_cutoffTime c U r _ hrec hscale).2
       ⟨δ, hδ', Eventually.of_forall fun _ => le_rfl⟩
-  obtain ⟨ψ, hp, hm, hzero, _, _, hf, _, _⟩ := hr _ heff (hvalid δ hδ)
-  exact ⟨ψ, hp, hm, hzero, hf⟩
+  exact hform _ heff (hvalid δ hδ)
 
-
-private theorem tendsto_minimum_of_ineffective {c : ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
-    {t : ℕ → ℕ} (hr : IsScale U r) (ht : t ∉ effectiveTimes c U r) :
-    Tendsto (fun n => b c (t n) / ENNReal.ofReal (r n)) (freeFilter U) (𝓝 0) := by
-  apply ENNReal.tendsto_nhds_zero.mpr
-  intro η hη
-  obtain ⟨e, he, heη⟩ := ENNReal.lt_iff_exists_nnreal_btwn.mp hη
-  have he' : 0 < (e : ℝ) := by exact_mod_cast he
-  have hn : ¬ ∀ᶠ n in freeFilter U, ENNReal.ofReal ((e : ℝ) * r n) ≤ b c (t n) :=
-    fun h => ht ⟨e, he', h⟩
-  filter_upwards [U.1.eventually_not.2 hn] with n hn
-  have hrₙ := hr.1 n
-  refine (lt_trans ?_ heη).le
-  have heq : ENNReal.ofReal ((e : ℝ) * r n) = (e : ℝ≥0∞) * ENNReal.ofReal (r n) := by
-    rw [ENNReal.ofReal_mul he'.le, ENNReal.ofReal_coe_nnreal]
-  rw [heq] at hn
-  exact (ENNReal.div_lt_iff (by simp [hrₙ]) (by simp)).2
-    (by simpa [mul_comm] using lt_of_not_ge hn)
 
 private theorem small_cutoff_minima_of_history
     {c : ℂ} {μ : ℂ → ℂ} {Γ : Set ℂ} {U : FreeUltrafilter} {r : ℕ → ℝ}
@@ -337,10 +311,16 @@ theorem source_cap_late_derivatives_conditional
     (hradial : source_cap_radial_decay_type) :
     Specs.YeChenExp.MLateDerivatives.source_cap_late_derivatives_type := by
   intro c μ Γ U r m H G₀ hcap
-  refine ⟨fun δ hδ => source_cap_cutoff_before_source_conditional hradial hcap
+  obtain ⟨ξ, hξ, s, hs, hs', _, hu, hdis⟩ := hcap.2.2
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hdecay, hq⟩ :=
+    hradial c μ Γ U r m H G₀ hcap ξ hξ s hs hs' hu hdis
+  refine ⟨fun δ hδ => cutoff_before_source hcap.1.1.2 hcap.1.2.2.1 hq
     (by exact_mod_cast hδ), ?_⟩
-  exact tendsto_cutoff_derivatives_of_small_minima hradial hcap
+  refine tendsto_cutoff_derivatives_of_small_minima hcap hq ?_
     (small_cutoff_minima_of_history hcap.1)
+  intro t he ht
+  obtain ⟨ψ, hp, hm, hzero, _, _, hf, _, _⟩ := hdecay t he ht
+  exact ⟨ψ, hp, hm, hzero, hf⟩
 
 end YeChenExp
 
