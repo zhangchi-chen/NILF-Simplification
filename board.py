@@ -175,7 +175,7 @@ def render(rows):
         require(x['lines']==x['lines_i']+x['lines_ii'] and x['reachable']==x['roots']['Combined'],"Bad totals")
     latest=f"{URL}/tree/{r['commit']}"
     lines=["# NILF 证明简化进度", "",
-        f"[**合作者启动提示**](START.md)　·　[研究任务]({URL}/issues)　·　[待整合 PR]({URL}/pulls)　·　[实时队列与署名规则](INTEGRATE.md)", "",
+        f"[**阶段回顾与数学简化**](REVIEW.md)　·　[**合作者启动提示**](START.md)　·　[研究任务]({URL}/issues)　·　[待整合 PR]({URL}/pulls)　·　[实时队列与署名规则](INTEGRATE.md)", "",
         f"**第 {len(rows)} 轮已核验**　{r['date'][:16].replace('T',' ')} UTC{r['date'][19:]}　[候选源码]({latest})　[与入库基线对比]({URL}/compare/{BASE}...{r['commit']})　[主分支]({URL}/tree/main)", "",
         "**研究目标为 Part I 无不变线场和 Part II 可测刚性。** 两个双曲开稠密结论继续接受回归检查。","",
         f"核心证明的最长直接依赖链按定理节点计。相对入库基线，{core_chains(b,r)}。","",

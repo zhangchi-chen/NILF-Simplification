@@ -1,6 +1,6 @@
 # NILF 证明简化进度
 
-[**合作者启动提示**](START.md)　·　[研究任务](https://github.com/zhangchi-chen/NILF-Simplification/issues)　·　[待整合 PR](https://github.com/zhangchi-chen/NILF-Simplification/pulls)　·　[实时队列与署名规则](INTEGRATE.md)
+[**阶段回顾与数学简化**](REVIEW.md)　·　[**合作者启动提示**](START.md)　·　[研究任务](https://github.com/zhangchi-chen/NILF-Simplification/issues)　·　[待整合 PR](https://github.com/zhangchi-chen/NILF-Simplification/pulls)　·　[实时队列与署名规则](INTEGRATE.md)
 
 **第 17 轮已核验**　2026-12-27 15:34 UTC+08:00　[候选源码](https://github.com/zhangchi-chen/NILF-Simplification/tree/2d142c0288b98a501b289d45f2d2079257960941)　[与入库基线对比](https://github.com/zhangchi-chen/NILF-Simplification/compare/83d743aa50654fe62cfe37ae260fd33ab77c4896...2d142c0288b98a501b289d45f2d2079257960941)　[主分支](https://github.com/zhangchi-chen/NILF-Simplification/tree/main)
 
